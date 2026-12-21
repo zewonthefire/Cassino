@@ -260,7 +260,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
         <div className="status">
           <strong>{status}</strong>
           <span>
-            {t.deal(s.deal)}
+            {t.rulesBadge(s.rules.preset === 'pagat' ? 'Pagat' : 'Khasino')} · {t.deal(s.deal)}
             {s.stock.length ? ` · ${t.stock(s.stock.length)}` : ''}
           </span>
         </div>
