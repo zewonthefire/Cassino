@@ -9,6 +9,8 @@ export interface GameConfig {
   mode: Mode;
   level: Level;
   preset: 'khasino' | 'pagat';
+  /** Teaching mode: card tracker, move history and hint button. Off by default, since remembering cards is part of the game. */
+  aids?: boolean;
 }
 
 export interface LogEntry {

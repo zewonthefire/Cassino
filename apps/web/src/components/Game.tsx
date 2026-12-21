@@ -297,13 +297,17 @@ export function Game({ cfg, onExit, fourColours }: Props) {
       <section className="seat me" aria-label={nameOf(me)}>
         <div className="who">
           <span className="name">{nameOf(me)}</span>
+          {cfg.aids && (
           <button type="button" className="ghost small" onClick={() => setShowLog((v) => !v)}>
             {t.history}
           </button>
+          )}
+          {cfg.aids && (
           <button type="button" className="ghost small" onClick={() => setTracker((v) => !v)} aria-pressed={tracker}>
             {t.tracker}
           </button>
-          {cfg.mode === 'solo' && (
+          )}
+          {cfg.mode === 'solo' && cfg.aids && (
             <button type="button" className="ghost small" onClick={askHint} disabled={!myTurn}>
               {t.hint}
             </button>
@@ -312,7 +316,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
         <Pile s={s} seat={me} stealable={new Set()} glow={new Set()} selected={new Set()} onSteal={() => {}} label={t.pile} t={t} />
       </section>
 
-      {tracker && !hidden && <Tracker s={s} seat={me} />}
+      {cfg.aids && tracker && !hidden && <Tracker s={s} seat={me} />}
 
       <section className="moves" aria-live="polite">
         {myTurn && (

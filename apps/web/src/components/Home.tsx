@@ -68,6 +68,13 @@ export function Home({ cfg, setCfg, fourColours, setFourColours, onPlay, onRules
             <option value="en">English</option>
           </select>
         </label>
+        <label className="choice">
+          <input type="checkbox" checked={!!cfg.aids} onChange={(e) => setCfg({ ...cfg, aids: e.target.checked })} />
+          <span>
+            <b>{t.aids}</b>
+            <small>{t.aidsHint}</small>
+          </span>
+        </label>
         <label>
           <input type="checkbox" checked={fourColours} onChange={(e) => setFourColours(e.target.checked)} /> {t.fourColours}
         </label>
