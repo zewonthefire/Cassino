@@ -37,7 +37,7 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
         'Captured cards keep their order on your pile: a build stays as it was built (5, 3, 6, 2), and the card you captured with ends on top.',
         'A stolen card must be used at once: it joins a build you already own, it raises with your card an opponent’s build you take over, or it goes into a capture that has a base: a card or build of the capturing value already on the table (your 9 takes the 9 on the table + a 4 + the stolen 5).',
         'If the stolen card is combined with a table or hand card, the card beneath it is uncovered and can be stolen in the same turn under the same conditions. A stolen card used alone uncovers nothing.',
-        'A stolen card never starts a new build on its own: it can go into a new build only if a card of that value on the table joins it (with a 5 on the table, your 3 + the stolen 2 make a 5-build).',
+        'You cannot build and steal in the same turn when you create a build: a stolen card never goes into a new build. It can only grow a build you already own, or raise an opponent’s build you take over.',
       ],
     },
     {
@@ -99,7 +99,7 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
         'Les cartes prises gardent leur ordre dans ton tas : une construction reste comme elle a été faite (5, 3, 6, 2), et la carte avec laquelle tu as pris finit dessus.',
         'Une carte volée doit servir tout de suite : elle rejoint une construction que tu possèdes déjà, elle monte avec ta carte une construction adverse que tu reprends, ou elle entre dans une prise qui a une base : une carte ou une construction de la valeur qui prend, déjà sur le tapis (ton 9 prend le 9 du tapis + un 4 + le 5 volé).',
         'Si la carte volée est combinée avec une carte de la table ou de la main, la carte en dessous est découverte et peut être volée dans le même tour, aux mêmes conditions. Une carte volée utilisée seule ne découvre rien.',
-        'Une carte volée ne commence jamais seule une nouvelle construction : elle n’y entre que si une carte de cette valeur sur le tapis la rejoint (avec un 5 sur le tapis, ton 3 + le 2 volé font une construction de 5).',
+        'Tu ne peux pas créer une construction et voler dans le même tour : une carte volée n’entre jamais dans une nouvelle construction. Elle peut seulement grossir une construction que tu possèdes déjà, ou monter une construction adverse que tu reprends.',
       ],
     },
     {
