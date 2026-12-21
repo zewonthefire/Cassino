@@ -3,3 +3,6 @@ runs/
 results/arena-*.json
 results/stats-*.json
 *.tmp
+nn/__pycache__/
+nn/.venv/
+*.pt
