@@ -791,3 +791,31 @@ button.card {
 @media (prefers-reduced-motion: reduce) {
   .backs .reveal, .notice.shake { animation: none; }
 }
+
+.dialog.debug textarea {
+  width: 100%;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  background: #0d2a1f;
+  color: #e8efe9;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  padding: 8px;
+  resize: vertical;
+}
+
+.dialog.debug .actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.topbar .topright {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.topbar .debug {
+  opacity: 0.7;
+}

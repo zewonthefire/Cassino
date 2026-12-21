@@ -22,6 +22,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   const [selItems, setSelItems] = useState<Set<string>>(new Set());
   const [hover, setHover] = useState<Move | null>(null);
   const [showLog, setShowLog] = useState(false);
+  const [showDebug, setShowDebug] = useState(false);
   const [tracker, setTracker] = useState(() => localStorage.getItem('kassino.tracker') === '1');
   const [hint, setHint] = useState<Move | null>(null);
   const [readySeat, setReadySeat] = useState<number | null>(cfg.mode === 'local' ? null : -1);
@@ -223,6 +224,22 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   };
 
   const last = g.log[g.log.length - 1];
+  const debugText = () => {
+    const start = g.log.length ? g.log[0].before : s;
+    const lines = g.log.map((e, i) => `${i + 1}. ${nameOf(e.seat)}: ${describeMove(e.before, e.move, t)}`);
+    const data = {
+      build: __BUILD__,
+      at: new Date().toISOString(),
+      cfg,
+      me,
+      side0Seat: g.side0Seat,
+      moves: g.log.map((e) => e.move),
+      start,
+      now: s,
+    };
+    return `KASSINO DEBUG ${__BUILD__}\n${lines.join('\n')}\n---\n${JSON.stringify(data)}`;
+  };
+
   const rootRef = useRef<HTMLDivElement>(null);
   useCardMotion(rootRef, s, {
     mover: last ? last.seat : null,
@@ -264,8 +281,13 @@ export function Game({ cfg, onExit, fourColours }: Props) {
             {s.stock.length ? ` · ${t.stock(s.stock.length)}` : ''}
           </span>
         </div>
-        <div className="match" title={t.matchScore}>
-          {g.wins[0]} – {g.wins[1]}
+        <div className="topright">
+          <button type="button" className="ghost small debug" onClick={() => setShowDebug(true)} title={t.debugTitle}>
+            {t.debug}
+          </button>
+          <div className="match" title={t.matchScore}>
+            {g.wins[0]} – {g.wins[1]}
+          </div>
         </div>
       </header>
 
@@ -431,6 +453,8 @@ export function Game({ cfg, onExit, fourColours }: Props) {
 
       {showLog && <Log entries={g.log} nameOf={nameOf} onClose={() => setShowLog(false)} />}
 
+      {showDebug && <DebugExport text={debugText()} onClose={() => setShowDebug(false)} />}
+
       {hidden && (
         <div className="overlay">
           <div className="dialog">
@@ -573,6 +597,47 @@ function Tracker({ s, seat }: { s: State; seat: number }) {
           {n}
         </span>
       ))}
+    </div>
+  );
+}
+
+/** A text dump of the game for bug reports: start position, every move with its description, current position. */
+function DebugExport({ text, onClose }: { text: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    ref.current?.select();
+  }, []);
+  const copy = async () => {
+    ref.current?.select();
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      // Clipboard API refused (sandboxed page): fall back to the selection.
+      try {
+        setCopied(document.execCommand('copy'));
+      } catch {
+        setCopied(false);
+      }
+    }
+  };
+  return (
+    <div className="overlay" role="dialog" aria-label={t.debugTitle}>
+      <div className="dialog debug">
+        <h2>{t.debugTitle}</h2>
+        <p className="muted">{t.debugHelp}</p>
+        <textarea ref={ref} readOnly value={text} rows={12} spellCheck={false} />
+        <div className="actions">
+          <button type="button" className="primary" onClick={copy}>
+            {copied ? t.debugCopied : t.debugCopy}
+          </button>
+          <button type="button" className="ghost" onClick={onClose}>
+            {t.close}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
