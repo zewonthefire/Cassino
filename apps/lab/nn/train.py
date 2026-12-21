@@ -262,7 +262,7 @@ def train(args):
         torch.set_rng_state(c["rng"]["cpu"].cpu())
         if device.type == "cuda" and c["rng"]["cuda"] is not None:
             torch.cuda.set_rng_state(c["rng"]["cuda"].cpu(), device)
-        log("resumed at step %d (epoch %d of %d)" % (step, pos["epoch"] + 1, args.epochs))
+        log("resumed at step %d (%.2f of %d epochs)%s" % (step, pos["rows"] / data.ntrain, args.epochs, ", already trained" if done else ""))
 
     def save():
         save_checkpoint(path, {
