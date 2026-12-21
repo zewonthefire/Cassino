@@ -1,7 +1,7 @@
 // Move features for the linear "regular" bot. Computed from (state, move) without cloning the state.
 
-import { POINTS, RANK, SPADE } from './cards.ts';
-import type { Move, State } from './engine.ts';
+import { POINTS, RANK, SPADE } from '../../engine/src/cards.ts';
+import type { Move, State } from '../../engine/src/engine.ts';
 
 export const FEATURES = [
   'cap_cards', 'cap_spades', 'cap_points',

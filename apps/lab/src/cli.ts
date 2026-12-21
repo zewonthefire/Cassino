@@ -1,9 +1,9 @@
 // Command-line entry point: arena, watch, bench, train.
 
-import { makeBot, parseSpec, specLabel } from './bots.ts';
+import { makeBot, parseSpec, specLabel } from '../../../packages/bots/src/bots.ts';
 import { resolveSpec } from './weights.ts';
-import { cardsName } from './cards.ts';
-import { apply, determinize, legalMoves, makeRules, newGame } from './engine.ts';
+import { cardsName } from '../../../packages/engine/src/cards.ts';
+import { apply, determinize, legalMoves, makeRules, newGame } from '../../../packages/engine/src/engine.ts';
 import { describeMove, describeTable, playGame } from './match.ts';
 import { Pool, chunk, defaultThreads } from './pool.ts';
 import { addStats, emptyStats, printStats } from './stats.ts';
@@ -11,7 +11,7 @@ import type { Job } from './worker.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { printArena, runArena } from './arena.ts';
 import { train } from './train.ts';
-import { Rng, mix } from './rng.ts';
+import { Rng, mix } from '../../../packages/engine/src/rng.ts';
 
 type Args = Record<string, string | boolean>;
 

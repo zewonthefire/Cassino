@@ -1,10 +1,10 @@
 // Game loop. Bots only ever see determinize(state, seat): no peeking by construction.
 
-import { RANK, cardName, cardsName } from './cards.ts';
-import { apply, determinize, newGame, scoreDetail } from './engine.ts';
-import type { Move, Rules, ScoreDetail, State } from './engine.ts';
-import type { Bot } from './bots.ts';
-import { Rng, mix } from './rng.ts';
+import { RANK, cardName, cardsName } from '../../../packages/engine/src/cards.ts';
+import { apply, determinize, newGame, scoreDetail } from '../../../packages/engine/src/engine.ts';
+import type { Move, Rules, ScoreDetail, State } from '../../../packages/engine/src/engine.ts';
+import type { Bot } from '../../../packages/bots/src/bots.ts';
+import { Rng, mix } from '../../../packages/engine/src/rng.ts';
 
 export interface GameResult {
   points: number[];

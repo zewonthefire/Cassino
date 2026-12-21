@@ -12,7 +12,8 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "types": ["node", "vite/client"],
-    "isolatedModules": true
+    "isolatedModules": true,
+    "resolveJsonModule": true
   },
-  "include": ["packages/*/src", "packages/*/test", "apps/web/src"]
+  "include": ["packages/*/src", "packages/*/test", "apps/web/src", "apps/lab/src", "apps/lab/test"]
 }

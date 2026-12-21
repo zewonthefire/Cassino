@@ -233,6 +233,7 @@ export function legalMovesExhaustive(s: State): Move[] {
       const builds = myAfter && !mine ? [...s.builds, myAfter] : s.builds;
 
       // Capture (R7, R8, R15, R16).
+      let captured = false;
       if (!(pre && pre.value === x)) {
         const bx = builds.find((b) => b.value === x);
         const keepOk = !myAfter || myAfter.value === x || holds(rest, myAfter.value);
@@ -252,6 +253,7 @@ export function legalMovesExhaustive(s: State): Move[] {
                 if (!partitionable(items, x, S, needPairFor(rules, seq).filter((c) => S.includes(c)))) continue;
               } else if (T.length > 0 && !partitionable(T, x)) continue;
               push(move('capture', card, x, T, S, sumOf([...T, ...S]) / x, pre));
+              captured = true;
             }
           }
         }
@@ -268,8 +270,9 @@ export function legalMovesExhaustive(s: State): Move[] {
         }
       }
 
-      // Discard (R17): only if the card cannot capture, and not while owning a build in the first deal.
-      if (!builds.some((b) => b.value === x) && !hasSubsetSum(L, x)) {
+      // Discard (R17): only if the card cannot capture (with the Pagat direct steal, a pile top it could take
+      // counts too), and not while owning a build in the first deal.
+      if (!captured && !builds.some((b) => b.value === x) && !hasSubsetSum(L, x)) {
         if (!(s.deal === 1 && myAfter) && (!myAfter || holds(rest, myAfter.value))) {
           push(move('discard', card, x, [], [], 0, pre));
         }

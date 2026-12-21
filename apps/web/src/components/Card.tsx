@@ -1,4 +1,4 @@
-import { RANK, SUIT, SUITS, cardName } from '@kassino/engine';
+import { RANK, SUIT, SUIT_SYMBOLS as SUITS, cardName } from '@kassino/engine';
 
 export interface CardProps {
   id?: number;

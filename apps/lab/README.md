@@ -7,22 +7,29 @@ entraînement par auto-apprentissage (les IA jouent des milliers de parties entr
 Tout tourne sur le processeur (16 threads sur ce PC). La carte graphique (RX 9070 XT, ROCm 7.2.1 détecté)
 servira plus tard, pour une phase « réseau de neurones » ; elle n'est pas utilisée ici.
 
+## Où est le code
+
+Le labo fait partie du dépôt du jeu. Le moteur de règles est partagé avec le jeu web :
+`packages/engine/src` (cards, rng, engine, plus `exhaustive.ts`, le générateur complet qui sert d'oracle),
+et les bots dans `packages/bots/src` (bots, features). Ce dossier garde les outils du labo : arène, entraînement,
+statistiques, workers. Les poids livrés avec le jeu sont copiés dans `packages/bots/weights/best.json`.
+
 ## Installation
 
 Node.js 22.18 ou plus récent est nécessaire (Node 24 est installé dans `~/.local/node`).
 Le lanceur `./kassino` le trouve tout seul. Aucune dépendance à l'exécution.
 
 ```bash
-cd ~/khasino/kassino-lab
+cd cassino/apps/lab      # dans le dépôt
 ./kassino help
 ```
 
-Pour les tests et la vérification des types (une seule fois : `npm install`, qui installe TypeScript) :
+Pour les tests et la vérification des types (une seule fois : `npm install` à la racine du dépôt, qui installe TypeScript) :
 
 ```bash
 export PATH="$HOME/.local/node/bin:$PATH"   # pour cette session de terminal seulement
-npm install
-node --test test/*.test.ts                  # 41 tests
+npm install                                 # à la racine du dépôt
+node --test test/*.test.ts                  # 41 tests (ou `npm run test:lab` à la racine)
 npx tsc --noEmit
 ```
 

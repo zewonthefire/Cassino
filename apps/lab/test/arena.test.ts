@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fitElo, wilson } from '../src/arena.ts';
-import { makeBot, parseSpec } from '../src/bots.ts';
-import { makeRules } from '../src/engine.ts';
+import { makeBot, parseSpec } from '../../../packages/bots/src/bots.ts';
+import { makeRules } from '../../../packages/engine/src/engine.ts';
 import { playMirrored } from '../src/match.ts';
 import { runJob } from '../src/worker.ts';
 import { splitBots } from '../src/cli.ts';

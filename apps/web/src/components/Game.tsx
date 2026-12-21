@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RANK, SPADE, cardName, moveKey, unseenCards, type Build, type Move, type State } from '@kassino/engine';
+import { RANK, SPADE, cardName, exactMoveKey, unseenCards, type Build, type Move, type State } from '@kassino/engine';
 import { useI18n } from '../i18n.ts';
 import { describeMove, moveItems } from '../game/describe.ts';
 import { askBot } from '../game/ai.ts';
@@ -49,25 +49,25 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   const moves = myTurn ? g.legal : [];
   const itemsOf = useMemo(() => {
     const map = new Map<string, Set<string>>();
-    for (const m of moves) map.set(moveKey(m), moveItems(s, m));
+    for (const m of moves) map.set(exactMoveKey(m), moveItems(s, m));
     return map;
   }, [moves, s]);
 
   // The turn is built step by step: a hand card and table items (loose cards, builds, pile cards), in any order,
   // by tapping or dragging. Nothing is played until the player presses Confirm.
   const fitsItems = (m: Move, items: Set<string>) => {
-    const mi = itemsOf.get(moveKey(m))!;
+    const mi = itemsOf.get(exactMoveKey(m))!;
     for (const it of items) if (!mi.has(it)) return false;
     return true;
   };
   const poolFor = (card: number | null, items: Set<string>) =>
     moves.filter((m) => (card === null || m.card === card) && fitsItems(m, items));
   const candidates = poolFor(selCard, selItems);
-  const exactMoves = selCard === null ? [] : candidates.filter((m) => itemsOf.get(moveKey(m))!.size === selItems.size);
+  const exactMoves = selCard === null ? [] : candidates.filter((m) => itemsOf.get(exactMoveKey(m))!.size === selItems.size);
   const [choice, setChoice] = useState(0);
   const chosen = exactMoves[Math.min(choice, exactMoves.length - 1)] ?? null;
   const tappable = new Set<string>();
-  for (const m of candidates) for (const it of itemsOf.get(moveKey(m))!) tappable.add(it);
+  for (const m of candidates) for (const it of itemsOf.get(exactMoveKey(m))!) tappable.add(it);
   for (const it of selItems) tappable.add(it);
   const glowItems = hover ? moveItems(s, hover) : hint ? moveItems(s, hint) : new Set<string>();
   const playableCards = new Set((selItems.size ? poolFor(null, selItems) : moves).map((m) => m.card));
@@ -331,7 +331,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
             hint={hint}
             onPreview={(m) => {
               setSelCard(m.card);
-              setSelItems(new Set(itemsOf.get(moveKey(m))));
+              setSelItems(new Set(itemsOf.get(exactMoveKey(m))));
             }}
             onHover={setHover}
             onConfirm={() => chosen && play(chosen)}
@@ -594,7 +594,7 @@ function TurnPanel({
         <div className="choices" role="radiogroup" aria-label={t.chooseOne}>
           <p className="help">{t.chooseOne}</p>
           {exactMoves.map((m, i) => (
-            <label key={moveKey(m)} className="choice" onMouseEnter={() => onHover(m)} onMouseLeave={() => onHover(null)}>
+            <label key={exactMoveKey(m)} className="choice" onMouseEnter={() => onHover(m)} onMouseLeave={() => onHover(null)}>
               <input type="radio" name="turn-choice" checked={chosen === m} onChange={() => setChoice(i)} />
               <span>{describeMove(s, m, t)}</span>
             </label>
@@ -619,10 +619,10 @@ function TurnPanel({
           <summary>{t.possibleMoves(candidates.length - exactMoves.length)}</summary>
           <ul>
             {others.map((m) => (
-              <li key={moveKey(m)}>
+              <li key={exactMoveKey(m)}>
                 <button
                   type="button"
-                  className={`move ${hint && moveKey(hint) === moveKey(m) ? 'hinted' : ''}`}
+                  className={`move ${hint && exactMoveKey(hint) === exactMoveKey(m) ? 'hinted' : ''}`}
                   onMouseEnter={() => onHover(m)}
                   onMouseLeave={() => onHover(null)}
                   onClick={() => onPreview(m)}

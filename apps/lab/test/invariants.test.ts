@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RANK } from '../src/cards.ts';
-import { apply, clone, determinize, legalMoves, makeRules, moveKey, newGame, score, unseenCards } from '../src/engine.ts';
-import type { State } from '../src/engine.ts';
-import { makeBot, parseSpec } from '../src/bots.ts';
-import { Rng, mix } from '../src/rng.ts';
+import { RANK } from '../../../packages/engine/src/cards.ts';
+import { apply, clone, determinize, legalMoves, makeRules, moveKey, newGame, score, unseenCards } from '../../../packages/engine/src/engine.ts';
+import type { State } from '../../../packages/engine/src/engine.ts';
+import { makeBot, parseSpec } from '../../../packages/bots/src/bots.ts';
+import { Rng, mix } from '../../../packages/engine/src/rng.ts';
 
 function allCards(s: State): number[] {
   const out = [...s.hands[0], ...s.hands[1], ...s.stock, ...s.loose, ...s.piles[0], ...s.piles[1]];

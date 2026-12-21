@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCards } from '../src/cards.ts';
-import { apply, legalMoves, makeRules, newGame, pileOrder, score } from '../src/engine.ts';
-import type { State } from '../src/engine.ts';
-import { Rng } from '../src/rng.ts';
+import { parseCards } from '../../../packages/engine/src/cards.ts';
+import { apply, legalMoves, makeRules, newGame, pileOrder, score } from '../../../packages/engine/src/engine.ts';
+import type { State } from '../../../packages/engine/src/engine.ts';
+import { Rng } from '../../../packages/engine/src/rng.ts';
 import { byCard, ids, position, sorted } from './helpers.ts';
 
 test('empty table at the start: only discards are legal', () => {

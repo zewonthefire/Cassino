@@ -2,13 +2,13 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseSpec, specLabel } from './bots.ts';
+import { parseSpec, specLabel } from '../../../packages/bots/src/bots.ts';
 import { resolveSpec } from './weights.ts';
-import type { BotSpec } from './bots.ts';
+import type { BotSpec } from '../../../packages/bots/src/bots.ts';
 import { addPair, emptyPair } from './match.ts';
 import type { PairResult } from './match.ts';
 import { Pool, chunk } from './pool.ts';
-import { mix } from './rng.ts';
+import { mix } from '../../../packages/engine/src/rng.ts';
 import type { Job } from './worker.ts';
 
 export function wilson(p: number, n: number, z = 1.96): [number, number] {

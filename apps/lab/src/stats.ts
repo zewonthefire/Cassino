@@ -1,9 +1,9 @@
 // Game statistics over many self-play games (./kassino stats).
 
-import { RANK } from './cards.ts';
-import { legalMoves, ownBuild } from './engine.ts';
-import type { Rules } from './engine.ts';
-import type { Bot } from './bots.ts';
+import { RANK } from '../../../packages/engine/src/cards.ts';
+import { legalMoves, ownBuild } from '../../../packages/engine/src/engine.ts';
+import type { Rules } from '../../../packages/engine/src/engine.ts';
+import type { Bot } from '../../../packages/bots/src/bots.ts';
 import { playGame } from './match.ts';
 
 export interface Stats {

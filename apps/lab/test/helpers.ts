@@ -1,6 +1,6 @@
-import { RANK, parseCards } from '../src/cards.ts';
-import { makeRules } from '../src/engine.ts';
-import type { Build, Move, State } from '../src/engine.ts';
+import { RANK, parseCards } from '../../../packages/engine/src/cards.ts';
+import { makeRules } from '../../../packages/engine/src/engine.ts';
+import type { Build, Move, State } from '../../../packages/engine/src/engine.ts';
 
 export interface Setup {
   rules?: string;

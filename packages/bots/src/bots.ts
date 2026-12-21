@@ -1,10 +1,10 @@
 // Bots. A bot only ever receives a determinized view of the game (see match.ts), never the real state.
 
-import { POINTS, RANK, SPADE } from './cards.ts';
-import { apply, clone, determinize, legalMoves, score } from './engine.ts';
-import type { Move, State } from './engine.ts';
+import { POINTS, RANK, SPADE } from '../../engine/src/cards.ts';
+import { apply, clone, determinize, legalMoves, score } from '../../engine/src/engine.ts';
+import type { Move, State } from '../../engine/src/engine.ts';
 import { DEFAULT_ARRAY, NF, dot, features, makeCtx } from './features.ts';
-import { Rng, mix } from './rng.ts';
+import { Rng, mix } from '../../engine/src/rng.ts';
 
 export interface Bot {
   name: string;

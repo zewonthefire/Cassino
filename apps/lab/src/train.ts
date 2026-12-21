@@ -3,12 +3,12 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadWeights } from './weights.ts';
-import type { BotSpec } from './bots.ts';
-import { DEFAULT_ARRAY, FEATURES, NF, weightsToObject } from './features.ts';
+import type { BotSpec } from '../../../packages/bots/src/bots.ts';
+import { DEFAULT_ARRAY, FEATURES, NF, weightsToObject } from '../../../packages/bots/src/features.ts';
 import { addPair, emptyPair } from './match.ts';
 import type { PairResult } from './match.ts';
 import { Pool, chunk } from './pool.ts';
-import { Rng, mix } from './rng.ts';
+import { Rng, mix } from '../../../packages/engine/src/rng.ts';
 import { winRate } from './arena.ts';
 import type { Job } from './worker.ts';
 

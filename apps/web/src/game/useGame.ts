@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apply, clone, dealFromDeck, fullDeck, legalMovesExhaustive, makeRules, moveKey, Rng, score, type Move, type State } from '@kassino/engine';
+import { apply, clone, dealFromDeck, fullDeck, legalMovesExhaustive, makeRules, exactMoveKey, Rng, score, type Move, type State } from '@kassino/engine';
 import type { Level } from '@kassino/bots';
 import { askBot } from './ai.ts';
 
@@ -86,8 +86,8 @@ export function useGame(cfg: GameConfig): GameView {
 
   const play = useCallback((m: Move) => {
     if (s.done || !humans.includes(s.toMove) || thinking) return false;
-    const key = moveKey(m);
-    if (!legalMovesExhaustive(s).some((x) => moveKey(x) === key)) return false;
+    const key = exactMoveKey(m);
+    if (!legalMovesExhaustive(s).some((x) => exactMoveKey(x) === key)) return false;
     doMove(s, m);
     return true;
   }, [s, humans, thinking, doMove]);

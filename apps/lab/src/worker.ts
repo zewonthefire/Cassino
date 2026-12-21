@@ -1,12 +1,12 @@
 // Worker thread: plays batches of mirrored deals and reports aggregated results.
 
 import { parentPort } from 'node:worker_threads';
-import { makeBot } from './bots.ts';
-import type { Bot, BotSpec } from './bots.ts';
-import { makeRules } from './engine.ts';
+import { makeBot } from '../../../packages/bots/src/bots.ts';
+import type { Bot, BotSpec } from '../../../packages/bots/src/bots.ts';
+import { makeRules } from '../../../packages/engine/src/engine.ts';
 import { addPair, emptyPair, playMirrored } from './match.ts';
 import type { PairResult } from './match.ts';
-import { mix } from './rng.ts';
+import { mix } from '../../../packages/engine/src/rng.ts';
 import { addStats, emptyStats, statsGame } from './stats.ts';
 import type { Stats } from './stats.ts';
 

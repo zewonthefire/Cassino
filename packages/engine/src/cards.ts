@@ -1,50 +1,70 @@
-// Card ids 0..39 = suit * 10 + (rank - 1). Suits 0..3 = spades, hearts, diamonds, clubs. Ace = 1.
-// Same encoding as the self-play lab engine, so moves and states are interchangeable.
+// Card encoding: id = suit * 10 + (rank - 1), suits 0..3 = spades, hearts, diamonds, clubs.
+// Ace = 1, ..., 10 = 10.
 
-export const SUITS = ['♠', '♥', '♦', '♣'] as const;
-export const SUIT_LETTERS = ['S', 'H', 'D', 'C'] as const;
+export const SUIT_SYMBOLS = ['♠', '♥', '♦', '♣'];
+export const SUIT_LETTERS = ['S', 'H', 'D', 'C'];
 
+export const SPADES = 0;
+export const DIAMONDS = 2;
+export const TEN_OF_DIAMONDS = DIAMONDS * 10 + 9; // 29
+export const TWO_OF_SPADES = SPADES * 10 + 1; // 1
+
+/** Rank 1..10. */
 export const RANK = new Uint8Array(40);
+/** Suit 0..3. */
 export const SUIT = new Uint8Array(40);
+/** 1 for spades. */
 export const SPADE = new Uint8Array(40);
-/** Points a card scores on its own: ace 1, 2♠ 1, 10♦ 2. */
+/** Scoring points carried by the card: 10♦ = 2, 2♠ = 1, each ace = 1. */
 export const POINTS = new Uint8Array(40);
-
-export const TEN_OF_DIAMONDS = 29;
-export const TWO_OF_SPADES = 1;
+/** How much a card should be hidden in a pile (higher = keep deeper). */
+export const HIDE = new Uint8Array(40);
+/**
+ * Equivalence class: cards with the same class are interchangeable for the game.
+ * Plain cards: rank (1..10); spades: 10 + rank (11..20); 10♦: 21.
+ */
+export const CLASS = new Uint8Array(40);
 
 for (let id = 0; id < 40; id++) {
-  RANK[id] = (id % 10) + 1;
-  SUIT[id] = Math.floor(id / 10);
-  SPADE[id] = SUIT[id] === 0 ? 1 : 0;
-  POINTS[id] = RANK[id] === 1 ? 1 : 0;
+  const suit = Math.floor(id / 10);
+  const rank = (id % 10) + 1;
+  RANK[id] = rank;
+  SUIT[id] = suit;
+  SPADE[id] = suit === SPADES ? 1 : 0;
+  let pts = 0;
+  if (rank === 1) pts += 1;
+  if (id === TEN_OF_DIAMONDS) pts += 2;
+  if (id === TWO_OF_SPADES) pts += 1;
+  POINTS[id] = pts;
+  HIDE[id] = pts * 2 + SPADE[id];
+  CLASS[id] = id === TEN_OF_DIAMONDS ? 21 : SPADE[id] ? 10 + rank : rank;
 }
-POINTS[TEN_OF_DIAMONDS] = 2;
-POINTS[TWO_OF_SPADES] = 1;
 
 export function cardId(rank: number, suit: number): number {
   return suit * 10 + rank - 1;
 }
 
+const RANK_NAMES = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+
 export function cardName(id: number): string {
-  return `${RANK[id] === 1 ? 'A' : RANK[id]}${SUITS[SUIT[id]]}`;
+  return RANK_NAMES[RANK[id]] + SUIT_SYMBOLS[SUIT[id]];
 }
 
-/** Parses "10D", "9h", "9♥", "AS". */
+export function cardsName(ids: readonly number[]): string {
+  return ids.length ? ids.map(cardName).join(' ') : '—';
+}
+
+/** Parse "AS", "10D", "7h", "9♥" into a card id. */
 export function parseCard(text: string): number {
-  const m = /^(10|[2-9]|[aA1])\s*([SHDCshdc♠♥♦♣])$/.exec(text.trim());
-  if (!m) throw new Error(`bad card: ${text}`);
-  const rank = /^[aA1]$/.test(m[1]) ? 1 : Number(m[1]);
-  const s = m[2];
-  const suit = '♠♥♦♣'.includes(s) ? '♠♥♦♣'.indexOf(s) : 'SHDC'.indexOf(s.toUpperCase());
+  const t = text.trim().toUpperCase();
+  const m = /^(A|10|[2-9])([SHDC♠♥♦♣])$/.exec(t);
+  if (!m) throw new Error(`Carte invalide : ${text}`);
+  const rank = m[1] === 'A' ? 1 : Number(m[1]);
+  let suit = SUIT_LETTERS.indexOf(m[2]);
+  if (suit < 0) suit = SUIT_SYMBOLS.indexOf(m[2]);
   return cardId(rank, suit);
 }
 
-/** How much a card matters at the end: used to order equal ranks on a pile and by simple bots. */
-export function cardWorth(id: number): number {
-  return 0.1 + SPADE[id] * 0.33 + POINTS[id];
-}
-
-export function fullDeck(): number[] {
-  return Array.from({ length: 40 }, (_, i) => i);
+export function parseCards(text: string): number[] {
+  return text.split(/[\s,]+/).filter(Boolean).map(parseCard);
 }

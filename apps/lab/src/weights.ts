@@ -1,8 +1,8 @@
 // Node-only helpers: read weight files and resolve file references in bot specs.
 
 import { readFileSync } from 'node:fs';
-import type { BotSpec } from './bots.ts';
-import { weightsToArray } from './features.ts';
+import type { BotSpec } from '../../../packages/bots/src/bots.ts';
+import { weightsToArray } from '../../../packages/bots/src/features.ts';
 
 /** Read a weights file: {"weights": {feature: value}} or {feature: value} or an array. */
 export function loadWeights(path: string): number[] {

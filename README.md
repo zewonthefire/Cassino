@@ -10,7 +10,8 @@ the computer or by two people on one device, in French and English.
 ```sh
 npm install
 npm run dev        # http://localhost:5173
-npm test           # rules and invariant tests
+npm test           # engine, cross-check and lab tests
+npm run lab -- help  # self-play lab
 npm run build      # static site in apps/web/dist, works from any static host
 ```
 
@@ -18,14 +19,11 @@ npm run build      # static site in apps/web/dist, works from any static host
 
 | Path | What it is |
 | --- | --- |
-| `packages/engine` | Rules engine: state, moves, scoring, Khasino and Pagat presets, `determinize` for fair bots. Pure TypeScript, no runtime dependencies, runs in the browser and in Node. |
-| `packages/engine/src/exhaustive.ts` | Exhaustive legal-move generator. Validates every human move and is the brute-force oracle for testing faster generators. |
-| `packages/bots` | AI opponents: Rookie, Casual, Regular, Sharp. A bot only ever receives `determinize(state, seat)`, never the real state, so it cannot see your cards. |
+| `packages/engine` | The one rules engine: state, moves, fast move generator, scoring, Khasino and Pagat presets, `determinize` for fair bots. Pure TypeScript, no runtime dependencies, runs in the browser and in Node. |
+| `packages/engine/src/exhaustive.ts` | Exhaustive legal-move generator. Validates every human move (the fast generator caps rare variants) and is the oracle the fast one is cross-checked against. |
+| `packages/bots` | AI opponents: Rookie, Casual, Regular, Sharp, with the weights trained in the lab (`weights/best.json`). A bot only ever receives `determinize(state, seat)`, never the real state. |
 | `apps/web` | The game: React + Vite, bots in a Web Worker, English and French. |
-
-The engine, bots and lab share one API (card ids `suit*10 + rank-1`, `State`, `Move`, `legalMoves`, `apply`,
-`score`, `determinize`). The self-play training lab and its tuned bots join this repository as `apps/lab`,
-with its fast move generator and trained weights going into `packages/engine` and `packages/bots`.
+| `apps/lab` | Self-play training lab: multi-core arena, training, statistics (`./kassino help`, notes in French). |
 
 ## Rules
 
