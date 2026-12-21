@@ -47,18 +47,24 @@ export interface Rules {
    * Without a base a stolen card still cannot start a build. Missing = false.
    */
   stealOnCreateWithBase?: boolean;
+  /**
+   * khasino (Alex, 2026-12-21 16:23Z): captured cards keep their table order on the pile (a build stays
+   * 5, 3, 6, 2), table sets follow high to low, and the capturing card ends on top. Missing = false: the
+   * old order, highest deepest and lowest on top.
+   */
+  pileKeepsOrder?: boolean;
 }
 
 export type StealChain = 'none' | 'paired' | 'all';
 
-export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'stealNoBase', 'stealOnCreateWithBase'] as const;
+export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'stealNoBase', 'stealOnCreateWithBase', 'pileKeepsOrder'] as const;
 
 /** "khasino", "pagat", optionally followed by overrides: "khasino:stealChain=none,stealOnCreate=1". */
 export function makeRules(text: string = 'khasino'): Rules {
   const [preset, extra] = text.split(':');
   let r: Rules;
-  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: false, stealOnCreateWithBase: true };
-  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, stealNoBase: false, stealOnCreateWithBase: false };
+  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: false, stealOnCreateWithBase: true, pileKeepsOrder: true };
+  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: false };
   else throw new Error(`Règles inconnues : ${preset} (khasino ou pagat)`);
   if (extra) {
     for (const kv of extra.split(',')) {
@@ -828,7 +834,12 @@ export function apply(s: State, m: Move): void {
         if (top !== c) throw new Error('vol invalide');
         won.push(c);
       }
-      pushPile(s.piles[me], won);
+      if (s.rules.pileKeepsOrder) {
+        // The build as it stood, then the table sets high to low, then the capturing card on top.
+        const build = won.filter((c) => c !== m.card && !m.take.includes(c) && !m.steals.includes(c));
+        const sets = orderBuildCards([...m.take, ...m.steals], m.value, [], m.steals);
+        for (const c of [...build, ...sets, m.card]) s.piles[me].push(c);
+      } else pushPile(s.piles[me], won);
       s.lastCapturer = me;
       break;
     }
@@ -887,7 +898,8 @@ export function apply(s: State, m: Move): void {
       s.deal++;
     } else {
       if (s.loose.length && s.lastCapturer >= 0) {
-        pushPile(s.piles[s.lastCapturer], s.loose);
+        if (s.rules.pileKeepsOrder) for (const c of s.loose) s.piles[s.lastCapturer].push(c);
+        else pushPile(s.piles[s.lastCapturer], s.loose);
         s.loose = [];
       }
       s.done = true;

@@ -196,6 +196,16 @@ describe('rulings from the rules document', () => {
     expect(s.builds[0].cards).toEqual([c('5C'), c('3S'), c('6H'), c('2C')]);
   });
 
+  it('khasino piles keep the order (Alex 16:23Z): the build as it stood, then table sets, then the capturing card on top', () => {
+    const s = position({ me: '8H 2D', loose: '6C 2C', builds: [{ value: 8, owner: 1, cards: '5S 3H 6D 2H', sets: 2 }], piles: ['9C', ''] });
+    const m = ofCard(legal(s), '8H').find((x) => x.type === 'capture')!;
+    apply(s, m);
+    expect(s.piles[0]).toEqual([c('9C'), c('5S'), c('3H'), c('6D'), c('2H'), c('6C'), c('2C'), c('8H')]);
+    const p = position({ me: '8H 2D', loose: '6C 2C', builds: [{ value: 8, owner: 1, cards: '5S 3H 6D 2H', sets: 2 }], piles: ['9C', ''], rules: 'pagat' });
+    apply(p, ofCard(legal(p), '8H').find((x) => x.type === 'capture')!);
+    expect([c('2H'), c('2C')]).toContain(p.piles[0][p.piles[0].length - 1]); // pagat: a lowest card on top
+  });
+
   it('a stolen card cannot start a new build (Alex)', () => {
     const s = position({ me: '3S 8C', loose: '', piles: ['', '5H'] });
     expect(legal(s).some((m) => m.steals.length > 0 || m.preSteals.length > 0)).toBe(false);

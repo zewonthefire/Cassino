@@ -223,7 +223,7 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
     out[F.steal_points] += sp;
     if (loose.length === 0) out[F.table_cleared] = 1;
     if (s.deal >= 2) out[F.late_capture] = 1 / s.hands[me].length;
-    myTop = lowest;
+    myTop = s.rules.pileKeepsOrder ? m.card : lowest;
   } else if (m.type === 'build') {
     const added = [m.card, ...m.take, ...m.steals];
     if (own) {
