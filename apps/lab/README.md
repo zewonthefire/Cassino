@@ -150,7 +150,7 @@ Python 3.10 à 3.13. Sur le PC, installer d'abord PyTorch 2.9.1 en version ROCm 
 ```bash
 pip install -r nn/requirements.txt          # torch 2.9.1, numpy 1.26.4
 python nn/train.py --bench                  # vitesse du processeur, puis de la carte graphique
-python -m unittest discover -s nn           # 7 tests
+python -m unittest discover -s nn           # 8 tests
 ```
 
 Une carte AMD s'appelle aussi `cuda` dans PyTorch : `--device auto` la prend si elle est visible.

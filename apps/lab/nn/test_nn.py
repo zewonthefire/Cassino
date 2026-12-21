@@ -109,6 +109,10 @@ class Tests(unittest.TestCase):
         limited = ["sh", "-c", 'ulimit -n 100 && exec "$@"', "sh"]
         subprocess.run(limited + command(many, out, "--epochs", "1"), check=True, stdout=subprocess.DEVNULL)
 
+    def test_large_seed(self):
+        out = os.path.join(self.dir, "out-seed")
+        subprocess.run(command(self.data, out, "--epochs", "1", "--seed", str(2**32 - 1)), check=True, stdout=subprocess.DEVNULL)
+
     def test_learns_more_than_the_linear_model(self):
         out = os.path.join(self.dir, "out")
         subprocess.run(command(self.data, out, "--epochs", "6", "--lr", "0.005", "--no-augment"), check=True, stdout=subprocess.DEVNULL)

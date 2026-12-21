@@ -32,7 +32,7 @@ done
 [[ "$NAME" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "il faut un nom de tour simple : --name r1" >&2; exit 2; }
 
 # Graines tirées du nom : la même commande reprend le même tour, un autre nom donne d'autres donnes.
-seed_of() { printf '%s' "$1" | cksum | cut -d' ' -f1; }
+seed_of() { echo $(( $(printf '%s' "$1" | cksum | cut -d' ' -f1) % 1000000000 )); }
 SEED="${SEED:-$(seed_of "$NAME")}" ; EVAL_SEED="${EVAL_SEED:-$(seed_of "eval-$NAME")}"
 
 RUN="runs/nn/$NAME"

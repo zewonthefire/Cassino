@@ -23,6 +23,11 @@ from common import Decoder, ValueNet, export_net, field, linear_net, load_datase
 stop_requested = False
 
 
+def generator(seed):
+    """torch refuses seeds of 2**64 and more, which a large --seed reaches once mixed with the epoch and batch."""
+    return torch.Generator().manual_seed(seed % 2**63)
+
+
 def on_signal(_sig, _frame):
     global stop_requested
     stop_requested = True
@@ -138,7 +143,7 @@ class Data:
         n = len(self.shards)
         if n <= self.per_buffer:
             return [list(range(n))]
-        g = torch.Generator().manual_seed(self.args.seed * 1_000_003 + epoch)
+        g = generator(self.args.seed * 1_000_003 + epoch)
         order = torch.randperm(n, generator=g).tolist()
         return [order[i : i + self.per_buffer] for i in range(0, n, self.per_buffer)]
 
@@ -242,10 +247,10 @@ def train(args):
             total += torch.sum((model(dec.inputs(val_x[i : i + 65536])) - val_y[i : i + 65536]) ** 2).item()
         return total / len(val_x)
 
-    torch.manual_seed(args.seed)
+    torch.manual_seed(args.seed % 2**63)
     net = ValueNet([data.layout["inputs"]] + args.hidden + [1]).to(device)
     opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=args.wd)
-    gen = torch.Generator().manual_seed(args.seed)  # suit shuffles
+    gen = generator(args.seed)  # suit shuffles
     pos = {"epoch": 0, "buffer": 0, "batch": 0, "rows": 0}  # next batch to train on, and rows used so far
     step, best, best_model, linear, done, trained_s = 0, float("inf"), None, None, False, 0.0
 
@@ -297,7 +302,7 @@ def train(args):
         buffers = data.buffers(epoch)
         for b in range(pos["buffer"], len(buffers)):
             rows = data.load(buffers[b])
-            g = torch.Generator().manual_seed((args.seed * 1_000_003 + epoch) * 10_007 + b + 1)
+            g = generator((args.seed * 1_000_003 + epoch) * 10_007 + b + 1)
             order = torch.randperm(len(rows), generator=g).to(device)
             batches = math.ceil(len(rows) / args.batch)
             for k in range(pos["batch"], batches):

@@ -1,7 +1,7 @@
 // Command-line entry point: arena, watch, bench, train.
 
 import { BOT_NAMES, makeBot, parseSpec, specLabel } from '../../../packages/bots/src/bots.ts';
-import { resolveSpec } from './weights.ts';
+import { checkNetRules, resolveSpec } from './weights.ts';
 import { cardsName } from '../../../packages/engine/src/cards.ts';
 import { apply, determinize, legalMoves, makeRules, newGame } from '../../../packages/engine/src/engine.ts';
 import { describeMove, describeTable, playGame } from './match.ts';
@@ -108,6 +108,7 @@ function cmdWatch(args: Args): void {
   const specs = bots.map((b) => resolveSpec(parseSpec(b)));
   const seed = num(args, 'seed', 3);
   const rules = makeRules(str(args, 'rules', 'khasino'));
+  checkNetRules(specs, str(args, 'rules', 'khasino'));
   const players = specs.map(makeBot);
   const names = specs.map(specLabel);
   console.log(`Partie — graine ${seed}, règles ${rules.preset}`);
@@ -182,7 +183,7 @@ async function cmdStats(args: Args): Promise<void> {
   const threads = num(args, 'threads', defaultThreads());
   const rules = str(args, 'rules', 'khasino');
   const seed = num(args, 'seed', 1);
-  makeRules(rules);
+  checkNetRules(specs, rules);
   const slow = specs.some(isSlow);
   const decks = Array.from({ length: games }, (_, k) => mix(seed, 0x57a7, k));
   const jobs: Job[] = chunk(decks, slow ? 2 : 200).map((ds, i) => ({ id: i, rules, a: specs[0], b: specs[1], decks: ds, seed, kind: 'stats' }));
