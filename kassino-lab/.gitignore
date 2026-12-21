@@ -1,0 +1,5 @@
+node_modules/
+runs/
+results/arena-*.json
+results/stats-*.json
+*.tmp
