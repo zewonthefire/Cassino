@@ -1,0 +1,11 @@
+Arène : sharp:worlds=20,top=4,weights=runs/best/champion.json | regular:weights=runs/best/champion.json — 800 parties par confrontation, 16 threads, règles khasino, graine 303
+
+Confrontations (règles khasino, donnes miroir, taux de victoire de A, nul = ½) :
+A                                                      B                                                      parties    V A   V B  nuls   taux A            IC 95 %  écart pts  parties/s/cœur
+sharp:worlds=20,top=4,weights=runs/best/champion.json  regular:weights=runs/best/champion.json                    800    520   280     0   65.0 %  [ 61.6 % –  68.2 %]      +2.27             2.1
+
+Classement (Elo ajusté sur tous les résultats, moyenne 1500) :
+ 1. sharp:worlds=20,top=4,weights=runs/best/champion.json  Elo  1554   score  65.0 %  (800 parties)
+ 2. regular:weights=runs/best/champion.json                Elo  1446   score  35.0 %  (800 parties)
+
+Durée : 24.1 s. Résultats enregistrés dans results/arena-2026-12-21T12-16-46.json
