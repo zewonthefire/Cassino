@@ -33,7 +33,9 @@ export function describeMove(s: State, m: Move, t: Dict): string {
       main = v.discard(card);
       break;
   }
-  return pre + (pre ? main.charAt(0).toLowerCase() + main.slice(1) : main) + steals;
+  // A take-over to the value of your own build joins the two (you own one build at most).
+  const merge = m.type === 'takeover' && ownBuild(s, s.toMove)?.value === m.value && !m.preValue ? v.mergeOwn(m.value) : '';
+  return pre + (pre ? main.charAt(0).toLowerCase() + main.slice(1) : main) + steals + merge;
 }
 
 /**
@@ -45,6 +47,8 @@ export function implicitItems(s: State, m: Move): Set<string> {
   const mine = ownBuild(s, s.toMove);
   if (m.type === 'capture' && s.builds.some((b) => b.value === m.value)) out.add(`B:${m.value}`);
   if ((m.type === 'build' || m.preValue > 0) && mine) out.add(`B:${mine.value}`);
+  // A take-over to your own build's value merges the two; pointing at your build is optional.
+  if (m.type === 'takeover' && mine && mine.value === m.value) out.add(`B:${mine.value}`);
   return out;
 }
 
@@ -109,6 +113,7 @@ export function moveItems(s: State, m: Move): Set<string> {
   if (m.type === 'capture' && s.builds.some((b) => b.value === m.value)) items.add(`B:${m.value}`);
   if (m.type === 'build' && mine) items.add(`B:${mine.value}`);
   if (m.type === 'takeover') items.add(`B:${takeoverFrom(m)}`);
+  if (m.type === 'takeover' && mine && mine.value === m.value) items.add(`B:${mine.value}`);
   if (m.preValue > 0 && mine) items.add(`B:${mine.value}`);
   return items;
 }
