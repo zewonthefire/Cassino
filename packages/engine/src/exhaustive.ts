@@ -257,6 +257,17 @@ export function legalMovesExhaustive(s: State): Move[] {
         }
       }
 
+      // Take over after table sets: the build fed by the table sets must have the new value, and the two merge (R13).
+      if (pre && myAfter) {
+        for (const b of s.builds) {
+          if (b.owner !== opp || b.sets !== 1) continue;
+          const nv = b.value + x;
+          if (nv !== myAfter.value) continue;
+          if (s.builds.some((o) => o !== b && o !== mine && o.value === nv)) continue;
+          push(move('takeover', card, nv, [], [], 1, pre));
+        }
+      }
+
       // Discard (R17): only if the card cannot capture, and not while owning a build in the first deal.
       if (!builds.some((b) => b.value === x) && !hasSubsetSum(L, x)) {
         if (!(s.deal === 1 && myAfter) && (!myAfter || holds(rest, myAfter.value))) {

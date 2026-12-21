@@ -145,6 +145,16 @@ describe('rulings from the rules document', () => {
     expect(sameCards(m!.take, '4D')).toBe(true);
   });
 
+  it('table sets can come before a take over onto the same value (R6, R13)', () => {
+    const s = position({ me: 'AS 8H', loose: '5D 3D', builds: [{ value: 7, owner: 1, cards: '4C 3C' }] });
+    const t = ofCard(legal(s), 'AS').find((m) => m.type === 'takeover' && m.preValue === 8);
+    expect(t).toBeDefined();
+    apply(s, t!);
+    expect(s.builds.length).toBe(1);
+    expect(s.builds[0]).toMatchObject({ value: 8, owner: 0, sets: 2 });
+    expect(s.loose.length).toBe(0);
+  });
+
   it('piles: lowest card on top, and among equal ranks the spade goes deeper (R9)', () => {
     const s = position({ me: 'AH 2C', loose: 'AS' });
     const m = ofCard(legal(s), 'AH').find((x) => x.type === 'capture')!;
