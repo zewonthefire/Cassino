@@ -35,7 +35,7 @@ export function Summary({ s, nameOf, humanSeat, lastCapturer, onRematch, onExit 
     <div className="overlay">
       <div className="dialog summary" role="dialog" aria-label={t.gameOver}>
         <h2>{verdict}</h2>
-        {lastCapturer >= 0 && <p className="muted">{t.lastCapture(nameOf(lastCapturer))}</p>}
+        {lastCapturer >= 0 && <p className="muted">{lastCapturer === humanSeat ? t.lastCaptureYou : t.lastCapture(nameOf(lastCapturer))}</p>}
         <table>
           <thead>
             <tr>

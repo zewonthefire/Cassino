@@ -17,7 +17,7 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
       items: [
         'A card takes the loose cards of the same value, any groups of loose cards that add up to its value, and the build of its value, whoever owns it. A 9 takes a 9, 5 + 4 and 6 + 2 + 1 in one go.',
         'A capture must take everything it can. A card that could capture may not be laid on the table.',
-        'Captured cards go face up on your pile, lowest card on top.',
+        'Captured cards go on your pile, lowest card on top. Only the top card of each pile can be seen.',
       ],
     },
     {
@@ -33,7 +33,7 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
     {
       title: 'Stealing from a pile',
       items: [
-        'Piles are face up. The top card of your opponent’s pile can be stolen, but never on its own and never just to dig into the pile.',
+        'Only the top card of your opponent’s pile shows, and it can be stolen, but never on its own and never just to dig into the pile.',
         'A stolen card must be used at once: it joins a build you already own, or it goes into a capture that has a base (the build being captured, or a loose card of the capturing value).',
         'If the stolen card is combined with a table or hand card, the card beneath it is uncovered and can be stolen in the same turn under the same conditions. A stolen card used alone uncovers nothing.',
         'A stolen card can never start a new build.',
@@ -69,7 +69,7 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
       items: [
         'Une carte prend les cartes libres de même valeur, tous les groupes de cartes libres dont la somme fait sa valeur, et la construction de sa valeur, quel qu’en soit le propriétaire. Un 9 prend un 9, 5 + 4 et 6 + 2 + 1 d’un coup.',
         'Une prise doit tout prendre ce qu’elle peut. Une carte qui pourrait prendre ne peut pas être posée sur la table.',
-        'Les cartes prises vont face visible sur ton tas, la plus petite dessus.',
+        'Les cartes prises vont sur ton tas, la plus petite dessus. Seule la carte du dessus de chaque tas est visible.',
       ],
     },
     {
@@ -85,7 +85,7 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
     {
       title: 'Voler dans un tas',
       items: [
-        'Les tas sont face visible. La carte du dessus du tas adverse peut être volée, mais jamais seule et jamais pour creuser dans le tas.',
+        'Seule la carte du dessus du tas adverse est visible. Elle peut être volée, mais jamais seule et jamais pour creuser dans le tas.',
         'Une carte volée doit servir tout de suite : elle rejoint une construction que tu possèdes déjà, ou elle entre dans une prise qui a une base (la construction prise, ou une carte libre de la valeur qui prend).',
         'Si la carte volée est combinée avec une carte de la table ou de la main, la carte en dessous est découverte et peut être volée dans le même tour, aux mêmes conditions. Une carte volée utilisée seule ne découvre rien.',
         'Une carte volée ne peut jamais commencer une nouvelle construction.',
@@ -111,12 +111,14 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
 
 const HOW: Record<Lang, string[]> = {
   en: [
-    'Tap a card in your hand: the cards, builds and pile tops it can use light up.',
-    'Tap some of them to narrow the list, or pick a move straight from the list. Nothing is played until you pick a move.',
+    'Build your move step by step: drag a card from your hand onto a table card, a build or the opponent’s pile top, or tap the cards one after another. What you can still add lights up.',
+    'When you steal the pile top, the card beneath appears and can be added in turn.',
+    'Nothing is played until you press Confirm. Cancel (or Escape) starts the move again.',
   ],
   fr: [
-    'Touche une carte de ta main : les cartes, constructions et dessus de tas qu’elle peut utiliser s’allument.',
-    'Touche-en pour filtrer la liste, ou choisis directement un coup dans la liste. Rien n’est joué tant que tu n’as pas choisi un coup.',
+    'Construis ton coup étape par étape : glisse une carte de ta main sur une carte de la table, une construction ou le dessus du tas adverse, ou touche les cartes l’une après l’autre. Ce que tu peux encore ajouter s’allume.',
+    'Quand tu voles le dessus du tas, la carte d’en dessous apparaît et peut être ajoutée à son tour.',
+    'Rien n’est joué avant d’appuyer sur Valider. Annuler (ou Échap) recommence le coup.',
   ],
 };
 

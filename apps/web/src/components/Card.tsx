@@ -14,12 +14,17 @@ export interface CardProps {
   onClick?: () => void;
   style?: React.CSSProperties;
   label?: string;
+  /** Drop target key for drag and drop (L:<card>, P:<card>). */
+  drop?: string;
+  /** Highlight as the current drop target. */
+  over?: boolean;
+  onPointerDown?: (e: React.PointerEvent) => void;
 }
 
 const rankLabel = (r: number) => (r === 1 ? 'A' : String(r));
 
-export function Card({ id, faceDown, small, selected, active, glow, fresh, onClick, style, label }: CardProps) {
-  const cls = ['card', small && 'small', faceDown && 'back', selected && 'selected', active && 'active', glow && 'glow', fresh && 'fresh']
+export function Card({ id, faceDown, small, selected, active, glow, fresh, onClick, style, label, drop, over, onPointerDown }: CardProps) {
+  const cls = ['card', small && 'small', faceDown && 'back', selected && 'selected', active && 'active', glow && 'glow', fresh && 'fresh', over && 'over', onPointerDown && 'draggable']
     .filter(Boolean)
     .join(' ');
   if (faceDown || id === undefined) return <div className={cls} style={style} aria-hidden="true" />;
@@ -40,13 +45,22 @@ export function Card({ id, faceDown, small, selected, active, glow, fresh, onCli
   );
   if (onClick) {
     return (
-      <button type="button" className={`${cls} s${suit}`} style={style} onClick={onClick} aria-pressed={selected} aria-label={label ?? cardName(id)}>
+      <button
+        type="button"
+        className={`${cls} s${suit}`}
+        style={style}
+        onClick={onClick}
+        onPointerDown={onPointerDown}
+        data-drop={drop}
+        aria-pressed={selected}
+        aria-label={label ?? cardName(id)}
+      >
         {content}
       </button>
     );
   }
   return (
-    <div className={`${cls} s${suit}`} style={style} role="img" aria-label={label ?? cardName(id)}>
+    <div className={`${cls} s${suit}`} style={style} data-drop={drop} role="img" aria-label={label ?? cardName(id)}>
       {content}
     </div>
   );

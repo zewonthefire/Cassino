@@ -37,6 +37,16 @@ export interface GameView {
 }
 
 function deal(cfg: GameConfig, seed: number): State {
+  // Test hook: a position saved under kassino.debugState is played once instead of a fresh deal.
+  try {
+    const saved = localStorage.getItem('kassino.debugState');
+    if (saved) {
+      localStorage.removeItem('kassino.debugState');
+      return JSON.parse(saved) as State;
+    }
+  } catch {
+    /* no storage */
+  }
   const deck = new Rng(seed).shuffle(fullDeck());
   return dealFromDeck(makeRules(cfg.preset), deck);
 }

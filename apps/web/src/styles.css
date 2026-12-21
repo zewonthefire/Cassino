@@ -670,3 +670,74 @@ button.card {
     z-index: 2;
   }
 }
+
+/* Drag and drop */
+.card.draggable {
+  touch-action: none;
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  transform: translate(-50%, -60%) rotate(-6deg);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5));
+}
+
+.card.over,
+.build.over {
+  box-shadow: 0 0 0 4px #7fd1ff, 0 0 18px #7fd1ff;
+  transform: translateY(-4px);
+}
+
+.table.over {
+  box-shadow: inset 0 0 0 3px rgba(127, 209, 255, 0.6), inset 0 0 30px rgba(0, 0, 0, 0.35);
+}
+
+/* Turn in progress */
+.turn .steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.2rem 0;
+}
+
+.chip {
+  background: rgba(242, 193, 78, 0.18);
+  border: 1px solid rgba(242, 193, 78, 0.6);
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.preview {
+  margin: 0.35rem 0;
+  font-weight: 700;
+}
+
+.turn-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0.4rem 0;
+}
+
+.turn-actions .primary {
+  min-width: 8rem;
+  min-height: 44px;
+}
+
+.others summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0.3rem 0;
+}
+
+.others ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.2rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}

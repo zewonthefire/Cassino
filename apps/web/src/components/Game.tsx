@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { RANK, SPADE, moveKey, unseenCards, type Build, type Move, type State } from '@kassino/engine';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { RANK, SPADE, cardName, moveKey, unseenCards, type Build, type Move, type State } from '@kassino/engine';
 import { useI18n } from '../i18n.ts';
 import { describeMove, moveItems } from '../game/describe.ts';
 import { askBot } from '../game/ai.ts';
@@ -53,37 +53,128 @@ export function Game({ cfg, onExit, fourColours }: Props) {
     return map;
   }, [moves, s]);
 
-  const cardMoves = selCard === null ? [] : moves.filter((m) => m.card === selCard);
-  const candidates = cardMoves.filter((m) => {
-    const items = itemsOf.get(moveKey(m))!;
-    for (const it of selItems) if (!items.has(it)) return false;
+  // The turn is built step by step: a hand card and table items (loose cards, builds, pile cards), in any order,
+  // by tapping or dragging. Nothing is played until the player presses Confirm.
+  const fitsItems = (m: Move, items: Set<string>) => {
+    const mi = itemsOf.get(moveKey(m))!;
+    for (const it of items) if (!mi.has(it)) return false;
     return true;
-  });
-  const exact = (m: Move) => itemsOf.get(moveKey(m))!.size === selItems.size;
-  candidates.sort((a, b) => Number(exact(b)) - Number(exact(a)));
+  };
+  const poolFor = (card: number | null, items: Set<string>) =>
+    moves.filter((m) => (card === null || m.card === card) && fitsItems(m, items));
+  const candidates = poolFor(selCard, selItems);
+  const exactMoves = selCard === null ? [] : candidates.filter((m) => itemsOf.get(moveKey(m))!.size === selItems.size);
+  const [choice, setChoice] = useState(0);
+  const chosen = exactMoves[Math.min(choice, exactMoves.length - 1)] ?? null;
   const tappable = new Set<string>();
   for (const m of candidates) for (const it of itemsOf.get(moveKey(m))!) tappable.add(it);
+  for (const it of selItems) tappable.add(it);
   const glowItems = hover ? moveItems(s, hover) : hint ? moveItems(s, hint) : new Set<string>();
-  const playableCards = new Set(moves.map((m) => m.card));
+  const playableCards = new Set((selItems.size ? poolFor(null, selItems) : moves).map((m) => m.card));
+  useEffect(() => setChoice(0), [selCard, selItems]);
+
+  /** Adds items (and optionally sets the card) if at least one legal move still fits; otherwise nothing changes. */
+  const extend = (card: number | null, add: string[]) => {
+    const next = new Set(selItems);
+    for (const k of add) next.add(k);
+    if (poolFor(card, next).length) {
+      setSelCard(card);
+      setSelItems(next);
+      return true;
+    }
+    if (card !== selCard && poolFor(card, new Set(add)).length) {
+      setSelCard(card);
+      setSelItems(new Set(add));
+      return true;
+    }
+    return false;
+  };
 
   const toggleItem = (key: string) => {
-    setSelItems((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+    if (selItems.has(key)) {
+      const next = new Set(selItems);
+      next.delete(key);
+      setSelItems(next);
+    } else extend(selCard, [key]);
   };
 
   const pickHand = (c: number) => {
     if (!myTurn) return;
+    if (selCard === c) setSelCard(null);
+    else extend(c, []);
+  };
+
+  const cancelTurn = () => {
+    setSelCard(null);
     setSelItems(new Set());
-    setSelCard((prev) => (prev === c ? null : c));
+    setHover(null);
   };
 
   const play = (m: Move) => {
     g.play(m);
   };
+
+  // Drag and drop: drag a hand card, a table card or a pile card onto a table card, a build, a pile card or the table.
+  // Each drop adds a step to the turn in progress; Confirm plays it.
+  const [drag, setDrag] = useState<{ card: number; x: number; y: number; over: string | null } | null>(null);
+  const dragRef = useRef<{ card: number; source: string; x0: number; y0: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  const dropTargetAt = (x: number, y: number): string | null => {
+    const el = document.elementFromPoint(x, y)?.closest('[data-drop]') as HTMLElement | null;
+    return el?.dataset.drop ?? null;
+  };
+
+  const resolveDrop = (source: string, card: number, target: string) => {
+    const add = target === 'table' || target === source ? [] : [target];
+    if (source === 'hand') extend(card, add);
+    else extend(selCard, [source, ...add]);
+  };
+
+  /** source: 'hand' for a hand card, or the item key (L:<card>, P:<card>) of a table or pile card. */
+  const startDrag = (e: React.PointerEvent, card: number, source: string) => {
+    if (!myTurn || e.button > 0) return;
+    dragRef.current = { card, source, x0: e.clientX, y0: e.clientY, moved: false };
+    const onMove = (ev: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      if (!d.moved && Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) < 8) return;
+      d.moved = true;
+      ev.preventDefault();
+      setDrag({ card: d.card, x: ev.clientX, y: ev.clientY, over: dropTargetAt(ev.clientX, ev.clientY) });
+    };
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      const d = dragRef.current;
+      dragRef.current = null;
+      setDrag(null);
+      if (!d || !d.moved) return;
+      suppressClick.current = true;
+      setTimeout(() => (suppressClick.current = false), 0);
+      const target = dropTargetAt(ev.clientX, ev.clientY);
+      if (target) resolveDrop(d.source, d.card, target);
+    };
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  const click = (fn: () => void) => () => {
+    if (!suppressClick.current) fn();
+  };
+
+  // Enter confirms, Escape cancels.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!myTurn) return;
+      if (e.key === 'Enter' && chosen && !(e.target instanceof HTMLButtonElement)) play(chosen);
+      if (e.key === 'Escape') cancelTurn();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const askHint = async () => {
     if (!myTurn) return;
@@ -141,10 +232,22 @@ export function Game({ cfg, onExit, fourColours }: Props) {
           ))}
           <span className="count">{s.hands[opp].length}</span>
         </div>
-        <Pile s={s} seat={opp} stealable={tappable} glow={glowItems} selected={selItems} onSteal={toggleItem} label={t.pile} t={t} />
+        <Pile
+          s={s}
+          seat={opp}
+          stealable={tappable}
+          glow={glowItems}
+          selected={selItems}
+          onSteal={(k) => click(() => toggleItem(k))()}
+          onDragStart={(e, c) => startDrag(e, c, `P:${c}`)}
+          label={t.pile}
+          t={t}
+          over={drag?.over ?? null}
+          droppable={myTurn}
+        />
       </section>
 
-      <section className="table" aria-label={t.table}>
+      <section className={`table ${drag?.over === 'table' ? 'over' : ''}`} aria-label={t.table} data-drop={myTurn ? 'table' : undefined}>
         {s.loose.length === 0 && s.builds.length === 0 && <p className="empty">{t.emptyTable}</p>}
         {s.builds.map((b) => (
           <BuildView
@@ -155,8 +258,10 @@ export function Game({ cfg, onExit, fourColours }: Props) {
             active={tappable.has(`B:${b.value}`)}
             selected={selItems.has(`B:${b.value}`)}
             glow={glowItems.has(`B:${b.value}`)}
+            over={drag?.over === `B:${b.value}`}
+            drop={myTurn ? `B:${b.value}` : undefined}
             fresh={b.value === freshBuildValue}
-            onClick={() => toggleItem(`B:${b.value}`)}
+            onClick={click(() => toggleItem(`B:${b.value}`))}
           />
         ))}
         {s.loose
@@ -173,7 +278,10 @@ export function Game({ cfg, onExit, fourColours }: Props) {
                 selected={selItems.has(key)}
                 glow={glowItems.has(key)}
                 fresh={c === freshLoose}
-                onClick={active || selItems.has(key) ? () => toggleItem(key) : undefined}
+                drop={myTurn ? key : undefined}
+                over={drag?.over === key}
+                onClick={active || selItems.has(key) ? click(() => toggleItem(key)) : undefined}
+                onPointerDown={active || selItems.has(key) ? (e) => startDrag(e, c, key) : undefined}
               />
             );
           })}
@@ -207,40 +315,24 @@ export function Game({ cfg, onExit, fourColours }: Props) {
       {tracker && !hidden && <Tracker s={s} seat={me} />}
 
       <section className="moves" aria-live="polite">
-        {myTurn && selCard === null && <p className="help">{t.pickCard}</p>}
-        {myTurn && selCard !== null && (
-          <>
-            {hint && hint.card === selCard && <p className="help hint">{t.hintText(describeMove(s, hint, t))}</p>}
-            {candidates.length === 0 ? (
-              <p className="help">{t.noMoveForSelection}</p>
-            ) : (
-              <>
-                {selItems.size === 0 && cardMoves.length > 1 && <p className="help">{t.pickTargets}</p>}
-                <ul>
-                  {candidates.map((m) => (
-                    <li key={moveKey(m)}>
-                      <button
-                        type="button"
-                        className={`move ${exact(m) ? 'exact' : ''} ${hint && moveKey(hint) === moveKey(m) ? 'hinted' : ''}`}
-                        onMouseEnter={() => setHover(m)}
-                        onMouseLeave={() => setHover(null)}
-                        onFocus={() => setHover(m)}
-                        onBlur={() => setHover(null)}
-                        onClick={() => play(m)}
-                      >
-                        {describeMove(s, m, t)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {selItems.size > 0 && (
-              <button type="button" className="ghost small" onClick={() => setSelItems(new Set())}>
-                {t.clear}
-              </button>
-            )}
-          </>
+        {myTurn && (
+          <TurnPanel
+            s={s}
+            selCard={selCard}
+            selItems={selItems}
+            candidates={candidates}
+            exactMoves={exactMoves}
+            chosen={chosen}
+            setChoice={setChoice}
+            hint={hint}
+            onPreview={(m) => {
+              setSelCard(m.card);
+              setSelItems(new Set(itemsOf.get(moveKey(m))));
+            }}
+            onHover={setHover}
+            onConfirm={() => chosen && play(chosen)}
+            onCancel={cancelTurn}
+          />
         )}
       </section>
 
@@ -258,11 +350,19 @@ export function Game({ cfg, onExit, fourColours }: Props) {
                 selected={selCard === c}
                 active={myTurn && playableCards.has(c)}
                 glow={hint?.card === c}
-                onClick={myTurn ? () => pickHand(c) : undefined}
+                onPointerDown={myTurn ? (e) => startDrag(e, c, 'hand') : undefined}
+                onClick={myTurn ? click(() => pickHand(c)) : undefined}
+                style={drag?.card === c ? { opacity: 0.35 } : undefined}
               />
             ))
         )}
       </section>
+
+      {drag && (
+        <div className="drag-ghost" style={{ left: drag.x, top: drag.y }}>
+          <Card id={drag.card} />
+        </div>
+      )}
 
       {showLog && <Log entries={g.log} nameOf={nameOf} onClose={() => setShowLog(false)} />}
 
@@ -292,7 +392,13 @@ function Pile({
   onSteal,
   label,
   t,
+  over = null,
+  droppable = false,
+  onDragStart,
 }: {
+  onDragStart?: (e: React.PointerEvent, card: number) => void;
+  over?: string | null;
+  droppable?: boolean;
   s: State;
   seat: number;
   stealable: Set<string>;
@@ -303,13 +409,17 @@ function Pile({
   t: ReturnType<typeof useI18n>['t'];
 }) {
   const pile = s.piles[seat];
-  const shown = pile.slice(-4);
+  // Only the top card of a pile is visible. A card beneath shows up once the card above it is stolen
+  // in the turn being built (selected), which is how a chain of steals unfolds.
+  let k = 0;
+  while (k < pile.length && selected.has(`P:${pile[pile.length - 1 - k]}`)) k++;
+  const shown = pile.slice(Math.max(0, pile.length - 1 - k));
   const spades = pile.reduce((n, c) => n + SPADE[c], 0);
   return (
     <div className="pile" aria-label={label}>
       <div className="stack">
         {shown.length === 0 && <div className="card small placeholder" />}
-        {shown.map((c, i) => {
+        {shown.slice().reverse().map((c, i) => {
           const key = `P:${c}`;
           const active = stealable.has(key);
           return (
@@ -321,7 +431,10 @@ function Pile({
               glow={glow.has(key)}
               selected={selected.has(key)}
               onClick={active || selected.has(key) ? () => onSteal(key) : undefined}
-              style={{ marginLeft: i ? -30 : 0, zIndex: i }}
+              drop={droppable ? key : undefined}
+              onPointerDown={onDragStart && (active || selected.has(key)) ? (e) => onDragStart(e, c) : undefined}
+              over={over === key}
+              style={{ marginLeft: i ? 6 : 0, zIndex: i }}
             />
           );
         })}
@@ -340,7 +453,11 @@ function BuildView({
   glow,
   fresh,
   onClick,
+  drop,
+  over,
 }: {
+  drop?: string;
+  over?: boolean;
   b: Build;
   ownerName: string;
   mine: boolean;
@@ -351,7 +468,7 @@ function BuildView({
   onClick: () => void;
 }) {
   const { t } = useI18n();
-  const cls = ['build', mine ? 'mine' : 'theirs', active && 'active', selected && 'selected', glow && 'glow', fresh && 'fresh'].filter(Boolean).join(' ');
+  const cls = ['build', mine ? 'mine' : 'theirs', active && 'active', selected && 'selected', glow && 'glow', fresh && 'fresh', over && 'over'].filter(Boolean).join(' ');
   const body = (
     <>
       <span className="value">{b.value}</span>
@@ -367,11 +484,11 @@ function BuildView({
     </>
   );
   return active || selected ? (
-    <button type="button" className={cls} onClick={onClick} aria-label={`${t.build(b.value)}, ${t.owner(ownerName)}`}>
+    <button type="button" className={cls} onClick={onClick} data-drop={drop} aria-label={`${t.build(b.value)}, ${t.owner(ownerName)}`}>
       {body}
     </button>
   ) : (
-    <div className={cls} aria-label={`${t.build(b.value)}, ${t.owner(ownerName)}`}>
+    <div className={cls} data-drop={drop} aria-label={`${t.build(b.value)}, ${t.owner(ownerName)}`}>
       {body}
     </div>
   );
@@ -411,6 +528,108 @@ function Log({ entries, nameOf, onClose }: { entries: ReturnType<typeof useGame>
           {t.back}
         </button>
       </div>
+    </div>
+  );
+}
+
+function TurnPanel({
+  s,
+  selCard,
+  selItems,
+  candidates,
+  exactMoves,
+  chosen,
+  setChoice,
+  hint,
+  onPreview,
+  onHover,
+  onConfirm,
+  onCancel,
+}: {
+  s: State;
+  selCard: number | null;
+  selItems: Set<string>;
+  candidates: Move[];
+  exactMoves: Move[];
+  chosen: Move | null;
+  setChoice: (i: number) => void;
+  hint: Move | null;
+  onPreview: (m: Move) => void;
+  onHover: (m: Move | null) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const steps: string[] = [];
+  if (selCard !== null) steps.push(t.stepCard(cardName(selCard)));
+  for (const it of selItems) {
+    const [kind, v] = it.split(':');
+    const n = Number(v);
+    if (kind === 'L') steps.push(cardName(n));
+    else if (kind === 'P') steps.push(t.stepStolen(cardName(n)));
+    else steps.push(t.build(n));
+  }
+  const others = candidates.filter((m) => !exactMoves.includes(m)).slice(0, 8);
+  const empty = selCard === null && selItems.size === 0;
+  return (
+    <div className="turn">
+      {hint && <p className="help hint">{t.hintText(describeMove(s, hint, t))}</p>}
+      {empty ? (
+        <p className="help">{t.pickCard}</p>
+      ) : (
+        <div className="steps">
+          {steps.map((x, i) => (
+            <span key={i} className="chip">
+              {x}
+            </span>
+          ))}
+        </div>
+      )}
+      {exactMoves.length === 1 && <p className="preview">{describeMove(s, exactMoves[0], t)}</p>}
+      {exactMoves.length > 1 && (
+        <div className="choices" role="radiogroup" aria-label={t.chooseOne}>
+          <p className="help">{t.chooseOne}</p>
+          {exactMoves.map((m, i) => (
+            <label key={moveKey(m)} className="choice" onMouseEnter={() => onHover(m)} onMouseLeave={() => onHover(null)}>
+              <input type="radio" name="turn-choice" checked={chosen === m} onChange={() => setChoice(i)} />
+              <span>{describeMove(s, m, t)}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      {!empty && exactMoves.length === 0 && (
+        <p className="help">{candidates.length ? (selCard === null ? t.pickCardForItems : t.keepGoing) : t.noMoveForSelection}</p>
+      )}
+      {!empty && (
+        <div className="turn-actions">
+          <button type="button" className="primary" onClick={onConfirm} disabled={!chosen}>
+            {t.confirm}
+          </button>
+          <button type="button" className="ghost" onClick={onCancel}>
+            {t.cancel}
+          </button>
+        </div>
+      )}
+      {selCard !== null && others.length > 0 && (
+        <details className="others" open={exactMoves.length === 0 && others.length <= 4}>
+          <summary>{t.possibleMoves(candidates.length - exactMoves.length)}</summary>
+          <ul>
+            {others.map((m) => (
+              <li key={moveKey(m)}>
+                <button
+                  type="button"
+                  className={`move ${hint && moveKey(hint) === moveKey(m) ? 'hinted' : ''}`}
+                  onMouseEnter={() => onHover(m)}
+                  onMouseLeave={() => onHover(null)}
+                  onClick={() => onPreview(m)}
+                >
+                  {describeMove(s, m, t)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }
