@@ -34,18 +34,24 @@ export interface Rules {
    * and further stolen cards (paired as usual), like augmenting a build. Missing = false.
    */
   takeoverExtras?: boolean;
+  /**
+   * khasino (Alex, 2026-12-21 14:11Z): a capture may take stolen cards even with no base (no loose card or
+   * build of the capture's value) on the table, as long as each stolen card is combined with loose cards
+   * (8 takes a loose 6 + a stolen 2). Without it, steals in a capture need a base. Missing = false.
+   */
+  stealNoBase?: boolean;
 }
 
 export type StealChain = 'none' | 'paired' | 'all';
 
-export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras'] as const;
+export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'stealNoBase'] as const;
 
 /** "khasino", "pagat", optionally followed by overrides: "khasino:stealChain=none,stealOnCreate=1". */
 export function makeRules(text: string = 'khasino'): Rules {
   const [preset, extra] = text.split(':');
   let r: Rules;
-  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true };
-  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false };
+  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: true };
+  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, stealNoBase: false };
   else throw new Error(`Règles inconnues : ${preset} (khasino ou pagat)`);
   if (extra) {
     for (const kv of extra.split(',')) {
@@ -394,6 +400,10 @@ function canCaptureQuick(v: View, card: number): boolean {
     const need = x - RANK[v.oppPile[v.oppPile.length - 1]];
     if (need === 0 || (need > 0 && (reach >> need) & 1)) return true;
   }
+  if (v.rules.stealNoBase && v.oppPile.length) {
+    const need = x - RANK[v.oppPile[v.oppPile.length - 1]];
+    if (need > 0 && (reach >> need) & 1) return true;
+  }
   return false;
 }
 
@@ -407,9 +417,10 @@ function genCaptures(v: View, card: number, out: Move[]): void {
   const unions = sets.length ? maximalUnions(t, x, sets, CAPTURE_CAP) : [0];
   let base = build !== undefined;
   if (!base) for (let j = 0; j < t.n; j++) if (t.ranks[j] === x) base = true;
-  const canSteal = (base || v.rules.directSteal) && v.oppPile.length > 0;
-  // A stolen card on its own joins the base captured this turn (or is taken directly in pagat).
-  const aloneOk = base || v.rules.directSteal || !v.rules.stealAloneNeedsJoin;
+  const canSteal = (base || v.rules.directSteal || !!v.rules.stealNoBase) && v.oppPile.length > 0;
+  // A stolen card on its own joins the base captured this turn (or is taken directly in pagat);
+  // with no base, each stolen card must be combined with loose cards.
+  const aloneOk = base || v.rules.directSteal;
   let count = 0;
   for (const U of unions) {
     const variants: Chain[] = [{ steals: [], mask: 0, alone: false }];

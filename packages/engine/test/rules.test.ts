@@ -113,11 +113,26 @@ describe('rulings from the rules document', () => {
     expect(b.length).toBeGreaterThan(0);
   });
 
-  it('Khasino: loose 4, no 9 on the table, pile shows a 5: a 9 does not capture (no base). Pagat: it does', () => {
-    const k = position({ me: '9S 2C', loose: '4C', piles: ['', '5H'] });
-    expect(ofCard(legal(k), '9S').some((m) => m.type === 'capture')).toBe(false);
+  it("Khasino (Alex, 14:11Z): loose 6, no 8 on the table, pile shows a 2: an 8 takes 6 + the stolen 2; off with stealNoBase=0", () => {
+    const k = position({ me: '8C 9C 10S', loose: '6S 10H', piles: ['5H', '2S'] });
+    const m = ofCard(legal(k), '8C').find((x) => x.type === 'capture');
+    expect(m && sameCards(m.take, '6S') && sameCards(m.steals, '2S')).toBe(true);
+    expect(ofCard(legal(k), '8C').some((x) => x.type === 'discard')).toBe(false); // capturing is compulsory
+    const off = position({ me: '8C 9C 10S', loose: '6S 10H', piles: ['5H', '2S'], rules: 'khasino:stealNoBase=0' });
+    expect(ofCard(legal(off), '8C').some((x) => x.type === 'capture')).toBe(false);
     const p = position({ me: '9S 2C', loose: '4C', piles: ['', '5H'], rules: 'pagat' });
-    expect(ofCard(legal(p), '9S').some((m) => m.type === 'capture' && m.steals.length === 1)).toBe(true);
+    expect(ofCard(legal(p), '9S').some((x) => x.type === 'capture' && x.steals.length === 1)).toBe(true);
+  });
+
+  it('Khasino, no base: a lone stolen card is never captured (no 9 on the table, pile shows a 9)', () => {
+    const s = position({ me: '9S 2C', loose: '4C', piles: ['', '9H'] });
+    expect(legal(s).some((m) => m.type === 'capture' && m.steals.length > 0)).toBe(false);
+  });
+
+  it('Khasino, no base: chained steals, each with loose cards (5 with 4, then 6 with 3)', () => {
+    const s = position({ me: '9S 2C', loose: '4C 3D', piles: ['', '10H 6H 5H'] });
+    const m = ofCard(legal(s), '9S').find((x) => x.steals.length === 2);
+    expect(m && sameCards(m.take, '4C 3D') && sameCards(m.steals, '5H 6H')).toBe(true);
   });
 
   it('with a base, a stolen card combines with loose cards into a capture (R15)', () => {

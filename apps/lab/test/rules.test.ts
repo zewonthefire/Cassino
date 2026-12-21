@@ -93,9 +93,13 @@ test('stealChain=none (old rule): only the top card at the start of the turn; th
   assert.ok(caps.every((m) => !m.take.includes(seven) && !m.steals.includes(parseCards('2D')[0])));
 });
 
-test('loose 4, no 9 on the table, opponent top 5, 9 played: no capture in khasino, legal in pagat', () => {
+test('loose 4, no 9 on the table, opponent top 5, 9 played: khasino takes 4 + stolen 5 (Alex 14:11Z), not with stealNoBase=0; legal in pagat', () => {
   const k = position({ hand: '9H 2C', loose: '4H', oppPile: '5C' });
-  assert.equal(byCard(legalMoves(k), '9H').filter((m) => m.type === 'capture').length, 0);
+  const kc = byCard(legalMoves(k), '9H').filter((m) => m.type === 'capture');
+  assert.equal(kc.length, 1);
+  assert.deepEqual(kc[0].steals, parseCards('5C'));
+  const off = position({ rules: 'khasino:stealNoBase=0', hand: '9H 2C', loose: '4H', oppPile: '5C' });
+  assert.equal(byCard(legalMoves(off), '9H').filter((m) => m.type === 'capture').length, 0);
   const p = position({ rules: 'pagat', hand: '9H 2C', loose: '4H', oppPile: '5C' });
   const caps = byCard(legalMoves(p), '9H').filter((m) => m.type === 'capture');
   assert.equal(caps.length, 1);

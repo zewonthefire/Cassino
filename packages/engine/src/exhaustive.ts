@@ -264,14 +264,16 @@ export function legalMovesExhaustive(s: State): Move[] {
             const left = subsetOf(L, ~mask & ((1 << L.length) - 1));
             if (hasSubsetSum(left, x)) continue; // a capture takes everything it can
             const base = !!bx || T.some((c) => RANK[c] === x);
-            const kMax = canStealOn && (base || rules.directSteal) ? maxSteals(rules, P.length, T.length, preK) : 0;
+            const kMax = canStealOn && (base || rules.directSteal || rules.stealNoBase) ? maxSteals(rules, P.length, T.length, preK) : 0;
             for (let k = 0; k <= kMax; k++) {
               if (!bx && T.length === 0 && k === 0) continue;
               const S = pileTop(P, k);
               if (k > 0) {
                 const items = [...T, ...S];
                 const seq = [...(pre ? pre.preSteals : []), ...S];
-                if (!partitionable(items, x, S, needPairFor(rules, seq).filter((c) => S.includes(c)))) continue;
+                // With no base (stealNoBase), every stolen card must sit in a set with loose cards.
+                const pairs = !base && !rules.directSteal ? S : needPairFor(rules, seq).filter((c) => S.includes(c));
+                if (!partitionable(items, x, S, pairs)) continue;
               } else if (T.length > 0 && !partitionable(T, x)) continue;
               push(move('capture', card, x, T, S, sumOf([...T, ...S]) / x, pre));
               captured = true;
