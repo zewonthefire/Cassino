@@ -35,6 +35,10 @@ export interface Stats {
   buildsCreated: number;
   augments: number;
   takeovers: number;
+  takeoversWithSteal: number;
+  takeoversWithTable: number;
+  capturesWithSteal: number;
+  capturesStealNoBase: number;
   buildsCapturedByOpp: number;
   buildsCollectedByOwner: number;
   steals: number;
@@ -54,7 +58,7 @@ export function emptyStats(): Stats {
     winnerMostCards: 0, winnerMostSpades: 0, winnerTenDiamonds: 0, winnerTwoSpades: 0, winnerAces: 0, loserAces: 0,
     ptsCards: 0, ptsSpades: 0, ptsTenD: 0, ptsTwoS: 0, ptsAces: 0,
     wPtsCards: 0, wPtsSpades: 0, wPtsTenD: 0, wPtsTwoS: 0, wPtsAces: 0,
-    buildsCreated: 0, augments: 0, takeovers: 0, buildsCapturedByOpp: 0, buildsCollectedByOwner: 0,
+    buildsCreated: 0, augments: 0, takeovers: 0, takeoversWithSteal: 0, takeoversWithTable: 0, capturesWithSteal: 0, capturesStealNoBase: 0, buildsCapturedByOpp: 0, buildsCollectedByOwner: 0,
     steals: 0, tableSetMoves: 0, plies: 0, turns: 0, legalSum: 0, legalMax: 0, lastCapturerWins: 0,
     captures: 0, discards: 0,
   };
@@ -85,11 +89,20 @@ export function statsGame(rules: Rules, deckSeed: number, bots: Bot[], botSeed: 
     if (m.type === 'build') {
       if (ownBuild(s, seat) || m.pre.length) st.augments++;
       else st.buildsCreated++;
-    } else if (m.type === 'takeover') st.takeovers++;
+    } else if (m.type === 'takeover') {
+      st.takeovers++;
+      if (m.steals.length) st.takeoversWithSteal++;
+      if (m.take.length) st.takeoversWithTable++;
+    }
     else if (m.type === 'discard') st.discards++;
     else if (m.type === 'capture') {
       st.captures++;
       lastCapturer = seat;
+      if (m.steals.length) {
+        st.capturesWithSteal++;
+        const hasBase = s.builds.some((b) => b.value === m.value) || s.loose.some((c) => RANK[c] === m.value);
+        if (!hasBase) st.capturesStealNoBase++;
+      }
       for (const b of s.builds) {
         if (b.value !== m.value || RANK[m.card] !== b.value) continue;
         if (b.owner === seat) st.buildsCollectedByOwner++;
@@ -157,6 +170,8 @@ export function printStats(title: string, st: Stats): void {
   console.log(`Répartition moyenne des 11 points (les deux joueurs) : cartes ${avg(st.ptsCards, g)}, piques ${avg(st.ptsSpades, g)}, 10♦ ${avg(st.ptsTenD, g)}, 2♠ ${avg(st.ptsTwoS, g)}, as ${avg(st.ptsAces, g)}`);
   console.log(`Points moyens du gagnant : cartes ${avg(st.wPtsCards, dec)}, piques ${avg(st.wPtsSpades, dec)}, 10♦ ${avg(st.wPtsTenD, dec)}, 2♠ ${avg(st.wPtsTwoS, dec)}, as ${avg(st.wPtsAces, dec)}`);
   console.log(`Par partie : constructions créées ${avg(st.buildsCreated, g)}, augmentations ${avg(st.augments, g)}, reprises ${avg(st.takeovers, g)}, vols ${avg(st.steals, g)}, rangements préalables ${avg(st.tableSetMoves, g)}`);
+  console.log(`  dont reprises avec une carte volée ${avg(st.takeoversWithSteal, g, 3)}, avec des cartes du tapis ${avg(st.takeoversWithTable, g, 3)}`);
+  console.log(`  prises avec vol ${avg(st.capturesWithSteal, g, 3)}, dont sans base sur la table ${avg(st.capturesStealNoBase, g, 3)}`);
   console.log(`  constructions ramassées par l'adversaire ${avg(st.buildsCapturedByOpp, g)}, ramassées par leur propriétaire ${avg(st.buildsCollectedByOwner, g)}`);
   console.log(`  prises ${avg(st.captures, g)}, défausses ${avg(st.discards, g)}, coups ${avg(st.plies, g, 1)}`);
   console.log(`Coups légaux par tour : moyenne ${avg(st.legalSum, st.turns, 1)}, maximum ${st.legalMax}`);

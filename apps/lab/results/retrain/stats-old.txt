@@ -1,0 +1,18 @@
+
+=== regular:weights=../../packages/bots/weights/best.json (1er) contre regular:weights=../../packages/bots/weights/best.json (2e), règles khasino — 50000 parties ===
+Victoires du 1er joueur : 46.7 %   du 2e : 53.3 %   nuls : 0.0 %
+Scores (gagnant-perdant) : 9-2 20.1 %, 8-3 19.9 %, 7-4 16.3 %, 6-5 14.8 %, 10-1 14.8 %, 11-0 14.2 %
+Le gagnant avait (parties décisives) :
+  le plus de cartes 89.2 %, le plus de piques 76.8 %, le 10♦ 66.7 %, le 2♠ 72.5 %
+  as en moyenne : gagnant 2.89, perdant 1.11
+Répartition moyenne des 11 points (les deux joueurs) : cartes 2.00, piques 2.00, 10♦ 2.00, 2♠ 1.00, as 4.00
+Points moyens du gagnant : cartes 1.83, piques 1.69, 10♦ 1.33, 2♠ 0.72, as 2.89
+Par partie : constructions créées 5.06, augmentations 5.13, reprises 1.34, vols 6.15, rangements préalables 0.22
+  dont reprises avec une carte volée 0.316, avec des cartes du tapis 0.046
+  prises avec vol 2.926, dont sans base sur la table 2.241
+  constructions ramassées par l'adversaire 1.77, ramassées par leur propriétaire 3.03
+  prises 10.70, défausses 17.86, coups 40.0
+Coups légaux par tour : moyenne 5.8, maximum 215
+Le dernier à ramasser gagne : 68.2 % des parties décisives
+
+Durée : 8.1 s. Résultats enregistrés dans results/stats-2026-12-21T14-16-13.json

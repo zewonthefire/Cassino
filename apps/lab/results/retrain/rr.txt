@@ -1,0 +1,20 @@
+Arène : regular:weights=../../packages/bots/weights/best.json | regular:weights=runs/takeover-A/champion.json | regular:weights=runs/takeover-B/champion.json — 20000 parties par confrontation, 14 threads, règles khasino, graine 601
+
+Confrontations (règles khasino, donnes miroir, taux de victoire de A, nul = ½) :
+A                                                      B                                                      parties    V A   V B  nuls   taux A            IC 95 %  écart pts  parties/s/cœur
+regular:weights=../../packages/bots/weights/best.json  regular:weights=runs/takeover-A/champion.json            20000   9785 10215     0   48.9 %  [ 48.2 % –  49.6 %]      -0.19           429.6
+regular:weights=../../packages/bots/weights/best.json  regular:weights=runs/takeover-B/champion.json            20000   9546 10454     0   47.7 %  [ 47.0 % –  48.4 %]      -0.32           589.2
+regular:weights=runs/takeover-A/champion.json          regular:weights=runs/takeover-B/champion.json            20000   9830 10170     0   49.1 %  [ 48.5 % –  49.8 %]      -0.14           602.2
+
+Matrice des taux de victoire (ligne contre colonne) :
+                                                              #1     #2     #3
+#1  regular:weights=runs/takeover-B/champion.json              —   50.8   52.3
+#2  regular:weights=runs/takeover-A/champion.json           49.1      —   51.1
+#3  regular:weights=../../packages/bots/weights/best.json   47.7   48.9      —
+
+Classement (Elo ajusté sur tous les résultats, moyenne 1500) :
+ 1. regular:weights=runs/takeover-B/champion.json          Elo  1507   score  51.6 %  (40000 parties)
+ 2. regular:weights=runs/takeover-A/champion.json          Elo  1501   score  50.1 %  (40000 parties)
+ 3. regular:weights=../../packages/bots/weights/best.json  Elo  1492   score  48.3 %  (40000 parties)
+
+Durée : 8.3 s. Résultats enregistrés dans results/retrain/arena-2026-12-21T14-29-44.json
