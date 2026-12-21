@@ -1,11 +1,11 @@
 # Labo Kassino
 
 Labo d'entraînement d'IA pour le **Casino sud-africain à 2 joueurs** (40 cartes, règles canoniques R1-R19).
-Il contient le moteur de règles, cinq bots de niveaux différents, une arène multi-cœurs et un
+Il contient le moteur de règles, cinq bots de niveaux différents (plus un bot expérimental à réseau de neurones), une arène multi-cœurs et un
 entraînement par auto-apprentissage (les IA jouent des milliers de parties entre elles).
 
-Tout tourne sur le processeur (16 threads sur ce PC). La carte graphique (RX 9070 XT, ROCm 7.2.1 détecté)
-servira plus tard, pour une phase « réseau de neurones » ; elle n'est pas utilisée ici.
+Les parties tournent sur le processeur (16 threads sur ce PC). La carte graphique (RX 9070 XT, ROCm 7.2.1 détecté)
+ne sert qu'à l'entraînement du réseau de neurones, et elle est facultative (voir « Réseau de neurones »).
 
 ## Où est le code
 
@@ -29,7 +29,7 @@ Pour les tests et la vérification des types (une seule fois : `npm install` à 
 ```bash
 export PATH="$HOME/.local/node/bin:$PATH"   # pour cette session de terminal seulement
 npm install                                 # à la racine du dépôt
-node --test test/*.test.ts                  # 41 tests (ou `npm run test:lab` à la racine)
+node --test test/*.test.ts                  # 57 tests (ou `npm run test:lab` à la racine)
 npx tsc --noEmit
 ```
 
@@ -103,6 +103,16 @@ converge), résultat de la barrière, taux de victoire du champion contre les po
 - `log.csv` : une ligne par génération (pour faire des courbes) ;
 - `state.json` : l'état pour `--resume`.
 
+### 4. Duel : deux bots, intervalle par paire
+
+```bash
+./kassino duel --bots sharp:worlds=20,top=4,weights=best,regular:weights=best --pairs 2000
+```
+
+Les deux parties d'une donne miroir partagent leurs cartes : elles ne sont pas indépendantes. `duel` calcule donc
+l'IC 95 % **par paire** (l'arène le calcule par partie). Chaque paire finie est ajoutée à un fichier
+(`--out`, par défaut dans `runs/`) : relancer la même commande reprend un duel interrompu.
+
 ### Statistiques
 
 ```bash
@@ -119,7 +129,69 @@ le 2♠, constructions, reprises, vols, longueur des parties, nombre de coups l�
 ./kassino bench
 ```
 
-## Les bots
+## Réseau de neurones (carte graphique)
+
+L'idée : `sharp` juge un coup en jouant la fin de partie au hasard, ce qui est lent et bruité. Le bot `neural`
+remplace chaque fin de partie simulée par un petit réseau (440 entrées, 256, 256, 1) qui prédit directement
+ce résultat (victoire ou défaite, plus 0,05 × l'écart).
+
+- **1re donne** : pour 20 distributions possibles des cartes cachées, le réseau note la position après chacun
+  des 4 meilleurs coups de `regular`.
+- **2e donne** : la pioche est vide, donc les cartes cachées sont exactement la main adverse. Recherche
+  alpha-bêta de quelques coups (`depth`, au plus `nodes` positions) avec le réseau aux feuilles, puis calcul exact à 8 cartes ou moins.
+
+Le bot ne reçoit, comme les autres, qu'une vue redistribuée ; un test vérifie que changer les vraies cartes
+cachées ne change pas son coup.
+
+### Installation (une fois)
+
+Python 3.10 à 3.13. Sur le PC, installer d'abord PyTorch 2.9.1 en version ROCm (instructions d'AMD), puis :
+
+```bash
+pip install -r nn/requirements.txt          # torch 2.9.1, numpy 1.26.4
+python nn/train.py --bench                  # vitesse du processeur, puis de la carte graphique
+python -m unittest discover -s nn           # 6 tests
+```
+
+Une carte AMD s'appelle aussi `cuda` dans PyTorch : `--device auto` la prend si elle est visible.
+
+### Un tour complet, dans tmux
+
+```bash
+tmux new -s nn
+nn/iterate.sh --name r1 --games 1000000 --epochs 10 --batch 8192 --pairs 2000 --regular-pairs 2000
+# Ctrl+B puis D pour détacher ; tmux attach -t nn pour revenir
+tail -f runs/nn/r1/log.txt
+```
+
+Le script génère les parties, entraîne, exporte, puis évalue contre `regular` et `sharp`. Après Ctrl+C, un kill ou une
+coupure, **relancer exactement la même commande** : elle reprend à l'étape en cours. `PYTHON=/chemin/python` (ou
+`--python`) choisit l'environnement Python ; `nn/iterate.sh --help` liste les options. Pour un tour suivant, jouer les parties
+avec le nouveau bot : `--name r2 --bots neural:net=runs/nn/r1/train/net.json,weights=best,regular:weights=best`
+(bien plus lent), en ajoutant si on veut les parties d'avant avec `--more-data runs/nn/r1/data`.
+
+Ne pas choisir des réglages d'après la graine d'évaluation (`--eval-seed`) : essayer sur une autre graine avec `duel`,
+et prendre une nouvelle graine d'évaluation à chaque tour.
+
+### Les étapes à la main
+
+```bash
+./kassino generate --out runs/nn/r1/data --games 100000          # reprend tout seul
+python nn/train.py --data runs/nn/r1/data --out runs/nn/r1/train # reprend au dernier point de sauvegarde
+./kassino duel --bots neural:net=runs/nn/r1/train/net.json,weights=best,sharp:worlds=20,top=4,weights=best --pairs 1000
+```
+
+- `generate` écrit des fichiers `shard-*.bin` (76 octets par position, 39 positions par partie, 1 coup au hasard
+  sur 10, réglable avec `--eps`) et `manifest.json` (commit, règles, bots, version de l'encodage). Le contenu ne dépend que des
+  réglages : une reprise donne les mêmes fichiers. Si le code ou un réglage a changé, elle est refusée.
+- `train.py` sépare **par partie** : 5 % pour choisir le meilleur point de sauvegarde, 5 % pour le bilan final. Il compare
+  le réseau au meilleur modèle linéaire sur les mêmes entrées, avec un IC par partie. Résultat dans `train/` :
+  `net.json` + `net.bin`, `linear.json` + `linear.bin` (utilisable aussi avec `neural:net=`), `metrics.json`, `checkpoint.pt`.
+- Le réseau est refusé au chargement si l'encodage ou les règles diffèrent, ou si le calcul en TypeScript
+  ne redonne pas les sorties de PyTorch sur les 16 positions témoins du manifeste.
+- L'encodage est dans `packages/bots/src/encoding.ts`. Le modifier = augmenter `ENCODING_VERSION`, puis refaire
+  le petit réseau des tests (`nn/make_fixture.py`).
+
 
 | bot | niveau | comment il joue |
 |---|---|---|
@@ -127,10 +199,13 @@ le 2♠, constructions, reprises, vols, longueur des parties, nombre de coups l�
 | `rookie` | débutant | prend les cartes de même valeur et les constructions ; voit une somme de 2 cartes une fois sur deux, les sommes plus longues 1 fois sur 10 ; ne construit jamais ; défausse au hasard |
 | `casual` | moyen | prend ce qui rapporte le plus tout de suite, sinon défausse sa carte la moins utile ; ne construit jamais |
 | `regular` | bon | note chaque coup avec des poids (entraînables) : gains, vols, constructions, menace laissée à l'adversaire, préparation du coup suivant, carte exposée en haut du tas |
+| `neural` | expérimental | `sharp` dont les fins de partie simulées sont remplacées par un réseau de neurones ; il lui faut un réseau (`net=`). Réservé au labo, absent du jeu |
 | `sharp` | fort | pour 20 distributions possibles des cartes cachées et les 6 meilleurs coups de `regular`, joue la fin de partie et garde le coup qui gagne le plus ; calcul exact en fin de 2e donne (8 cartes ou moins) |
 
 Options : `regular:weights=fichier.json`, `regular:lite=1` (sans menace/préparation, plus rapide),
-`sharp:worlds=40,top=8,weights=fichier.json`.
+`sharp:worlds=40,top=8,weights=fichier.json`,
+`neural:net=reseau.json,worlds=20,top=4,depth=4,nodes=400,weights=fichier.json`.
+`weights=best` désigne les poids livrés avec le jeu (`packages/bots/weights/best.json`).
 
 Aucun bot ne peut tricher : la boucle de jeu ne lui donne jamais la vraie partie, seulement une copie
 où la main adverse et la pioche ont été redistribuées au hasard parmi les cartes qu'il ne voit pas.
