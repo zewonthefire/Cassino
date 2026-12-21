@@ -160,7 +160,7 @@ const en = {
   journalAll: 'Whole log',
   journalLess: 'Less',
   journalEmpty: 'The moves of the game will show here.',
-  journalStart: (n: number, first: string) => `New game, ${n} players. ${first} leads.`,
+  journalStart: (n: number, first: string, you = false) => `New game, ${n} players. ${first} ${you ? 'lead' : 'leads'}.`,
   journalPlaying: 'is playing…',
   journalEnd: (verdict: string) => `Game over. ${verdict}`,
   narr: {
@@ -367,7 +367,7 @@ const fr: Dict = {
   journalAll: 'Tout le journal',
   journalLess: 'Réduire',
   journalEmpty: 'Les coups de la partie s’afficheront ici.',
-  journalStart: (n: number, first: string) => `Nouvelle partie à ${n} joueurs. ${first} commence.`,
+  journalStart: (n: number, first: string, you = false) => `Nouvelle partie à ${n} joueurs. ${you ? 'Tu commences' : `${first} commence`}.`,
   journalPlaying: 'joue…',
   journalEnd: (verdict: string) => `Partie terminée. ${verdict}`,
   narr: {

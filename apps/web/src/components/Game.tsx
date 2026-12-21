@@ -893,7 +893,7 @@ function Journal({ s, entries, pending, who }: { s: State; entries: ReturnType<t
   const lines: { key: string; seat: number; text: string; kind?: 'note' | 'pending' }[] = [];
   const n = s.hands.length;
   const first = entries.length ? entries[0].before : s;
-  lines.push({ key: 'start', seat: -1, text: t.journalStart(n, who.isYou(first.toMove) ? t.you : who.nameOf(first.toMove)), kind: 'note' });
+  lines.push({ key: 'start', seat: -1, text: t.journalStart(n, who.isYou(first.toMove) ? t.you : who.nameOf(first.toMove), who.isYou(first.toMove)), kind: 'note' });
   entries.forEach((e, i) => {
     lines.push({ key: `m${i}`, seat: e.seat, text: narrate(e.before, e.move, who, t) });
     if (e.secondDeal) lines.push({ key: `d${i}`, seat: -1, text: t.secondDeal, kind: 'note' });
