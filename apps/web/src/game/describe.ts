@@ -36,6 +36,43 @@ export function describeMove(s: State, m: Move, t: Dict): string {
   return pre + (pre ? main.charAt(0).toLowerCase() + main.slice(1) : main) + steals;
 }
 
+/**
+ * Items a move uses without the player having to point at them: the build a capture must take anyway,
+ * and the player's own build that a build move or table sets go into.
+ */
+export function implicitItems(s: State, m: Move): Set<string> {
+  const out = new Set<string>();
+  const mine = ownBuild(s, s.toMove);
+  if (m.type === 'capture' && s.builds.some((b) => b.value === m.value)) out.add(`B:${m.value}`);
+  if ((m.type === 'build' || m.preValue > 0) && mine) out.add(`B:${mine.value}`);
+  return out;
+}
+
+/** Why a hand card dropped on a target gives no legal move, in words, when a common reason applies. */
+export function dropRefusal(s: State, card: number, target: string, t: Dict): string {
+  const me = s.toMove;
+  const [kind, raw] = target.split(':');
+  const n = Number(raw);
+  const rank = RANK[card];
+  const holds = (v: number) => s.hands[me].some((c) => c !== card && RANK[c] === v);
+  if (kind === 'B') {
+    const b = s.builds.find((x) => x.value === n);
+    if (!b) return t.refuse.generic;
+    if (b.owner === me) return t.refuse.ownBuild(n);
+    if (b.sets >= 2) return t.refuse.locked(n);
+    if (n + rank > 10) return t.refuse.over10;
+    if (!holds(n + rank)) return t.refuse.needCard(n + rank);
+    return t.refuse.generic;
+  }
+  if (kind === 'L') {
+    const sum = rank + RANK[n];
+    if (rank !== RANK[n] && sum <= 10 && !holds(sum)) return t.refuse.needCard(sum);
+    return t.refuse.generic;
+  }
+  if (kind === 'P') return t.refuse.steal;
+  return t.refuse.generic;
+}
+
 /** Table items a move uses, as keys: L:<card> loose, B:<value> build, P:<card> pile card. */
 export function moveItems(s: State, m: Move): Set<string> {
   const items = new Set<string>();

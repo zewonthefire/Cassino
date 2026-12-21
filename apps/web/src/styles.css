@@ -741,3 +741,12 @@ button.card {
   flex-direction: column;
   gap: 0.3rem;
 }
+
+.notice {
+  margin: 0.2rem 0;
+  padding: 0.4rem 0.7rem;
+  border-radius: 10px;
+  background: rgba(192, 57, 43, 0.25);
+  border: 1px solid rgba(255, 140, 140, 0.6);
+  font-size: 0.9rem;
+}

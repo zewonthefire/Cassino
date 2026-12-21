@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RANK, SPADE, cardName, exactMoveKey, unseenCards, type Build, type Move, type State } from '@kassino/engine';
 import { useI18n } from '../i18n.ts';
-import { describeMove, moveItems } from '../game/describe.ts';
+import { describeMove, dropRefusal, implicitItems, moveItems } from '../game/describe.ts';
 import { askBot } from '../game/ai.ts';
 import { useGame, type GameConfig } from '../game/useGame.ts';
 import { Card } from './Card.tsx';
@@ -63,7 +63,16 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   const poolFor = (card: number | null, items: Set<string>) =>
     moves.filter((m) => (card === null || m.card === card) && fitsItems(m, items));
   const candidates = poolFor(selCard, selItems);
-  const exactMoves = selCard === null ? [] : candidates.filter((m) => itemsOf.get(exactMoveKey(m))!.size === selItems.size);
+  // A move matches the selection exactly when every item the player must point at is selected;
+  // implicit items (a build a capture must take, your own build) may be selected or not.
+  const exactMoves =
+    selCard === null
+      ? []
+      : candidates.filter((m) => {
+          const imp = implicitItems(s, m);
+          for (const it of itemsOf.get(exactMoveKey(m))!) if (!imp.has(it) && !selItems.has(it)) return false;
+          return true;
+        });
   const [choice, setChoice] = useState(0);
   const chosen = exactMoves[Math.min(choice, exactMoves.length - 1)] ?? null;
   const tappable = new Set<string>();
@@ -125,10 +134,18 @@ export function Game({ cfg, onExit, fourColours }: Props) {
     return el?.dataset.drop ?? null;
   };
 
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(id);
+  }, [notice]);
+
   const resolveDrop = (source: string, card: number, target: string) => {
     const add = target === 'table' || target === source ? [] : [target];
-    if (source === 'hand') extend(card, add);
-    else extend(selCard, [source, ...add]);
+    const ok = source === 'hand' ? extend(card, add) : extend(selCard, [source, ...add]);
+    if (!ok) setNotice(source === 'hand' && add.length ? dropRefusal(s, card, add[0], t) : t.refuse.generic);
+    else setNotice(null);
   };
 
   /** source: 'hand' for a hand card, or the item key (L:<card>, P:<card>) of a table or pile card. */
@@ -319,6 +336,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
       {cfg.aids && tracker && !hidden && <Tracker s={s} seat={me} />}
 
       <section className="moves" aria-live="polite">
+        {notice && <p className="notice">{notice}</p>}
         {myTurn && (
           <TurnPanel
             s={s}

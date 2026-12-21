@@ -106,6 +106,14 @@ const en = {
   lastCapture: (name: string) => `${name} made the last capture and takes the cards left on the table.`,
   lastCaptureYou: 'You made the last capture and take the cards left on the table.',
   howToPlay: 'How to play',
+  refuse: {
+    generic: 'No legal move with these cards.',
+    needCard: (v: number) => `To make ${v} you must hold ${v === 8 ? 'an' : 'a'} ${v} in your hand, to capture it later.`,
+    ownBuild: (v: number) => `You can't change the value of your own build. Add a group that makes ${v}, or capture it with ${v === 8 ? 'an' : 'a'} ${v}.`,
+    locked: (v: number) => `This ${v} is locked: it can only be captured with ${v === 8 ? 'an' : 'a'} ${v}.`,
+    over10: 'A build cannot go above 10.',
+    steal: 'A stolen card is never taken alone: it must join your own build or a capture with a base.',
+  },
 };
 
 export type Dict = typeof en;
@@ -213,6 +221,14 @@ const fr: Dict = {
   lastCapture: (name: string) => `${name} a fait la dernière prise et ramasse les cartes restées sur la table.`,
   lastCaptureYou: 'Tu as fait la dernière prise et tu ramasses les cartes restées sur la table.',
   howToPlay: 'Comment jouer',
+  refuse: {
+    generic: 'Aucun coup légal avec ces cartes.',
+    needCard: (v: number) => `Pour faire ${v}, il faut avoir un ${v} en main, pour la prendre ensuite.`,
+    ownBuild: (v: number) => `Tu ne peux pas changer la valeur de ta propre construction. Ajoute un groupe qui fait ${v}, ou prends-la avec un ${v}.`,
+    locked: (v: number) => `Ce ${v} est bloqué : on ne peut que le prendre avec un ${v}.`,
+    over10: 'Une construction ne peut pas dépasser 10.',
+    steal: 'Une carte volée n’est jamais prise seule : elle doit rejoindre ta construction ou une prise avec une base.',
+  },
 };
 
 export const dictionaries: Record<Lang, Dict> = { en, fr };
