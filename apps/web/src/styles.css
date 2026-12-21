@@ -819,3 +819,61 @@ button.card {
 .topbar .debug {
   opacity: 0.7;
 }
+
+/* Three and four players: the other seats share the top row, the next player on the right. */
+.opponents {
+  display: flex;
+  gap: 0.5rem;
+}
+.opponents > .seat {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.seat.opponent.compact {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.14);
+  border: 2px solid transparent;
+}
+.seat.opponent.compact .who {
+  flex: 0 0 auto;
+}
+.seat.opponent.compact.to-move {
+  border-color: rgba(242, 193, 78, 0.55);
+}
+.seat.opponent.partner {
+  background: rgba(242, 193, 78, 0.12);
+}
+.seat.opponent.partner .name::before {
+  content: '🤝 ';
+}
+.build.mine.partner {
+  border-style: dashed;
+}
+.hand.many {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.hand.many .card + .card {
+  margin-left: -18px;
+}
+.hand.many .card.selected {
+  z-index: 2;
+}
+@media (max-width: 520px) {
+  .opponents {
+    gap: 0.3rem;
+  }
+  .seat.opponent.compact .badge {
+    display: none;
+  }
+  .hand.many .card + .card {
+    margin-left: -34px;
+  }
+  .seat.opponent.compact .pile .muted {
+    font-size: 0.72rem;
+  }
+}

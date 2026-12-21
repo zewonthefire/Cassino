@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apply, clone, dealFromDeck, fullDeck, legalMovesExhaustive, makeRules, exactMoveKey, Rng, score, type Move, type State } from '@kassino/engine';
+import { apply, clone, dealFromDeck, fullDeck, legalMovesExhaustive, makeRules, exactMoveKey, Rng, scoreDetail, teamOf, type Move, type State } from '@kassino/engine';
 import type { Level } from '@kassino/bots';
 import { askBot } from './ai.ts';
 
@@ -9,6 +9,8 @@ export interface GameConfig {
   mode: Mode;
   level: Level;
   preset: 'khasino' | 'pagat';
+  /** 2 (default), 3 (you against two computers) or 4 (you and a computer partner, sitting opposite, against two). */
+  players?: 2 | 3 | 4;
   /** Teaching mode: card tracker, move history and hint button. Off by default, since remembering cards is part of the game. */
   aids?: boolean;
 }
@@ -31,7 +33,8 @@ export interface GameView {
   thinking: boolean;
   /** Games won per side in this session, indexed by side: 0 = you (or player 1), 1 = opponent (or player 2). */
   wins: [number, number];
-  /** Seat of side 0 in the current game (the leader is always seat 0, so sides swap seats between games). */
+  /** Seat of side 0 in the current game (the leader is always seat 0, so sides swap seats between games).
+   * With three or four players, side 0 is the person's seat. */
   side0Seat: number;
   /** The computer's chosen move, shown for a moment before it is played. */
   pending: Move | null;
@@ -52,7 +55,17 @@ function deal(cfg: GameConfig, seed: number): State {
     /* no storage */
   }
   const deck = new Rng(seed).shuffle(fullDeck());
-  return dealFromDeck(makeRules(cfg.preset), deck);
+  return dealFromDeck(makeRules(cfg.preset), deck, playersOf(cfg));
+}
+
+export const playersOf = (cfg: GameConfig): 2 | 3 | 4 => (cfg.mode === 'local' ? 2 : cfg.players ?? 2);
+
+/** Who won: 1 when seat's side has strictly the most points, -1 when another side has, 0 on a tie for the most. */
+export function resultFor(s: State, seat: number): number {
+  const pts = scoreDetail(s).points;
+  const mine = pts[teamOf(s, seat)];
+  const best = Math.max(...pts.filter((_, i) => i !== teamOf(s, seat)));
+  return mine > best ? 1 : mine < best ? -1 : 0;
 }
 
 const botDelay = (m: Move) => (m.type === 'discard' ? 450 : 750);
@@ -62,7 +75,8 @@ const SHOW_MOVE = 750;
 export function useGame(cfg: GameConfig): GameView {
   const seedRef = useRef((Math.random() * 2 ** 32) >>> 0);
   // The first leader is random (random first dealer). After that the loser of a game leads.
-  const [side0Seat, setSide0Seat] = useState(() => (seedRef.current & 1 ? 0 : 1));
+  const n = playersOf(cfg);
+  const [side0Seat, setSide0Seat] = useState(() => (n === 2 ? (seedRef.current & 1 ? 0 : 1) : seedRef.current % n));
   const [s, setS] = useState<State>(() => deal(cfg, seedRef.current));
   const [log, setLog] = useState<LogEntry[]>([]);
   const [thinking, setThinking] = useState(false);
@@ -78,10 +92,8 @@ export function useGame(cfg: GameConfig): GameView {
     if (next.deal !== state.deal) entry.secondDeal = true;
     if (next.done) {
       entry.lastCapture = next.lastCapturer;
-      const p = score(next);
-      const side0 = p[side0Seat];
-      const side1 = p[1 - side0Seat];
-      if (side0 !== side1) setWins((w) => (side0 > side1 ? [w[0] + 1, w[1]] : [w[0], w[1] + 1]));
+      const r = resultFor(next, side0Seat);
+      if (r !== 0) setWins((w) => (r > 0 ? [w[0] + 1, w[1]] : [w[0], w[1] + 1]));
     }
     setLog((l) => [...l, entry]);
     setS(next);
@@ -131,11 +143,13 @@ export function useGame(cfg: GameConfig): GameView {
 
   const restart = useCallback(() => {
     // Winner deals, so the loser leads (seat 0). On a draw the same side leads again.
+    // With three or four players the deal passes on each game, so the next player in turn order leads.
     let nextSide0 = side0Seat;
-    if (s.done) {
-      const p = score(s);
-      if (p[side0Seat] > p[1 - side0Seat]) nextSide0 = 1;
-      else if (p[side0Seat] < p[1 - side0Seat]) nextSide0 = 0;
+    if (n > 2) nextSide0 = (side0Seat + n - 1) % n;
+    else if (s.done) {
+      const r = resultFor(s, side0Seat);
+      if (r > 0) nextSide0 = 1;
+      else if (r < 0) nextSide0 = 0;
     }
     gameNo.current++;
     seedRef.current = (Math.random() * 2 ** 32) >>> 0;
@@ -144,7 +158,7 @@ export function useGame(cfg: GameConfig): GameView {
     setThinking(false);
     setPending(null);
     setS(deal(cfg, seedRef.current));
-  }, [cfg, s, side0Seat]);
+  }, [cfg, s, side0Seat, n]);
 
   return { s, log, humans, thinking, wins, side0Seat, pending, play, restart, legal };
 }

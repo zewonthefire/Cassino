@@ -53,9 +53,9 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, key: unknown,
       const tableRect = tableEl ? tableEl.getBoundingClientRect() : el.getBoundingClientRect();
       const deck = centre(tableRect);
       const handOf = (seat: number) =>
-        el.querySelector(seat === info.bottom ? '.hand' : '.seat.opponent .backs')?.getBoundingClientRect() ?? null;
+        el.querySelector(seat === info.bottom ? '.hand' : `.seat.opponent[data-seat="${seat}"] .backs`)?.getBoundingClientRect() ?? null;
       const pileOf = (seat: number) =>
-        el.querySelector(seat === info.bottom ? '.seat.me .pile .stack' : '.seat.opponent .pile .stack')?.getBoundingClientRect() ?? null;
+        el.querySelector(seat === info.bottom ? '.seat.me .pile .stack' : `.seat.opponent[data-seat="${seat}"] .pile .stack`)?.getBoundingClientRect() ?? null;
       const dealing = info.dealt || first.current;
 
       // Dealt cards: your hand and the opponent's backs fly in one by one from the middle of the table.
@@ -77,11 +77,10 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, key: unknown,
         const theirs = backs.filter((b) => b.closest('.seat.opponent'));
         const handBacks = backs.filter((b) => b.closest('.hand'));
         const ours = mine.length ? mine : handBacks;
-        // Alternate the two hands, as a dealer would.
-        for (let i = 0; i < Math.max(ours.length, theirs.length); i++) {
-          if (theirs[i]) dealIn(theirs[i]);
-          if (ours[i]) dealIn(ours[i]);
-        }
+        // Deal round the table, one card to each hand in turn, as a dealer would.
+        const hands = [...Array.from(el.querySelectorAll('.seat.opponent')).map((seat) => theirs.filter((b) => seat.contains(b))), ours];
+        const most = Math.max(...hands.map((h) => h.length));
+        for (let i = 0; i < most; i++) for (const h of hands) if (h[i]) dealIn(h[i]);
       }
 
       const seen = new Set<number>();

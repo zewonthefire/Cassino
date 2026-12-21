@@ -53,11 +53,16 @@ export interface Rules {
    * old order, highest deepest and lowest on top.
    */
   pileKeepsOrder?: boolean;
+  /**
+   * Three players (Alex, 2026-12-21 16:34Z): most cards and most spades do not score, so a deal is worth
+   * 7 points. True keeps them with three players too. Two players and two teams always score them.
+   */
+  threeWayMajorities?: boolean;
 }
 
 export type StealChain = 'none' | 'paired' | 'all';
 
-export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'stealNoBase', 'stealOnCreateWithBase', 'pileKeepsOrder'] as const;
+export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'stealNoBase', 'stealOnCreateWithBase', 'pileKeepsOrder', 'threeWayMajorities'] as const;
 
 /** "khasino", "pagat", optionally followed by overrides: "khasino:stealChain=none,stealOnCreate=1". */
 export function makeRules(text: string = 'khasino'): Rules {
@@ -101,6 +106,27 @@ export interface State {
   lastCapturer: number;
   done: boolean;
   ply: number;
+  /**
+   * Team of each seat, for 3 or 4 players: [0, 1, 2] (three singles) or [0, 1, 0, 1] (partners sit
+   * opposite). Missing: every seat is its own team. hands and piles have one entry per seat.
+   */
+  teams?: number[];
+}
+
+export function teamOf(s: { teams?: number[] }, seat: number): number {
+  return s.teams ? s.teams[seat] : seat;
+}
+
+/** Number of sides that score: seats, or teams with partners. */
+export function sideCount(s: { teams?: number[]; hands: number[][] }): number {
+  return s.teams ? Math.max(...s.teams) + 1 : s.hands.length;
+}
+
+/** Seats whose pile the seat may steal from: every seat of another team. */
+export function opponentsOf(s: { teams?: number[]; hands: number[][] }, seat: number): number[] {
+  const out: number[] = [];
+  for (let p = 0; p < s.hands.length; p++) if (teamOf(s, p) !== teamOf(s, seat)) out.push(p);
+  return out;
 }
 
 export type MoveType = 'capture' | 'build' | 'takeover' | 'discard';
@@ -143,27 +169,42 @@ let budget = 0;
 
 // ---------------------------------------------------------------- state helpers
 
-export function newGame(rules: Rules, rng: Rng): State {
+export function newGame(rules: Rules, rng: Rng, players: 2 | 3 | 4 = 2, partners = true): State {
   const deck: number[] = [];
   for (let i = 0; i < 40; i++) deck.push(i);
   rng.shuffle(deck);
-  return dealFromDeck(rules, deck);
+  return dealFromDeck(rules, deck, players, partners);
 }
 
-export function dealFromDeck(rules: Rules, deck: number[]): State {
-  return {
+/**
+ * Deal (R3). Two players: 10 each, the other 20 dealt when both hands are empty. Three players: 13 each and
+ * the last card face up on the table. Four players: 10 each, as partners (seats 0 and 2 against 1 and 3) or singly.
+ */
+export function dealFromDeck(rules: Rules, deck: number[], players: 2 | 3 | 4 = 2, partners = true): State {
+  const s: State = {
     rules,
-    hands: [deck.slice(0, 10), deck.slice(10, 20)],
-    stock: deck.slice(20),
+    hands: [],
+    stock: [],
     loose: [],
     builds: [],
-    piles: [[], []],
+    piles: [],
     deal: 1,
     toMove: 0,
     lastCapturer: -1,
     done: false,
     ply: 0,
   };
+  const size = players === 3 ? 13 : 10;
+  for (let p = 0; p < players; p++) {
+    s.hands.push(deck.slice(p * size, (p + 1) * size));
+    s.piles.push([]);
+  }
+  const rest = deck.slice(players * size);
+  if (players === 3) s.loose = rest;
+  else s.stock = rest;
+  if (players === 3) s.teams = [0, 1, 2];
+  if (players === 4) s.teams = partners ? [0, 1, 0, 1] : [0, 1, 2, 3];
+  return s;
 }
 
 export function clone(s: State): State {
@@ -171,16 +212,17 @@ export function clone(s: State): State {
   for (const b of s.builds) builds.push({ value: b.value, owner: b.owner, cards: b.cards.slice(), sets: b.sets });
   return {
     rules: s.rules,
-    hands: [s.hands[0].slice(), s.hands[1].slice()],
+    hands: s.hands.map((h) => h.slice()),
     stock: s.stock.slice(),
     loose: s.loose.slice(),
     builds,
-    piles: [s.piles[0].slice(), s.piles[1].slice()],
+    piles: s.piles.map((p) => p.slice()),
     deal: s.deal,
     toMove: s.toMove,
     lastCapturer: s.lastCapturer,
     done: s.done,
     ply: s.ply,
+    ...(s.teams ? { teams: s.teams } : {}),
   };
 }
 
@@ -446,6 +488,8 @@ interface View {
   tab: Tab;
   builds: Build[];
   oppPile: number[];
+  /** Seats on the mover's team (the mover included). */
+  mates: number[];
   pre: number[];
   preValue: number;
   preSets: number;
@@ -590,7 +634,7 @@ function genTakeovers(v: View, card: number, out: Move[]): void {
   const extrasOk = !!v.rules.takeoverExtras && v.pre.length === 0 && v.preSteals.length === 0;
   const top = v.oppPile.length ? v.oppPile[v.oppPile.length - 1] : -1;
   for (const b of v.builds) {
-    if (b.owner === v.me || b.sets !== 1) continue;
+    if (v.mates.includes(b.owner) || b.sets !== 1) continue;
     const raises: number[][] = [[]];
     if (extrasOk && top >= 0) raises.push([top]);
     for (const raise of raises) {
@@ -637,7 +681,7 @@ interface PreOption {
   alone: boolean;
 }
 
-function preOptions(s: State, t: Tab): PreOption[] {
+function preOptions(s: State, t: Tab, victim: number): PreOption[] {
   const me = s.toMove;
   const hand = s.hands[me];
   const own = ownBuild(s, me);
@@ -656,7 +700,7 @@ function preOptions(s: State, t: Tab): PreOption[] {
       }
     }
     // A table set may carry the stolen top card (only into a build owned before the turn).
-    const pile = s.piles[1 - me];
+    const pile = s.piles[victim];
     if (pile.length) {
       for (const u of unions) {
         const aloneOk = u !== 0 || !s.rules.stealAloneNeedsJoin;
@@ -686,8 +730,10 @@ function preOptions(s: State, t: Tab): PreOption[] {
   return opts.slice(0, MAX_PRE_OPTIONS);
 }
 
-function makeView(s: State, t: Tab, p: PreOption | undefined): View {
+function makeView(s: State, t: Tab, p: PreOption | undefined, victim: number): View {
   const me = s.toMove;
+  const mates: number[] = [];
+  for (let q = 0; q < s.hands.length; q++) if (teamOf(s, q) === teamOf(s, me)) mates.push(q);
   const v: View = {
     rules: s.rules,
     me,
@@ -695,7 +741,8 @@ function makeView(s: State, t: Tab, p: PreOption | undefined): View {
     hand: s.hands[me],
     tab: t,
     builds: s.builds,
-    oppPile: s.piles[1 - me],
+    oppPile: s.piles[victim],
+    mates,
     pre: [],
     preValue: 0,
     preSets: 0,
@@ -709,7 +756,7 @@ function makeView(s: State, t: Tab, p: PreOption | undefined): View {
   v.preSteals = p.steals;
   if (p.steals.length) {
     // What the pre-step steals uncovered may still be stolen this turn, per stealChain.
-    const pile = s.piles[1 - me];
+    const pile = s.piles[victim];
     const open = s.rules.stealChain === 'all' || (s.rules.stealChain === 'paired' && !p.alone);
     v.oppPile = open ? pile.slice(0, pile.length - p.steals.length) : [];
   }
@@ -747,17 +794,50 @@ export function moveKey(m: Move): string {
 /** All legal whole turns for the side to move. Never empty while the game is running. */
 export function legalMoves(s: State): Move[] {
   if (s.done) return [];
+  const victims = opponentsOf(s, s.toMove);
+  if (victims.length === 1) return legalMovesVs(s, victims[0]);
+  // Several opponents: the steals of one move come from one pile. A discard stands only if its card
+  // could capture from no pile (R8, R17).
+  const all: Move[] = [];
+  for (const v of victims) for (const m of legalMovesVs(s, v)) all.push(m);
+  return dedupeMoves(dropDiscardsThatCouldCapture(all));
+}
+
+/** Pre-step identity of a move, for matching a discard with captures of the same card after the same table sets. */
+const preKey = (m: Move) => `${m.card}|${m.preValue}|${m.pre.slice().sort((a, b) => a - b)}|${m.preSteals}`;
+
+export function dropDiscardsThatCouldCapture(moves: Move[]): Move[] {
+  const capturing = new Set<string>();
+  for (const m of moves) if (m.type === 'capture') capturing.add(preKey(m));
+  return moves.filter((m) => m.type !== 'discard' || !capturing.has(preKey(m)));
+}
+
+function dedupeMoves(moves: Move[]): Move[] {
+  const seen = new Set<string>();
+  const out: Move[] = [];
+  for (const m of moves) {
+    const k = moveKey(m);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(m);
+  }
+  return out;
+}
+
+/** Legal turns when steals come from the victim's pile. */
+function legalMovesVs(s: State, victim: number): Move[] {
   const me = s.toMove;
   const hand = s.hands[me];
   const t0 = makeTab(s.loose);
   const raw: Move[] = [];
-  const base = makeView(s, t0, undefined);
+  const base = makeView(s, t0, undefined, victim);
   for (const c of hand) genBuilds(base, c, raw);
   const views: View[] = [base];
-  for (const p of preOptions(s, t0)) views.push(makeView(s, t0, p));
+  for (const p of preOptions(s, t0, victim)) views.push(makeView(s, t0, p, victim));
   for (const v of views) {
     const own = ownBuild(v, me);
-    const discardForbidden = s.deal === 1 && own !== undefined;
+    // R16: no discard while owning a build, in the first of the two deals of the two-player game.
+    const discardForbidden = s.deal === 1 && s.hands.length === 2 && own !== undefined;
     for (const c of hand) {
       if (v.preValue && !holdsAfter(hand, c, v.preValue)) continue; // R16 for the pre-step build
       const before = raw.length;
@@ -777,15 +857,7 @@ export function legalMoves(s: State): Move[] {
       }
     }
   }
-  const seen = new Set<string>();
-  const out: Move[] = [];
-  for (const m of raw) {
-    const k = moveKey(m);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    out.push(m);
-  }
-  return out;
+  return dedupeMoves(raw);
 }
 
 // ---------------------------------------------------------------- apply / score
@@ -797,16 +869,25 @@ export function capturedCards(s: State, m: Move): number[] {
   return won;
 }
 
+/** Takes the stolen card off the top of the opponent pile it sits on. */
+function takeTop(s: State, me: number, c: number): void {
+  for (let p = 0; p < s.piles.length; p++) {
+    if (teamOf(s, p) === teamOf(s, me)) continue;
+    const pile = s.piles[p];
+    if (pile.length && pile[pile.length - 1] === c) {
+      pile.pop();
+      return;
+    }
+  }
+  throw new Error('vol invalide');
+}
+
 export function apply(s: State, m: Move): void {
   const me = s.toMove;
-  const opp = 1 - me;
   removeOne(s.hands[me], m.card);
   if (m.pre.length || m.preSteals.length) {
     for (const c of m.pre) removeOne(s.loose, c);
-    for (const c of m.preSteals) {
-      const top = s.piles[opp].pop();
-      if (top !== c) throw new Error('vol invalide');
-    }
+    for (const c of m.preSteals) takeTop(s, me, c);
     const joined = orderBuildCards([...m.pre, ...m.preSteals], m.preValue, [], m.preSteals);
     const own = ownBuild(s, me);
     if (own) {
@@ -828,10 +909,8 @@ export function apply(s: State, m: Move): void {
           break;
         }
       }
-      const op = s.piles[opp];
       for (const c of m.steals) {
-        const top = op.pop();
-        if (top !== c) throw new Error('vol invalide');
+        takeTop(s, me, c);
         won.push(c);
       }
       if (s.rules.pileKeepsOrder) {
@@ -845,11 +924,7 @@ export function apply(s: State, m: Move): void {
     }
     case 'build': {
       for (const c of m.take) removeOne(s.loose, c);
-      const op = s.piles[opp];
-      for (const c of m.steals) {
-        const top = op.pop();
-        if (top !== c) throw new Error('vol invalide');
-      }
+      for (const c of m.steals) takeTop(s, me, c);
       const added = orderBuildCards([m.card, ...m.take, ...m.steals], m.value, [m.card], m.steals);
       const own = ownBuild(s, me);
       if (own) {
@@ -861,15 +936,11 @@ export function apply(s: State, m: Move): void {
     case 'takeover': {
       const old = takeoverFrom(m);
       let target: Build | undefined;
-      for (const b of s.builds) if (b.value === old && b.owner === opp) target = b;
+      for (const b of s.builds) if (b.value === old && teamOf(s, b.owner) !== teamOf(s, me)) target = b;
       if (!target) throw new Error('reprise invalide');
       const own = ownBuild(s, me);
       for (const c of m.take) removeOne(s.loose, c);
-      const op = s.piles[opp];
-      for (const c of m.steals) {
-        const top = op.pop();
-        if (top !== c) throw new Error('vol invalide');
-      }
+      for (const c of m.steals) takeTop(s, me, c);
       // The raise (played card, and the stolen card raised with it) goes on top, then any extra sets.
       const raiseSteals = old + RANK[m.card] < m.value ? m.steals.slice(0, 1) : [];
       const extraSteals = m.steals.slice(raiseSteals.length);
@@ -889,12 +960,11 @@ export function apply(s: State, m: Move): void {
       break;
   }
   s.ply++;
-  s.toMove = opp;
-  if (s.hands[0].length === 0 && s.hands[1].length === 0) {
+  s.toMove = (me + 1) % s.hands.length;
+  if (s.hands.every((h) => h.length === 0)) {
     if (s.stock.length > 0) {
-      s.hands[0] = s.stock.slice(0, 10);
-      s.hands[1] = s.stock.slice(10, 20);
-      s.stock = s.stock.slice(20);
+      for (let p = 0; p < s.hands.length; p++) s.hands[p] = s.stock.slice(p * 10, (p + 1) * 10);
+      s.stock = s.stock.slice(s.hands.length * 10);
       s.deal++;
     } else {
       if (s.loose.length && s.lastCapturer >= 0) {
@@ -916,10 +986,14 @@ export interface ScoreDetail {
   twoSpades: number;
 }
 
+/** Score per side (a seat, or a team of partners): R19. Indexed by side, see teamOf. */
 export function scoreDetail(s: State): ScoreDetail {
-  const d: ScoreDetail = { points: [0, 0], cards: [0, 0], spades: [0, 0], aces: [0, 0], tenDiamonds: -1, twoSpades: -1 };
-  for (let p = 0; p < 2; p++) {
-    for (const c of s.piles[p]) {
+  const n = sideCount(s);
+  const zeros = () => new Array<number>(n).fill(0);
+  const d: ScoreDetail = { points: zeros(), cards: zeros(), spades: zeros(), aces: zeros(), tenDiamonds: -1, twoSpades: -1 };
+  for (let seat = 0; seat < s.piles.length; seat++) {
+    const p = teamOf(s, seat);
+    for (const c of s.piles[seat]) {
       d.cards[p]++;
       d.spades[p] += SPADE[c];
       d.points[p] += POINTS[c];
@@ -928,32 +1002,34 @@ export function scoreDetail(s: State): ScoreDetail {
       if (c === 1) d.twoSpades = p;
     }
   }
-  if (d.cards[0] > d.cards[1]) d.points[0] += 2;
-  else if (d.cards[1] > d.cards[0]) d.points[1] += 2;
-  else {
-    d.points[0]++;
-    d.points[1]++;
-  }
+  // Majorities score 2; sides tied for the most share them, 1 each.
+  const majority = (count: number[]) => {
+    const best = Math.max(...count);
+    const leaders = count.map((x, i) => (x === best ? i : -1)).filter((i) => i >= 0);
+    if (leaders.length === 1) d.points[leaders[0]] += 2;
+    else if (leaders.length === 2) for (const i of leaders) d.points[i]++;
+  };
+  const majorities = n !== 3 || !!s.rules.threeWayMajorities;
+  if (majorities) majority(d.cards);
   if (s.rules.spadesFivePlus) {
-    for (let p = 0; p < 2; p++) if (d.spades[p] >= 5) d.points[p]++;
-  } else if (d.spades[0] > d.spades[1]) d.points[0] += 2;
-  else if (d.spades[1] > d.spades[0]) d.points[1] += 2;
-  else {
-    d.points[0]++;
-    d.points[1]++;
-  }
+    for (let p = 0; p < n; p++) if (d.spades[p] >= 5) d.points[p]++;
+  } else if (majorities) majority(d.spades);
   return d;
 }
 
+/** Points of each seat's side, indexed by seat. */
 export function score(s: State): number[] {
-  return scoreDetail(s).points;
+  const pts = scoreDetail(s).points;
+  return s.hands.map((_, seat) => pts[teamOf(s, seat)]);
 }
 
 // ---------------------------------------------------------------- hidden information
 
-/** Cards the seat cannot see (opponent hand + stock), as a sorted list. */
+/** Cards the seat cannot see (the other hands + stock), as a sorted list. */
 export function unseenCards(s: State, seat: number): number[] {
-  return [...s.hands[1 - seat], ...s.stock].sort((a, b) => a - b);
+  const out: number[] = [...s.stock];
+  for (let p = 0; p < s.hands.length; p++) if (p !== seat) out.push(...s.hands[p]);
+  return out.sort((a, b) => a - b);
 }
 
 /**
@@ -961,22 +1037,24 @@ export function unseenCards(s: State, seat: number): number[] {
  * the opponent's hand and the stock. Keeps R16: an opponent build owner holds a card of its value.
  */
 export function determinize(s: State, seat: number, rng: Rng): State {
-  const opp = 1 - seat;
   const unseen = unseenCards(s, seat);
   rng.shuffle(unseen);
-  const oppSize = s.hands[opp].length;
-  const oppHand: number[] = [];
-  for (const b of s.builds) {
-    if (b.owner !== opp) continue;
-    const i = unseen.findIndex((c) => RANK[c] === b.value);
-    if (i >= 0) {
-      oppHand.push(unseen[i]);
-      unseen.splice(i, 1);
+  const d = clone(s);
+  const others: number[] = [];
+  for (let p = 0; p < s.hands.length; p++) if (p !== seat) others.push(p);
+  // First a card of each owned build's value for its owner (R16), then fill the hands.
+  for (const p of others) {
+    d.hands[p] = [];
+    for (const b of s.builds) {
+      if (b.owner !== p) continue;
+      const i = unseen.findIndex((c) => RANK[c] === b.value);
+      if (i >= 0) {
+        d.hands[p].push(unseen[i]);
+        unseen.splice(i, 1);
+      }
     }
   }
-  while (oppHand.length < oppSize) oppHand.push(unseen.pop() as number);
-  const d = clone(s);
-  d.hands[opp] = oppHand;
+  for (const p of others) while (d.hands[p].length < s.hands[p].length) d.hands[p].push(unseen.pop() as number);
   d.stock = unseen;
   return d;
 }

@@ -1,4 +1,4 @@
-import { scoreDetail, type State } from '@kassino/engine';
+import { scoreDetail, teamOf, type State } from '@kassino/engine';
 import { useI18n } from '../i18n.ts';
 
 interface Props {
@@ -13,24 +13,48 @@ interface Props {
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
+/** Points of a majority among the sides: 2 to a single leader, 1 each to two tied leaders, none otherwise. */
+function majority(xs: number[], sides: number[]): number[] {
+  const best = Math.max(...sides.map((i) => xs[i]));
+  const leaders = sides.filter((i) => xs[i] === best);
+  return sides.map((i) => (xs[i] !== best ? 0 : leaders.length === 1 ? 2 : leaders.length === 2 ? 1 : 0));
+}
+
 export function Summary({ s, nameOf, humanSeat, lastCapturer, onRematch, onExit }: Props) {
   const { t } = useI18n();
   const d = scoreDetail(s);
-  const seats = humanSeat >= 0 ? [humanSeat, 1 - humanSeat] : [0, 1];
-  const [a, b] = seats;
-  const major = (xs: number[], pts: number) => seats.map((i) => (xs[i] > xs[1 - i] ? pts : xs[i] === xs[1 - i] ? pts / 2 : 0));
-  const spadesPts = s.rules.spadesFivePlus ? seats.map((i) => (d.spades[i] >= 5 ? 1 : 0)) : major(d.spades, 2);
-  const rows: [string, string[], number[]][] = [
-    [t.scoreCards, seats.map((i) => String(d.cards[i])), major(d.cards, 2)],
-    [s.rules.spadesFivePlus ? t.scoreSpadesFive : t.scoreSpades, seats.map((i) => String(d.spades[i])), spadesPts],
-    [t.scoreTenD, seats.map((i) => (d.tenDiamonds === i ? '✓' : '')), seats.map((i) => (d.tenDiamonds === i ? 2 : 0))],
-    [t.scoreTwoS, seats.map((i) => (d.twoSpades === i ? '✓' : '')), seats.map((i) => (d.twoSpades === i ? 1 : 0))],
-    [t.scoreAces, seats.map((i) => String(d.aces[i])), seats.map((i) => d.aces[i])],
-  ];
-  const pa = d.points[a];
-  const pb = d.points[b];
-  const verdict =
-    pa === pb ? t.draw : humanSeat >= 0 ? (pa > pb ? t.youWin : t.youLose) : t.wins(nameOf(pa > pb ? a : b));
+  const n = s.hands.length;
+  const count = d.points.length;
+  // Columns are sides (a team in a four), the person's side first.
+  const first = humanSeat >= 0 ? teamOf(s, humanSeat) : 0;
+  const sides = Array.from({ length: count }, (_, k) => (first + k) % count);
+  const seatsOf = (side: number) => s.hands.map((_, seat) => seat).filter((seat) => teamOf(s, seat) === side);
+  const sideName = (side: number) => {
+    if (n === 4 && count === 2) return side === first && humanSeat >= 0 ? t.yourTeam : t.theirTeam;
+    return nameOf(seatsOf(side)[0]);
+  };
+  const majorities = count !== 3 || !!s.rules.threeWayMajorities;
+  const none = sides.map(() => 0);
+  const rows: [string, string[], number[]][] = [];
+  if (majorities) rows.push([t.scoreCards, sides.map((i) => String(d.cards[i])), majority(d.cards, sides)]);
+  if (s.rules.spadesFivePlus) rows.push([t.scoreSpadesFive, sides.map((i) => String(d.spades[i])), sides.map((i) => (d.spades[i] >= 5 ? 1 : 0))]);
+  else if (majorities) rows.push([t.scoreSpades, sides.map((i) => String(d.spades[i])), majority(d.spades, sides)]);
+  if (!majorities) {
+    rows.push([t.scoreCardsPlain, sides.map((i) => String(d.cards[i])), none]);
+    if (!s.rules.spadesFivePlus) rows.push([t.scoreSpadesPlain, sides.map((i) => String(d.spades[i])), none]);
+  }
+  rows.push(
+    [t.scoreTenD, sides.map((i) => (d.tenDiamonds === i ? '✓' : '')), sides.map((i) => (d.tenDiamonds === i ? 2 : 0))],
+    [t.scoreTwoS, sides.map((i) => (d.twoSpades === i ? '✓' : '')), sides.map((i) => (d.twoSpades === i ? 1 : 0))],
+    [t.scoreAces, sides.map((i) => String(d.aces[i])), sides.map((i) => d.aces[i])],
+  );
+  const best = Math.max(...d.points);
+  const winners = sides.filter((i) => d.points[i] === best);
+  let verdict: string;
+  if (winners.length > 1) verdict = t.draw;
+  else if (humanSeat < 0) verdict = t.wins(sideName(winners[0]));
+  else if (n === 4 && count === 2) verdict = winners[0] === first ? t.partnerWins : t.partnerLoses;
+  else verdict = winners[0] === first ? t.youWin : n === 2 ? t.youLose : t.wins(sideName(winners[0]));
   return (
     <div className="overlay">
       <div className="dialog summary" role="dialog" aria-label={t.gameOver}>
@@ -40,26 +64,30 @@ export function Summary({ s, nameOf, humanSeat, lastCapturer, onRematch, onExit 
           <thead>
             <tr>
               <th>{t.scoreTitle}</th>
-              <th colSpan={2}>{nameOf(a)}</th>
-              <th colSpan={2}>{nameOf(b)}</th>
+              {sides.map((i) => (
+                <th key={i} colSpan={2}>
+                  {sideName(i)}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
             {rows.map(([label, raw, pts]) => (
               <tr key={label}>
                 <td>{label}</td>
-                <td className="muted">{raw[0]}</td>
-                <td className="pts">{fmt(pts[0])}</td>
-                <td className="muted">{raw[1]}</td>
-                <td className="pts">{fmt(pts[1])}</td>
+                {sides.map((i, k) => [
+                  <td key={`r${i}`} className="muted">
+                    {raw[k]}
+                  </td>,
+                  <td key={`p${i}`} className="pts">
+                    {fmt(pts[k])}
+                  </td>,
+                ])}
               </tr>
             ))}
             <tr className="total">
               <td>{t.total}</td>
-              <td />
-              <td className="pts">{fmt(pa)}</td>
-              <td />
-              <td className="pts">{fmt(pb)}</td>
+              {sides.map((i) => [<td key={`r${i}`} />, <td key={`p${i}`} className="pts">{fmt(d.points[i])}</td>])}
             </tr>
           </tbody>
         </table>

@@ -55,6 +55,15 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
         'Pagat table rules: any side with 5 or more spades scores 1 instead, and a pile top can also be captured directly.',
       ],
     },
+    {
+      title: 'Three or four players',
+      items: [
+        'Play goes anticlockwise: the next player sits on your right.',
+        'Three players: 13 cards each and the last card face up on the table, one deal. Most cards and most spades do not score, so a game is worth 7 points.',
+        'Four players: two teams, partners sitting opposite. 10 cards each, one deal. Partners’ piles count together: 11 points.',
+        'You may steal from any opponent’s pile, one pile per turn, never from your partner’s. You can never change the value of your partner’s build, but you may capture it.',
+      ],
+    },
   ],
   fr: [
     {
@@ -106,6 +115,15 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
         'Quand les 40 cartes sont jouées, le dernier joueur à avoir pris ramasse les cartes restées sur la table.',
         'Plus de cartes 2, plus de piques 2 (égalité : 1 chacun), le 10♦ « mummy » 2, le 2♠ « spy two » 1, chaque as 1. Le plus haut score gagne.',
         'Règles Pagat : chaque camp qui a 5 piques ou plus marque 1 à la place, et le dessus d’un tas peut aussi être pris directement.',
+      ],
+    },
+    {
+      title: 'À trois ou à quatre',
+      items: [
+        'On joue dans le sens inverse des aiguilles d’une montre : le joueur suivant est à ta droite.',
+        'À trois : 13 cartes chacun et la dernière face visible sur le tapis, une seule donne. « Plus de cartes » et « plus de piques » ne comptent pas : une partie vaut 7 points.',
+        'À quatre : deux équipes, les partenaires face à face. 10 cartes chacun, une seule donne. Les tas des partenaires comptent ensemble : 11 points.',
+        'Tu peux voler dans le tas de n’importe quel adversaire, un seul tas par tour, jamais dans celui de ton partenaire. Tu ne peux jamais changer la valeur de la construction de ton partenaire, mais tu peux la prendre.',
       ],
     },
   ],

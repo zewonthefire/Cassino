@@ -5,7 +5,7 @@
 // Every rule below cites the rules document (R1 to R19).
 
 import { RANK } from './cards.ts';
-import { ownBuild, type Build, type Move, type Rules, type State } from './engine.ts';
+import { dropDiscardsThatCouldCapture, opponentsOf, ownBuild, teamOf, type Build, type Move, type Rules, type State } from './engine.ts';
 
 interface PreOption {
   value: number;
@@ -121,10 +121,10 @@ function move(type: Move['type'], card: number, value: number, take: number[], s
 }
 
 /** Table sets the mover may move into their own build before playing a card (R6, R11, R14). */
-function preOptions(s: State, me: number): PreOption[] {
+function preOptions(s: State, me: number, victim: number): PreOption[] {
   const rules = s.rules;
   const mine = ownBuild(s, me);
-  const pile = s.piles[1 - me];
+  const pile = s.piles[victim];
   const L = s.loose;
   const out: PreOption[] = [];
   const values = mine ? [mine.value] : [2, 3, 4, 5, 6, 7, 8, 9, 10].filter((v) => !s.builds.some((b) => b.value === v));
@@ -155,22 +155,44 @@ function preOptions(s: State, me: number): PreOption[] {
 /** Every legal turn for the player to move. Slow but complete. */
 export function legalMovesExhaustive(s: State): Move[] {
   if (s.done) return [];
+  const victims = opponentsOf(s, s.toMove);
+  if (victims.length === 1) return movesVs(s, victims[0]);
+  // Three or four players: the steals of one move all come from one opponent's pile, and a discard
+  // stands only if its card could capture from no pile (R8, R17).
+  const all: Move[] = [];
+  const seen = new Set<string>();
+  for (const v of victims) {
+    for (const m of movesVs(s, v)) {
+      const key = exactKey(m);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      all.push(m);
+    }
+  }
+  return dropDiscardsThatCouldCapture(all);
+}
+
+const exactKey = (m: Move) =>
+  `${m.type}|${m.card}|${m.value}|${m.take.slice().sort((a, b) => a - b)}|${m.steals}|${m.preValue}|${m.pre.slice().sort((a, b) => a - b)}|${m.preSteals}`;
+
+/** Every legal turn whose steals come from the victim's pile. */
+function movesVs(s: State, victim: number): Move[] {
   const rules = s.rules;
   const me = s.toMove;
-  const opp = 1 - me;
+  const myTeam = teamOf(s, me);
   const hand = s.hands[me];
   const mine = ownBuild(s, me);
-  const pile = s.piles[opp];
+  const pile = s.piles[victim];
   const moves: Move[] = [];
   const seen = new Set<string>();
   const push = (m: Move) => {
-    const key = `${m.type}|${m.card}|${m.value}|${m.take.slice().sort((a, b) => a - b)}|${m.steals}|${m.preValue}|${m.pre.slice().sort((a, b) => a - b)}|${m.preSteals}`;
+    const key = exactKey(m);
     if (!seen.has(key)) {
       seen.add(key);
       moves.push(m);
     }
   };
-  const pres: (PreOption | undefined)[] = [undefined, ...preOptions(s, me)];
+  const pres: (PreOption | undefined)[] = [undefined, ...preOptions(s, me, victim)];
 
   for (const card of hand) {
     const x = RANK[card];
@@ -214,11 +236,11 @@ export function legalMovesExhaustive(s: State): Move[] {
       }
     }
 
-    // Take over an opponent's single build (R13). Never your own; augmented builds are locked.
+    // Take over an opponent's single build (R13). Never your own or your partner's; augmented builds are locked.
     // With takeoverExtras (khasino), the raise may carry the pile top with the played card, and table sets
     // of the new value plus further stolen cards may join, as when augmenting.
     for (const b of s.builds) {
-      if (b.owner !== opp || b.sets !== 1) continue;
+      if (teamOf(s, b.owner) === myTeam || b.sets !== 1) continue;
       const extrasOk = !!rules.takeoverExtras;
       for (let r0 = 0; r0 <= (extrasOk && pile.length ? 1 : 0); r0++) {
         const raise = pileTop(pile, r0);
@@ -287,7 +309,7 @@ export function legalMovesExhaustive(s: State): Move[] {
       // Take over after table sets: the build fed by the table sets must have the new value, and the two merge (R13).
       if (pre && myAfter) {
         for (const b of s.builds) {
-          if (b.owner !== opp || b.sets !== 1) continue;
+          if (teamOf(s, b.owner) === myTeam || b.sets !== 1) continue;
           const nv = b.value + x;
           if (nv !== myAfter.value) continue;
           if (s.builds.some((o) => o !== b && o !== mine && o.value === nv)) continue;
@@ -296,9 +318,9 @@ export function legalMovesExhaustive(s: State): Move[] {
       }
 
       // Discard (R17): only if the card cannot capture (with the Pagat direct steal, a pile top it could take
-      // counts too), and not while owning a build in the first deal.
+      // counts too), and not while owning a build in the first of the two deals of the two-player game.
       if (!captured && !builds.some((b) => b.value === x) && !hasSubsetSum(L, x)) {
-        if (!(s.deal === 1 && myAfter) && (!myAfter || holds(rest, myAfter.value))) {
+        if (!(s.deal === 1 && s.hands.length === 2 && myAfter) && (!myAfter || holds(rest, myAfter.value))) {
           push(move('discard', card, x, [], [], 0, pre));
         }
       }

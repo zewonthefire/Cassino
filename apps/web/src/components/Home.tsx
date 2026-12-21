@@ -32,6 +32,21 @@ export function Home({ cfg, setCfg, fourColours, setFourColours, onPlay, onRules
 
       {cfg.mode === 'solo' && (
         <fieldset>
+          <legend>{t.players}</legend>
+          {([2, 3, 4] as const).map((n) => (
+            <label key={n} className="choice">
+              <input type="radio" name="players" checked={(cfg.players ?? 2) === n} onChange={() => setCfg({ ...cfg, players: n })} />
+              <span>
+                <b>{t.playersOpt(n)}</b>
+                <small>{t.playersHint(n)}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+
+      {cfg.mode === 'solo' && (
+        <fieldset>
           <legend>{t.opponent}</legend>
           {LEVELS.map((l: Level) => (
             <label key={l} className="choice">

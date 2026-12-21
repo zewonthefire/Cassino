@@ -1,7 +1,7 @@
 // Move features for the linear "regular" bot. Computed from (state, move) without cloning the state.
 
 import { POINTS, RANK, SPADE } from '../../engine/src/cards.ts';
-import { takeoverFrom, type Move, type State } from '../../engine/src/engine.ts';
+import { takeoverFrom, teamOf, type Move, type State } from '../../engine/src/engine.ts';
 
 export const FEATURES = [
   'cap_cards', 'cap_spades', 'cap_points',
@@ -67,7 +67,8 @@ export function makeCtx(s: State, seat: number): Ctx {
       U++;
     }
   }
-  const h = s.hands[1 - seat].length;
+  // The threat comes from the next player, an opponent in every mode.
+  const h = s.hands[(seat + 1) % s.hands.length].length;
   const p = new Float64Array(11);
   for (let t = 1; t <= 10; t++) {
     if (k[t] === 0 || h === 0) continue;
@@ -148,7 +149,8 @@ function tableGains(loose: number[], builds: LightBuild[]): number {
 export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array): void {
   out.fill(0);
   const me = s.toMove;
-  const opp = 1 - me;
+  const opp = (me + 1) % s.hands.length; // the next player, always an opponent
+  const myTeam = teamOf(s, me);
   const r = RANK[m.card];
 
   // --- resulting builds and loose cards
@@ -243,7 +245,7 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
   } else if (m.type === 'takeover') {
     out[F.takeover] = 1;
     const old = takeoverFrom(m);
-    const idx = builds.findIndex((b) => b.owner === opp && b.value === old);
+    const idx = builds.findIndex((b) => teamOf(s, b.owner) !== myTeam && b.value === old);
     const t = builds[idx];
     const nb: LightBuild = { value: m.value, owner: me, cards: t.cards.concat([m.card], m.take, m.steals), sets: t.sets + m.sets };
     for (const c of m.steals) {

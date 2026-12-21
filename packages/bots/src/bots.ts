@@ -1,7 +1,7 @@
 // Bots. A bot only ever receives a determinized view of the game (see match.ts), never the real state.
 
 import { POINTS, RANK, SPADE } from '../../engine/src/cards.ts';
-import { apply, clone, determinize, legalMoves, score } from '../../engine/src/engine.ts';
+import { apply, clone, determinize, legalMoves, score, teamOf } from '../../engine/src/engine.ts';
 import type { Move, State } from '../../engine/src/engine.ts';
 import { DEFAULT_ARRAY, NF, dot, features, makeCtx } from './features.ts';
 import { Rng, mix } from '../../engine/src/rng.ts';
@@ -177,9 +177,13 @@ export class RegularBot implements Bot {
 
 // ---------------------------------------------------------------- search bot
 
+/** Win or loss plus a little of the margin, from seat's side: its points minus the best other side's. */
 function outcome(s: State, seat: number): number {
   const p = score(s);
-  const d = p[seat] - p[1 - seat];
+  const mine = teamOf(s, seat);
+  let other = -Infinity;
+  for (let q = 0; q < p.length; q++) if (teamOf(s, q) !== mine) other = Math.max(other, p[q]);
+  const d = p[seat] - other;
   return Math.sign(d) + 0.05 * d;
 }
 
@@ -229,9 +233,15 @@ export class SharpBot implements Bot {
     const sc = this.regular.scoreMoves(view, moves, rng);
     const idx = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]);
 
-    // Endgame: perfect information in the last deal (stock empty), exact search.
-    const left = view.hands[0].length + view.hands[1].length;
-    if (view.stock.length === 0 && left <= 8) {
+    // Endgame: perfect information in the last deal (stock empty), exact search. With three or four players
+    // that holds only once a single other player still has cards (otherwise their split is unknown).
+    let left = 0;
+    let holders = 0;
+    for (let q = 0; q < view.hands.length; q++) {
+      left += view.hands[q].length;
+      if (q !== seat && view.hands[q].length) holders++;
+    }
+    if (view.stock.length === 0 && left <= 8 && holders <= 1) {
       this.nodes = 0;
       let best = idx[0];
       let alpha = -Infinity;
@@ -274,7 +284,7 @@ export class SharpBot implements Bot {
     if (s.done) return outcome(s, seat);
     if (++this.nodes > this.nodeLimit) return 0;
     const moves = legalMoves(s);
-    const maxing = s.toMove === seat;
+    const maxing = teamOf(s, s.toMove) === teamOf(s, seat);
     // Order by the lite heuristic to help pruning.
     const keyed = moves.map((m) => {
       features(s, m, null, FBUF);

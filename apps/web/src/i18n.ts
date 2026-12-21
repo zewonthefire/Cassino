@@ -21,6 +21,21 @@ const en = {
   mode: 'Mode',
   modeSolo: 'Solo against the computer',
   modeLocal: 'Two players on this device',
+  players: 'Players',
+  playersOpt: (n: number): string => (n === 2 ? 'Two: you against the computer' : n === 3 ? 'Three: you against two computers' : 'Four: you and a computer partner against two computers'),
+  playersHint: (n: number): string =>
+    n === 2
+      ? '10 cards each, dealt twice, 11 points.'
+      : n === 3
+        ? '13 cards each and the last card face up, one deal. Most cards and most spades do not score: 7 points.'
+        : 'Your partner sits opposite. 10 cards each, one deal, your piles count together: 11 points.',
+  playersBadge: (n: number) => `${n} players`,
+  computerN: (n: number) => `Computer ${n}`,
+  partner: 'Partner',
+  yourTeam: 'Your team',
+  theirTeam: 'Opponents',
+  partnerWins: 'Your team wins!',
+  partnerLoses: 'The opponents win.',
   levels: {
     rookie: 'Rookie',
     casual: 'Casual',
@@ -74,6 +89,8 @@ const en = {
   scoreTitle: 'Scoring',
   scoreCards: 'Most cards (2)',
   scoreSpades: 'Most spades (2)',
+  scoreCardsPlain: 'Cards (no points with three)',
+  scoreSpadesPlain: 'Spades (no points with three)',
   scoreSpadesFive: '5 or more spades (1)',
   scoreTenD: '10♦ “mummy” (2)',
   scoreTwoS: '2♠ “spy two” (1)',
@@ -124,6 +141,9 @@ const en = {
     steal: 'No steal here: to steal in a capture, a card or build of your card’s value must already be on the table (your 9 takes the 9 on the table + a 4 + the stolen 5). Otherwise a stolen card grows your own build, goes into a new build with a card of its value from the table, or raises an opponent’s build you take over.',
     stealOppBuild: "A stolen card goes onto your opponent's build only when you take it over: add a card from your hand and you must hold the new value.",
     stealJoin: (v: number) => `The stolen card must make ${v} with a card from your hand or the table, and you must keep a ${v} to capture your build.`,
+    partnerBuild: (v: number) => `You can't change the value of your partner's build. You may capture it with ${v === 8 ? 'an' : 'a'} ${v}.`,
+    stealPartner: "You never steal from your partner's pile.",
+    stealTwoPiles: 'In one turn you steal from one pile only.',
   },
 };
 
@@ -147,6 +167,21 @@ const fr: Dict = {
   mode: 'Mode',
   modeSolo: 'Seul contre l’ordinateur',
   modeLocal: 'À deux sur cet appareil',
+  players: 'Joueurs',
+  playersOpt: (n: number) => (n === 2 ? 'Deux : toi contre l’ordinateur' : n === 3 ? 'Trois : toi contre deux ordinateurs' : 'Quatre : toi et un ordinateur partenaire contre deux ordinateurs'),
+  playersHint: (n: number): string =>
+    n === 2
+      ? '10 cartes chacun, deux donnes, 11 points.'
+      : n === 3
+        ? '13 cartes chacun et la dernière face visible sur le tapis, une seule donne. Les points « plus de cartes » et « plus de piques » ne comptent pas : 7 points.'
+        : 'Ton partenaire est en face. 10 cartes chacun, une seule donne, vos tas comptent ensemble : 11 points.',
+  playersBadge: (n: number) => `${n} joueurs`,
+  computerN: (n: number) => `Ordinateur ${n}`,
+  partner: 'Partenaire',
+  yourTeam: 'Ton équipe',
+  theirTeam: 'Adversaires',
+  partnerWins: 'Ton équipe gagne !',
+  partnerLoses: 'Les adversaires gagnent.',
   levels: {
     rookie: 'Débutant',
     casual: 'Détendu',
@@ -200,6 +235,8 @@ const fr: Dict = {
   scoreTitle: 'Décompte',
   scoreCards: 'Plus de cartes (2)',
   scoreSpades: 'Plus de piques (2)',
+  scoreCardsPlain: 'Cartes (ne comptent pas à trois)',
+  scoreSpadesPlain: 'Piques (ne comptent pas à trois)',
   scoreSpadesFive: '5 piques ou plus (1)',
   scoreTenD: '10♦ « mummy » (2)',
   scoreTwoS: '2♠ « spy two » (1)',
@@ -250,6 +287,9 @@ const fr: Dict = {
     steal: 'Vol impossible ici : pour voler en prenant, une carte ou une construction de la valeur de ta carte doit déjà être sur le tapis (ton 9 prend le 9 du tapis + un 4 + le 5 volé). Sinon, une carte volée sert à grossir ta construction, à faire une nouvelle construction avec une carte de cette valeur du tapis, ou à monter une construction adverse que tu reprends.',
     stealOppBuild: 'Une carte volée ne va sur la construction adverse que si tu la reprends : ajoute une carte de ta main, et tu dois avoir la nouvelle valeur en main.',
     stealJoin: (v: number) => `La carte volée doit faire ${v} avec une carte de ta main ou de la table, et tu dois garder un ${v} pour prendre ta construction.`,
+    partnerBuild: (v: number) => `Tu ne peux pas changer la valeur de la construction de ton partenaire. Tu peux la prendre avec un ${v}.`,
+    stealPartner: 'On ne vole jamais dans le tas de son partenaire.',
+    stealTwoPiles: 'En un tour, on ne vole que dans un seul tas.',
   },
 };
 

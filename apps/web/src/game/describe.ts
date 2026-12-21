@@ -1,4 +1,4 @@
-import { RANK, cardName, ownBuild, takeoverFrom, type Move, type State } from '@kassino/engine';
+import { RANK, cardName, ownBuild, takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
 import type { Dict } from '../i18n.ts';
 
 const names = (cards: readonly number[], t: Dict) => cards.map(cardName).join(t.verbs.and);
@@ -59,6 +59,7 @@ export function dropRefusal(s: State, card: number, target: string, t: Dict): st
     const b = s.builds.find((x) => x.value === n);
     if (!b) return t.refuse.generic;
     if (b.owner === me) return t.refuse.ownBuild(n);
+    if (teamOf(s, b.owner) === teamOf(s, me) && rank !== n) return t.refuse.partnerBuild(n);
     if (b.sets >= 2) return t.refuse.locked(n);
     if (n + rank > 10) return t.refuse.over10;
     if (!holds(n + rank)) return t.refuse.needCard(n + rank);
@@ -81,6 +82,11 @@ export function explainSelection(s: State, card: number | null, items: Set<strin
   const buildKey = keys.find((k) => k.startsWith('B:'));
   const build = buildKey ? s.builds.find((b) => b.value === Number(buildKey.slice(2))) : undefined;
   if (steal) {
+    // Which pile each stolen card sits on.
+    const pileOf = (c: number) => s.piles.findIndex((p) => p.includes(c));
+    const stolen = keys.filter((k) => k.startsWith('P:')).map((k) => pileOf(Number(k.slice(2))));
+    if (stolen.some((p) => p >= 0 && teamOf(s, p) === teamOf(s, me))) return t.refuse.stealPartner;
+    if (new Set(stolen).size > 1) return t.refuse.stealTwoPiles;
     if (build && build.owner !== me) return t.refuse.stealOppBuild;
     if (build && build.owner === me) return t.refuse.stealJoin(build.value);
     return t.refuse.steal;

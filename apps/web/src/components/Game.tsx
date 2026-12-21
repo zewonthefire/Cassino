@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RANK, SPADE, cardName, exactMoveKey, unseenCards, type Build, type Move, type State } from '@kassino/engine';
+import { RANK, SPADE, cardName, exactMoveKey, teamOf, unseenCards, type Build, type Move, type State } from '@kassino/engine';
 import { useI18n } from '../i18n.ts';
 import { describeMove, explainSelection, implicitItems, moveItems } from '../game/describe.ts';
 import { askBot } from '../game/ai.ts';
@@ -28,13 +28,20 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   const [readySeat, setReadySeat] = useState<number | null>(cfg.mode === 'local' ? null : -1);
 
   const side0 = g.side0Seat;
+  const n = s.hands.length;
   const nameOf = (seat: number) => {
     if (cfg.mode === 'local') return t.player(seat === side0 ? 1 : 2);
-    return g.humans.includes(seat) ? t.you : t.computer;
+    if (g.humans.includes(seat)) return t.you;
+    if (n === 2) return t.computer;
+    // Computers are numbered in turn order from the person; the one opposite in a four is the partner.
+    const k = (seat - side0 + n) % n;
+    if (n === 4 && k === 2) return t.partner;
+    return t.computerN(k === 3 ? 2 : k);
   };
   // The seat shown at the bottom: the human in solo play, the player to move in local play.
   const me = cfg.mode === 'local' ? s.toMove : g.humans[0];
-  const opp = 1 - me;
+  // The other seats across the top, left to right. Play goes anticlockwise: the next player sits on the right.
+  const others = Array.from({ length: n - 1 }, (_, i) => (me + n - 1 - i) % n);
   const myTurn = !s.done && s.toMove === me && g.humans.includes(me) && !g.thinking;
   const hidden = cfg.mode === 'local' && !s.done && readySeat !== s.toMove;
 
@@ -277,7 +284,8 @@ export function Game({ cfg, onExit, fourColours }: Props) {
         <div className="status">
           <strong>{status}</strong>
           <span>
-            {t.rulesBadge(s.rules.preset === 'pagat' ? 'Pagat' : 'Khasino')} · {t.deal(s.deal)}
+            {t.rulesBadge(s.rules.preset === 'pagat' ? 'Pagat' : 'Khasino')}
+            {n > 2 ? ` · ${t.playersBadge(n)}` : ` · ${t.deal(s.deal)}`}
             {s.stock.length ? ` · ${t.stock(s.stock.length)}` : ''}
           </span>
         </div>
@@ -291,37 +299,49 @@ export function Game({ cfg, onExit, fourColours }: Props) {
         </div>
       </header>
 
-      <section className="seat opponent" aria-label={nameOf(opp)}>
-        <div className="who">
-          <span className="name">{nameOf(opp)}</span>
-          {cfg.mode === 'solo' && <span className="badge">{t.levels[cfg.level]}</span>}
-        </div>
-        <div className="backs" aria-label={`${s.hands[opp].length}`}>
-          {s.hands[opp].map((_, i) => (
-            <Card key={i} faceDown small style={{ marginLeft: i ? -26 : 0 }} />
-          ))}
-          <span className="count">{s.hands[opp].length}</span>
-          {g.pending && g.pending.card !== undefined && s.toMove === opp && (
-            <span className="reveal">
-              <Card id={g.pending.card} small />
-            </span>
-          )}
-        </div>
-        <Pile
-          s={s}
-          seat={opp}
-          stealable={tappable}
-          glow={glowItems}
-          selected={selItems}
-          onSteal={(k) => click(() => toggleItem(k))()}
-          onDragStart={(e, c) => startDrag(e, c, `P:${c}`)}
-          interactive={myTurn}
-          label={t.pile}
-          t={t}
-          over={drag?.over ?? null}
-          droppable={myTurn}
-        />
-      </section>
+      <div className={`opponents n${n}`}>
+        {others.map((opp) => {
+          const partner = teamOf(s, opp) === teamOf(s, me);
+          return (
+            <section
+              key={opp}
+              data-seat={opp}
+              className={`seat opponent ${n > 2 ? 'compact' : ''} ${partner ? 'partner' : ''} ${s.toMove === opp && !s.done ? 'to-move' : ''}`}
+              aria-label={nameOf(opp)}
+            >
+              <div className="who">
+                <span className="name">{nameOf(opp)}</span>
+                {cfg.mode === 'solo' && <span className="badge">{t.levels[cfg.level]}</span>}
+              </div>
+              <div className="backs" aria-label={`${s.hands[opp].length}`}>
+                {s.hands[opp].map((_, i) => (
+                  <Card key={i} faceDown small style={{ marginLeft: i ? (n > 2 ? -34 : -26) : 0 }} />
+                ))}
+                <span className="count">{s.hands[opp].length}</span>
+                {g.pending && g.pending.card !== undefined && s.toMove === opp && (
+                  <span className="reveal">
+                    <Card id={g.pending.card} small />
+                  </span>
+                )}
+              </div>
+              <Pile
+                s={s}
+                seat={opp}
+                stealable={partner ? new Set() : tappable}
+                glow={glowItems}
+                selected={selItems}
+                onSteal={(k) => click(() => toggleItem(k))()}
+                onDragStart={(e, c) => startDrag(e, c, `P:${c}`)}
+                interactive={myTurn}
+                label={t.pile}
+                t={t}
+                over={drag?.over ?? null}
+                droppable={myTurn}
+              />
+            </section>
+          );
+        })}
+      </div>
 
       <section className={`table ${drag?.over === 'table' ? 'over' : ''}`} aria-label={t.table} data-drop={myTurn ? 'table' : undefined}>
         {s.loose.length === 0 && s.builds.length === 0 && <p className="empty">{t.emptyTable}</p>}
@@ -331,6 +351,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
             b={b}
             ownerName={nameOf(b.owner)}
             mine={b.owner === me}
+            partner={b.owner !== me && teamOf(s, b.owner) === teamOf(s, me)}
             active={tappable.has(`B:${b.value}`)}
             selected={selItems.has(`B:${b.value}`)}
             glow={glowItems.has(`B:${b.value}`)}
@@ -370,7 +391,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
         </p>
       )}
 
-      <section className="seat me" aria-label={nameOf(me)}>
+      <section className="seat me" data-seat={me} aria-label={nameOf(me)}>
         <div className="who">
           <span className="name">{nameOf(me)}</span>
           {cfg.aids && (
@@ -423,7 +444,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
         )}
       </section>
 
-      <section className="hand" aria-label={t.you}>
+      <section className={`hand ${s.hands[me].length > 10 ? 'many' : ''}`} aria-label={t.you}>
         {hidden ? (
           s.hands[me].map((_, i) => <Card key={i} faceDown />)
         ) : (
@@ -539,6 +560,7 @@ function BuildView({
   b,
   ownerName,
   mine,
+  partner = false,
   active,
   selected,
   glow,
@@ -549,6 +571,7 @@ function BuildView({
 }: {
   drop?: string;
   over?: boolean;
+  partner?: boolean;
   b: Build;
   ownerName: string;
   mine: boolean;
@@ -559,7 +582,7 @@ function BuildView({
   onClick?: () => void;
 }) {
   const { t } = useI18n();
-  const cls = ['build', mine ? 'mine' : 'theirs', active && 'active', selected && 'selected', glow && 'glow', fresh && 'fresh', over && 'over'].filter(Boolean).join(' ');
+  const cls = ['build', mine ? 'mine' : partner ? 'mine partner' : 'theirs', active && 'active', selected && 'selected', glow && 'glow', fresh && 'fresh', over && 'over'].filter(Boolean).join(' ');
   const body = (
     <>
       <span className="value">{b.value}</span>
