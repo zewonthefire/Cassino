@@ -21,8 +21,7 @@ export function describeMove(s: State, m: Move, t: Dict): string {
     }
     case 'build': {
       const extra = [...m.take, ...m.steals];
-      const mine = ownBuild(s, s.toMove);
-      if (mine) main = v.augment(card, m.value, names(extra, t));
+      if (teamBuild(s, m.value)) main = v.augment(card, m.value, names(extra, t));
       else main = extra.length ? v.build(card, m.value, names(extra, t)) : v.buildAlone(card, m.value);
       break;
     }
@@ -34,8 +33,13 @@ export function describeMove(s: State, m: Move, t: Dict): string {
       break;
   }
   // A take-over to the value of your own build joins the two (you own one build at most).
-  const merge = m.type === 'takeover' && (ownBuild(s, s.toMove)?.value === m.value || m.preValue === m.value) ? v.mergeOwn(m.value) : '';
+  const merge = m.type === 'takeover' && (teamBuild(s, m.value) || m.preValue === m.value) ? v.mergeOwn(m.value) : '';
   return pre + (pre ? main.charAt(0).toLowerCase() + main.slice(1) : main) + steals + merge;
+}
+
+/** The mover's build (own or partner's) of that value, which a build move grows or a take-over joins. */
+function teamBuild(s: State, value: number) {
+  return s.builds.find((b) => b.value === value && teamOf(s, b.owner) === teamOf(s, s.toMove));
 }
 
 /**
@@ -46,9 +50,11 @@ export function implicitItems(s: State, m: Move): Set<string> {
   const out = new Set<string>();
   const mine = ownBuild(s, s.toMove);
   if (m.type === 'capture' && s.builds.some((b) => b.value === m.value)) out.add(`B:${m.value}`);
-  if ((m.type === 'build' || m.preValue > 0) && mine) out.add(`B:${mine.value}`);
+  if (((m.type === 'build' && mine?.value === m.value) || m.preValue > 0) && mine) out.add(`B:${mine.value}`);
   // A take-over to your own build's value merges the two; pointing at your build is optional.
   if (m.type === 'takeover' && mine && mine.value === m.value) out.add(`B:${mine.value}`);
+  // Your partner's build that a build move grows or a take-over joins.
+  if ((m.type === 'build' || m.type === 'takeover') && teamBuild(s, m.value)) out.add(`B:${m.value}`);
   return out;
 }
 
@@ -111,9 +117,10 @@ export function moveItems(s: State, m: Move): Set<string> {
   for (const c of m.preSteals) items.add(`P:${c}`);
   const mine = ownBuild(s, s.toMove);
   if (m.type === 'capture' && s.builds.some((b) => b.value === m.value)) items.add(`B:${m.value}`);
-  if (m.type === 'build' && mine) items.add(`B:${mine.value}`);
+  if (m.type === 'build' && mine && mine.value === m.value) items.add(`B:${mine.value}`);
   if (m.type === 'takeover') items.add(`B:${takeoverFrom(m)}`);
   if (m.type === 'takeover' && mine && mine.value === m.value) items.add(`B:${mine.value}`);
+  if ((m.type === 'build' || m.type === 'takeover') && teamBuild(s, m.value)) items.add(`B:${m.value}`);
   if (m.preValue > 0 && mine) items.add(`B:${mine.value}`);
   return items;
 }

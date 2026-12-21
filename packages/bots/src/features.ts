@@ -228,7 +228,13 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
     myTop = s.rules.pileKeepsOrder ? m.card : lowest;
   } else if (m.type === 'build') {
     const added = [m.card, ...m.take, ...m.steals];
-    if (own) {
+    const pb = builds.findIndex((b) => b.owner !== me && b.value === m.value && teamOf(s, b.owner) === myTeam);
+    if (pb >= 0) {
+      // Four players: sets added to the partner's build, which stays the partner's.
+      const b = builds[pb];
+      builds[pb] = { value: b.value, owner: b.owner, cards: b.cards.concat(added), sets: b.sets + m.sets };
+      out[F.build_augment] = 1;
+    } else if (own) {
       own.cards = own.cards.concat(added);
       own.sets += m.sets;
       out[F.build_augment] = 1;
@@ -254,12 +260,14 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
       out[F.steal_points] += POINTS[c];
     }
     builds[idx] = nb;
-    if (own) {
-      nb.cards = nb.cards.concat(own.cards);
-      nb.sets += own.sets;
-      builds.splice(builds.indexOf(own), 1);
+    const join = builds.find((b) => b !== nb && b.value === m.value && teamOf(s, b.owner) === myTeam);
+    if (join) {
+      nb.cards = nb.cards.concat(join.cards);
+      nb.sets += join.sets;
+      nb.owner = join.owner;
+      builds.splice(builds.indexOf(join), 1);
     }
-    own = nb;
+    if (!join || join === own) own = nb;
   } else {
     out[F.discard] = 1;
     out[F.discard_points] = POINTS[m.card];

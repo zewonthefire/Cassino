@@ -198,9 +198,12 @@ function movesVs(s: State, victim: number): Move[] {
     const x = RANK[card];
     const rest = hand.filter((c) => c !== card);
 
-    // Build: augment your own build, or create one (R10, R11, R12, R14, R16).
-    if (mine) {
-      const v = mine.value;
+    // Build: augment your own build or your partner's, or create one (R10, R11, R12, R14, R16).
+    // R16: adding to a partner's build, you still keep a card of your own build's value.
+    const keepsMine = !mine || holds(rest, mine.value);
+    const targets = s.builds.filter((b) => b === mine || (keepsMine && b.owner !== me && teamOf(s, b.owner) === myTeam));
+    for (const target of targets) {
+      const v = target.value;
       if (x <= v && holds(rest, v)) {
         const L = s.loose;
         for (let mask = 0; mask < 1 << L.length; mask++) {
@@ -214,7 +217,8 @@ function movesVs(s: State, victim: number): Move[] {
           }
         }
       }
-    } else {
+    }
+    if (!mine) {
       for (let v = Math.max(2, x); v <= 10; v++) {
         if (s.builds.some((b) => b.value === v) || !holds(rest, v)) continue;
         const L = s.loose;
@@ -246,9 +250,11 @@ function movesVs(s: State, victim: number): Move[] {
         const raise = pileTop(pile, r0);
         const nv = b.value + x + sumOf(raise);
         if (nv > 10) continue;
-        if (mine && mine.value !== nv) continue;
-        if (s.builds.some((o) => o !== b && o !== mine && o.value === nv)) continue;
+        // The new value may only meet a build of your team (yours or your partner's), which it joins.
+        const join = s.builds.find((o) => o !== b && o.value === nv);
+        if (join ? teamOf(s, join.owner) !== myTeam : mine) continue;
         if (!holds(rest, nv)) continue;
+        if (mine && join !== mine && !holds(rest, mine.value)) continue; // R16 for your own build
         if (!extrasOk) {
           push(move('takeover', card, nv, [], [], 0));
           continue;

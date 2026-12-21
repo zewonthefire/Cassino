@@ -95,6 +95,62 @@ describe('stealing and builds with several opponents', () => {
     expect(moves.some((m) => m.type === 'build' && m.value === 7 && m.take.length === 0 && m.steals.length === 0)).toBe(false);
   });
 
+  it('adds a set to the partner\'s build, which stays the partner\'s (Alex 17:14Z)', () => {
+    const s = table({
+      hands: ['3S 8D 2C', '2D', '9C', '2H'],
+      loose: '5C',
+      builds: [{ value: 8, owner: 2, cards: '5S 3H' }],
+      teams: [0, 1, 0, 1],
+    });
+    const isAdd = (m: { type: string; card: number; value: number; take: number[] }) =>
+      m.type === 'build' && m.card === parseCard('3S') && m.value === 8 && m.take.includes(parseCard('5C'));
+    const m = legalMovesExhaustive(s).find(isAdd)!;
+    expect(m).toBeDefined();
+    expect(legalMoves(s).some(isAdd)).toBe(true);
+    const next = clone(s);
+    apply(next, m);
+    expect(next.builds).toEqual([{ value: 8, owner: 2, cards: cards('5S 3H 5C 3S'), sets: 2 }]);
+    // Without an 8 in hand you cannot add to it.
+    const no8 = table({ hands: ['3S 7D 2C', '2D', '9C', '2H'], loose: '5C', builds: [{ value: 8, owner: 2, cards: '5S 3H' }], teams: [0, 1, 0, 1] });
+    expect(legalMovesExhaustive(no8).some((x) => x.type === 'build' && x.value === 8)).toBe(false);
+  });
+
+  it('a take-over to the value of the partner\'s build joins it (Alex 17:14Z)', () => {
+    const s = table({
+      hands: ['3S 9S 2C', '2D', '9C', '2H'],
+      builds: [
+        { value: 6, owner: 1, cards: '4H 2H' },
+        { value: 9, owner: 2, cards: '5S 4D' },
+      ],
+      teams: [0, 1, 0, 1],
+    });
+    const isJoin = (m: { type: string; card: number; value: number }) => m.type === 'takeover' && m.card === parseCard('3S') && m.value === 9;
+    const m = legalMovesExhaustive(s).find(isJoin)!;
+    expect(m).toBeDefined();
+    expect(legalMoves(s).some(isJoin)).toBe(true);
+    const next = clone(s);
+    apply(next, m);
+    expect(next.builds).toEqual([{ value: 9, owner: 2, cards: cards('4H 2H 3S 5S 4D'), sets: 2 }]);
+  });
+
+  it('helping the partner, you still keep a card of your own build', () => {
+    const s = table({
+      hands: ['3S 9S 2C', '2D', '9C', '2H'],
+      loose: '5C',
+      builds: [
+        { value: 2, owner: 0, cards: 'AH AD' },
+        { value: 8, owner: 2, cards: '5S 3H' },
+        { value: 6, owner: 1, cards: '4H 2H' },
+      ],
+      teams: [0, 1, 0, 1],
+    });
+    // Playing the 2♣ would leave no 2 for your own 2-build.
+    const moves = legalMovesExhaustive(s);
+    expect(moves.some((m) => m.card === parseCard('2C') && (m.type === 'build' || m.type === 'takeover'))).toBe(false);
+    // The 3♠ joins the opponent's 6 into nothing (no 9-build on the team) while you own a 2-build: refused.
+    expect(moves.some((m) => m.type === 'takeover')).toBe(false);
+  });
+
   it('a discard stands only if the card can capture from no pile (Pagat direct steal)', () => {
     const s = table({ hands: ['4S 9H', '2C', '2D'], piles: ['', '7H', '4D'], teams: [0, 1, 2] });
     s.rules = makeRules('pagat');

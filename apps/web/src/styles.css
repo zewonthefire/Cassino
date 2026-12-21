@@ -877,3 +877,115 @@ button.card {
     font-size: 0.72rem;
   }
 }
+
+/* Game log (journal): the last lines under the table, the whole game in a column on wide screens. */
+.journal {
+  margin: 0.25rem 0;
+  background: rgba(0, 0, 0, 0.22);
+  border-radius: 12px;
+  padding: 0.35rem 0.7rem 0.4rem;
+}
+.journal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.journal h2 {
+  margin: 0;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+}
+.journal ol {
+  list-style: none;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  max-height: 4.4rem;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+.journal.open ol {
+  max-height: 45vh;
+}
+
+/* In the narrow seats of three- and four-player games, the computer's card shows over its own hand. */
+.seat.opponent.compact .backs {
+  position: relative;
+}
+.seat.opponent.compact .backs .reveal {
+  position: absolute;
+  right: 1.4rem;
+  top: -0.3rem;
+  margin: 0;
+  z-index: 5;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+}
+@media (max-width: 520px) {
+  .journal li {
+    font-size: 0.8rem;
+  }
+  .table {
+    min-height: 120px;
+  }
+}
+.journal li {
+  font-size: 0.88rem;
+  line-height: 1.35;
+  padding: 0.08rem 0;
+  opacity: 0.82;
+}
+.journal li.latest {
+  opacity: 1;
+  font-weight: 600;
+}
+.journal li.note {
+  font-style: italic;
+  opacity: 0.7;
+  color: var(--gold);
+}
+.journal li.pending {
+  opacity: 0.9;
+  animation: journal-pulse 1.2s ease-in-out infinite;
+}
+@keyframes journal-pulse {
+  50% { opacity: 0.55; }
+}
+.journal .dot {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  margin-right: 0.4rem;
+  background: #9ad0ff;
+  vertical-align: 0.05rem;
+}
+.journal li.you .dot { background: var(--gold); }
+.journal li.seat1 .dot { background: #ff9a9a; }
+.journal li.seat2 .dot { background: #9ad0ff; }
+.journal li.seat3 .dot { background: #c7a6ff; }
+.journal li.seat0 .dot { background: #8fe3b0; }
+@media (min-width: 1260px) {
+  .journal {
+    position: fixed;
+    top: 4.2rem;
+    right: 1rem;
+    bottom: 1rem;
+    width: min(320px, calc((100vw - 840px) / 2 - 1.5rem));
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .journal ol,
+  .journal.open ol {
+    max-height: none;
+    flex: 1 1 auto;
+  }
+  .journal-head button {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journal li.pending { animation: none; }
+}

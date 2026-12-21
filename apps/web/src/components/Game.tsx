@@ -5,6 +5,7 @@ import { describeMove, explainSelection, implicitItems, moveItems } from '../gam
 import { askBot } from '../game/ai.ts';
 import { useGame, type GameConfig } from '../game/useGame.ts';
 import { useCardMotion } from '../game/motion.ts';
+import { narrate, sweptCount, type Who } from '../game/narrate.ts';
 import { Card } from './Card.tsx';
 import { Summary } from './Summary.tsx';
 
@@ -21,7 +22,6 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   const [selCard, setSelCard] = useState<number | null>(null);
   const [selItems, setSelItems] = useState<Set<string>>(new Set());
   const [hover, setHover] = useState<Move | null>(null);
-  const [showLog, setShowLog] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [tracker, setTracker] = useState(() => localStorage.getItem('kassino.tracker') === '1');
   const [hint, setHint] = useState<Move | null>(null);
@@ -384,21 +384,16 @@ export function Game({ cfg, onExit, fourColours }: Props) {
           })}
       </section>
 
-      {lastText && (
-        <p className="lastmove" aria-live="polite">
-          {lastText}
-          {last?.secondDeal && <em> · {t.secondDeal}</em>}
-        </p>
-      )}
+      <Journal
+        s={s}
+        entries={g.log}
+        pending={g.pending}
+        who={{ nameOf, isYou: (seat) => cfg.mode === 'solo' && g.humans.includes(seat) }}
+      />
 
       <section className="seat me" data-seat={me} aria-label={nameOf(me)}>
         <div className="who">
           <span className="name">{nameOf(me)}</span>
-          {cfg.aids && (
-          <button type="button" className="ghost small" onClick={() => setShowLog((v) => !v)}>
-            {t.history}
-          </button>
-          )}
           {cfg.aids && (
           <button type="button" className="ghost small" onClick={() => setTracker((v) => !v)} aria-pressed={tracker}>
             {t.tracker}
@@ -472,7 +467,6 @@ export function Game({ cfg, onExit, fourColours }: Props) {
         </div>
       )}
 
-      {showLog && <Log entries={g.log} nameOf={nameOf} onClose={() => setShowLog(false)} />}
 
       {showDebug && <DebugExport text={debugText()} onClose={() => setShowDebug(false)} />}
 
@@ -665,28 +659,6 @@ function DebugExport({ text, onClose }: { text: string; onClose: () => void }) {
   );
 }
 
-function Log({ entries, nameOf, onClose }: { entries: ReturnType<typeof useGame>['log']; nameOf: (seat: number) => string; onClose: () => void }) {
-  const { t } = useI18n();
-  return (
-    <div className="overlay" onClick={onClose}>
-      <div className="dialog log" onClick={(e) => e.stopPropagation()}>
-        <h2>{t.history}</h2>
-        <ol>
-          {entries.map((e, i) => (
-            <li key={i}>
-              <b>{nameOf(e.seat)}</b> — {describeMove(e.before, e.move, t)}
-              {e.secondDeal && <div className="muted">{t.secondDeal}</div>}
-            </li>
-          ))}
-        </ol>
-        <button type="button" className="primary" onClick={onClose}>
-          {t.back}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function TurnPanel({
   s,
   selCard,
@@ -795,5 +767,55 @@ function TurnPanel({
         </details>
       )}
     </div>
+  );
+}
+
+/**
+ * The game log (Alex, 17:17Z): every move in one plain sentence, who played it, which pile a card was
+ * stolen from, new deals and the last sweep. A column on wide screens, the last lines under the table otherwise.
+ */
+function Journal({ s, entries, pending, who }: { s: State; entries: ReturnType<typeof useGame>['log']; pending: Move | null; who: Who }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const listRef = useRef<HTMLOListElement>(null);
+  const lines: { key: string; seat: number; text: string; kind?: 'note' | 'pending' }[] = [];
+  const n = s.hands.length;
+  const first = entries.length ? entries[0].before : s;
+  lines.push({ key: 'start', seat: -1, text: t.journalStart(n, who.isYou(first.toMove) ? t.you : who.nameOf(first.toMove)), kind: 'note' });
+  entries.forEach((e, i) => {
+    lines.push({ key: `m${i}`, seat: e.seat, text: narrate(e.before, e.move, who, t) });
+    if (e.secondDeal) lines.push({ key: `d${i}`, seat: -1, text: t.secondDeal, kind: 'note' });
+    if (e.lastCapture !== undefined && e.lastCapture >= 0) {
+      const k = sweptCount(e.before, e.move);
+      if (k > 0) lines.push({ key: `w${i}`, seat: e.lastCapture, text: t.narr.lastSweep(who.isYou(e.lastCapture), who.nameOf(e.lastCapture), k), kind: 'note' });
+    }
+  });
+  if (pending) lines.push({ key: 'pending', seat: s.toMove, text: narrate(s, pending, who, t), kind: 'pending' });
+  else if (!s.done && !who.isYou(s.toMove) && entries.length) lines.push({ key: 'playing', seat: s.toMove, text: `${who.nameOf(s.toMove)} ${t.journalPlaying}`, kind: 'pending' });
+  if (s.done) lines.push({ key: 'end', seat: -1, text: t.journalEnd(''), kind: 'note' });
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [lines.length, open]);
+
+  const lastMove = lines.map((l) => l.key).filter((k) => k.startsWith('m')).pop();
+  return (
+    <section className={`journal ${open ? 'open' : ''}`} aria-label={t.journal}>
+      <div className="journal-head">
+        <h2>{t.journal}</h2>
+        <button type="button" className="ghost small" onClick={() => setOpen((v) => !v)}>
+          {open ? t.journalLess : t.journalAll}
+        </button>
+      </div>
+      <ol ref={listRef} aria-live="polite">
+        {lines.map((l) => (
+          <li key={l.key} className={[l.kind, l.key === lastMove && 'latest', l.seat >= 0 && (who.isYou(l.seat) ? 'you' : `seat${l.seat}`)].filter(Boolean).join(' ')}>
+            {l.seat >= 0 && <span className="dot" aria-hidden="true" />}
+            {l.text}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

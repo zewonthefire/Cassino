@@ -576,6 +576,11 @@ function genBuilds(v: View, card: number, out: Move[]): void {
   const r = RANK[card];
   const t = v.tab;
   const own = ownBuild(v, v.me);
+  // Four players (Alex, 17:14Z): you may add sets to your partner's build too; its value never changes.
+  // R16 still holds for your own build: keep a card of its value.
+  if (!own || holdsAfter(v.hand, card, own.value)) {
+    for (const b of v.builds) if (b.owner !== v.me && v.mates.includes(b.owner)) augment(v, card, b.value, out);
+  }
   if (!own) {
     for (let val = Math.max(r, 2); val <= 10; val++) {
       let clash = false;
@@ -603,7 +608,13 @@ function genBuilds(v: View, card: number, out: Move[]): void {
     }
     return;
   }
-  const val = own.value;
+  augment(v, card, own.value, out);
+}
+
+/** Sets added to a build of the mover's team, value val (R11): the played card's set, table sets, steals. */
+function augment(v: View, card: number, val: number, out: Move[]): void {
+  const r = RANK[card];
+  const t = v.tab;
   if (r > val || !holdsAfter(v.hand, card, val)) return;
   budget = BUILD_BUDGET;
   let count = 0;
@@ -640,13 +651,14 @@ function genTakeovers(v: View, card: number, out: Move[]): void {
     for (const raise of raises) {
       const nv = b.value + r + (raise.length ? RANK[raise[0]] : 0);
       if (nv > 10) continue;
-      if (own) {
-        if (own.value !== nv) continue;
-      } else {
-        let clash = false;
-        for (const x of v.builds) if (x !== b && x.value === nv) clash = true;
-        if (clash) continue;
-      }
+      // The new value may only meet a build of the mover's team (own or partner's), which it joins.
+      let join: Build | undefined;
+      for (const x of v.builds) if (x !== b && x.value === nv) join = x;
+      if (join ? !v.mates.includes(join.owner) : own) continue;
+      // After table sets, the take-over must reach the build they went into.
+      if (v.preValue > 0 && join?.owner !== v.me) continue;
+      // Joined to a partner's build, you still keep a card of your own build's value (R16).
+      if (own && join !== own && !holdsAfter(v.hand, card, own.value)) continue;
       if (!holdsAfter(v.hand, card, nv)) continue;
       if (!extrasOk) {
         out.push(mk('takeover', card, nv, [], [], 0, v));
@@ -926,10 +938,11 @@ export function apply(s: State, m: Move): void {
       for (const c of m.take) removeOne(s.loose, c);
       for (const c of m.steals) takeTop(s, me, c);
       const added = orderBuildCards([m.card, ...m.take, ...m.steals], m.value, [m.card], m.steals);
-      const own = ownBuild(s, me);
-      if (own) {
-        for (const c of added) own.cards.push(c);
-        own.sets += m.sets;
+      // Your own build, or your partner's, of that value grows; otherwise the build is new and yours.
+      const team = s.builds.find((b) => b.value === m.value && teamOf(s, b.owner) === teamOf(s, me));
+      if (team) {
+        for (const c of added) team.cards.push(c);
+        team.sets += m.sets;
       } else s.builds.push({ value: m.value, owner: me, cards: added, sets: m.sets });
       break;
     }
@@ -938,7 +951,8 @@ export function apply(s: State, m: Move): void {
       let target: Build | undefined;
       for (const b of s.builds) if (b.value === old && teamOf(s, b.owner) !== teamOf(s, me)) target = b;
       if (!target) throw new Error('reprise invalide');
-      const own = ownBuild(s, me);
+      // A build of the new value on the mover's team (own or partner's) joins the raised build.
+      const join = s.builds.find((b) => b !== target && b.value === m.value && teamOf(s, b.owner) === teamOf(s, me));
       for (const c of m.take) removeOne(s.loose, c);
       for (const c of m.steals) takeTop(s, me, c);
       // The raise (played card, and the stolen card raised with it) goes on top, then any extra sets.
@@ -948,10 +962,11 @@ export function apply(s: State, m: Move): void {
       target.value = m.value;
       target.owner = me;
       target.sets += m.sets;
-      if (own) {
-        for (const c of own.cards) target.cards.push(c);
-        target.sets += own.sets;
-        s.builds.splice(s.builds.indexOf(own), 1);
+      if (join) {
+        for (const c of join.cards) target.cards.push(c);
+        target.sets += join.sets;
+        target.owner = join.owner; // joined to a partner's build, it stays the partner's
+        s.builds.splice(s.builds.indexOf(join), 1);
       }
       break;
     }

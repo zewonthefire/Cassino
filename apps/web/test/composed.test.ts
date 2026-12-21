@@ -29,7 +29,7 @@ describe('a take-over after table sets into your build', () => {
     const st: State = { ...s, hands: [c('3S 9S 2C'), s.hands[1], s.hands[2]], builds: [{ value: 6, owner: 2, cards: c('4H 2H'), sets: 1 }], loose: c('5C 4C') };
     const m = legalMovesExhaustive(st).find((x) => x.type === 'takeover' && x.preValue === 9 && x.card === parseCard('3S'));
     expect(m).toBeDefined();
-    expect(describeMove(st, m!, dictionaries.fr)).toMatch(/jointe à ta construction de 9$/);
+    expect(describeMove(st, m!, dictionaries.fr)).toMatch(/réunie avec la construction de 9 déjà en place$/);
   });
 });
 
@@ -43,6 +43,6 @@ describe('T1 on screen', () => {
   });
 
   it('says that the builds join', () => {
-    expect(describeMove(s, m, dictionaries.fr)).toBe('Monter la construction de 6 à 9 avec le 3♠ (vole 9♥), jointe à ta construction de 9');
+    expect(describeMove(s, m, dictionaries.fr)).toBe('Monter la construction de 6 à 9 avec le 3♠ (vole 9♥), réunie avec la construction de 9 déjà en place');
   });
 });
