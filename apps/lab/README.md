@@ -159,7 +159,7 @@ Une carte AMD s'appelle aussi `cuda` dans PyTorch : `--device auto` la prend si 
 
 ```bash
 tmux new -s nn
-nn/iterate.sh --name r1 --games 1000000 --epochs 10 --batch 8192 --pairs 2000 --regular-pairs 2000
+nn/iterate.sh --name r1 --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
 # Ctrl+B puis D pour détacher ; tmux attach -t nn pour revenir
 tail -f runs/nn/r1/log.txt
 ```

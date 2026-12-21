@@ -1,0 +1,54 @@
+# Conteneur 4 cœurs, sans GPU. Référence jouée au commit 74a7201, le reste au commit ddfc105 (même code des bots).
+# Référence
+Duel : sharp:worlds=20,top=4,weights=best contre regular:weights=best, 2000 paires miroir (4000 parties), 0 déjà jouées, 4 threads, règles khasino, graine 20261221
+RÉSULTAT sharp:worlds=20,top=4,weights=best contre regular:weights=best : 63.3 % [62.1 – 64.6] de victoires, écart +2.12 [+1.96 ; +2.28] points par partie (4000 parties, IC 95 % par paire miroir)
+
+# nn/iterate.sh --name smoke --games 200000 --epochs 10 --pairs 1000 --regular-pairs 1000 --eval-seed 20262001
+=== 2026-12-21 21:48:44 tour smoke : 200000 parties, graine 1, 4 threads ===
+python 3.13.18, torch 2.9.1+cu128, numpy 2.5.5, GPU visible : False
+=== 2026-12-21 21:48:45 1/3 génération ===
+Données : 200 fichiers de 1000 parties (593 Mo), 0 déjà faits, 4 threads, encodage v1
+  200000/200000 parties, 3000 parties/s, 117.0 k positions/s, reste ~0 s
+=== 2026-12-21 21:49:52 2/3 entraînement et export ===
+device: CPU, 4 threads, torch 2.9.1+cu128
+games: 180053 train, 9961 validation, 9986 test; 7022067 training positions; shards per buffer: 200 of 200
+linear model fitted in 18.0 s, validation MSE 1.1020
+step   1000  epoch  0.58  train MSE 1.0166  validation MSE 1.0211  best 1.0211  255 k positions/s
+step   2000  epoch  1.17  train MSE 0.9658  validation MSE 1.0092  best 1.0092  275 k positions/s
+step   3000  epoch  1.75  train MSE 1.0174  validation MSE 1.0066  best 1.0066  282 k positions/s
+step   4000  epoch  2.33  train MSE 0.9469  validation MSE 1.0039  best 1.0039  278 k positions/s
+step   5000  epoch  2.92  train MSE 0.9575  validation MSE 1.0003  best 1.0003  290 k positions/s
+step   6000  epoch  3.50  train MSE 0.9708  validation MSE 1.0022  best 1.0003  280 k positions/s
+step   7000  epoch  4.08  train MSE 0.9576  validation MSE 1.0021  best 1.0003  283 k positions/s
+step   8000  epoch  4.66  train MSE 0.9628  validation MSE 1.0019  best 1.0003  290 k positions/s
+step   9000  epoch  5.25  train MSE 0.9509  validation MSE 1.0021  best 1.0003  288 k positions/s
+step  10000  epoch  5.83  train MSE 0.9224  validation MSE 1.0037  best 1.0003  284 k positions/s
+step  11000  epoch  6.41  train MSE 0.9359  validation MSE 1.0061  best 1.0003  279 k positions/s
+step  12000  epoch  7.00  train MSE 0.9368  validation MSE 1.0066  best 1.0003  286 k positions/s
+step  13000  epoch  7.58  train MSE 0.9537  validation MSE 1.0089  best 1.0003  282 k positions/s
+step  14000  epoch  8.16  train MSE 0.9209  validation MSE 1.0088  best 1.0003  275 k positions/s
+step  15000  epoch  8.75  train MSE 0.9021  validation MSE 1.0089  best 1.0003  277 k positions/s
+step  16000  epoch  9.33  train MSE 0.9107  validation MSE 1.0091  best 1.0003  277 k positions/s
+step  17000  epoch  9.91  train MSE 0.9418  validation MSE 1.0094  best 1.0003  280 k positions/s
+training: 17150 steps, 235 s, 299 k positions/s on average (cpu)
+test: 9986 games never used for training or for choosing the checkpoint
+  linear   MSE 1.0906 [1.0783, 1.1029]   right side 74.4 %
+  net      MSE 0.9923 [0.9797, 1.0050]   right side 75.9 %
+  constant MSE 1.7057 [1.6976, 1.7138]   right side 50.1 %
+  linear MSE - network MSE: +0.0982 [+0.0938, +0.1027] (95 % CI over games): the network beats the linear model
+  plies  1-10: network 1.5477, linear 1.5645, constant 1.7057
+  plies 11-20: network 1.3707, linear 1.3967, constant 1.7057
+  plies 21-30: network 0.6818, linear 0.8271, constant 1.7057
+  plies 31-39: network 0.3000, linear 0.5167, constant 1.7057
+exported runs/nn/smoke/train/net.json
+=== 2026-12-21 21:54:28 3/3 évaluation (donnes miroir, graine 20262001) ===
+Duel : neural:net=runs/nn/smoke/train/net.json,worlds=20,top=4,weights=best contre regular:weights=best, 1000 paires miroir (2000 parties), 0 déjà jouées, 4 threads, règles khasino, graine 20262001
+RÉSULTAT neural:net=runs/nn/smoke/train/net.json,worlds=20,top=4,weights=best contre regular:weights=best : 73.2 % [71.4 – 74.9] de victoires, écart +3.49 [+3.29 ; +3.70] points par partie (2000 parties, IC 95 % par paire miroir)
+Duel : neural:net=runs/nn/smoke/train/net.json,worlds=20,top=4,weights=best contre sharp:worlds=20,top=4,weights=best, 1000 paires miroir (2000 parties), 0 déjà jouées, 4 threads, règles khasino, graine 20262001
+RÉSULTAT neural:net=runs/nn/smoke/train/net.json,worlds=20,top=4,weights=best contre sharp:worlds=20,top=4,weights=best : 63.3 % [61.5 – 65.1] de victoires, écart +1.89 [+1.68 ; +2.10] points par partie (2000 parties, IC 95 % par paire miroir)
+=== 2026-12-21 21:58:29 terminé : réseau dans runs/nn/smoke/train/net.json ===
+
+# Variantes contre sharp:worlds=20,top=4,weights=best, 400 paires, graine 70001
+bot complet      : 64.6 % [61.8 – 67.5], écart +2.04 [+1.71 ; +2.38]
+depth=1          : 55.0 % [52.1 – 57.9], écart +0.36 [+0.03 ; +0.70]
+net=linear.json  : 56.3 % [53.5 – 59.0], écart +0.97 [+0.62 ; +1.31]
