@@ -198,7 +198,9 @@ export function legalMovesExhaustive(s: State): Move[] {
         const L = s.loose;
         for (let mask = 1; mask < 1 << L.length; mask++) {
           const T = subsetOf(L, mask);
-          const kMax = rules.stealOnCreate ? maxSteals(rules, pile.length, T.length + 1, 0) : 0;
+          // Steals into a new build: with stealOnCreate, or with a base (a loose card of its value) in it.
+          const based = !!rules.stealOnCreateWithBase && T.some((c) => RANK[c] === v);
+          const kMax = rules.stealOnCreate || based ? maxSteals(rules, pile.length, T.length + 1, 0) : 0;
           for (let k = 0; k <= kMax; k++) {
             const S = pileTop(pile, k);
             const items = [card, ...T, ...S];

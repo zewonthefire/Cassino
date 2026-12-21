@@ -41,18 +41,24 @@ export interface Rules {
    * (8 takes a loose 6 + a stolen 2). Without it, steals in a capture need a base. Missing = false.
    */
   stealNoBase?: boolean;
+  /**
+   * khasino (Alex, 2026-12-21 15:58Z): a new build may take stolen cards when it includes a loose card of
+   * its value (a base): with a 5 on the table, 3 from hand + a stolen 2 make a 5-build with that 5.
+   * Without a base a stolen card still cannot start a build. Missing = false.
+   */
+  stealOnCreateWithBase?: boolean;
 }
 
 export type StealChain = 'none' | 'paired' | 'all';
 
-export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'stealNoBase'] as const;
+export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'stealNoBase', 'stealOnCreateWithBase'] as const;
 
 /** "khasino", "pagat", optionally followed by overrides: "khasino:stealChain=none,stealOnCreate=1". */
 export function makeRules(text: string = 'khasino'): Rules {
   const [preset, extra] = text.split(':');
   let r: Rules;
-  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: false };
-  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, stealNoBase: false };
+  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: false, stealOnCreateWithBase: true };
+  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, stealNoBase: false, stealOnCreateWithBase: false };
   else throw new Error(`Règles inconnues : ${preset} (khasino ou pagat)`);
   if (extra) {
     for (const kv of extra.split(',')) {
@@ -444,8 +450,13 @@ function addBuildVariants(
   const extraSets = subsetsSum(t, val, rest, 32);
   if (extraSets.length) for (const u of maximalUnions(t, val, extraSets, 2, rest)) if (u) extras.push(u);
   for (const E of extras) {
+    // A new build takes stolen cards only with stealOnCreate, or with a base (a loose card of its value) in it.
+    let based = false;
+    if (creating && v.rules.stealOnCreateWithBase) for (let j = 0; j < t.n; j++) if ((S1 | E) & (1 << j) && t.ranks[j] === val) based = true;
+    const stealsOk = !creating || v.rules.stealOnCreate || based;
+    if (steals0.length && !stealsOk) continue;
     const chains: Chain[] = [{ steals: [], mask: 0, alone: false }];
-    if (v.oppPile.length > k0 && (!creating || v.rules.stealOnCreate)) for (const ch of stealChains(t, val, rest & ~E, v.oppPile, k0, 2, v.rules, true)) chains.push(ch);
+    if (v.oppPile.length > k0 && stealsOk) for (const ch of stealChains(t, val, rest & ~E, v.oppPile, k0, 2, v.rules, true)) chains.push(ch);
     for (const ch of chains) {
       const takeMask = S1 | E | ch.mask;
       if (creating && takeMask === 0) continue; // a new build must use at least one loose card
@@ -474,6 +485,18 @@ function genBuilds(v: View, card: number, out: Move[]): void {
       for (const S1 of firsts) {
         count = addBuildVariants(v, card, val, S1, [], 0, true, out, count);
         if (count >= BUILD_CAP) break;
+      }
+      // With a base on the table, the played card's set may hold the stolen top card.
+      if (v.rules.stealOnCreateWithBase && v.oppPile.length && count < BUILD_CAP) {
+        const top = v.oppPile[v.oppPile.length - 1];
+        const need = val - r - RANK[top];
+        if (need >= 0) {
+          const f2 = need === 0 ? [0] : subsetsSum(t, need, t.all, 4);
+          for (const S1 of f2) {
+            count = addBuildVariants(v, card, val, S1, [top], 1, true, out, count);
+            if (count >= BUILD_CAP) break;
+          }
+        }
       }
     }
     return;

@@ -169,6 +169,21 @@ describe('rulings from the rules document', () => {
     expect(legal(s).some((m) => m.type === 'takeover' && m.value === 9)).toBe(true);
   });
 
+  it("Alex's game (15:58Z): with a 5 on the table, 3 from hand + the stolen 2 make a 5-build with it", () => {
+    const s = position({ me: '10H 9C 2C AS 3C 5D 3S 8D', loose: '5H', piles: ['', '4H 4C 2H 2D'] });
+    const m = ofCard(legal(s), '3S').find((x) => x.type === 'build' && x.value === 5 && x.steals.length === 1);
+    expect(m && sameCards(m.take, '5H') && sameCards(m.steals, '2D') && m.sets === 2).toBe(true);
+    const after = clone(s);
+    apply(after, m!);
+    expect(after.builds[0].owner).toBe(0);
+    expect(sameCards(after.builds[0].cards, '3S 5H 2D')).toBe(true);
+    // Without the base the steal stays out of a new build, and Pagat keeps it out too.
+    const noBase = position({ me: '10H 9C 3S 5D', loose: '4H', piles: ['', '2D'] });
+    expect(legal(noBase).some((x) => x.type === 'build' && x.steals.length > 0)).toBe(false);
+    const p = position({ me: '10H 9C 2C AS 3C 5D 3S 8D', loose: '5H', piles: ['', '4H 4C 2H 2D'], rules: 'pagat' });
+    expect(legal(p).some((x) => x.type === 'build' && x.steals.length > 0)).toBe(false);
+  });
+
   it('a stolen card cannot start a new build (Alex)', () => {
     const s = position({ me: '3S 8C', loose: '', piles: ['', '5H'] });
     expect(legal(s).some((m) => m.steals.length > 0 || m.preSteals.length > 0)).toBe(false);
