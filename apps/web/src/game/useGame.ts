@@ -1,0 +1,122 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { apply, clone, dealFromDeck, fullDeck, legalMovesExhaustive, makeRules, moveKey, Rng, score, type Move, type State } from '@kassino/engine';
+import type { Level } from '@kassino/bots';
+import { askBot } from './ai.ts';
+
+export type Mode = 'solo' | 'local';
+
+export interface GameConfig {
+  mode: Mode;
+  level: Level;
+  preset: 'khasino' | 'pagat';
+}
+
+export interface LogEntry {
+  seat: number;
+  /** State before the move, so the move can be described later in any language. */
+  before: State;
+  move: Move;
+  /** Notes after the move: the second deal started, or the game ended with the last capture. */
+  secondDeal?: boolean;
+  lastCapture?: number;
+}
+
+export interface GameView {
+  s: State;
+  log: LogEntry[];
+  /** Seats a person plays. Solo: one seat. Local: both. */
+  humans: number[];
+  thinking: boolean;
+  /** Games won per side in this session, indexed by side: 0 = you (or player 1), 1 = opponent (or player 2). */
+  wins: [number, number];
+  /** Seat of side 0 in the current game (the leader is always seat 0, so sides swap seats between games). */
+  side0Seat: number;
+  play: (m: Move) => boolean;
+  restart: () => void;
+  legal: Move[];
+}
+
+function deal(cfg: GameConfig, seed: number): State {
+  const deck = new Rng(seed).shuffle(fullDeck());
+  return dealFromDeck(makeRules(cfg.preset), deck);
+}
+
+const botDelay = (m: Move) => (m.type === 'discard' ? 650 : 1000);
+
+export function useGame(cfg: GameConfig): GameView {
+  const seedRef = useRef((Math.random() * 2 ** 32) >>> 0);
+  // The first leader is random (random first dealer). After that the loser of a game leads.
+  const [side0Seat, setSide0Seat] = useState(() => (seedRef.current & 1 ? 0 : 1));
+  const [s, setS] = useState<State>(() => deal(cfg, seedRef.current));
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const [thinking, setThinking] = useState(false);
+  const [wins, setWins] = useState<[number, number]>([0, 0]);
+  const gameNo = useRef(0);
+  const humans = cfg.mode === 'local' ? [0, 1] : [side0Seat];
+
+  const doMove = useCallback((state: State, m: Move) => {
+    const next = clone(state);
+    apply(next, m);
+    const entry: LogEntry = { seat: state.toMove, before: state, move: m };
+    if (next.deal !== state.deal) entry.secondDeal = true;
+    if (next.done) {
+      entry.lastCapture = next.lastCapturer;
+      const p = score(next);
+      const side0 = p[side0Seat];
+      const side1 = p[1 - side0Seat];
+      if (side0 !== side1) setWins((w) => (side0 > side1 ? [w[0] + 1, w[1]] : [w[0], w[1] + 1]));
+    }
+    setLog((l) => [...l, entry]);
+    setS(next);
+  }, [side0Seat]);
+
+  const legal = s.done ? [] : legalMovesExhaustive(s);
+
+  const play = useCallback((m: Move) => {
+    if (s.done || !humans.includes(s.toMove) || thinking) return false;
+    const key = moveKey(m);
+    if (!legalMovesExhaustive(s).some((x) => moveKey(x) === key)) return false;
+    doMove(s, m);
+    return true;
+  }, [s, humans, thinking, doMove]);
+
+  // Bot turns.
+  useEffect(() => {
+    if (s.done || humans.includes(s.toMove)) return;
+    let cancelled = false;
+    setThinking(true);
+    const started = performance.now();
+    const game = gameNo.current;
+    askBot(s, cfg.level, (seedRef.current + s.ply * 7919) >>> 0).then((m) => {
+      const wait = Math.max(0, botDelay(m) - (performance.now() - started));
+      setTimeout(() => {
+        if (cancelled || game !== gameNo.current) return;
+        setThinking(false);
+        doMove(s, m);
+      }, wait);
+    });
+    return () => {
+      cancelled = true;
+      setThinking(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s, cfg.level, cfg.mode, side0Seat]);
+
+  const restart = useCallback(() => {
+    // Winner deals, so the loser leads (seat 0). On a draw the same side leads again.
+    let nextSide0 = side0Seat;
+    if (s.done) {
+      const p = score(s);
+      if (p[side0Seat] > p[1 - side0Seat]) nextSide0 = 1;
+      else if (p[side0Seat] < p[1 - side0Seat]) nextSide0 = 0;
+    }
+    gameNo.current++;
+    seedRef.current = (Math.random() * 2 ** 32) >>> 0;
+    setSide0Seat(nextSide0);
+    setLog([]);
+    setThinking(false);
+    setS(deal(cfg, seedRef.current));
+  }, [cfg, s, side0Seat]);
+
+  return { s, log, humans, thinking, wins, side0Seat, play, restart, legal };
+}

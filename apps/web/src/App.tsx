@@ -1,0 +1,55 @@
+import { useEffect, useMemo, useState } from 'react';
+import { I18n, defaultLang, dictionaries, type Lang } from './i18n.ts';
+import { Home } from './components/Home.tsx';
+import { Game } from './components/Game.tsx';
+import { Rules } from './components/Rules.tsx';
+import type { GameConfig } from './game/useGame.ts';
+
+type Screen = 'home' | 'game' | 'rules';
+
+function loadCfg(): GameConfig {
+  try {
+    const c = JSON.parse(localStorage.getItem('kassino.cfg') ?? '');
+    if (c && c.mode && c.level && c.preset) return c;
+  } catch {
+    /* first visit */
+  }
+  return { mode: 'solo', level: 'casual', preset: 'khasino' };
+}
+
+export function App() {
+  const [lang, setLang] = useState<Lang>(defaultLang);
+  const [screen, setScreen] = useState<Screen>('home');
+  const [cfg, setCfg] = useState<GameConfig>(loadCfg);
+  const [fourColours, setFourColours] = useState(() => localStorage.getItem('kassino.four') === '1');
+  const [gameId, setGameId] = useState(0);
+
+  useEffect(() => {
+    localStorage.setItem('kassino.lang', lang);
+    document.documentElement.lang = lang;
+  }, [lang]);
+  useEffect(() => localStorage.setItem('kassino.cfg', JSON.stringify(cfg)), [cfg]);
+  useEffect(() => localStorage.setItem('kassino.four', fourColours ? '1' : '0'), [fourColours]);
+
+  const i18n = useMemo(() => ({ lang, t: dictionaries[lang], setLang }), [lang]);
+
+  return (
+    <I18n.Provider value={i18n}>
+      {screen === 'home' && (
+        <Home
+          cfg={cfg}
+          setCfg={setCfg}
+          fourColours={fourColours}
+          setFourColours={setFourColours}
+          onPlay={() => {
+            setGameId((n) => n + 1);
+            setScreen('game');
+          }}
+          onRules={() => setScreen('rules')}
+        />
+      )}
+      {screen === 'game' && <Game key={gameId} cfg={cfg} fourColours={fourColours} onExit={() => setScreen('home')} />}
+      {screen === 'rules' && <Rules onBack={() => setScreen('home')} />}
+    </I18n.Provider>
+  );
+}
