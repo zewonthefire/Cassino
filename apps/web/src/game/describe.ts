@@ -73,6 +73,25 @@ export function dropRefusal(s: State, card: number, target: string, t: Dict): st
   return t.refuse.generic;
 }
 
+/** Why the current selection gives no legal move, in words. */
+export function explainSelection(s: State, card: number | null, items: Set<string>, t: Dict): string {
+  const me = s.toMove;
+  const keys = [...items];
+  const steal = keys.find((k) => k.startsWith('P:'));
+  const buildKey = keys.find((k) => k.startsWith('B:'));
+  const build = buildKey ? s.builds.find((b) => b.value === Number(buildKey.slice(2))) : undefined;
+  if (steal) {
+    if (build && build.owner !== me) return t.refuse.stealOppBuild;
+    if (build && build.owner === me) return t.refuse.stealJoin(build.value);
+    return t.refuse.steal;
+  }
+  if (card !== null && buildKey) return dropRefusal(s, card, buildKey, t);
+  const loose = keys.find((k) => k.startsWith('L:'));
+  if (card !== null && loose) return dropRefusal(s, card, loose, t);
+  if (card !== null && items.size === 0) return t.refuse.cardStuck;
+  return t.refuse.generic;
+}
+
 /** Table items a move uses, as keys: L:<card> loose, B:<value> build, P:<card> pile card. */
 export function moveItems(s: State, m: Move): Set<string> {
   const items = new Set<string>();

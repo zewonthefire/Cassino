@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RANK, SPADE, cardName, exactMoveKey, unseenCards, type Build, type Move, type State } from '@kassino/engine';
 import { useI18n } from '../i18n.ts';
-import { describeMove, dropRefusal, implicitItems, moveItems } from '../game/describe.ts';
+import { describeMove, explainSelection, implicitItems, moveItems } from '../game/describe.ts';
 import { askBot } from '../game/ai.ts';
 import { useGame, type GameConfig } from '../game/useGame.ts';
 import { Card } from './Card.tsx';
@@ -65,7 +65,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   const candidates = poolFor(selCard, selItems);
   // A move matches the selection exactly when every item the player must point at is selected;
   // implicit items (a build a capture must take, your own build) may be selected or not.
-  const exactMoves =
+  const strict =
     selCard === null
       ? []
       : candidates.filter((m) => {
@@ -73,6 +73,9 @@ export function Game({ cfg, onExit, fourColours }: Props) {
           for (const it of itemsOf.get(exactMoveKey(m))!) if (!imp.has(it) && !selItems.has(it)) return false;
           return true;
         });
+  // When only one move is left for the chosen card, it is ready to confirm even if some of its cards
+  // (a capture takes everything it can) were not pointed at.
+  const exactMoves = strict.length === 0 && selCard !== null && selItems.size > 0 && candidates.length === 1 ? candidates : strict;
   const [choice, setChoice] = useState(0);
   const chosen = exactMoves[Math.min(choice, exactMoves.length - 1)] ?? null;
   const tappable = new Set<string>();
@@ -82,40 +85,65 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   const playableCards = new Set((selItems.size ? poolFor(null, selItems) : moves).map((m) => m.card));
   useEffect(() => setChoice(0), [selCard, selItems]);
 
-  /** Adds items (and optionally sets the card) if at least one legal move still fits; otherwise nothing changes. */
+  // Steps are made by dragging or clicking, in any order. A step after which no legal move fits is refused
+  // with a short message and the turn goes back to where it was. Lit cards are hints. Confirm plays the move.
+  const [history, setHistory] = useState<{ card: number | null; items: Set<string> }[]>([]);
+  useEffect(() => setHistory([]), [s]);
+  const setTurn = (card: number | null, items: Set<string>) => {
+    setHistory((h) => [...h, { card: selCard, items: selItems }]);
+    setSelCard(card);
+    setSelItems(items);
+  };
+
+  const [notice, setNotice] = useState<string | null>(null);
+  const [shake, setShake] = useState(0);
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(id);
+  }, [notice, shake]);
+
+  /** Adds a step if some legal move still fits; otherwise explains why and leaves the turn as it was. */
   const extend = (card: number | null, add: string[]) => {
     const next = new Set(selItems);
     for (const k of add) next.add(k);
-    if (poolFor(card, next).length) {
-      setSelCard(card);
-      setSelItems(next);
-      return true;
+    if (poolFor(card, next).length === 0) {
+      setNotice(explainSelection(s, card, next, t));
+      setShake((n) => n + 1);
+      return false;
     }
-    if (card !== selCard && poolFor(card, new Set(add)).length) {
-      setSelCard(card);
-      setSelItems(new Set(add));
-      return true;
-    }
-    return false;
+    setNotice(null);
+    setTurn(card, next);
+    return true;
   };
 
   const toggleItem = (key: string) => {
+    if (!myTurn) return;
     if (selItems.has(key)) {
       const next = new Set(selItems);
       next.delete(key);
-      setSelItems(next);
+      setTurn(selCard, next);
     } else extend(selCard, [key]);
   };
 
   const pickHand = (c: number) => {
     if (!myTurn) return;
-    if (selCard === c) setSelCard(null);
+    if (selCard === c) setTurn(null, selItems);
     else extend(c, []);
+  };
+
+  const undoStep = () => {
+    const last = history[history.length - 1];
+    if (!last) return;
+    setHistory((h) => h.slice(0, -1));
+    setSelCard(last.card);
+    setSelItems(last.items);
   };
 
   const cancelTurn = () => {
     setSelCard(null);
     setSelItems(new Set());
+    setHistory([]);
     setHover(null);
   };
 
@@ -134,18 +162,10 @@ export function Game({ cfg, onExit, fourColours }: Props) {
     return el?.dataset.drop ?? null;
   };
 
-  const [notice, setNotice] = useState<string | null>(null);
-  useEffect(() => {
-    if (!notice) return;
-    const id = setTimeout(() => setNotice(null), 4000);
-    return () => clearTimeout(id);
-  }, [notice]);
-
   const resolveDrop = (source: string, card: number, target: string) => {
     const add = target === 'table' || target === source ? [] : [target];
-    const ok = source === 'hand' ? extend(card, add) : extend(selCard, [source, ...add]);
-    if (!ok) setNotice(source === 'hand' && add.length ? dropRefusal(s, card, add[0], t) : t.refuse.generic);
-    else setNotice(null);
+    if (source === 'hand') extend(card, add);
+    else extend(selCard, [source, ...add]);
   };
 
   /** source: 'hand' for a hand card, or the item key (L:<card>, P:<card>) of a table or pile card. */
@@ -257,6 +277,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
           selected={selItems}
           onSteal={(k) => click(() => toggleItem(k))()}
           onDragStart={(e, c) => startDrag(e, c, `P:${c}`)}
+          interactive={myTurn}
           label={t.pile}
           t={t}
           over={drag?.over ?? null}
@@ -278,7 +299,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
             over={drag?.over === `B:${b.value}`}
             drop={myTurn ? `B:${b.value}` : undefined}
             fresh={b.value === freshBuildValue}
-            onClick={click(() => toggleItem(`B:${b.value}`))}
+            onClick={myTurn ? click(() => toggleItem(`B:${b.value}`)) : undefined}
           />
         ))}
         {s.loose
@@ -297,8 +318,8 @@ export function Game({ cfg, onExit, fourColours }: Props) {
                 fresh={c === freshLoose}
                 drop={myTurn ? key : undefined}
                 over={drag?.over === key}
-                onClick={active || selItems.has(key) ? click(() => toggleItem(key)) : undefined}
-                onPointerDown={active || selItems.has(key) ? (e) => startDrag(e, c, key) : undefined}
+                onClick={myTurn ? click(() => toggleItem(key)) : undefined}
+                onPointerDown={myTurn ? (e) => startDrag(e, c, key) : undefined}
               />
             );
           })}
@@ -336,7 +357,11 @@ export function Game({ cfg, onExit, fourColours }: Props) {
       {cfg.aids && tracker && !hidden && <Tracker s={s} seat={me} />}
 
       <section className="moves" aria-live="polite">
-        {notice && <p className="notice">{notice}</p>}
+        {notice && (
+          <p key={shake} className="notice shake" role="alert">
+            {notice}
+          </p>
+        )}
         {myTurn && (
           <TurnPanel
             s={s}
@@ -354,6 +379,8 @@ export function Game({ cfg, onExit, fourColours }: Props) {
             onHover={setHover}
             onConfirm={() => chosen && play(chosen)}
             onCancel={cancelTurn}
+            onUndo={history.length ? undoStep : undefined}
+            why={candidates.length === 0 && (selCard !== null || selItems.size > 0) ? explainSelection(s, selCard, selItems, t) : null}
           />
         )}
       </section>
@@ -417,7 +444,9 @@ function Pile({
   over = null,
   droppable = false,
   onDragStart,
+  interactive = false,
 }: {
+  interactive?: boolean;
   onDragStart?: (e: React.PointerEvent, card: number) => void;
   over?: string | null;
   droppable?: boolean;
@@ -452,9 +481,9 @@ function Pile({
               active={active}
               glow={glow.has(key)}
               selected={selected.has(key)}
-              onClick={active || selected.has(key) ? () => onSteal(key) : undefined}
+              onClick={interactive ? () => onSteal(key) : undefined}
               drop={droppable ? key : undefined}
-              onPointerDown={onDragStart && (active || selected.has(key)) ? (e) => onDragStart(e, c) : undefined}
+              onPointerDown={interactive && onDragStart ? (e) => onDragStart(e, c) : undefined}
               over={over === key}
               style={{ marginLeft: i ? 6 : 0, zIndex: i }}
             />
@@ -487,7 +516,7 @@ function BuildView({
   selected: boolean;
   glow: boolean;
   fresh: boolean;
-  onClick: () => void;
+  onClick?: () => void;
 }) {
   const { t } = useI18n();
   const cls = ['build', mine ? 'mine' : 'theirs', active && 'active', selected && 'selected', glow && 'glow', fresh && 'fresh', over && 'over'].filter(Boolean).join(' ');
@@ -505,7 +534,7 @@ function BuildView({
       </span>
     </>
   );
-  return active || selected ? (
+  return onClick ? (
     <button type="button" className={cls} onClick={onClick} data-drop={drop} aria-label={`${t.build(b.value)}, ${t.owner(ownerName)}`}>
       {body}
     </button>
@@ -567,7 +596,11 @@ function TurnPanel({
   onHover,
   onConfirm,
   onCancel,
+  onUndo,
+  why,
 }: {
+  onUndo?: () => void;
+  why: string | null;
   s: State;
   selCard: number | null;
   selItems: Set<string>;
@@ -620,13 +653,18 @@ function TurnPanel({
         </div>
       )}
       {!empty && exactMoves.length === 0 && (
-        <p className="help">{candidates.length ? (selCard === null ? t.pickCardForItems : t.keepGoing) : t.noMoveForSelection}</p>
+        candidates.length ? <p className="help">{selCard === null ? t.pickCardForItems : t.keepGoing}</p> : <p className="notice">{why}</p>
       )}
       {!empty && (
         <div className="turn-actions">
           <button type="button" className="primary" onClick={onConfirm} disabled={!chosen}>
             {t.confirm}
           </button>
+          {onUndo && (
+            <button type="button" className="ghost" onClick={onUndo}>
+              {t.undoStep}
+            </button>
+          )}
           <button type="button" className="ghost" onClick={onCancel}>
             {t.cancel}
           </button>

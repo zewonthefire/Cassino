@@ -54,6 +54,7 @@ const en = {
   clear: 'Clear',
   confirm: 'Confirm',
   cancel: 'Cancel',
+  undoStep: 'Undo step',
   stepCard: (c: string) => `Card: ${c}`,
   stepStolen: (c: string) => `${c} stolen`,
   chooseOne: 'These cards allow several moves. Pick one:',
@@ -108,11 +109,14 @@ const en = {
   howToPlay: 'How to play',
   refuse: {
     generic: 'No legal move with these cards.',
+    cardStuck: "This card can't be played now: in the first deal you can't lay a card while you own a build, and your build's last capturing card can only capture it.",
     needCard: (v: number) => `To make ${v} you must hold ${v === 8 ? 'an' : 'a'} ${v} in your hand, to capture it later.`,
     ownBuild: (v: number) => `You can't change the value of your own build. Add a group that makes ${v}, or capture it with ${v === 8 ? 'an' : 'a'} ${v}.`,
     locked: (v: number) => `This ${v} is locked: it can only be captured with ${v === 8 ? 'an' : 'a'} ${v}.`,
     over10: 'A build cannot go above 10.',
-    steal: 'A stolen card is never taken alone: it must join your own build or a capture with a base.',
+    steal: 'No steal here: a stolen card either grows your own build, or goes into a capture where a card or build of your card’s value is already on the table (your 9 takes the 9 on the table + a 4 + the stolen 5).',
+    stealOppBuild: "A stolen card can't go onto your opponent's build: only into your own build, or into a capture.",
+    stealJoin: (v: number) => `The stolen card must make ${v} with a card from your hand or the table, and you must keep a ${v} to capture your build.`,
   },
 };
 
@@ -169,6 +173,7 @@ const fr: Dict = {
   clear: 'Effacer',
   confirm: 'Valider',
   cancel: 'Annuler',
+  undoStep: 'Retirer la dernière étape',
   stepCard: (c: string) => `Carte : ${c}`,
   stepStolen: (c: string) => `${c} volé`,
   chooseOne: 'Ces cartes permettent plusieurs coups. Choisis :',
@@ -223,11 +228,14 @@ const fr: Dict = {
   howToPlay: 'Comment jouer',
   refuse: {
     generic: 'Aucun coup légal avec ces cartes.',
+    cardStuck: 'Cette carte ne peut pas être jouée maintenant : pendant la première donne, on ne pose pas de carte quand on a une construction, et la dernière carte qui prend ta construction ne sert qu’à la prendre.',
     needCard: (v: number) => `Pour faire ${v}, il faut avoir un ${v} en main, pour la prendre ensuite.`,
     ownBuild: (v: number) => `Tu ne peux pas changer la valeur de ta propre construction. Ajoute un groupe qui fait ${v}, ou prends-la avec un ${v}.`,
     locked: (v: number) => `Ce ${v} est bloqué : on ne peut que le prendre avec un ${v}.`,
     over10: 'Une construction ne peut pas dépasser 10.',
-    steal: 'Une carte volée n’est jamais prise seule : elle doit rejoindre ta construction ou une prise avec une base.',
+    steal: 'Vol impossible ici : une carte volée sert soit à grossir ta propre construction, soit à une prise où une carte ou une construction de la valeur de ta carte est déjà sur le tapis (ton 9 prend le 9 du tapis + un 4 + le 5 volé).',
+    stealOppBuild: 'Une carte volée ne peut pas aller sur la construction de l’adversaire : seulement dans ta propre construction, ou dans une prise.',
+    stealJoin: (v: number) => `La carte volée doit faire ${v} avec une carte de ta main ou de la table, et tu dois garder un ${v} pour prendre ta construction.`,
   },
 };
 

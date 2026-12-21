@@ -750,3 +750,13 @@ button.card {
   border: 1px solid rgba(255, 140, 140, 0.6);
   font-size: 0.9rem;
 }
+
+.notice.shake {
+  animation: shake 0.35s ease;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
