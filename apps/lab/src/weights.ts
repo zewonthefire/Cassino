@@ -51,11 +51,19 @@ export function checkGap(net: Net, records: Uint8Array, outputs: number[]): numb
   return gap;
 }
 
-/** A network only knows the rules it was trained on. */
+/**
+ * A network only knows the rules it was trained on. Flags are compared, not the name: "khasino" itself changes over
+ * time. A flag missing on one side means off.
+ */
 export function checkNetRules(specs: BotSpec[], rules: string): void {
-  const want = JSON.stringify(makeRules(rules));
+  const want = { ...makeRules(rules) } as Record<string, unknown>;
   for (const s of specs) {
-    if (s.net && JSON.stringify(makeRules(s.net.rules)) !== want) throw new Error(`Réseau entraîné avec les règles ${s.net.rules}, pas ${rules}`);
+    if (!s.net) continue;
+    const had = s.net.ruleFlags ?? {};
+    const diff = [...new Set([...Object.keys(want), ...Object.keys(had)])].filter((k) => (had[k] ?? false) !== (want[k] ?? false));
+    if (diff.length) {
+      throw new Error(`Réseau entraîné avec d'autres règles (${diff.map((k) => `${k} : ${had[k] ?? false} → ${want[k] ?? false}`).join(', ')}) : il faut le réentraîner`);
+    }
   }
 }
 

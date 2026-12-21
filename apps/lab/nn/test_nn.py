@@ -102,6 +102,13 @@ class Tests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             common.load_dataset([self.data])
 
+    def test_more_shards_than_open_files(self):
+        many = os.path.join(self.dir, "many")
+        fake_dataset(many, games=600, per_shard=4)
+        out = os.path.join(self.dir, "out-many")
+        limited = ["sh", "-c", 'ulimit -n 100 && exec "$@"', "sh"]
+        subprocess.run(limited + command(many, out, "--epochs", "1"), check=True, stdout=subprocess.DEVNULL)
+
     def test_learns_more_than_the_linear_model(self):
         out = os.path.join(self.dir, "out")
         subprocess.run(command(self.data, out, "--epochs", "6", "--lr", "0.005", "--no-augment"), check=True, stdout=subprocess.DEVNULL)
@@ -112,7 +119,7 @@ class Tests(unittest.TestCase):
 
     def test_kill_and_resume_gives_the_same_network(self):
         # Small buffers, so that the resume also lands in the middle of a streamed epoch.
-        more = ["--epochs", "4", "--buffer-mb", "1"]
+        more = ["--epochs", "16", "--buffer-mb", "1"]
         whole, cut = os.path.join(self.dir, "whole"), os.path.join(self.dir, "cut")
         subprocess.run(command(self.data, whole, *more), check=True, stdout=subprocess.DEVNULL)
         kills = 0

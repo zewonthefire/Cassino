@@ -122,7 +122,7 @@ test('the forward pass gives the outputs PyTorch computed', () => {
 
 test('forward pass by hand on a two-layer network', () => {
   // 2 inputs -> 2 units -> 1. Rows of the matrix are inputs.
-  const net: Net = { id: 't', rules: 'khasino', sizes: [2, 2, 1], weights: Float32Array.from([1, -1, 2, 3, 0.5, 0, 4, -2, 1]) };
+  const net: Net = { id: 't', rules: 'khasino', ruleFlags: {}, sizes: [2, 2, 1], weights: Float32Array.from([1, -1, 2, 3, 0.5, 0, 4, -2, 1]) };
   // x = (1, 1): hidden = (1+2+0.5, -1+3+0) = (3.5, 2) -> 14 - 4 + 1 = 11
   assert.equal(new NetEvaluator(net).forward([1, 1]), 11);
   // x = (1, 0): hidden = (1.5, -1 -> 0) -> 6 + 1 = 7
@@ -136,8 +136,12 @@ test('a network that does not fit the code is refused', () => {
   assert.throws(() => parseNet(manifest, bytes.slice(4)));
   assert.throws(() => makeBot(parseSpec('neural')));
   const spec = resolveSpec(parseSpec(`neural:net=${FIXTURE}`));
-  checkNetRules([spec], 'khasino');
-  assert.throws(() => checkNetRules([spec], 'pagat'));
+  const net = spec.net!;
+  const trainedOn = (flags: object) => [{ ...spec, net: { ...net, ruleFlags: { ...flags } } }];
+  checkNetRules(trainedOn(rules), 'khasino');
+  assert.throws(() => checkNetRules(trainedOn(rules), 'pagat'));
+  // Same name, but one rule has changed since the training.
+  assert.throws(() => checkNetRules(trainedOn({ ...rules, takeoverExtras: !rules.takeoverExtras }), 'khasino'), /takeoverExtras/);
 });
 
 test('the neural bot is not a level of the game', () => {

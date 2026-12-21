@@ -39,10 +39,16 @@ class Shard:
         size = os.path.getsize(path)
         if size == 0 or size % rec["bytes"]:
             raise SystemExit("%s: size %d is not a multiple of %d" % (path, size, rec["bytes"]))
-        self.data = np.memmap(path, dtype=np.uint8, mode="r").reshape(-1, rec["bytes"])
+        self.row_bytes = rec["bytes"]
         # Every position of a game carries its deck seed, so splitting on it splits by game (and two games that
         # share a deck stay together).
         self.decks = field(self.data, rec["deck"], "<u4")
+
+    @property
+    def data(self):
+        """The records, mapped only while the caller holds them: a kept map is an open file, and a full run has
+        more shards than the usual limit of 1,024 open files."""
+        return np.memmap(self.path, dtype=np.uint8, mode="r").reshape(-1, self.row_bytes)
 
 
 def field(rows, offset, dtype):

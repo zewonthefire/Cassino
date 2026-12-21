@@ -150,7 +150,7 @@ Python 3.10 à 3.13. Sur le PC, installer d'abord PyTorch 2.9.1 en version ROCm 
 ```bash
 pip install -r nn/requirements.txt          # torch 2.9.1, numpy 1.26.4
 python nn/train.py --bench                  # vitesse du processeur, puis de la carte graphique
-python -m unittest discover -s nn           # 6 tests
+python -m unittest discover -s nn           # 7 tests
 ```
 
 Une carte AMD s'appelle aussi `cuda` dans PyTorch : `--device auto` la prend si elle est visible.
@@ -170,8 +170,9 @@ coupure, **relancer exactement la même commande** : elle reprend à l'étape en
 avec le nouveau bot : `--name r2 --bots neural:net=runs/nn/r1/train/net.json,weights=best,regular:weights=best`
 (bien plus lent), en ajoutant si on veut les parties d'avant avec `--more-data runs/nn/r1/data`.
 
-Ne pas choisir des réglages d'après la graine d'évaluation (`--eval-seed`) : essayer sur une autre graine avec `duel`,
-et prendre une nouvelle graine d'évaluation à chaque tour.
+Les graines viennent du nom du tour : un nouveau nom donne de nouvelles donnes, pour les parties comme pour l'évaluation.
+Ne pas choisir des réglages d'après la graine d'évaluation (`--eval-seed`) : essayer sur une autre graine avec `duel`.
+Pendant un tour, ne pas changer le code (ni `git pull`) : la reprise serait refusée. Le lancer depuis un `git worktree` à part.
 
 ### Les étapes à la main
 
@@ -187,11 +188,12 @@ python nn/train.py --data runs/nn/r1/data --out runs/nn/r1/train # reprend au de
 - `train.py` sépare **par partie** : 5 % pour choisir le meilleur point de sauvegarde, 5 % pour le bilan final. Il compare
   le réseau au meilleur modèle linéaire sur les mêmes entrées, avec un IC par partie. Résultat dans `train/` :
   `net.json` + `net.bin`, `linear.json` + `linear.bin` (utilisable aussi avec `neural:net=`), `metrics.json`, `checkpoint.pt`.
-- Le réseau est refusé au chargement si l'encodage ou les règles diffèrent, ou si le calcul en TypeScript
+- Le réseau est refusé au chargement si l'encodage ou une règle diffère (même si le nom `khasino` est resté le même), ou si le calcul en TypeScript
   ne redonne pas les sorties de PyTorch sur les 16 positions témoins du manifeste.
 - L'encodage est dans `packages/bots/src/encoding.ts`. Le modifier = augmenter `ENCODING_VERSION`, puis refaire
   le petit réseau des tests (`nn/make_fixture.py`).
 
+## Les bots
 
 | bot | niveau | comment il joue |
 |---|---|---|

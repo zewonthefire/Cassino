@@ -11,8 +11,9 @@ export interface Net {
   sizes: number[];
   /** For each layer: the matrix, one row of outputs per input, then the biases. */
   weights: Float32Array;
-  /** Rules text the training games were played with. */
+  /** Rules text the training games were played with, and what each flag was worth at that time. */
   rules: string;
+  ruleFlags: Record<string, unknown>;
 }
 
 /** The part of the exported manifest that the forward pass needs. */
@@ -22,6 +23,7 @@ export interface NetManifest {
   sizes: number[];
   sha256: string;
   rules: string;
+  ruleFlags: Record<string, unknown>;
   /** Packed records and the outputs PyTorch computed for them, to check an import. */
   check?: { records: string; outputs: number[] };
 }
@@ -42,7 +44,7 @@ export function parseNet(m: NetManifest, bytes: Uint8Array, shared = false): Net
   const weights = shared ? new Float32Array(new SharedArrayBuffer(n * 4)) : new Float32Array(n);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (let i = 0; i < n; i++) weights[i] = view.getFloat32(i * 4, true);
-  return { id: m.sha256, sizes: m.sizes.slice(), weights, rules: m.rules };
+  return { id: m.sha256, sizes: m.sizes.slice(), weights, rules: m.rules, ruleFlags: m.ruleFlags };
 }
 
 /** Evaluates a network; keeps its work buffers between calls. */

@@ -9,14 +9,14 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 NAME="" ; GAMES=20000 ; EPS=0.1 ; EPOCHS=10 ; BATCH=4096 ; HIDDEN=256,256 ; LR=0.001 ; EVAL_STEPS=1000
-PAIRS=500 ; REGULAR_PAIRS=500 ; SEED=1 ; EVAL_SEED=900001 ; RULES=khasino ; DEVICE=auto ; SHARD_GAMES="" ; MORE_DATA=""
+PAIRS=500 ; REGULAR_PAIRS=500 ; SEED="" ; EVAL_SEED="" ; RULES=khasino ; DEVICE=auto ; SHARD_GAMES="" ; MORE_DATA=""
 THREADS="$(nproc)" ; PYTHON="${PYTHON:-python3}" ; NEURAL_OPTS="worlds=20,top=4"
 BOTS="regular:weights=best,regular:weights=best"
 usage() {
   cat <<USAGE
-nn/iterate.sh --name NOM [--games $GAMES] [--bots a,b] [--eps $EPS] [--shard-games N] [--seed $SEED]
+nn/iterate.sh --name NOM [--games $GAMES] [--bots a,b] [--eps $EPS] [--shard-games N] [--seed N]
               [--more-data "dossier dossier"] [--epochs $EPOCHS] [--batch $BATCH] [--hidden $HIDDEN] [--lr $LR] [--eval-steps $EVAL_STEPS]
-              [--device auto|cpu|cuda] [--pairs $PAIRS (contre sharp)] [--regular-pairs $REGULAR_PAIRS] [--eval-seed $EVAL_SEED]
+              [--device auto|cpu|cuda] [--pairs $PAIRS (contre sharp)] [--regular-pairs $REGULAR_PAIRS] [--eval-seed N]
               [--neural-opts $NEURAL_OPTS] [--rules $RULES] [--threads $THREADS] [--python $PYTHON]
 USAGE
 }
@@ -30,6 +30,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 [[ "$NAME" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "il faut un nom de tour simple : --name r1" >&2; exit 2; }
+
+# Graines tirées du nom : la même commande reprend le même tour, un autre nom donne d'autres donnes.
+seed_of() { printf '%s' "$1" | cksum | cut -d' ' -f1; }
+SEED="${SEED:-$(seed_of "$NAME")}" ; EVAL_SEED="${EVAL_SEED:-$(seed_of "eval-$NAME")}"
 
 RUN="runs/nn/$NAME"
 mkdir -p "$RUN"
