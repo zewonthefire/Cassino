@@ -190,6 +190,58 @@ export function pileOrder(cards: number[]): number[] {
   return cards.sort((a, b) => RANK[b] - RANK[a] || HIDE[b] - HIDE[a] || a - b);
 }
 
+/**
+ * Cards added to a build in table order (Alex, 2026-12-21): set by set, each set from its highest card to
+ * its lowest. Building 8 with 5 and 3, then adding a stolen 6 with a 2, reads 5, 3, 6, 2.
+ * Sets holding a card of `first` (the played card) come first, then sets of table cards, then sets with
+ * a stolen card in the order they were stolen. Only the display order changes; piles sort on their own.
+ */
+export function orderBuildCards(cards: number[], value: number, first: readonly number[] = [], stolen: readonly number[] = []): number[] {
+  const desc = (xs: number[]) => xs.slice().sort((a, b) => RANK[b] - RANK[a] || a - b);
+  const all = desc(cards);
+  const find = (limitStolen: boolean): number[][] | null => {
+    const used = new Array(all.length).fill(false);
+    const sets: number[][] = [];
+    const solve = (): boolean => {
+      const i = used.indexOf(false);
+      if (i < 0) return true;
+      used[i] = true;
+      const grow = (j: number, sum: number, set: number[], st: number): boolean => {
+        if (sum === value) {
+          sets.push(set);
+          if (solve()) return true;
+          sets.pop();
+          return false;
+        }
+        for (let k = j; k < all.length; k++) {
+          if (used[k] || sum + RANK[all[k]] > value) continue;
+          const s2 = st + (stolen.includes(all[k]) ? 1 : 0);
+          if (limitStolen && s2 > 1) continue;
+          used[k] = true;
+          if (grow(k + 1, sum + RANK[all[k]], [...set, all[k]], s2)) return true;
+          used[k] = false;
+        }
+        return false;
+      };
+      if (grow(i + 1, RANK[all[i]], [all[i]], stolen.includes(all[i]) ? 1 : 0)) return true;
+      used[i] = false;
+      return false;
+    };
+    return solve() ? sets : null;
+  };
+  const sets = value > 0 ? (find(true) ?? find(false)) : null;
+  if (!sets) return all;
+  const rankOf = (set: number[]) => {
+    if (set.some((c) => first.includes(c))) return -1;
+    const k = stolen.findIndex((c) => set.includes(c));
+    return k < 0 ? 0 : 1 + k;
+  };
+  return sets
+    .map((set, i) => ({ set, i, r: rankOf(set) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .flatMap((x) => desc(x.set));
+}
+
 function pushPile(pile: number[], won: number[]): void {
   pileOrder(won);
   for (const c of won) pile.push(c);
@@ -745,12 +797,11 @@ export function apply(s: State, m: Move): void {
   removeOne(s.hands[me], m.card);
   if (m.pre.length || m.preSteals.length) {
     for (const c of m.pre) removeOne(s.loose, c);
-    const joined = m.pre.slice();
     for (const c of m.preSteals) {
       const top = s.piles[opp].pop();
       if (top !== c) throw new Error('vol invalide');
-      joined.push(c);
     }
+    const joined = orderBuildCards([...m.pre, ...m.preSteals], m.preValue, [], m.preSteals);
     const own = ownBuild(s, me);
     if (own) {
       for (const c of joined) own.cards.push(c);
@@ -788,7 +839,7 @@ export function apply(s: State, m: Move): void {
         const top = op.pop();
         if (top !== c) throw new Error('vol invalide');
       }
-      const added = [m.card, ...m.take, ...m.steals];
+      const added = orderBuildCards([m.card, ...m.take, ...m.steals], m.value, [m.card], m.steals);
       const own = ownBuild(s, me);
       if (own) {
         for (const c of added) own.cards.push(c);
@@ -808,7 +859,10 @@ export function apply(s: State, m: Move): void {
         const top = op.pop();
         if (top !== c) throw new Error('vol invalide');
       }
-      target.cards.push(m.card, ...m.take, ...m.steals);
+      // The raise (played card, and the stolen card raised with it) goes on top, then any extra sets.
+      const raiseSteals = old + RANK[m.card] < m.value ? m.steals.slice(0, 1) : [];
+      const extraSteals = m.steals.slice(raiseSteals.length);
+      target.cards.push(...orderBuildCards([m.card, ...raiseSteals], 0), ...orderBuildCards([...m.take, ...extraSteals], m.value, [], extraSteals));
       target.value = m.value;
       target.owner = me;
       target.sets += m.sets;

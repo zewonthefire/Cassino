@@ -184,6 +184,18 @@ describe('rulings from the rules document', () => {
     expect(legal(p).some((x) => x.type === 'build' && x.steals.length > 0)).toBe(false);
   });
 
+  it('build cards are kept set by set, high to low (Alex): 8 = 5 + 3, then 6 stolen + 2 reads 5, 3, 6, 2', () => {
+    const s = position({ me: '3S 2C 8H 8D', loose: '5C', piles: ['', '6H'] });
+    const b1 = ofCard(legal(s), '3S').find((x) => x.type === 'build' && x.value === 8 && x.steals.length === 0)!;
+    apply(s, b1);
+    expect(s.builds[0].cards).toEqual([c('5C'), c('3S')]);
+    s.toMove = 0;
+    const b2 = ofCard(legal(s), '2C').find((x) => x.type === 'build' && sameCards(x.steals, '6H'))!;
+    expect(b2).toBeDefined();
+    apply(s, b2);
+    expect(s.builds[0].cards).toEqual([c('5C'), c('3S'), c('6H'), c('2C')]);
+  });
+
   it('a stolen card cannot start a new build (Alex)', () => {
     const s = position({ me: '3S 8C', loose: '', piles: ['', '5H'] });
     expect(legal(s).some((m) => m.steals.length > 0 || m.preSteals.length > 0)).toBe(false);
