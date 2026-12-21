@@ -11,8 +11,12 @@ export interface GameConfig {
   preset: 'khasino' | 'pagat';
   /** 2 (default), 3 (you against two computers) or 4 (you and a computer partner, sitting opposite, against two). */
   players?: 2 | 3 | 4;
-  /** Teaching mode: card tracker, move history and hint button. Off by default, since remembering cards is part of the game. */
+  /** Old name of the help mode, kept so saved settings still load. */
   aids?: boolean;
+  /** "Aide activée" (Alex, 17:41Z): playable cards lit, possible moves explained, hint, card counter. On unless turned off. */
+  help?: boolean;
+  /** Table sounds. */
+  sound?: boolean;
 }
 
 export interface LogEntry {

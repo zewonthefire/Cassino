@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RANK, SPADE, cardName, exactMoveKey, teamOf, unseenCards, type Build, type Move, type State } from '@kassino/engine';
+import { RANK, SPADE, cardName, exactMoveKey, scoreDetail, teamOf, unseenCards, type Build, type Move, type State } from '@kassino/engine';
 import { useI18n } from '../i18n.ts';
-import { describeMove, explainSelection, implicitItems, moveItems } from '../game/describe.ts';
+import { describeMove, explainMove, explainSelection, implicitItems, moveItems } from '../game/describe.ts';
+import { play as sound } from '../game/sound.ts';
 import { askBot } from '../game/ai.ts';
 import { useGame, type GameConfig } from '../game/useGame.ts';
 import { useCardMotion } from '../game/motion.ts';
@@ -11,11 +12,13 @@ import { Summary } from './Summary.tsx';
 
 interface Props {
   cfg: GameConfig;
+  setCfg: (c: GameConfig) => void;
   onExit: () => void;
   fourColours: boolean;
+  setFourColours: (v: boolean) => void;
 }
 
-export function Game({ cfg, onExit, fourColours }: Props) {
+export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props) {
   const { t } = useI18n();
   const g = useGame(cfg);
   const { s } = g;
@@ -23,7 +26,21 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   const [selItems, setSelItems] = useState<Set<string>>(new Set());
   const [hover, setHover] = useState<Move | null>(null);
   const [showDebug, setShowDebug] = useState(false);
-  const [tracker, setTracker] = useState(() => localStorage.getItem('kassino.tracker') === '1');
+  const [showMenu, setShowMenu] = useState(false);
+  // The score sheet waits for the last cards to land on the piles.
+  const [summaryReady, setSummaryReady] = useState(false);
+  useEffect(() => {
+    if (!g.s.done) {
+      setSummaryReady(false);
+      return;
+    }
+    const id = setTimeout(() => setSummaryReady(true), 1300);
+    return () => clearTimeout(id);
+  }, [g.s.done]);
+  // Help mode (Alex, 17:41Z): lit playable cards, explained moves, hint and card counter.
+  const help = cfg.help !== false;
+  const toggleHelp = () => setCfg({ ...cfg, help: !help, aids: undefined });
+  const toggleSound = () => setCfg({ ...cfg, sound: !cfg.sound });
   const [hint, setHint] = useState<Move | null>(null);
   const [readySeat, setReadySeat] = useState<number | null>(cfg.mode === 'local' ? null : -1);
 
@@ -53,7 +70,6 @@ export function Game({ cfg, onExit, fourColours }: Props) {
     setHint(null);
   }, [s]);
 
-  useEffect(() => localStorage.setItem('kassino.tracker', tracker ? '1' : '0'), [tracker]);
 
   const moves = myTurn ? g.legal : [];
   const itemsOf = useMemo(() => {
@@ -90,6 +106,8 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   const tappable = new Set<string>();
   for (const m of candidates) for (const it of itemsOf.get(exactMoveKey(m))!) tappable.add(it);
   for (const it of selItems) tappable.add(it);
+  // What is lit on the table: with help on, everything the turn can still use; with help off, nothing.
+  const lit = help ? tappable : new Set<string>();
   const glowItems = g.pending ? moveItems(s, g.pending) : hover ? moveItems(s, hover) : hint ? moveItems(s, hint) : new Set<string>();
   const playableCards = new Set((selItems.size ? poolFor(null, selItems) : moves).map((m) => m.card));
   useEffect(() => setChoice(0), [selCard, selItems]);
@@ -247,6 +265,23 @@ export function Game({ cfg, onExit, fourColours }: Props) {
     return `KASSINO DEBUG ${__BUILD__}\n${lines.join('\n')}\n---\n${JSON.stringify(data)}`;
   };
 
+  // Table sounds, when turned on: one per move, and a jingle at the end.
+  useEffect(() => {
+    if (!cfg.sound || !last) return;
+    const m = last.move;
+    if (s.done) {
+      const mine = g.humans.length === 1 ? g.humans[0] : -1;
+      if (mine >= 0) {
+        const pts = scoreDetail(s).points;
+        const best = Math.max(...pts.filter((_, i) => i !== teamOf(s, mine)));
+        sound(pts[teamOf(s, mine)] > best ? 'win' : pts[teamOf(s, mine)] < best ? 'lose' : 'lay');
+        return;
+      }
+    }
+    sound(m.steals.length || m.preSteals.length ? 'steal' : m.type === 'capture' ? 'capture' : m.type === 'discard' ? 'lay' : 'build');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g.log.length]);
+
   const rootRef = useRef<HTMLDivElement>(null);
   useCardMotion(rootRef, s, {
     mover: last ? last.seat : null,
@@ -254,6 +289,29 @@ export function Game({ cfg, onExit, fourColours }: Props) {
     dealt: !last || !!last.secondDeal,
     moves: cfg.mode === 'solo',
   });
+
+  // The hand fans out to fit the screen width: cards overlap only as much as needed.
+  const handRef = useRef<HTMLElement>(null);
+  const [handW, setHandW] = useState(0);
+  const [cardW, setCardW] = useState(64);
+  useEffect(() => {
+    const el = handRef.current;
+    if (!el) return;
+    const measure = () => {
+      setHandW(el.clientWidth);
+      // offsetWidth ignores transforms (the deal animation scales cards).
+      const c = el.querySelector<HTMLElement>('.card');
+      if (c) setCardW(c.offsetWidth);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [me, s.hands[me].length]);
+  const handCount = s.hands[me].length;
+  const gap = 6;
+  const step = handCount > 1 && handW ? Math.min(cardW + gap, (handW - 8 - cardW) / (handCount - 1)) : cardW + gap;
+  const fan = (i: number): React.CSSProperties => (i === 0 ? {} : { marginLeft: step - cardW });
 
   const lastText = g.pending
     ? t.botDid(nameOf(s.toMove), describeMove(s, g.pending, t))
@@ -281,21 +339,24 @@ export function Game({ cfg, onExit, fourColours }: Props) {
         <button type="button" className="ghost" onClick={onExit} aria-label={t.back}>
           ←
         </button>
-        <div className="status">
+        <div className={`status ${myTurn ? 'mine' : ''}`}>
           <strong>{status}</strong>
           <span>
-            {t.rulesBadge(s.rules.preset === 'pagat' ? 'Pagat' : 'Khasino')}
-            {n > 2 ? ` · ${t.playersBadge(n)}` : ` · ${t.deal(s.deal)}`}
-            {s.stock.length ? ` · ${t.stock(s.stock.length)}` : ''}
+            <span className="preset">{s.rules.preset === 'pagat' ? 'Pagat · ' : 'Khasino · '}</span>
+            {n > 2 ? t.playersShort(n) : t.dealShort(s.deal)}
+            {s.stock.length ? ` · ${t.stockShort(s.stock.length)}` : ''}
           </span>
         </div>
         <div className="topright">
-          <button type="button" className="ghost small debug" onClick={() => setShowDebug(true)} title={t.debugTitle}>
-            {t.debug}
+          <button type="button" className={`chip-toggle ${help ? 'on' : ''}`} onClick={toggleHelp} aria-pressed={help} title={t.helpHint}>
+            💡 <span className="label">{t.helpToggle}</span>
           </button>
           <div className="match" title={t.matchScore}>
             {g.wins[0]} – {g.wins[1]}
           </div>
+          <button type="button" className="ghost icon" onClick={() => setShowMenu(true)} aria-label={t.menu} title={t.menu}>
+            ⋯
+          </button>
         </div>
       </header>
 
@@ -315,7 +376,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
               </div>
               <div className="backs" aria-label={`${s.hands[opp].length}`}>
                 {s.hands[opp].map((_, i) => (
-                  <Card key={i} faceDown small style={{ marginLeft: i ? (n > 2 ? -34 : -26) : 0 }} />
+                  <Card key={i} faceDown small style={{ marginLeft: i ? 'calc(var(--back-step, 16px) - var(--card-w))' : 0 }} />
                 ))}
                 <span className="count">{s.hands[opp].length}</span>
                 {g.pending && g.pending.card !== undefined && s.toMove === opp && (
@@ -327,7 +388,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
               <Pile
                 s={s}
                 seat={opp}
-                stealable={partner ? new Set() : tappable}
+                stealable={partner ? new Set() : lit}
                 glow={glowItems}
                 selected={selItems}
                 onSteal={(k) => click(() => toggleItem(k))()}
@@ -352,7 +413,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
             ownerName={nameOf(b.owner)}
             mine={b.owner === me}
             partner={b.owner !== me && teamOf(s, b.owner) === teamOf(s, me)}
-            active={tappable.has(`B:${b.value}`)}
+            active={lit.has(`B:${b.value}`)}
             selected={selItems.has(`B:${b.value}`)}
             glow={glowItems.has(`B:${b.value}`)}
             over={drag?.over === `B:${b.value}`}
@@ -366,7 +427,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
           .sort((a, b) => RANK[a] - RANK[b] || a - b)
           .map((c) => {
             const key = `L:${c}`;
-            const active = tappable.has(key);
+            const active = lit.has(key);
             return (
               <Card
                 key={c}
@@ -394,21 +455,16 @@ export function Game({ cfg, onExit, fourColours }: Props) {
       <section className="seat me" data-seat={me} aria-label={nameOf(me)}>
         <div className="who">
           <span className="name">{nameOf(me)}</span>
-          {cfg.aids && (
-          <button type="button" className="ghost small" onClick={() => setTracker((v) => !v)} aria-pressed={tracker}>
-            {t.tracker}
-          </button>
-          )}
-          {cfg.mode === 'solo' && cfg.aids && (
+          {cfg.mode === 'solo' && help && (
             <button type="button" className="ghost small" onClick={askHint} disabled={!myTurn}>
-              {t.hint}
+              💡 {t.hint}
             </button>
           )}
         </div>
         <Pile s={s} seat={me} stealable={new Set()} glow={glowItems} selected={new Set()} onSteal={() => {}} label={t.pile} t={t} />
       </section>
 
-      {cfg.aids && tracker && !hidden && <Tracker s={s} seat={me} />}
+      {help && !hidden && <Tracker s={s} seat={me} />}
 
       <section className="moves" aria-live="polite">
         {notice && (
@@ -426,6 +482,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
             chosen={chosen}
             setChoice={setChoice}
             hint={hint}
+            help={help}
             onPreview={(m) => {
               setSelCard(m.card);
               setSelItems(new Set(itemsOf.get(exactMoveKey(m))));
@@ -439,23 +496,23 @@ export function Game({ cfg, onExit, fourColours }: Props) {
         )}
       </section>
 
-      <section className={`hand ${s.hands[me].length > 10 ? 'many' : ''}`} aria-label={t.you}>
+      <section className="hand" ref={handRef} aria-label={t.you}>
         {hidden ? (
           s.hands[me].map((_, i) => <Card key={i} faceDown />)
         ) : (
           s.hands[me]
             .slice()
             .sort((a, b) => RANK[a] - RANK[b] || a - b)
-            .map((c) => (
+            .map((c, i) => (
               <Card
                 key={c}
                 id={c}
                 selected={selCard === c}
-                active={myTurn && playableCards.has(c)}
+                active={help && myTurn && playableCards.has(c)}
                 glow={hint?.card === c}
                 onPointerDown={myTurn ? (e) => startDrag(e, c, 'hand') : undefined}
                 onClick={myTurn ? click(() => pickHand(c)) : undefined}
-                style={drag?.card === c ? { opacity: 0.35 } : undefined}
+                style={{ ...fan(i), ...(drag?.card === c ? { opacity: 0.35 } : {}) }}
               />
             ))
         )}
@@ -470,6 +527,32 @@ export function Game({ cfg, onExit, fourColours }: Props) {
 
       {showDebug && <DebugExport text={debugText()} onClose={() => setShowDebug(false)} />}
 
+      {showMenu && (
+        <div className="overlay sheet-overlay" onClick={() => setShowMenu(false)}>
+          <div className="sheet" role="dialog" aria-label={t.menu} onClick={(e) => e.stopPropagation()}>
+            <button type="button" className={`sheet-row ${help ? 'on' : ''}`} onClick={toggleHelp} aria-pressed={help}>
+              <span>💡 {help ? t.helpOn : t.helpOff}</span>
+              <small>{t.helpHint}</small>
+            </button>
+            <button type="button" className={`sheet-row ${cfg.sound ? 'on' : ''}`} onClick={toggleSound} aria-pressed={!!cfg.sound}>
+              <span>{cfg.sound ? `🔊 ${t.soundOn}` : `🔇 ${t.soundOff}`}</span>
+            </button>
+            <button type="button" className={`sheet-row ${fourColours ? 'on' : ''}`} onClick={() => setFourColours(!fourColours)} aria-pressed={fourColours}>
+              <span>🎨 {t.fourColours}</span>
+            </button>
+            <button type="button" className="sheet-row" onClick={() => { setShowMenu(false); setShowDebug(true); }}>
+              <span>🐞 {t.debugTitle}</span>
+            </button>
+            <button type="button" className="sheet-row" onClick={onExit}>
+              <span>🚪 {t.quit}</span>
+            </button>
+            <button type="button" className="primary" onClick={() => setShowMenu(false)}>
+              {t.close}
+            </button>
+          </div>
+        </div>
+      )}
+
       {hidden && (
         <div className="overlay">
           <div className="dialog">
@@ -482,7 +565,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
         </div>
       )}
 
-      {s.done && <Summary s={s} nameOf={nameOf} humanSeat={cfg.mode === 'solo' ? g.humans[0] : -1} lastCapturer={s.lastCapturer} onRematch={g.restart} onExit={onExit} />}
+      {s.done && summaryReady && <Summary s={s} nameOf={nameOf} humanSeat={cfg.mode === 'solo' ? g.humans[0] : -1} lastCapturer={s.lastCapturer} onRematch={g.restart} onExit={onExit} />}
     </div>
   );
 }
@@ -521,8 +604,22 @@ function Pile({
   while (k < pile.length && selected.has(`P:${pile[pile.length - 1 - k]}`)) k++;
   const shown = pile.slice(Math.max(0, pile.length - 1 - k));
   const spades = pile.reduce((n, c) => n + SPADE[c], 0);
+  // A "+3" bubble when the pile grows (a capture), "−1" when a card is stolen from it.
+  const prev = useRef(pile.length);
+  const [bump, setBump] = useState<{ n: number; k: number } | null>(null);
+  useEffect(() => {
+    const d = pile.length - prev.current;
+    prev.current = pile.length;
+    // Not when a new game empties the piles.
+    if (d > 0 || (d < 0 && pile.length > 0)) setBump((b) => ({ n: d, k: (b?.k ?? 0) + 1 }));
+  }, [pile.length]);
   return (
     <div className="pile" aria-label={label}>
+      {bump && (
+        <span key={bump.k} className={`bump ${bump.n > 0 ? 'up' : 'down'}`} aria-hidden="true">
+          {bump.n > 0 ? `+${bump.n}` : `−${-bump.n}`}
+        </span>
+      )}
       <div className="stack">
         {shown.length === 0 && <div className="card small placeholder" />}
         {shown.slice().reverse().map((c, i) => {
@@ -668,6 +765,7 @@ function TurnPanel({
   chosen,
   setChoice,
   hint,
+  help,
   onPreview,
   onHover,
   onConfirm,
@@ -685,6 +783,7 @@ function TurnPanel({
   chosen: Move | null;
   setChoice: (i: number) => void;
   hint: Move | null;
+  help: boolean;
   onPreview: (m: Move) => void;
   onHover: (m: Move | null) => void;
   onConfirm: () => void;
@@ -706,7 +805,7 @@ function TurnPanel({
     <div className="turn">
       {hint && <p className="help hint">{t.hintText(describeMove(s, hint, t))}</p>}
       {empty ? (
-        <p className="help">{t.pickCard}</p>
+        <p className="help">{help ? t.pickCardHelp : t.pickCardShort}</p>
       ) : (
         <div className="steps">
           {steps.map((x, i) => (
@@ -716,20 +815,32 @@ function TurnPanel({
           ))}
         </div>
       )}
-      {exactMoves.length === 1 && <p className="preview">{describeMove(s, exactMoves[0], t)}</p>}
+      {exactMoves.length === 1 && (
+        <p className="preview">
+          {describeMove(s, exactMoves[0], t)}
+          {help && <small className="why">{explainMove(s, exactMoves[0], t)}</small>}
+        </p>
+      )}
       {exactMoves.length > 1 && (
         <div className="choices" role="radiogroup" aria-label={t.chooseOne}>
           <p className="help">{t.chooseOne}</p>
           {exactMoves.map((m, i) => (
             <label key={exactMoveKey(m)} className="choice" onMouseEnter={() => onHover(m)} onMouseLeave={() => onHover(null)}>
               <input type="radio" name="turn-choice" checked={chosen === m} onChange={() => setChoice(i)} />
-              <span>{describeMove(s, m, t)}</span>
+              <span>
+                {describeMove(s, m, t)}
+                {help && <small className="why">{explainMove(s, m, t)}</small>}
+              </span>
             </label>
           ))}
         </div>
       )}
       {!empty && exactMoves.length === 0 && (
-        candidates.length ? <p className="help">{selCard === null ? t.pickCardForItems : t.keepGoing}</p> : <p className="notice">{why}</p>
+        candidates.length ? (
+          <p className="help">{selCard === null ? (help ? t.pickCardForItems : t.pickCardShort) : help ? t.keepGoing : t.pickTargetsShort}</p>
+        ) : (
+          <p className="notice">{why}</p>
+        )
       )}
       {!empty && (
         <div className="turn-actions">
@@ -737,18 +848,18 @@ function TurnPanel({
             {t.confirm}
           </button>
           {onUndo && (
-            <button type="button" className="ghost" onClick={onUndo}>
-              {t.undoStep}
+            <button type="button" className="ghost" onClick={onUndo} aria-label={t.undoStep} title={t.undoStep}>
+              ↶ <span className="label">{t.undoStep}</span>
             </button>
           )}
-          <button type="button" className="ghost" onClick={onCancel}>
-            {t.cancel}
+          <button type="button" className="ghost" onClick={onCancel} aria-label={t.cancel} title={t.cancel}>
+            ✕ <span className="label">{t.cancel}</span>
           </button>
         </div>
       )}
-      {selCard !== null && others.length > 0 && (
+      {help && selCard !== null && others.length > 0 && (
         <details className="others" open={exactMoves.length === 0 && others.length <= 4}>
-          <summary>{t.possibleMoves(candidates.length - exactMoves.length)}</summary>
+          <summary>{t.movesTitle} ({candidates.length - exactMoves.length})</summary>
           <ul>
             {others.map((m) => (
               <li key={exactMoveKey(m)}>
@@ -760,6 +871,7 @@ function TurnPanel({
                   onClick={() => onPreview(m)}
                 >
                   {describeMove(s, m, t)}
+                  <small className="why">{explainMove(s, m, t)}</small>
                 </button>
               </li>
             ))}

@@ -1,4 +1,4 @@
-import { RANK, cardName, ownBuild, takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
+import { POINTS, RANK, cardName, ownBuild, takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
 import type { Dict } from '../i18n.ts';
 
 const names = (cards: readonly number[], t: Dict) => cards.map(cardName).join(t.verbs.and);
@@ -123,4 +123,27 @@ export function moveItems(s: State, m: Move): Set<string> {
   if ((m.type === 'build' || m.type === 'takeover') && teamBuild(s, m.value)) items.add(`B:${m.value}`);
   if (m.preValue > 0 && mine) items.add(`B:${mine.value}`);
   return items;
+}
+
+/** What a move brings, in one plain sentence, for the help mode's list of possible moves. */
+export function explainMove(s: State, m: Move, t: Dict): string {
+  const e = t.explain;
+  switch (m.type) {
+    case 'capture': {
+      const won = [m.card, ...m.take, ...m.steals];
+      for (const b of s.builds) if (b.value === m.value) won.push(...b.cards);
+      if (m.preValue === m.value) won.push(...m.pre, ...m.preSteals);
+      const pts = won.reduce((n, c) => n + POINTS[c], 0);
+      return e.capture(won.length, pts) + (m.steals.length ? ` ${e.steal}` : '');
+    }
+    case 'build': {
+      const b = s.builds.find((x) => x.value === m.value && teamOf(s, x.owner) === teamOf(s, s.toMove));
+      const sets = (b ? b.sets : 0) + m.sets;
+      return (sets >= 2 ? e.buildLocked(m.value) : e.build(m.value)) + (m.steals.length ? ` ${e.steal}` : '');
+    }
+    case 'takeover':
+      return e.takeover(m.value) + (m.steals.length ? ` ${e.steal}` : '');
+    case 'discard':
+      return e.discard;
+  }
 }

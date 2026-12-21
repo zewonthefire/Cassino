@@ -10,11 +10,11 @@ type Screen = 'home' | 'game' | 'rules';
 function loadCfg(): GameConfig {
   try {
     const c = JSON.parse(localStorage.getItem('kassino.cfg') ?? '');
-    if (c && c.mode && c.level && c.preset) return c;
+    if (c && c.mode && c.level && c.preset) return { ...c, help: c.help ?? true };
   } catch {
     /* first visit */
   }
-  return { mode: 'solo', level: 'casual', preset: 'khasino' };
+  return { mode: 'solo', level: 'casual', preset: 'khasino', help: true };
 }
 
 export function App() {
@@ -48,7 +48,7 @@ export function App() {
           onRules={() => setScreen('rules')}
         />
       )}
-      {screen === 'game' && <Game key={gameId} cfg={cfg} fourColours={fourColours} onExit={() => setScreen('home')} />}
+      {screen === 'game' && <Game key={gameId} cfg={cfg} setCfg={setCfg} fourColours={fourColours} setFourColours={setFourColours} onExit={() => setScreen('home')} />}
       {screen === 'rules' && <Rules onBack={() => setScreen('home')} />}
     </I18n.Provider>
   );
