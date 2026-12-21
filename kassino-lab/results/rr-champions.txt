@@ -1,0 +1,21 @@
+Arène : regular:weights=runs/v1/champion.json | regular:weights=runs/v2/champion.json | regular:weights=runs/v3/champion.json — 20000 parties par confrontation, 16 threads, règles khasino, graine 201
+
+Confrontations (règles khasino, donnes miroir, taux de victoire de A, nul = ½) :
+A                                      B                                      parties    V A   V B  nuls   taux A            IC 95 %  écart pts  parties/s/cœur
+regular:weights=runs/v1/champion.json  regular:weights=runs/v2/champion.json    20000  10178  9822     0   50.9 %  [ 50.2 % –  51.6 %]      +0.27           421.1
+regular:weights=runs/v1/champion.json  regular:weights=runs/v3/champion.json    20000   9965 10035     0   49.8 %  [ 49.1 % –  50.5 %]      -0.01           614.2
+regular:weights=runs/v2/champion.json  regular:weights=runs/v3/champion.json    20000   9726 10274     0   48.6 %  [ 47.9 % –  49.3 %]      -0.33           654.7
+
+Matrice des taux de victoire (ligne contre colonne) :
+                                              #1     #2     #3
+#1  regular:weights=runs/v3/champion.json      —   50.2   51.4
+#2  regular:weights=runs/v1/champion.json   49.8      —   50.9
+#3  regular:weights=runs/v2/champion.json   48.6   49.1      —
+
+Classement (Elo ajusté sur tous les résultats, moyenne 1500) :
+ 1. regular:weights=runs/v3/champion.json  Elo  1504   score  50.8 %  (40000 parties)
+ 2. regular:weights=runs/v1/champion.json  Elo  1502   score  50.4 %  (40000 parties)
+ 3. regular:weights=runs/v2/champion.json  Elo  1495   score  48.9 %  (40000 parties)
+
+Durée : 7.1 s. Résultats enregistrés dans results/arena-2026-12-21T11-57-23.json
+winner: runs/v3/champion.json
