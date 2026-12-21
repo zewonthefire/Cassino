@@ -9,6 +9,8 @@ import type { PairResult } from './match.ts';
 import { mix } from '../../../packages/engine/src/rng.ts';
 import { addStats, emptyStats, statsGame } from './stats.ts';
 import type { Stats } from './stats.ts';
+import { writeShard } from './generate.ts';
+import type { ShardJob } from './generate.ts';
 
 export interface Job {
   id: number;
@@ -18,8 +20,9 @@ export interface Job {
   /** Each deck seed is played twice (seats swapped). */
   decks: number[];
   seed: number;
-  /** 'stats': play each deck once (a in seat 0) and collect game statistics. */
-  kind?: 'games' | 'stats';
+  /** 'stats': play each deck once (a in seat 0) and collect game statistics. 'shard': write training positions. */
+  kind?: 'games' | 'stats' | 'shard';
+  shard?: ShardJob;
 }
 
 export interface JobResult extends PairResult {
@@ -31,7 +34,7 @@ export interface JobResult extends PairResult {
 
 const cache = new Map<string, Bot>();
 function bot(spec: BotSpec): Bot {
-  const key = JSON.stringify([spec.name, spec.opts, spec.weights]);
+  const key = JSON.stringify([spec.name, spec.opts, spec.weights, spec.net?.id]);
   let b = cache.get(key);
   if (!b) {
     b = makeBot(spec);
@@ -56,6 +59,11 @@ export function runJob(job: Job): JobResult {
     }
     total.games = st.games;
     return { ...total, id: job.id, ms: performance.now() - t0, stats: st };
+  }
+  if (job.kind === 'shard' && job.shard) {
+    writeShard(rules, job.decks, [a, b], job.seed, job.shard);
+    total.games = job.decks.length;
+    return { ...total, id: job.id, ms: performance.now() - t0 };
   }
   for (const d of job.decks) addPair(total, playMirrored(rules, d, a, b, mix(job.seed, d)));
   return { ...total, id: job.id, ms: performance.now() - t0 };

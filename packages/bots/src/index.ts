@@ -5,6 +5,8 @@ import best from '../weights/best.json' with { type: 'json' };
 
 export * from './bots.ts';
 export * from './features.ts';
+export * from './encoding.ts';
+export * from './net.ts';
 
 /** The levels offered in the game, weakest first. */
 export type Level = 'rookie' | 'casual' | 'regular' | 'sharp';

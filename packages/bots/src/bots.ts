@@ -4,6 +4,9 @@ import { POINTS, RANK, SPADE } from '../../engine/src/cards.ts';
 import { apply, clone, determinize, legalMoves, score, teamOf } from '../../engine/src/engine.ts';
 import type { Move, State } from '../../engine/src/engine.ts';
 import { DEFAULT_ARRAY, NF, dot, features, makeCtx } from './features.ts';
+import { NINPUTS, encode } from './encoding.ts';
+import { NetEvaluator } from './net.ts';
+import type { Net } from './net.ts';
 import { Rng, mix } from '../../engine/src/rng.ts';
 
 export interface Bot {
@@ -16,6 +19,8 @@ export interface BotSpec {
   name: string;
   opts: Record<string, string>;
   weights?: number[];
+  /** Value network of the neural bot. */
+  net?: Net;
   label?: string;
 }
 
@@ -35,7 +40,7 @@ export function parseSpec(text: string): BotSpec {
   return { name, opts, label: text };
 }
 
-export const BOT_NAMES = ['random', 'rookie', 'casual', 'regular', 'sharp'];
+export const BOT_NAMES = ['random', 'rookie', 'casual', 'regular', 'sharp', 'neural'];
 
 export function specLabel(spec: BotSpec): string {
   return spec.label ?? spec.name;
@@ -54,6 +59,14 @@ export function makeBot(spec: BotSpec): Bot {
       return new RegularBot(w, spec.opts.lite === '1' || spec.opts.lite === 'true');
     case 'sharp':
       return new SharpBot(w, Number(spec.opts.worlds ?? 20), Number(spec.opts.top ?? 6));
+    case 'neural':
+      if (!spec.net) throw new Error('neural : il faut un réseau (neural:net=fichier.json)');
+      return new NeuralBot(spec.net, w, {
+        worlds: Number(spec.opts.worlds ?? 20),
+        top: Number(spec.opts.top ?? 4),
+        depth: Number(spec.opts.depth ?? 4),
+        nodes: Number(spec.opts.nodes ?? 400),
+      });
     default:
       throw new Error(`Bot inconnu : ${spec.name}`);
   }
@@ -178,7 +191,7 @@ export class RegularBot implements Bot {
 // ---------------------------------------------------------------- search bot
 
 /** Win or loss plus a little of the margin, from seat's side: its points minus the best other side's. */
-function outcome(s: State, seat: number): number {
+export function outcome(s: State, seat: number): number {
   const p = score(s);
   const mine = teamOf(s, seat);
   let other = -Infinity;
@@ -311,5 +324,143 @@ export class SharpBot implements Bot {
       if (alpha >= beta) break;
     }
     return v;
+  }
+}
+
+// ---------------------------------------------------------------- neural bot (experimental, lab only)
+
+export interface NeuralOptions {
+  /** Sampled worlds per decision in the first deal. */
+  worlds: number;
+  /** Candidate moves kept after the regular bot's ranking. */
+  top: number;
+  /** Second deal: moves looked ahead, the candidate included. */
+  depth: number;
+  /** Second deal: positions visited at most per decision. */
+  nodes: number;
+}
+
+/**
+ * Sharp with its playouts replaced by a value network, for two players. First deal: each candidate is scored by
+ * the network on the position it leads to, averaged over sampled worlds. Second deal: the stock is empty, so the
+ * unseen cards are the opponent's hand; alpha-beta a few moves deep with the network at the leaves, then sharp's
+ * exact search from 8 cards.
+ */
+export class NeuralBot implements Bot {
+  name = 'neural';
+  o: NeuralOptions;
+  w: Float64Array;
+  regular: RegularBot;
+  exact: SharpBot;
+  net: NetEvaluator;
+  visited = 0;
+  private x = new Float32Array(NINPUTS);
+
+  constructor(net: Net, w: Float64Array, o: NeuralOptions) {
+    this.net = new NetEvaluator(net);
+    this.w = w;
+    this.o = o;
+    this.regular = new RegularBot(w, false);
+    this.exact = new SharpBot(w);
+  }
+
+  /** Expected outcome of the position for `seat`. */
+  value(s: State, seat: number): number {
+    if (s.done) return outcome(s, seat);
+    encode(s, seat, this.x);
+    return this.net.forward(this.x);
+  }
+
+  choose(view: State, seat: number, rng: Rng): Move {
+    if (view.hands.length !== 2) throw new Error('neural : deux joueurs seulement');
+    const moves = legalMoves(view);
+    if (moves.length === 1) return moves[0];
+    const sc = this.regular.scoreMoves(view, moves, rng);
+    const ranked = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]).map((i) => moves[i]);
+    const cand = ranked.slice(0, Math.max(1, this.o.top));
+
+    if (view.stock.length === 0) {
+      const left = view.hands[0].length + view.hands[1].length;
+      return (left <= 8 ? this.solve(view, seat, ranked) : null) ?? this.lookahead(view, seat, cand);
+    }
+
+    const totals = new Float64Array(cand.length);
+    for (let w = 0; w < this.o.worlds; w++) {
+      const world = determinize(view, seat, rng);
+      for (let k = 0; k < cand.length; k++) {
+        const s = clone(world);
+        apply(s, cand[k]);
+        totals[k] += this.value(s, seat);
+      }
+    }
+    let bk = 0;
+    for (let k = 1; k < cand.length; k++) if (totals[k] > totals[bk]) bk = k;
+    return cand[bk];
+  }
+
+  /** Exact endgame, as sharp does it; null when it is too large. */
+  private solve(view: State, seat: number, ranked: Move[]): Move | null {
+    this.exact.nodes = 0;
+    let best = ranked[0];
+    let alpha = -Infinity;
+    for (const m of ranked) {
+      const c = clone(view);
+      apply(c, m);
+      const v = this.exact.search(c, seat, alpha, Infinity);
+      if (this.exact.nodes > this.exact.nodeLimit) return null;
+      if (v > alpha) {
+        alpha = v;
+        best = m;
+      }
+    }
+    return best;
+  }
+
+  /** Iterative deepening; the answer is that of the deepest search finished within the budget. */
+  private lookahead(view: State, seat: number, cand: Move[]): Move {
+    this.visited = 0;
+    let best = cand[0];
+    for (let d = 0; d < Math.max(1, this.o.depth); d++) {
+      let alpha = -Infinity;
+      let top = best;
+      for (const m of [best, ...cand.filter((c) => c !== best)]) {
+        const c = clone(view);
+        apply(c, m);
+        const v = this.search(c, seat, d, alpha, Infinity);
+        // The first pass always finishes: one evaluation per candidate.
+        if (d > 0 && this.visited > this.o.nodes) return best;
+        if (v > alpha) {
+          alpha = v;
+          top = m;
+        }
+      }
+      best = top;
+    }
+    return best;
+  }
+
+  private search(s: State, seat: number, depth: number, alpha: number, beta: number): number {
+    this.visited++;
+    if (depth === 0 || s.done) return this.value(s, seat);
+    if (this.visited > this.o.nodes) return 0; // out of budget: this pass is thrown away
+    const sign = s.toMove === seat ? 1 : -1;
+    // Order by the lite heuristic to help pruning.
+    const keyed = legalMoves(s).map((m) => {
+      features(s, m, null, FBUF);
+      return { m, v: dot(this.w, FBUF) };
+    });
+    keyed.sort((a, b) => b.v - a.v);
+    let best = -Infinity; // from the mover's side
+    for (const { m } of keyed) {
+      const c = clone(s);
+      apply(c, m);
+      const v = this.search(c, seat, depth - 1, alpha, beta);
+      if (this.visited > this.o.nodes) return 0;
+      best = Math.max(best, sign * v);
+      if (sign > 0) alpha = Math.max(alpha, v);
+      else beta = Math.min(beta, v);
+      if (alpha >= beta) break;
+    }
+    return sign * best;
   }
 }

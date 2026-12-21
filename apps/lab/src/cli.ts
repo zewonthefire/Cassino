@@ -1,6 +1,6 @@
 // Command-line entry point: arena, watch, bench, train.
 
-import { makeBot, parseSpec, specLabel } from '../../../packages/bots/src/bots.ts';
+import { BOT_NAMES, makeBot, parseSpec, specLabel } from '../../../packages/bots/src/bots.ts';
 import { resolveSpec } from './weights.ts';
 import { cardsName } from '../../../packages/engine/src/cards.ts';
 import { apply, determinize, legalMoves, makeRules, newGame } from '../../../packages/engine/src/engine.ts';
@@ -9,7 +9,9 @@ import { Pool, chunk, defaultThreads } from './pool.ts';
 import { addStats, emptyStats, printStats } from './stats.ts';
 import type { Job } from './worker.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { printArena, runArena } from './arena.ts';
+import { isSlow, printArena, runArena } from './arena.ts';
+import { duel, printDuel } from './duel.ts';
+import { defaultShardGames, generate } from './generate.ts';
 import { train } from './train.ts';
 import { Rng, mix } from '../../../packages/engine/src/rng.ts';
 
@@ -54,7 +56,7 @@ export function splitBots(text: string): string[] {
   const out: string[] = [];
   for (const part of text.split(',')) {
     const name = part.split(':')[0].trim();
-    if (out.length && (part.includes('=') && !['random', 'rookie', 'casual', 'regular', 'sharp'].includes(name))) out[out.length - 1] += ',' + part;
+    if (out.length && (part.includes('=') && !BOT_NAMES.includes(name))) out[out.length - 1] += ',' + part;
     else out.push(part.trim());
   }
   return out.filter(Boolean);
@@ -75,10 +77,16 @@ Commandes :
       Options : --seed S, --sigma 0.25 (taille des essais), --pool a.json,b.json,default (adversaires fixes en plus)
   ./kassino stats --bots regular,regular [--games 20000] [--rules khasino|pagat]
       Statistiques sur beaucoup de parties (victoires du 1er joueur, scores, constructions, vols…).
+  ./kassino duel --bots a,b [--pairs 1000] [--seed S] [--out fichier.jsonl]
+      Deux bots sur des donnes miroir, IC 95 % calculé par paire. Relancer la même commande reprend un duel interrompu.
+  ./kassino generate --out dossier [--games 20000] [--bots a,b] [--eps 0.1] [--shard-games N] [--seed S] [--threads N]
+      Écrit des positions d'auto-apprentissage pour le réseau (voir « Réseau de neurones » dans le README). Reprend tout seul.
 
-Bots : random, rookie, casual, regular, sharp
+Bots : random, rookie, casual, regular, sharp, neural
   Options : regular:weights=runs/run1/champion.json   regular:lite=1
             sharp:worlds=20,top=6,weights=fichier.json
+            neural:net=reseau.json,worlds=20,top=4,depth=4,nodes=400,weights=fichier.json
+            weights=best : les poids livrés avec le jeu
 `;
 
 async function cmdArena(args: Args): Promise<void> {
@@ -175,7 +183,7 @@ async function cmdStats(args: Args): Promise<void> {
   const rules = str(args, 'rules', 'khasino');
   const seed = num(args, 'seed', 1);
   makeRules(rules);
-  const slow = specs.some((x) => x.name === 'sharp');
+  const slow = specs.some(isSlow);
   const decks = Array.from({ length: games }, (_, k) => mix(seed, 0x57a7, k));
   const jobs: Job[] = chunk(decks, slow ? 2 : 200).map((ds, i) => ({ id: i, rules, a: specs[0], b: specs[1], decks: ds, seed, kind: 'stats' }));
   const pool = new Pool(threads);
@@ -221,6 +229,36 @@ async function cmdTrain(args: Args): Promise<void> {
   });
 }
 
+async function cmdDuel(args: Args): Promise<void> {
+  const bots = splitBots(str(args, 'bots', 'sharp:worlds=20,top=4,weights=best,regular:weights=best'));
+  const seed = num(args, 'seed', 1);
+  const s = await duel({
+    bots,
+    pairs: num(args, 'pairs', 1000),
+    rules: str(args, 'rules', 'khasino'),
+    seed,
+    threads: num(args, 'threads', defaultThreads()),
+    out: str(args, 'out', `runs/duel-${bots.map((b) => b.split(':')[0]).join('-')}-${seed}.jsonl`),
+  });
+  printDuel(bots, s);
+}
+
+async function cmdGenerate(args: Args): Promise<void> {
+  const out = str(args, 'out', '');
+  if (!out) throw new Error('generate : il faut un dossier (--out runs/nn/essai/data)');
+  const bots = splitBots(str(args, 'bots', 'regular:weights=best,regular:weights=best'));
+  await generate({
+    out,
+    bots,
+    games: num(args, 'games', 20000),
+    shardGames: num(args, 'shard-games', defaultShardGames(bots)),
+    eps: num(args, 'eps', 0.1),
+    rules: str(args, 'rules', 'khasino'),
+    seed: num(args, 'seed', 1),
+    threads: num(args, 'threads', defaultThreads()),
+  });
+}
+
 async function main(): Promise<void> {
   const { cmd, args } = parseArgs(process.argv.slice(2));
   switch (cmd) {
@@ -234,6 +272,10 @@ async function main(): Promise<void> {
       return cmdTrain(args);
     case 'stats':
       return cmdStats(args);
+    case 'duel':
+      return cmdDuel(args);
+    case 'generate':
+      return cmdGenerate(args);
     case 'help':
       console.log(HELP);
       return;

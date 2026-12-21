@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseSpec, specLabel } from '../../../packages/bots/src/bots.ts';
-import { resolveSpec } from './weights.ts';
+import { checkNetRules, resolveSpec } from './weights.ts';
 import type { BotSpec } from '../../../packages/bots/src/bots.ts';
 import { addPair, emptyPair } from './match.ts';
 import type { PairResult } from './match.ts';
@@ -74,7 +74,7 @@ export interface ArenaOptions {
   threads: number;
   rules: string;
   seed: number;
-  /** Games for pairings that involve a sharp bot (default: same as games). */
+  /** Games for pairings that involve a slow bot, sharp or neural (default: same as games). */
   sharpGames?: number;
   out?: string;
   quiet?: boolean;
@@ -92,8 +92,14 @@ function pct(x: number): string {
   return (100 * x).toFixed(1).padStart(5) + ' %';
 }
 
+/** Bots that take milliseconds per move: small jobs, and --sharp-games applies. */
+export function isSlow(spec: BotSpec): boolean {
+  return spec.name === 'sharp' || spec.name === 'neural';
+}
+
 export async function runArena(o: ArenaOptions): Promise<ArenaOutput> {
   const specs: BotSpec[] = o.bots.map((b) => resolveSpec(parseSpec(b)));
+  checkNetRules(specs, o.rules);
   const labels = specs.map(specLabel);
   if (specs.length < 2) throw new Error('Il faut au moins deux bots.');
   const nDecks = Math.max(1, Math.round(o.games / 2));
@@ -106,7 +112,7 @@ export async function runArena(o: ArenaOptions): Promise<ArenaOutput> {
   const jobPair: number[] = [];
   for (let p = 0; p < pairs.length; p++) {
     const { i, j } = pairs[p];
-    const slow = specs[i].name === 'sharp' || specs[j].name === 'sharp';
+    const slow = isSlow(specs[i]) || isSlow(specs[j]);
     const size = slow ? 1 : Math.max(5, Math.min(50, Math.ceil(nDecks / (o.threads * 3))));
     for (const ds of chunk(decks.slice(0, slow ? sharpDecks : nDecks), size)) {
       jobs.push({ id: jobs.length, rules: o.rules, a: specs[i], b: specs[j], decks: ds, seed: mix(o.seed, i, j) });
@@ -114,14 +120,14 @@ export async function runArena(o: ArenaOptions): Promise<ArenaOutput> {
     }
   }
   // Slow jobs first for better load balance.
-  const order = jobs.slice().sort((x, y) => Number(y.a.name === 'sharp' || y.b.name === 'sharp') - Number(x.a.name === 'sharp' || x.b.name === 'sharp'));
+  const order = jobs.slice().sort((x, y) => Number(isSlow(y.a) || isSlow(y.b)) - Number(isSlow(x.a) || isSlow(x.b)));
 
   const totals = pairs.map(() => emptyPair());
   const cpuMs = pairs.map(() => 0);
   const pool = new Pool(o.threads);
   const t0 = performance.now();
   let doneGames = 0;
-  const allGames = pairs.reduce((a, { i, j }) => a + 2 * (specs[i].name === 'sharp' || specs[j].name === 'sharp' ? Math.min(sharpDecks, nDecks) : nDecks), 0);
+  const allGames = pairs.reduce((a, { i, j }) => a + 2 * (isSlow(specs[i]) || isSlow(specs[j]) ? Math.min(sharpDecks, nDecks) : nDecks), 0);
   let lastPrint = 0;
   try {
     await pool.runAll(order, (r) => {

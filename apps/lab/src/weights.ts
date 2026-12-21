@@ -1,8 +1,17 @@
 // Node-only helpers: read weight files and resolve file references in bot specs.
 
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { BotSpec } from '../../../packages/bots/src/bots.ts';
+import { NINPUTS, RECORD_BYTES, unpackInputs } from '../../../packages/bots/src/encoding.ts';
 import { weightsToArray } from '../../../packages/bots/src/features.ts';
+import { NetEvaluator, parseNet } from '../../../packages/bots/src/net.ts';
+import type { Net, NetManifest } from '../../../packages/bots/src/net.ts';
+import { makeRules } from '../../../packages/engine/src/engine.ts';
+
+/** The weights shipped with the game, `weights=best` in a bot spec. */
+const SHIPPED = fileURLToPath(new URL('../../../packages/bots/weights/best.json', import.meta.url));
 
 /** Read a weights file: {"weights": {feature: value}} or {feature: value} or an array. */
 export function loadWeights(path: string): number[] {
@@ -12,12 +21,50 @@ export function loadWeights(path: string): number[] {
   return Array.from(weightsToArray(w));
 }
 
-/** Resolve file references in the main thread so workers get self-contained specs. */
-export function resolveSpec(spec: BotSpec): BotSpec {
-  if (spec.opts.weights && !spec.weights) {
-    if (spec.opts.weights === 'default') return spec;
-    return { ...spec, weights: loadWeights(spec.opts.weights) };
+/**
+ * Load an exported network: `name.json` and `name.bin` next to it. The file is refused if its hash differs, or if
+ * the forward pass here does not give the outputs PyTorch computed for the sample positions in the manifest.
+ */
+export function loadNet(path: string): Net {
+  const m = JSON.parse(readFileSync(path, 'utf8')) as NetManifest;
+  const bytes = readFileSync(path.replace(/\.json$/, '') + '.bin');
+  if (createHash('sha256').update(bytes).digest('hex') !== m.sha256) throw new Error(`${path} : le fichier .bin ne correspond pas au manifeste`);
+  const net = parseNet(m, bytes, true);
+  if (m.check) {
+    const gap = checkGap(net, Buffer.from(m.check.records, 'base64'), m.check.outputs);
+    if (!(gap < 1e-4)) throw new Error(`${path} : écart de ${gap} avec les sorties PyTorch`);
   }
-  return spec;
+  return net;
 }
 
+/** Largest difference between this forward pass and reference outputs on packed records. */
+export function checkGap(net: Net, records: Uint8Array, outputs: number[]): number {
+  const view = new DataView(records.buffer, records.byteOffset, records.byteLength);
+  const x = new Float32Array(NINPUTS);
+  const e = new NetEvaluator(net);
+  let gap = records.byteLength === outputs.length * RECORD_BYTES ? 0 : Infinity;
+  outputs.forEach((y, i) => {
+    if (gap === Infinity) return;
+    unpackInputs(view, i * RECORD_BYTES, x);
+    gap = Math.max(gap, Math.abs(e.forward(x) - y));
+  });
+  return gap;
+}
+
+/** A network only knows the rules it was trained on. */
+export function checkNetRules(specs: BotSpec[], rules: string): void {
+  const want = JSON.stringify(makeRules(rules));
+  for (const s of specs) {
+    if (s.net && JSON.stringify(makeRules(s.net.rules)) !== want) throw new Error(`Réseau entraîné avec les règles ${s.net.rules}, pas ${rules}`);
+  }
+}
+
+/** Resolve file references in the main thread so workers get self-contained specs. */
+export function resolveSpec(spec: BotSpec): BotSpec {
+  const out = { ...spec };
+  if (spec.opts.weights && spec.opts.weights !== 'default' && !spec.weights) {
+    out.weights = loadWeights(spec.opts.weights === 'best' ? SHIPPED : spec.opts.weights);
+  }
+  if (spec.opts.net && !spec.net) out.net = loadNet(spec.opts.net);
+  return out;
+}
