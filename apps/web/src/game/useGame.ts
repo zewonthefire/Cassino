@@ -33,6 +33,8 @@ export interface GameView {
   wins: [number, number];
   /** Seat of side 0 in the current game (the leader is always seat 0, so sides swap seats between games). */
   side0Seat: number;
+  /** The computer's chosen move, shown for a moment before it is played. */
+  pending: Move | null;
   play: (m: Move) => boolean;
   restart: () => void;
   legal: Move[];
@@ -53,7 +55,9 @@ function deal(cfg: GameConfig, seed: number): State {
   return dealFromDeck(makeRules(cfg.preset), deck);
 }
 
-const botDelay = (m: Move) => (m.type === 'discard' ? 650 : 1000);
+const botDelay = (m: Move) => (m.type === 'discard' ? 450 : 750);
+/** How long the computer's move stays lit before it is played. */
+const SHOW_MOVE = 750;
 
 export function useGame(cfg: GameConfig): GameView {
   const seedRef = useRef((Math.random() * 2 ** 32) >>> 0);
@@ -62,6 +66,7 @@ export function useGame(cfg: GameConfig): GameView {
   const [s, setS] = useState<State>(() => deal(cfg, seedRef.current));
   const [log, setLog] = useState<LogEntry[]>([]);
   const [thinking, setThinking] = useState(false);
+  const [pending, setPending] = useState<Move | null>(null);
   const [wins, setWins] = useState<[number, number]>([0, 0]);
   const gameNo = useRef(0);
   const humans = cfg.mode === 'local' ? [0, 1] : [side0Seat];
@@ -100,15 +105,25 @@ export function useGame(cfg: GameConfig): GameView {
     const started = performance.now();
     const game = gameNo.current;
     askBot(s, cfg.level, (seedRef.current + s.ply * 7919) >>> 0).then((m) => {
-      const wait = Math.max(0, botDelay(m) - (performance.now() - started));
+      // Let the cards be dealt before the computer plays its first card of a deal.
+      const dealPause = log.length === 0 || log[log.length - 1].secondDeal ? 1500 : 0;
+      const wait = Math.max(0, botDelay(m) + dealPause - (performance.now() - started));
       setTimeout(() => {
         if (cancelled || game !== gameNo.current) return;
-        setThinking(false);
-        doMove(s, m);
+        // Light up what the computer is about to use, then play it.
+        const shows = m.take.length + m.steals.length + m.pre.length + m.preSteals.length > 0 || m.type !== 'discard';
+        if (shows) setPending(m);
+        setTimeout(() => {
+          if (cancelled || game !== gameNo.current) return;
+          setPending(null);
+          setThinking(false);
+          doMove(s, m);
+        }, shows ? SHOW_MOVE : 0);
       }, wait);
     });
     return () => {
       cancelled = true;
+      setPending(null);
       setThinking(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -127,8 +142,9 @@ export function useGame(cfg: GameConfig): GameView {
     setSide0Seat(nextSide0);
     setLog([]);
     setThinking(false);
+    setPending(null);
     setS(deal(cfg, seedRef.current));
   }, [cfg, s, side0Seat]);
 
-  return { s, log, humans, thinking, wins, side0Seat, play, restart, legal };
+  return { s, log, humans, thinking, wins, side0Seat, pending, play, restart, legal };
 }

@@ -4,6 +4,7 @@ import { useI18n } from '../i18n.ts';
 import { describeMove, explainSelection, implicitItems, moveItems } from '../game/describe.ts';
 import { askBot } from '../game/ai.ts';
 import { useGame, type GameConfig } from '../game/useGame.ts';
+import { useCardMotion } from '../game/motion.ts';
 import { Card } from './Card.tsx';
 import { Summary } from './Summary.tsx';
 
@@ -81,7 +82,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   const tappable = new Set<string>();
   for (const m of candidates) for (const it of itemsOf.get(exactMoveKey(m))!) tappable.add(it);
   for (const it of selItems) tappable.add(it);
-  const glowItems = hover ? moveItems(s, hover) : hint ? moveItems(s, hint) : new Set<string>();
+  const glowItems = g.pending ? moveItems(s, g.pending) : hover ? moveItems(s, hover) : hint ? moveItems(s, hint) : new Set<string>();
   const playableCards = new Set((selItems.size ? poolFor(null, selItems) : moves).map((m) => m.card));
   useEffect(() => setChoice(0), [selCard, selItems]);
 
@@ -222,7 +223,17 @@ export function Game({ cfg, onExit, fourColours }: Props) {
   };
 
   const last = g.log[g.log.length - 1];
-  const lastText = last
+  const rootRef = useRef<HTMLDivElement>(null);
+  useCardMotion(rootRef, s, {
+    mover: last ? last.seat : null,
+    bottom: me,
+    dealt: !last || !!last.secondDeal,
+    moves: cfg.mode === 'solo',
+  });
+
+  const lastText = g.pending
+    ? t.botDid(nameOf(s.toMove), describeMove(s, g.pending, t))
+    : last
     ? g.humans.includes(last.seat) && cfg.mode === 'solo'
       ? t.youDid(describeMove(last.before, last.move, t))
       : t.botDid(nameOf(last.seat), describeMove(last.before, last.move, t))
@@ -241,7 +252,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
         : t.turnOf(nameOf(s.toMove));
 
   return (
-    <div className={`game ${fourColours ? 'four' : ''}`}>
+    <div className={`game ${fourColours ? 'four' : ''}`} ref={rootRef}>
       <header className="topbar">
         <button type="button" className="ghost" onClick={onExit} aria-label={t.back}>
           ←
@@ -268,6 +279,11 @@ export function Game({ cfg, onExit, fourColours }: Props) {
             <Card key={i} faceDown small style={{ marginLeft: i ? -26 : 0 }} />
           ))}
           <span className="count">{s.hands[opp].length}</span>
+          {g.pending && g.pending.card !== undefined && s.toMove === opp && (
+            <span className="reveal">
+              <Card id={g.pending.card} small />
+            </span>
+          )}
         </div>
         <Pile
           s={s}
@@ -351,7 +367,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
             </button>
           )}
         </div>
-        <Pile s={s} seat={me} stealable={new Set()} glow={new Set()} selected={new Set()} onSteal={() => {}} label={t.pile} t={t} />
+        <Pile s={s} seat={me} stealable={new Set()} glow={glowItems} selected={new Set()} onSteal={() => {}} label={t.pile} t={t} />
       </section>
 
       {cfg.aids && tracker && !hidden && <Tracker s={s} seat={me} />}
@@ -409,7 +425,7 @@ export function Game({ cfg, onExit, fourColours }: Props) {
 
       {drag && (
         <div className="drag-ghost" style={{ left: drag.x, top: drag.y }}>
-          <Card id={drag.card} />
+          <Card id={drag.card} still />
         </div>
       )}
 

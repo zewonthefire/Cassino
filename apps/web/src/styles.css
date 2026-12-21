@@ -760,3 +760,34 @@ button.card {
   25% { transform: translateX(-6px); }
   75% { transform: translateX(6px); }
 }
+
+/* Card motion: cards leaving the screen (captured under a pile top) fly as ghosts. */
+.motion-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 60;
+}
+
+.motion-ghost > .card {
+  margin: 0 !important;
+}
+
+[data-card] {
+  will-change: auto;
+}
+
+/* The computer's card, shown face up next to its hand just before it is played. */
+.backs .reveal {
+  margin-left: 10px;
+  display: inline-flex;
+  animation: reveal 0.3s ease-out;
+}
+
+@keyframes reveal {
+  from { transform: translateY(-10px) rotateY(80deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backs .reveal, .notice.shake { animation: none; }
+}
