@@ -34,7 +34,7 @@ export function describeMove(s: State, m: Move, t: Dict): string {
       break;
   }
   // A take-over to the value of your own build joins the two (you own one build at most).
-  const merge = m.type === 'takeover' && ownBuild(s, s.toMove)?.value === m.value && !m.preValue ? v.mergeOwn(m.value) : '';
+  const merge = m.type === 'takeover' && (ownBuild(s, s.toMove)?.value === m.value || m.preValue === m.value) ? v.mergeOwn(m.value) : '';
   return pre + (pre ? main.charAt(0).toLowerCase() + main.slice(1) : main) + steals + merge;
 }
 

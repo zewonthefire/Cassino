@@ -24,6 +24,15 @@ const s: State = {
   teams: [0, 1, 2],
 };
 
+describe('a take-over after table sets into your build', () => {
+  it('also says the builds join', () => {
+    const st: State = { ...s, hands: [c('3S 9S 2C'), s.hands[1], s.hands[2]], builds: [{ value: 6, owner: 2, cards: c('4H 2H'), sets: 1 }], loose: c('5C 4C') };
+    const m = legalMovesExhaustive(st).find((x) => x.type === 'takeover' && x.preValue === 9 && x.card === parseCard('3S'));
+    expect(m).toBeDefined();
+    expect(describeMove(st, m!, dictionaries.fr)).toMatch(/jointe à ta construction de 9$/);
+  });
+});
+
 describe('T1 on screen', () => {
   const m = legalMovesExhaustive(s).find((x) => x.type === 'takeover' && x.card === parseCard('3S') && x.steals.length === 1)!;
 

@@ -89,6 +89,31 @@ describe('illegal compositions', () => {
     expect(legalMovesExhaustive(s).some((m) => m.value === 9 && (m.type === 'build' || m.type === 'takeover'))).toBe(false);
   });
 
+  it('a take-over never goes above 10, and never onto a locked build', () => {
+    const s = base({
+      hands: [c('4C 10S 9S'), c('2D')],
+      builds: [
+        { value: 7, owner: 1, cards: c('4H 3H'), sets: 1 },
+        { value: 5, owner: 1, cards: c('3D 2D 5H'), sets: 2 },
+      ],
+    });
+    const tk = legalMovesExhaustive(s).filter((m) => m.type === 'takeover');
+    expect(tk.some((m) => m.value > 10)).toBe(false); // 7 + 4 = 11
+    expect(tk.some((m) => m.value === 9)).toBe(false); // locked 5 + 4
+    expect(legalMoves(s).some((m) => m.type === 'takeover')).toBe(false);
+  });
+
+  it('chained steals in one capture: 4 + stolen 5, then 7 + the uncovered 2 (R15)', () => {
+    const s = base({ hands: [c('9S AC'), c('2D')], loose: c('9H 4C 7C'), piles: [[], c('2H 5H')] });
+    const m = legalMovesExhaustive(s).find((x) => x.type === 'capture' && x.steals.length === 2);
+    expect(m).toBeDefined();
+    expect(m!.steals).toEqual(c('5H 2H'));
+    const next = clone(s);
+    apply(next, m!);
+    expect(next.piles[1]).toEqual([]);
+    expect(next.piles[0][next.piles[0].length - 1]).toBe(parseCard('9S')); // the capturing card on top
+  });
+
   it('every move plays exactly one hand card', () => {
     const s = t1();
     for (const m of legalMovesExhaustive(s)) {
