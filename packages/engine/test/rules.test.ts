@@ -1,6 +1,6 @@
 // One test per ruling in the rules document's edge-case table, plus the project rules Alex set on 2026-12-21.
 import { describe, expect, it } from 'vitest';
-import { apply, clone, legalMovesExhaustive as legal, makeRules, newGame, Rng, score, scoreDetail, parseCard } from '../src/index.ts';
+import { apply, clone, legalMovesExhaustive as legal, legalMoves as legalFast, makeRules, newGame, Rng, score, scoreDetail, parseCard } from '../src/index.ts';
 import { c, ofCard, position, sameCards } from './helpers.ts';
 
 describe('rulings from the rules document', () => {
@@ -169,8 +169,11 @@ describe('rulings from the rules document', () => {
     expect(legal(s).some((m) => m.type === 'takeover' && m.value === 9)).toBe(true);
   });
 
-  it("Alex's game (15:58Z): with a 5 on the table, 3 from hand + the stolen 2 make a 5-build with it", () => {
-    const s = position({ me: '10H 9C 2C AS 3C 5D 3S 8D', loose: '5H', piles: ['', '4H 4C 2H 2D'] });
+  it("Alex 21:40Z: no steal when creating a build, even with a base (15:58Z option kept, off by default)", () => {
+    const off = position({ me: '10H 9C 2C AS 3C 5D 3S 8D', loose: '5H', piles: ['', '4H 4C 2H 2D'] });
+    expect(legal(off).some((x) => x.type === 'build' && x.steals.length > 0)).toBe(false);
+    expect(legalFast(off).some((x) => x.type === 'build' && x.steals.length > 0)).toBe(false);
+    const s = position({ me: '10H 9C 2C AS 3C 5D 3S 8D', loose: '5H', piles: ['', '4H 4C 2H 2D'], rules: 'khasino:stealOnCreateWithBase=1' });
     const m = ofCard(legal(s), '3S').find((x) => x.type === 'build' && x.value === 5 && x.steals.length === 1);
     expect(m && sameCards(m.take, '5H') && sameCards(m.steals, '2D') && m.sets === 2).toBe(true);
     const after = clone(s);

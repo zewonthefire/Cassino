@@ -42,7 +42,7 @@ export interface Rules {
    */
   stealNoBase?: boolean;
   /**
-   * khasino (Alex, 2026-12-21 15:58Z): a new build may take stolen cards when it includes a loose card of
+   * Option (Alex 15:58Z, withdrawn 21:40Z: off in both presets): a new build may take stolen cards when it includes a loose card of
    * its value (a base): with a 5 on the table, 3 from hand + a stolen 2 make a 5-build with that 5.
    * Without a base a stolen card still cannot start a build. Missing = false.
    */
@@ -68,7 +68,7 @@ export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'ste
 export function makeRules(text: string = 'khasino'): Rules {
   const [preset, extra] = text.split(':');
   let r: Rules;
-  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: false, stealOnCreateWithBase: true, pileKeepsOrder: true };
+  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: true };
   else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: false };
   else throw new Error(`Règles inconnues : ${preset} (khasino ou pagat)`);
   if (extra) {
