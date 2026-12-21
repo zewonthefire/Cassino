@@ -1,6 +1,6 @@
 // One test per ruling in the rules document's edge-case table, plus the project rules Alex set on 2026-12-21.
 import { describe, expect, it } from 'vitest';
-import { apply, legalMovesExhaustive as legal, makeRules, newGame, Rng, score, scoreDetail, parseCard } from '../src/index.ts';
+import { apply, clone, legalMovesExhaustive as legal, makeRules, newGame, Rng, score, scoreDetail, parseCard } from '../src/index.ts';
 import { c, ofCard, position, sameCards } from './helpers.ts';
 
 describe('rulings from the rules document', () => {
@@ -125,6 +125,34 @@ describe('rulings from the rules document', () => {
     const m = ofCard(legal(s), '9S').find((x) => x.steals.length === 1);
     expect(m).toBeDefined();
     expect(sameCards(m!.take, '4C 9D')).toBe(true);
+  });
+
+  it("take-over with a stolen card and a table set (Alex's game): their 7 + my 2 + stolen ace = 10, with the 10 on the table", () => {
+    const s = position({ me: '2C 10S 4S', loose: '10C', builds: [{ value: 7, owner: 1, cards: '3H 4D' }], piles: ['9C', '5D AH'] });
+    const ms = ofCard(legal(s), '2C').filter((m) => m.type === 'takeover');
+    const full = ms.find((m) => m.value === 10 && sameCards(m.steals, 'AH') && sameCards(m.take, '10C'));
+    expect(full).toBeDefined();
+    expect(ms.some((m) => m.value === 10 && sameCards(m.steals, 'AH') && m.take.length === 0)).toBe(true);
+    expect(ms.some((m) => m.value === 9 && m.steals.length === 0)).toBe(false); // no 9 in hand
+    const after = clone(s);
+    apply(after, full!);
+    expect(after.builds.length).toBe(1);
+    const b = after.builds[0];
+    expect(b.value).toBe(10);
+    expect(b.owner).toBe(0);
+    expect(b.sets).toBe(2); // locked
+    expect(sameCards(b.cards, '3H 4D 2C AH 10C')).toBe(true);
+    expect(after.loose.length).toBe(0);
+    expect(sameCards(after.piles[1], '5D')).toBe(true);
+    // Pagat keeps the plain take-over.
+    const p = position({ me: '2C 10S 4S', loose: '10C', builds: [{ value: 7, owner: 1, cards: '3H 4D' }], piles: ['9C', '5D AH'], rules: 'pagat' });
+    expect(ofCard(legal(p), '2C').some((m) => m.type === 'takeover' && (m.steals.length || m.take.length))).toBe(false);
+  });
+
+  it('take-over with a stolen card needs the card of the new value in hand', () => {
+    const s = position({ me: '2C 9S', loose: '', builds: [{ value: 7, owner: 1, cards: '3H 4D' }], piles: ['', 'AH'] });
+    expect(legal(s).some((m) => m.type === 'takeover' && m.steals.length > 0)).toBe(false);
+    expect(legal(s).some((m) => m.type === 'takeover' && m.value === 9)).toBe(true);
   });
 
   it('a stolen card cannot start a new build (Alex)', () => {

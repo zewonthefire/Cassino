@@ -213,14 +213,35 @@ export function legalMovesExhaustive(s: State): Move[] {
     }
 
     // Take over an opponent's single build (R13). Never your own; augmented builds are locked.
+    // With takeoverExtras (khasino), the raise may carry the pile top with the played card, and table sets
+    // of the new value plus further stolen cards may join, as when augmenting.
     for (const b of s.builds) {
       if (b.owner !== opp || b.sets !== 1) continue;
-      const nv = b.value + x;
-      if (nv > 10) continue;
-      if (mine && mine.value !== nv) continue;
-      if (s.builds.some((o) => o !== b && o !== mine && o.value === nv)) continue;
-      if (!holds(rest, nv)) continue;
-      push(move('takeover', card, nv, [], [], 1));
+      const extrasOk = !!rules.takeoverExtras;
+      for (let r0 = 0; r0 <= (extrasOk && pile.length ? 1 : 0); r0++) {
+        const raise = pileTop(pile, r0);
+        const nv = b.value + x + sumOf(raise);
+        if (nv > 10) continue;
+        if (mine && mine.value !== nv) continue;
+        if (s.builds.some((o) => o !== b && o !== mine && o.value === nv)) continue;
+        if (!holds(rest, nv)) continue;
+        if (!extrasOk) {
+          push(move('takeover', card, nv, [], [], 0));
+          continue;
+        }
+        const P = pile.slice(0, pile.length - r0);
+        const L = s.loose;
+        for (let mask = 0; mask < 1 << L.length; mask++) {
+          const T = subsetOf(L, mask);
+          const kMax = maxSteals(rules, P.length, T.length + 1, r0);
+          for (let k = 0; k <= kMax; k++) {
+            const S = pileTop(P, k);
+            const items = [...T, ...S];
+            if (items.length && !partitionable(items, nv, S, needPairFor(rules, [...raise, ...S]).filter((c) => S.includes(c)))) continue;
+            push(move('takeover', card, nv, T, [...raise, ...S], sumOf(items) / nv));
+          }
+        }
+      }
     }
 
     for (const pre of pres) {
@@ -266,7 +287,7 @@ export function legalMovesExhaustive(s: State): Move[] {
           const nv = b.value + x;
           if (nv !== myAfter.value) continue;
           if (s.builds.some((o) => o !== b && o !== mine && o.value === nv)) continue;
-          push(move('takeover', card, nv, [], [], 1, pre));
+          push(move('takeover', card, nv, [], [], 0, pre));
         }
       }
 

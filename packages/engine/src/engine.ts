@@ -28,18 +28,24 @@ export interface Rules {
   stealAloneNeedsJoin: boolean;
   /** A stolen card may go into a build created this turn (default false: only into a build owned before the turn). */
   stealOnCreate: boolean;
+  /**
+   * khasino (Alex, 2026-12-21): a take-over may also carry the opponent's pile top, combined with the
+   * played card (their 7 + your 2 + a stolen ace = 10), and may add sets of the new value from the table
+   * and further stolen cards (paired as usual), like augmenting a build. Missing = false.
+   */
+  takeoverExtras?: boolean;
 }
 
 export type StealChain = 'none' | 'paired' | 'all';
 
-export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate'] as const;
+export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras'] as const;
 
 /** "khasino", "pagat", optionally followed by overrides: "khasino:stealChain=none,stealOnCreate=1". */
 export function makeRules(text: string = 'khasino'): Rules {
   const [preset, extra] = text.split(':');
   let r: Rules;
-  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false };
-  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false };
+  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true };
+  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false };
   else throw new Error(`Règles inconnues : ${preset} (khasino ou pagat)`);
   if (extra) {
     for (const kv of extra.split(',')) {
@@ -486,19 +492,47 @@ function genBuilds(v: View, card: number, out: Move[]): void {
 function genTakeovers(v: View, card: number, out: Move[]): void {
   const r = RANK[card];
   const own = ownBuild(v, v.me);
+  const t = v.tab;
+  // Extras (stolen card in the raise, table sets, more steals) only without table sets moved first.
+  const extrasOk = !!v.rules.takeoverExtras && v.pre.length === 0 && v.preSteals.length === 0;
+  const top = v.oppPile.length ? v.oppPile[v.oppPile.length - 1] : -1;
   for (const b of v.builds) {
     if (b.owner === v.me || b.sets !== 1) continue;
-    const nv = b.value + r;
-    if (nv > 10) continue;
-    if (own) {
-      if (own.value !== nv) continue;
-    } else {
-      let clash = false;
-      for (const x of v.builds) if (x !== b && x.value === nv) clash = true;
-      if (clash) continue;
+    const raises: number[][] = [[]];
+    if (extrasOk && top >= 0) raises.push([top]);
+    for (const raise of raises) {
+      const nv = b.value + r + (raise.length ? RANK[raise[0]] : 0);
+      if (nv > 10) continue;
+      if (own) {
+        if (own.value !== nv) continue;
+      } else {
+        let clash = false;
+        for (const x of v.builds) if (x !== b && x.value === nv) clash = true;
+        if (clash) continue;
+      }
+      if (!holdsAfter(v.hand, card, nv)) continue;
+      if (!extrasOk) {
+        out.push(mk('takeover', card, nv, [], [], 0, v));
+        continue;
+      }
+      budget = BUILD_BUDGET;
+      const extras = [0];
+      const extraSets = subsetsSum(t, nv, t.all, 32);
+      if (extraSets.length) for (const u of maximalUnions(t, nv, extraSets, 2, t.all)) if (u) extras.push(u);
+      let count = 0;
+      for (const E of extras) {
+        const chains: Chain[] = [{ steals: [], mask: 0, alone: false }];
+        if (v.oppPile.length > raise.length) for (const ch of stealChains(t, nv, t.all & ~E, v.oppPile, raise.length, 2, v.rules, true)) chains.push(ch);
+        for (const ch of chains) {
+          const takeMask = E | ch.mask;
+          let sum = maskSum(t, takeMask);
+          for (const c of ch.steals) sum += RANK[c];
+          out.push(mk('takeover', card, nv, maskCards(t, takeMask), raise.concat(ch.steals), sum / nv, v));
+          if (++count >= BUILD_CAP) break;
+        }
+        if (count >= BUILD_CAP) break;
+      }
     }
-    if (!holdsAfter(v.hand, card, nv)) continue;
-    out.push(mk('takeover', card, nv, [], [], 0, v));
   }
 }
 
@@ -599,6 +633,17 @@ function makeView(s: State, t: Tab, p: PreOption | undefined): View {
   if (!found) builds.push({ value: p.value, owner: me, cards: joined, sets: p.sets });
   v.builds = builds;
   return v;
+}
+
+/**
+ * Value of the opponent's build a take-over raises. A take-over's `sets` counts the extra sets it adds
+ * (from take and steals); whatever take + steals hold beyond them is the stolen card raised with the played card.
+ */
+export function takeoverFrom(m: Move): number {
+  let extra = 0;
+  for (const c of m.take) extra += RANK[c];
+  for (const c of m.steals) extra += RANK[c];
+  return m.value - RANK[m.card] - (extra - m.sets * m.value);
 }
 
 export function moveKey(m: Move): string {
@@ -717,14 +762,21 @@ export function apply(s: State, m: Move): void {
       break;
     }
     case 'takeover': {
-      const old = m.value - RANK[m.card];
+      const old = takeoverFrom(m);
       let target: Build | undefined;
       for (const b of s.builds) if (b.value === old && b.owner === opp) target = b;
       if (!target) throw new Error('reprise invalide');
       const own = ownBuild(s, me);
-      target.cards.push(m.card);
+      for (const c of m.take) removeOne(s.loose, c);
+      const op = s.piles[opp];
+      for (const c of m.steals) {
+        const top = op.pop();
+        if (top !== c) throw new Error('vol invalide');
+      }
+      target.cards.push(m.card, ...m.take, ...m.steals);
       target.value = m.value;
       target.owner = me;
+      target.sets += m.sets;
       if (own) {
         for (const c of own.cards) target.cards.push(c);
         target.sets += own.sets;

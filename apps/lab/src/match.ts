@@ -1,7 +1,7 @@
 // Game loop. Bots only ever see determinize(state, seat): no peeking by construction.
 
-import { RANK, cardName, cardsName } from '../../../packages/engine/src/cards.ts';
-import { apply, determinize, newGame, scoreDetail } from '../../../packages/engine/src/engine.ts';
+import { cardName, cardsName } from '../../../packages/engine/src/cards.ts';
+import { apply, determinize, newGame, scoreDetail, takeoverFrom } from '../../../packages/engine/src/engine.ts';
 import type { Move, Rules, ScoreDetail, State } from '../../../packages/engine/src/engine.ts';
 import type { Bot } from '../../../packages/bots/src/bots.ts';
 import { Rng, mix } from '../../../packages/engine/src/rng.ts';
@@ -100,7 +100,7 @@ export function describeMove(s: State, m: Move): string {
       break;
     }
     case 'takeover':
-      parts.push(`pose ${c} sur la construction adverse de ${m.value - RANK[m.card]} et la reprend comme ${m.value}`);
+      parts.push(`pose ${c} sur la construction adverse de ${takeoverFrom(m)} et la reprend comme ${m.value}${m.take.length || m.steals.length ? ` avec ${[...m.take.map(cardName), ...m.steals.map((x) => cardName(x) + ' (volé)')].join(' + ')}` : ''}`);
       break;
     case 'discard':
       parts.push(`pose ${c} sur la table`);

@@ -1,7 +1,7 @@
 // Move features for the linear "regular" bot. Computed from (state, move) without cloning the state.
 
 import { POINTS, RANK, SPADE } from '../../engine/src/cards.ts';
-import type { Move, State } from '../../engine/src/engine.ts';
+import { takeoverFrom, type Move, type State } from '../../engine/src/engine.ts';
 
 export const FEATURES = [
   'cap_cards', 'cap_spades', 'cap_points',
@@ -242,10 +242,15 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
     }
   } else if (m.type === 'takeover') {
     out[F.takeover] = 1;
-    const old = m.value - r;
+    const old = takeoverFrom(m);
     const idx = builds.findIndex((b) => b.owner === opp && b.value === old);
     const t = builds[idx];
-    const nb: LightBuild = { value: m.value, owner: me, cards: t.cards.concat([m.card]), sets: t.sets };
+    const nb: LightBuild = { value: m.value, owner: me, cards: t.cards.concat([m.card], m.take, m.steals), sets: t.sets + m.sets };
+    for (const c of m.steals) {
+      out[F.steal_cards]++;
+      out[F.steal_spades] += SPADE[c];
+      out[F.steal_points] += POINTS[c];
+    }
     builds[idx] = nb;
     if (own) {
       nb.cards = nb.cards.concat(own.cards);

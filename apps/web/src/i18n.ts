@@ -115,7 +115,7 @@ const en = {
     locked: (v: number) => `This ${v} is locked: it can only be captured with ${v === 8 ? 'an' : 'a'} ${v}.`,
     over10: 'A build cannot go above 10.',
     steal: 'No steal here: a stolen card either grows your own build, or goes into a capture where a card or build of your card’s value is already on the table (your 9 takes the 9 on the table + a 4 + the stolen 5).',
-    stealOppBuild: "A stolen card can't go onto your opponent's build: only into your own build, or into a capture.",
+    stealOppBuild: "A stolen card goes onto your opponent's build only when you take it over: add a card from your hand and you must hold the new value.",
     stealJoin: (v: number) => `The stolen card must make ${v} with a card from your hand or the table, and you must keep a ${v} to capture your build.`,
   },
 };
@@ -234,7 +234,7 @@ const fr: Dict = {
     locked: (v: number) => `Ce ${v} est bloqué : on ne peut que le prendre avec un ${v}.`,
     over10: 'Une construction ne peut pas dépasser 10.',
     steal: 'Vol impossible ici : une carte volée sert soit à grossir ta propre construction, soit à une prise où une carte ou une construction de la valeur de ta carte est déjà sur le tapis (ton 9 prend le 9 du tapis + un 4 + le 5 volé).',
-    stealOppBuild: 'Une carte volée ne peut pas aller sur la construction de l’adversaire : seulement dans ta propre construction, ou dans une prise.',
+    stealOppBuild: 'Une carte volée ne va sur la construction adverse que si tu la reprends : ajoute une carte de ta main, et tu dois avoir la nouvelle valeur en main.',
     stealJoin: (v: number) => `La carte volée doit faire ${v} avec une carte de ta main ou de la table, et tu dois garder un ${v} pour prendre ta construction.`,
   },
 };

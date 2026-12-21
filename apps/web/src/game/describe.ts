@@ -1,4 +1,4 @@
-import { RANK, cardName, ownBuild, type Move, type State } from '@kassino/engine';
+import { RANK, cardName, ownBuild, takeoverFrom, type Move, type State } from '@kassino/engine';
 import type { Dict } from '../i18n.ts';
 
 const names = (cards: readonly number[], t: Dict) => cards.map(cardName).join(t.verbs.and);
@@ -27,7 +27,7 @@ export function describeMove(s: State, m: Move, t: Dict): string {
       break;
     }
     case 'takeover':
-      main = v.takeover(card, m.value - RANK[m.card], m.value);
+      main = v.takeover(card, takeoverFrom(m), m.value) + (m.take.length ? ` + ${names(m.take, t)}` : '');
       break;
     case 'discard':
       main = v.discard(card);
@@ -102,7 +102,7 @@ export function moveItems(s: State, m: Move): Set<string> {
   const mine = ownBuild(s, s.toMove);
   if (m.type === 'capture' && s.builds.some((b) => b.value === m.value)) items.add(`B:${m.value}`);
   if (m.type === 'build' && mine) items.add(`B:${mine.value}`);
-  if (m.type === 'takeover') items.add(`B:${m.value - RANK[m.card]}`);
+  if (m.type === 'takeover') items.add(`B:${takeoverFrom(m)}`);
   if (m.preValue > 0 && mine) items.add(`B:${mine.value}`);
   return items;
 }
