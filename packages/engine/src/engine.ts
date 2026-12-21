@@ -35,7 +35,8 @@ export interface Rules {
    */
   takeoverExtras?: boolean;
   /**
-   * khasino (Alex, 2026-12-21 14:11Z): a capture may take stolen cards even with no base (no loose card or
+   * Off in both presets (Alex, 2026-12-21 15:30Z: a steal in a capture needs a base, e.g. 10 cannot take
+   * 3 + 6 + a stolen ace with no 10 on the table). When on: a capture may take stolen cards even with no base (no loose card or
    * build of the capture's value) on the table, as long as each stolen card is combined with loose cards
    * (8 takes a loose 6 + a stolen 2). Without it, steals in a capture need a base. Missing = false.
    */
@@ -50,7 +51,7 @@ export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'ste
 export function makeRules(text: string = 'khasino'): Rules {
   const [preset, extra] = text.split(':');
   let r: Rules;
-  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: true };
+  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: false };
   else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, stealNoBase: false };
   else throw new Error(`Règles inconnues : ${preset} (khasino ou pagat)`);
   if (extra) {

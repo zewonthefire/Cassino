@@ -113,24 +113,23 @@ describe('rulings from the rules document', () => {
     expect(b.length).toBeGreaterThan(0);
   });
 
-  it("Khasino (Alex, 14:11Z): loose 6, no 8 on the table, pile shows a 2: an 8 takes 6 + the stolen 2; off with stealNoBase=0", () => {
-    const k = position({ me: '8C 9C 10S', loose: '6S 10H', piles: ['5H', '2S'] });
-    const m = ofCard(legal(k), '8C').find((x) => x.type === 'capture');
-    expect(m && sameCards(m.take, '6S') && sameCards(m.steals, '2S')).toBe(true);
-    expect(ofCard(legal(k), '8C').some((x) => x.type === 'discard')).toBe(false); // capturing is compulsory
-    const off = position({ me: '8C 9C 10S', loose: '6S 10H', piles: ['5H', '2S'], rules: 'khasino:stealNoBase=0' });
-    expect(ofCard(legal(off), '8C').some((x) => x.type === 'capture')).toBe(false);
+  it('Khasino (Alex, 15:30Z): no 10 on the table, so 10 cannot take 3 + 6 + a stolen ace; with stealNoBase=1 it can', () => {
+    const k = position({ me: '10S 9C', loose: '3D 6C 8H', piles: ['2D', 'AS AH'] });
+    expect(ofCard(legal(k), '10S').some((x) => x.steals.length > 0)).toBe(false);
+    const on = position({ me: '10S 9C', loose: '3D 6C 8H', piles: ['2D', 'AS AH'], rules: 'khasino:stealNoBase=1' });
+    const m = ofCard(legal(on), '10S').find((x) => x.type === 'capture');
+    expect(m && sameCards(m.take, '3D 6C') && sameCards(m.steals, 'AH')).toBe(true);
     const p = position({ me: '9S 2C', loose: '4C', piles: ['', '5H'], rules: 'pagat' });
     expect(ofCard(legal(p), '9S').some((x) => x.type === 'capture' && x.steals.length === 1)).toBe(true);
   });
 
-  it('Khasino, no base: a lone stolen card is never captured (no 9 on the table, pile shows a 9)', () => {
-    const s = position({ me: '9S 2C', loose: '4C', piles: ['', '9H'] });
+  it('stealNoBase: a lone stolen card is never captured (no 9 on the table, pile shows a 9)', () => {
+    const s = position({ me: '9S 2C', loose: '4C', piles: ['', '9H'], rules: 'khasino:stealNoBase=1' });
     expect(legal(s).some((m) => m.type === 'capture' && m.steals.length > 0)).toBe(false);
   });
 
-  it('Khasino, no base: chained steals, each with loose cards (5 with 4, then 6 with 3)', () => {
-    const s = position({ me: '9S 2C', loose: '4C 3D', piles: ['', '10H 6H 5H'] });
+  it('stealNoBase: chained steals, each with loose cards (5 with 4, then 6 with 3)', () => {
+    const s = position({ me: '9S 2C', loose: '4C 3D', piles: ['', '10H 6H 5H'], rules: 'khasino:stealNoBase=1' });
     const m = ofCard(legal(s), '9S').find((x) => x.steals.length === 2);
     expect(m && sameCards(m.take, '4C 3D') && sameCards(m.steals, '5H 6H')).toBe(true);
   });
