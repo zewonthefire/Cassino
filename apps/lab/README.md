@@ -2,7 +2,7 @@
 
 Labo d'entraînement d'IA pour le **Casino sud-africain** (40 cartes, règles canoniques R1-R19), à 2 joueurs, et à 3 et 4 joueurs
 pour le réseau de neurones.
-Il contient le moteur de règles, cinq bots de niveaux différents (plus un bot expérimental à réseau de neurones), une arène multi-cœurs et un
+Il contient le moteur de règles, cinq bots de niveaux différents (plus un bot à réseau de neurones, le niveau Maître du jeu), une arène multi-cœurs et un
 entraînement par auto-apprentissage (les IA jouent des milliers de parties entre elles).
 
 Les parties tournent sur le processeur (16 threads sur ce PC). La carte graphique (RX 9070 XT, ROCm 7.2.1 détecté)
@@ -259,7 +259,7 @@ Pour 3 ou 4 joueurs, ajouter `--players` aux trois commandes, et `--rules` à la
 | `rookie` | débutant | prend les cartes de même valeur et les constructions ; voit une somme de 2 cartes une fois sur deux, les sommes plus longues 1 fois sur 10 ; ne construit jamais ; défausse au hasard |
 | `casual` | moyen | prend ce qui rapporte le plus tout de suite, sinon défausse sa carte la moins utile ; ne construit jamais |
 | `regular` | bon | note chaque coup avec des poids (entraînables) : gains, vols, constructions, menace laissée à l'adversaire, préparation du coup suivant, carte exposée en haut du tas |
-| `neural` | expérimental | `sharp` dont les fins de partie simulées sont remplacées par un réseau de neurones ; il lui faut un réseau (`net=`). Réservé au labo, absent du jeu |
+| `neural` | le plus fort (niveau Maître du jeu) | `sharp` dont les fins de partie simulées sont remplacées par un réseau de neurones ; il lui faut un réseau (`net=`). Pour livrer un réseau dans le jeu : copier `neural-*.json` et `.bin` dans `packages/bots/weights`, puis ajouter une ligne dans `packages/bots/src/master.ts` |
 | `sharp` | fort | pour 20 distributions possibles des cartes cachées et les 6 meilleurs coups de `regular`, joue la fin de partie et garde le coup qui gagne le plus ; calcul exact en fin de 2e donne (8 cartes ou moins) |
 
 Options : `regular:weights=fichier.json`, `regular:lite=1` (sans menace/préparation, plus rapide),

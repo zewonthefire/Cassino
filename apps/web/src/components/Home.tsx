@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { LEVELS, type Level } from '@kassino/bots';
+import { LEVELS, levelsFor, type Level } from '@kassino/bots';
 import { useI18n, type Lang } from '../i18n.ts';
-import type { GameConfig } from '../game/useGame.ts';
+import { levelOf, playersOf, type GameConfig } from '../game/useGame.ts';
 import { Card } from './Card.tsx';
 
 interface Props {
@@ -52,6 +52,8 @@ export function Home({ cfg, setCfg, fourColours, setFourColours, onPlay, onRules
   const [more, setMore] = useState(false);
   const help = cfg.help !== false;
   const players = cfg.mode === 'local' ? 'local' : String(cfg.players ?? 2);
+  // Master is only offered where it has a network. Elsewhere Sharp stands in, and the choice comes back with the mode.
+  const level = levelOf(cfg);
   const seat = (n: number) => `${n === 2 ? '👤' : n === 3 ? '👥' : '🤝'} ${n}`;
   return (
     <div className="page home">
@@ -85,8 +87,12 @@ export function Home({ cfg, setCfg, fourColours, setFourColours, onPlay, onRules
           <h2>{t.levelTitle}</h2>
           <Chips
             name={t.levelTitle}
-            value={cfg.level}
-            options={LEVELS.map((l: Level, i) => ({ value: l, label: `${'★'.repeat(i + 1)} ${t.levels[l]}`, hint: t.levelHints[l] }))}
+            value={level}
+            options={levelsFor(playersOf(cfg), cfg.preset).map((l: Level) => ({
+              value: l,
+              label: `${'★'.repeat(LEVELS.indexOf(l) + 1)} ${t.levels[l]}`,
+              hint: level === cfg.level ? t.levelHints[l] : t.masterMissing,
+            }))}
             onChange={(v) => setCfg({ ...cfg, level: v })}
           />
         </section>
@@ -149,7 +155,7 @@ export function Home({ cfg, setCfg, fourColours, setFourColours, onPlay, onRules
         </button>
         <button type="button" className="primary big" onClick={onPlay}>
           {t.play}
-          <small>{cfg.mode === 'local' ? t.localShort : t.startHint(cfg.players ?? 2, t.levels[cfg.level])}</small>
+          <small>{cfg.mode === 'local' ? t.localShort : t.startHint(cfg.players ?? 2, t.levels[level])}</small>
         </button>
       </div>
     </div>

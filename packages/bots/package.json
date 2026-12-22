@@ -5,7 +5,8 @@
   "type": "module",
   "description": "AI opponents for Kassino. They only ever see observe(state, seat).",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./master-net": "./src/master-net.ts"
   },
   "dependencies": {
     "@kassino/engine": "0.1.0"

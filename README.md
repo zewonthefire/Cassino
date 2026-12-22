@@ -21,7 +21,7 @@ npm run build      # static site in apps/web/dist, works from any static host
 | --- | --- |
 | `packages/engine` | The one rules engine: state, moves, fast move generator, scoring, Khasino and Pagat presets, `determinize` for fair bots. Pure TypeScript, no runtime dependencies, runs in the browser and in Node. |
 | `packages/engine/src/exhaustive.ts` | Exhaustive legal-move generator. Validates every human move (the fast generator caps rare variants) and is the oracle the fast one is cross-checked against. |
-| `packages/bots` | AI opponents: Rookie, Casual, Regular, Sharp, with the weights trained in the lab (`weights/best.json`). A bot only ever receives `determinize(state, seat)`, never the real state. |
+| `packages/bots` | AI opponents: Rookie, Casual, Regular, Sharp, with the weights trained in the lab (`weights/best.json`), and Master, a value network. Master is offered only for the games (players and rules) that have a network in `src/master.ts`; the game loads that network when Master first plays. A bot only ever receives `determinize(state, seat)`, never the real state. |
 | `apps/web` | The game: React + Vite, bots in a Web Worker, English and French. |
 | `apps/lab` | Self-play training lab: multi-core arena, training, statistics, value networks for two, three and four players (`./kassino help`, notes in French). |
 

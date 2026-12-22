@@ -10,8 +10,8 @@ import { apply, clone, determinize, legalMoves, makeRules, newGame, unseenCards 
 import type { State } from '../../../packages/engine/src/engine.ts';
 import { Rng, mix } from '../../../packages/engine/src/rng.ts';
 import { makeBot, outcome, parseSpec } from '../../../packages/bots/src/bots.ts';
-import type { Bot } from '../../../packages/bots/src/bots.ts';
-import { LEVELS } from '../../../packages/bots/src/index.ts';
+import type { Bot, NeuralBot } from '../../../packages/bots/src/bots.ts';
+import { BEST_WEIGHTS, LEVELS, MASTER_NETS, levelFor, levelsFor, masterSpec } from '../../../packages/bots/src/index.ts';
 import {
   DECK_OFFSET, LOCATIONS, NBITS, NINPUTS, PLY_OFFSET, RECORD_BYTES, SCALARS, TARGET_OFFSET, encode, packRecord, unpackInputs,
 } from '../../../packages/bots/src/encoding.ts';
@@ -144,8 +144,34 @@ test('a network that does not fit the code is refused', () => {
   assert.throws(() => checkNetRules(trainedOn({ ...rules, takeoverExtras: !rules.takeoverExtras }), 'khasino'), /takeoverExtras/);
 });
 
-test('the neural bot is not a level of the game', () => {
-  assert.deepEqual(LEVELS, ['rookie', 'casual', 'regular', 'sharp']);
+test('the neural bot is the Master level, offered only where it has a network', () => {
+  assert.deepEqual(LEVELS, ['rookie', 'casual', 'regular', 'sharp', 'master']);
+  for (const players of [2, 3, 4]) for (const preset of ['khasino', 'pagat']) {
+    const has = MASTER_NETS.some((n) => n.players === players && n.preset === preset);
+    assert.deepEqual(levelsFor(players, preset), has ? LEVELS : LEVELS.slice(0, 4));
+    assert.equal(levelFor('master', players, preset), has ? 'master' : 'sharp');
+    for (const l of LEVELS.slice(0, 4)) assert.equal(levelFor(l, players, preset), l);
+  }
+  // Two players with the default rules: the first network.
+  assert.equal(levelFor('master', 2, 'khasino'), 'master');
+  assert.equal(levelFor('master', 5, 'khasino'), 'sharp');
+});
+
+test('each network of the game is the lab copy, and fits its players and the rules of today', () => {
+  assert.equal(new Set(MASTER_NETS.map((n) => `${n.players} ${n.preset}`)).size, MASTER_NETS.length, 'one network per game');
+  const path = (dir: string, file: string): string => new URL(`../../../${dir}/weights/neural-${file}`, import.meta.url).pathname;
+  for (const entry of MASTER_NETS) {
+    for (const ext of ['.json', '.bin']) assert.deepEqual(readFileSync(path('packages/bots', entry.file) + ext), readFileSync(path('apps/lab', entry.file) + ext), entry.file + ext);
+    // loadNet checks the hash and the outputs PyTorch computed.
+    const net = loadNet(path('packages/bots', entry.file) + '.json');
+    const spec = masterSpec(entry, net, BEST_WEIGHTS);
+    checkNetRules([spec], entry.preset, entry.players);
+    const bot = makeBot(spec) as NeuralBot;
+    assert.deepEqual([bot.o.worlds, bot.o.top], [entry.worlds, entry.top]);
+    const s = newGame(makeRules(entry.preset), new Rng(1), entry.players);
+    const m = bot.choose(determinize(s, 0, new Rng(2)), 0, new Rng(3));
+    assert.ok(legalMoves(s).some((k) => JSON.stringify(k) === JSON.stringify(m)));
+  }
 });
 
 // ---------------------------------------------------------------- bot

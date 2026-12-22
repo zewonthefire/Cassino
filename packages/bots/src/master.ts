@@ -1,0 +1,27 @@
+// The Master level: the neural bot, one network per number of players and rules preset.
+// This file is data only, so that the menu can use it without loading a network (see master-net.ts).
+import type { BotSpec } from './bots.ts';
+import type { Net } from './net.ts';
+
+export interface MasterNet {
+  players: 2 | 3 | 4;
+  preset: string;
+  /** packages/bots/weights/neural-<file>.json and .bin, copies of the lab's apps/lab/weights. */
+  file: string;
+  /** Sampled worlds and candidate moves per decision. */
+  worlds: number;
+  top: number;
+}
+
+/** To add a network: copy its two files, then add a line here. The level then shows up for that game. */
+export const MASTER_NETS: MasterNet[] = [
+  { players: 2, preset: 'khasino', file: 'r1', worlds: 20, top: 4 },
+];
+
+export function masterNet(players: number, preset: string): MasterNet | undefined {
+  return MASTER_NETS.find((n) => n.players === players && n.preset === preset);
+}
+
+export function masterSpec(entry: MasterNet, net: Net, weights: number[]): BotSpec {
+  return { name: 'neural', opts: { worlds: String(entry.worlds), top: String(entry.top) }, weights, net };
+}

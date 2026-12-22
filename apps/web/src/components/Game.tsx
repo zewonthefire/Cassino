@@ -5,7 +5,7 @@ import { describeMove, explainMove, explainSelection, implicitItems, moveItems }
 import { cry, play as sound } from '../game/sound.ts';
 import { QUICK, talkFor, talkText, type Quick } from '../game/talk.ts';
 import { askBot } from '../game/ai.ts';
-import { useGame, type GameConfig } from '../game/useGame.ts';
+import { levelOf, useGame, type GameConfig } from '../game/useGame.ts';
 import { useCardMotion } from '../game/motion.ts';
 import { narrate, sweptCount, type Who } from '../game/narrate.ts';
 import { Card } from './Card.tsx';
@@ -138,6 +138,12 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
     return () => clearTimeout(id);
   }, [notice, shake]);
 
+  // Master could not load its network: say who plays instead.
+  const standIn = cfg.mode === 'solo' && g.level !== levelOf(cfg);
+  useEffect(() => {
+    if (standIn) setNotice(t.masterFailed);
+  }, [standIn]);
+
   /** Adds a step if some legal move still fits; otherwise explains why and leaves the turn as it was. */
   const extend = (card: number | null, add: string[]) => {
     const next = new Set(selItems);
@@ -250,7 +256,7 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
 
   const askHint = async () => {
     if (!myTurn) return;
-    const m = await askBot(s, 'regular', (Math.random() * 2 ** 32) >>> 0);
+    const { move: m } = await askBot(s, 'regular', (Math.random() * 2 ** 32) >>> 0);
     setHint(m);
     setSelCard(m.card);
     setSelItems(new Set());
@@ -264,6 +270,7 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
       build: __BUILD__,
       at: new Date().toISOString(),
       cfg,
+      level: g.level,
       me,
       side0Seat: g.side0Seat,
       moves: g.log.map((e) => e.move),
@@ -384,6 +391,7 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
           <span>
             <span className="preset">{s.rules.preset === 'pagat' ? 'Pagat · ' : `${t.presetMain} · `}</span>
             {n > 2 ? t.playersShort(n) : t.dealShort(s.deal)}
+            {n > 2 && <span className="level"> · {t.levels[g.level]}</span>}
             {s.stock.length ? ` · ${t.stockShort(s.stock.length)}` : ''}
           </span>
         </div>
@@ -417,7 +425,7 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
             >
               <div className="who">
                 <span className="name">{nameOf(opp)}</span>
-                {cfg.mode === 'solo' && <span className="badge">{t.levels[cfg.level]}</span>}
+                {cfg.mode === 'solo' && <span className="badge">{t.levels[g.level]}</span>}
               </div>
               {bubble?.seat === opp && (
                 <span className="bubble" key={bubble.id} role="status">

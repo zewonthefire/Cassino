@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apply, clone, dealFromDeck, fullDeck, legalMovesExhaustive, makeRules, exactMoveKey, Rng, scoreDetail, teamOf, type Move, type State } from '@kassino/engine';
-import type { Level } from '@kassino/bots';
+import { levelFor, type Level } from '@kassino/bots';
 import { askBot } from './ai.ts';
 
 export type Mode = 'solo' | 'local';
@@ -37,6 +37,8 @@ export interface GameView {
   /** Seats a person plays. Solo: one seat. Local: both. */
   humans: number[];
   thinking: boolean;
+  /** The level the computers really play at: Sharp when Master has no network for this game or could not load it. */
+  level: Level;
   /** Games won per side in this session, indexed by side: 0 = you (or player 1), 1 = opponent (or player 2). */
   wins: [number, number];
   /** Seat of side 0 in the current game (the leader is always seat 0, so sides swap seats between games).
@@ -66,6 +68,9 @@ function deal(cfg: GameConfig, seed: number): State {
 
 export const playersOf = (cfg: GameConfig): 2 | 3 | 4 => (cfg.mode === 'local' ? 2 : cfg.players ?? 2);
 
+/** The chosen level, or the one that stands in for it in this mode; the choice itself is kept in cfg.level. */
+export const levelOf = (cfg: GameConfig): Level => levelFor(cfg.level, playersOf(cfg), cfg.preset);
+
 /** Who won: 1 when seat's side has strictly the most points, -1 when another side has, 0 on a tie for the most. */
 export function resultFor(s: State, seat: number): number {
   const pts = scoreDetail(s).points;
@@ -88,6 +93,7 @@ export function useGame(cfg: GameConfig): GameView {
   const [thinking, setThinking] = useState(false);
   const [pending, setPending] = useState<Move | null>(null);
   const [wins, setWins] = useState<[number, number]>([0, 0]);
+  const [level, setLevel] = useState<Level>(() => levelOf(cfg));
   const gameNo = useRef(0);
   const humans = cfg.mode === 'local' ? [0, 1] : [side0Seat];
 
@@ -122,7 +128,8 @@ export function useGame(cfg: GameConfig): GameView {
     setThinking(true);
     const started = performance.now();
     const game = gameNo.current;
-    askBot(s, cfg.level, (seedRef.current + s.ply * 7919) >>> 0).then((m) => {
+    askBot(s, levelOf(cfg), (seedRef.current + s.ply * 7919) >>> 0).then(({ move: m, level: played }) => {
+      if (!cancelled) setLevel(played);
       // Let the cards be dealt before the computer plays its first card of a deal.
       const dealPause = log.length === 0 || log[log.length - 1].secondDeal ? 1500 : 0;
       const wait = Math.max(0, botDelay(m) + dealPause - (performance.now() - started));
@@ -166,5 +173,5 @@ export function useGame(cfg: GameConfig): GameView {
     setS(deal(cfg, seedRef.current));
   }, [cfg, s, side0Seat, n]);
 
-  return { s, log, humans, thinking, wins, side0Seat, pending, play, restart, legal };
+  return { s, log, humans, thinking, level, wins, side0Seat, pending, play, restart, legal };
 }

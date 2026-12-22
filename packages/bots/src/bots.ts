@@ -335,7 +335,7 @@ export class SharpBot implements Bot {
   }
 }
 
-// ---------------------------------------------------------------- neural bot (experimental, lab only)
+// ---------------------------------------------------------------- neural bot (the game's Master level)
 
 export interface NeuralOptions {
   /** Sampled worlds per decision while something is hidden. */

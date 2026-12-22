@@ -1708,3 +1708,19 @@ button.card {
     --back-step: 5px;
   }
 }
+
+/* The computers' level, readable on a phone: under the name with two players (the backs would cover it beside the
+   name), in the top line with three or four (the seats have no room for a badge). */
+.status .level {
+  display: none;
+}
+@media (max-width: 600px) {
+  .status .level {
+    display: inline;
+  }
+  .arena.n2 > .seat.opponent .who {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+  }
+}
