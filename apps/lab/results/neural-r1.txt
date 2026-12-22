@@ -1,0 +1,89 @@
+=== 2026-12-22 07:47:25 2/3 entraînement et export ===
+device: AMD Radeon RX 9070 XT (17.0 GB), torch 2.9.1+rocm7.2.1.gitff65f5bc
+games: 1800221 train, 99963 validation, 99816 test; 70208619 training positions; shards per buffer: 1487 of 2000
+linear model fitted in 45.5 s, validation MSE 1.1032
+step   1000  epoch  0.12  train MSE 1.0077  validation MSE 1.0163  best 1.0163  385 k positions/s
+step   2000  epoch  0.23  train MSE 0.9997  validation MSE 1.0016  best 1.0016  2427 k positions/s
+step   3000  epoch  0.35  train MSE 0.9937  validation MSE 0.9945  best 0.9945  2449 k positions/s
+step   4000  epoch  0.47  train MSE 0.9877  validation MSE 0.9902  best 0.9902  2443 k positions/s
+step   5000  epoch  0.58  train MSE 0.9898  validation MSE 0.9870  best 0.9870  2431 k positions/s
+step   6000  epoch  0.70  train MSE 0.9652  validation MSE 0.9842  best 0.9842  2448 k positions/s
+step   7000  epoch  0.82  train MSE 0.9913  validation MSE 0.9843  best 0.9842  971 k positions/s
+step   8000  epoch  0.93  train MSE 0.9822  validation MSE 0.9825  best 0.9825  2408 k positions/s
+step   9000  epoch  1.05  train MSE 0.9825  validation MSE 0.9795  best 0.9795  486 k positions/s
+step  10000  epoch  1.17  train MSE 0.9701  validation MSE 0.9783  best 0.9783  2432 k positions/s
+step  11000  epoch  1.28  train MSE 0.9841  validation MSE 0.9780  best 0.9780  2409 k positions/s
+step  12000  epoch  1.40  train MSE 0.9582  validation MSE 0.9763  best 0.9763  2431 k positions/s
+step  13000  epoch  1.52  train MSE 0.9753  validation MSE 0.9750  best 0.9750  2380 k positions/s
+step  14000  epoch  1.63  train MSE 0.9830  validation MSE 0.9741  best 0.9741  2444 k positions/s
+step  15000  epoch  1.75  train MSE 0.9879  validation MSE 0.9736  best 0.9736  955 k positions/s
+step  16000  epoch  1.87  train MSE 0.9828  validation MSE 0.9729  best 0.9729  2427 k positions/s
+step  17000  epoch  1.98  train MSE 0.9674  validation MSE 0.9731  best 0.9729  2420 k positions/s
+step  18000  epoch  2.10  train MSE 0.9768  validation MSE 0.9714  best 0.9714  517 k positions/s
+step  19000  epoch  2.22  train MSE 0.9716  validation MSE 0.9707  best 0.9707  2438 k positions/s
+step  20000  epoch  2.33  train MSE 0.9647  validation MSE 0.9699  best 0.9699  2443 k positions/s
+step  21000  epoch  2.45  train MSE 0.9572  validation MSE 0.9697  best 0.9697  2443 k positions/s
+step  22000  epoch  2.57  train MSE 0.9540  validation MSE 0.9690  best 0.9690  2419 k positions/s
+step  23000  epoch  2.68  train MSE 0.9528  validation MSE 0.9686  best 0.9686  2438 k positions/s
+step  24000  epoch  2.80  train MSE 0.9639  validation MSE 0.9678  best 0.9678  1016 k positions/s
+step  25000  epoch  2.92  train MSE 0.9691  validation MSE 0.9679  best 0.9678  2401 k positions/s
+step  26000  epoch  3.03  train MSE 0.9585  validation MSE 0.9667  best 0.9667  642 k positions/s
+step  27000  epoch  3.15  train MSE 0.9443  validation MSE 0.9665  best 0.9665  2437 k positions/s
+step  28000  epoch  3.27  train MSE 0.9536  validation MSE 0.9666  best 0.9665  2443 k positions/s
+step  29000  epoch  3.38  train MSE 0.9623  validation MSE 0.9658  best 0.9658  2431 k positions/s
+step  30000  epoch  3.50  train MSE 0.9405  validation MSE 0.9659  best 0.9658  2441 k positions/s
+step  31000  epoch  3.62  train MSE 0.9554  validation MSE 0.9650  best 0.9650  2399 k positions/s
+step  32000  epoch  3.73  train MSE 0.9796  validation MSE 0.9647  best 0.9647  2436 k positions/s
+step  33000  epoch  3.85  train MSE 0.9586  validation MSE 0.9645  best 0.9645  1173 k positions/s
+step  34000  epoch  3.97  train MSE 0.9797  validation MSE 0.9642  best 0.9642  2391 k positions/s
+step  35000  epoch  4.08  train MSE 0.9735  validation MSE 0.9636  best 0.9636  582 k positions/s
+step  36000  epoch  4.20  train MSE 0.9595  validation MSE 0.9634  best 0.9634  2432 k positions/s
+step  37000  epoch  4.32  train MSE 0.9512  validation MSE 0.9632  best 0.9632  2420 k positions/s
+step  38000  epoch  4.43  train MSE 0.9533  validation MSE 0.9630  best 0.9630  2408 k positions/s
+step  39000  epoch  4.55  train MSE 0.9614  validation MSE 0.9628  best 0.9628  2401 k positions/s
+step  40000  epoch  4.67  train MSE 0.9622  validation MSE 0.9627  best 0.9627  2410 k positions/s
+step  41000  epoch  4.78  train MSE 0.9649  validation MSE 0.9624  best 0.9624  1093 k positions/s
+step  42000  epoch  4.90  train MSE 0.9574  validation MSE 0.9624  best 0.9624  2402 k positions/s
+step  43000  epoch  5.02  train MSE 0.9334  validation MSE 0.9623  best 0.9623  600 k positions/s
+step  44000  epoch  5.13  train MSE 0.9576  validation MSE 0.9622  best 0.9622  2415 k positions/s
+step  45000  epoch  5.25  train MSE 0.9554  validation MSE 0.9621  best 0.9621  2407 k positions/s
+step  46000  epoch  5.37  train MSE 0.9844  validation MSE 0.9620  best 0.9620  2433 k positions/s
+step  47000  epoch  5.48  train MSE 0.9475  validation MSE 0.9618  best 0.9618  2417 k positions/s
+step  48000  epoch  5.60  train MSE 0.9426  validation MSE 0.9618  best 0.9618  2372 k positions/s
+step  49000  epoch  5.72  train MSE 0.9441  validation MSE 0.9618  best 0.9618  2410 k positions/s
+step  50000  epoch  5.83  train MSE 0.9267  validation MSE 0.9618  best 0.9618  1184 k positions/s
+step  51000  epoch  5.95  train MSE 0.9376  validation MSE 0.9618  best 0.9618  2397 k positions/s
+training: 51427 steps, 150 s, 2800 k positions/s on average (cuda)
+test: 99816 games never used for training or for choosing the checkpoint
+  linear   MSE 1.1036 [1.0997, 1.1075]   right side 73.9 %
+  net      MSE 0.9608 [0.9570, 0.9647]   right side 76.5 %
+  constant MSE 1.7048 [1.7022, 1.7074]   right side 50.0 %
+  linear MSE - network MSE: +0.1428 [+0.1413, +0.1443] (95 % CI over games): the network beats the linear model
+  plies  1-10: network 1.5423, linear 1.5860, constant 1.7048
+  plies 11-20: network 1.3653, linear 1.4217, constant 1.7048
+  plies 21-30: network 0.6266, linear 0.8354, constant 1.7048
+  plies 31-39: network 0.2366, linear 0.5122, constant 1.7048
+exported runs/nn/r1/train/net.json
+
+=== 2026-12-22 07:53:41 3/3 évaluation (donnes miroir, graine 909824398) ===
+Duel : neural:net=runs/nn/r1/train/net.json,worlds=20,top=4,weights=best contre regular:weights=best, 2000 paires miroir (4000 parties), 0 déjà jouées, 16 threads, règles khasino, graine 909824398
+  407/2000 paires, 54.2 parties/s, reste ~59 s
+  952/2000 paires, 63.3 parties/s, reste ~33 s
+  1510/2000 paires, 67.0 parties/s, reste ~15 s
+  2000/2000 paires, 69.3 parties/s, reste ~0 s
+RÉSULTAT neural:net=runs/nn/r1/train/net.json,worlds=20,top=4,weights=best contre regular:weights=best : 77.0 % [75.9 – 78.2] de victoires, écart +4.15 [+4.01 ; +4.30] points par partie (4000 parties, IC 95 % par paire miroir)
+Duel : neural:net=runs/nn/r1/train/net.json,worlds=20,top=4,weights=best contre sharp:worlds=20,top=4,weights=best, 2000 paires miroir (4000 parties), 0 déjà jouées, 16 threads, règles khasino, graine 909824398
+  152/2000 paires, 19.8 parties/s, reste ~187 s
+  346/2000 paires, 22.8 parties/s, reste ~145 s
+  542/2000 paires, 23.8 parties/s, reste ~122 s
+  731/2000 paires, 24.1 parties/s, reste ~105 s
+  926/2000 paires, 24.4 parties/s, reste ~88 s
+  1128/2000 paires, 24.8 parties/s, reste ~70 s
+  1329/2000 paires, 25.1 parties/s, reste ~54 s
+  1531/2000 paires, 25.3 parties/s, reste ~37 s
+  1734/2000 paires, 25.5 parties/s, reste ~21 s
+  1937/2000 paires, 25.6 parties/s, reste ~5 s
+  2000/2000 paires, 25.7 parties/s, reste ~0 s
+RÉSULTAT neural:net=runs/nn/r1/train/net.json,worlds=20,top=4,weights=best contre sharp:worlds=20,top=4,weights=best : 69.5 % [68.3 – 70.8] de victoires, écart +2.89 [+2.75 ; +3.04] points par partie (4000 parties, IC 95 % par paire miroir)
+
+=== 2026-12-22 07:57:23 terminé : réseau dans runs/nn/r1/train/net.json ===
