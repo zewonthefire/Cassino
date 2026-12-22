@@ -98,14 +98,18 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
   const candidates = poolFor(selCard, selItems);
   // A move matches the selection exactly when every item the player must point at is selected;
   // implicit items (a build a capture must take, your own build) may be selected or not.
+  // A card laid alone is a plain discard first; announcing it as a build is the second choice.
+  const announced = (m: Move) => m.type === 'build' && m.take.length + m.steals.length + m.pre.length === 0 && !s.builds.some((b) => b.value === m.value);
   const strict =
     selCard === null
       ? []
-      : candidates.filter((m) => {
-          const imp = implicitItems(s, m);
-          for (const it of itemsOf.get(exactMoveKey(m))!) if (!imp.has(it) && !selItems.has(it)) return false;
-          return true;
-        });
+      : candidates
+          .filter((m) => {
+            const imp = implicitItems(s, m);
+            for (const it of itemsOf.get(exactMoveKey(m))!) if (!imp.has(it) && !selItems.has(it)) return false;
+            return true;
+          })
+          .sort((a, b) => Number(announced(a)) - Number(announced(b)));
   // When only one move is left for the chosen card, it is ready to confirm even if some of its cards
   // (a capture takes everything it can) were not pointed at.
   const exactMoves = strict.length === 0 && selCard !== null && selItems.size > 0 && candidates.length === 1 ? candidates : strict;

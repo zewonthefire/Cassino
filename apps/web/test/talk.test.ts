@@ -22,6 +22,15 @@ describe('table talk', () => {
     expect(talkText(ev!, dictionaries.fr)).toBe('Ebanaaah !');
   });
 
+  it('a computer lays a card alone as a build and announces it (Alex 16:37Z)', () => {
+    const s = position({ me: '8H 2C', opp: '9S 9D', loose: '4C' });
+    s.toMove = 1;
+    const m = find(s, (x) => x.type === 'build' && x.card === parseCard('9S') && x.take.length === 0);
+    const ev = talkFor(s, 1, m, [0]);
+    expect(ev).toMatchObject({ kind: 'announce', speaker: 1, value: 9 });
+    expect(talkText(ev!, dictionaries.fr)).toBe('Je construis 9 !');
+  });
+
   it('a computer takes your build: the township slap', () => {
     const s = position({ me: '8H 2C', opp: '8S 5D', loose: '9C', builds: [{ value: 8, owner: 0, cards: '5S 3D' }] });
     s.toMove = 1;

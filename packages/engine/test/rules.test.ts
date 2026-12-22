@@ -4,8 +4,8 @@ import { apply, clone, legalMovesExhaustive as legal, legalMoves as legalFast, m
 import { c, ofCard, position, sameCards } from './helpers.ts';
 
 describe('rulings from the rules document', () => {
-  it('on an empty table the only legal move is a discard (R17)', () => {
-    const s = newGame(makeRules(), new Rng(1));
+  it('on an empty table the only legal move is a discard (R17), or an announced build (khasino)', () => {
+    const s = newGame(makeRules('khasino:declareBuild=0'), new Rng(1));
     const moves = legal(s);
     expect(moves.length).toBe(10);
     expect(moves.every((m) => m.type === 'discard')).toBe(true);
@@ -185,6 +185,33 @@ describe('rulings from the rules document', () => {
     expect(legal(noBase).some((x) => x.type === 'build' && x.steals.length > 0)).toBe(false);
     const p = position({ me: '10H 9C 2C AS 3C 5D 3S 8D', loose: '5H', piles: ['', '4H 4C 2H 2D'], rules: 'pagat' });
     expect(legal(p).some((x) => x.type === 'build' && x.steals.length > 0)).toBe(false);
+  });
+
+  it("Alex 2026-12-22 16:37Z: laying a 9 you may announce a 9-build, then add your 2 + a stolen 7 to it", () => {
+    const s = position({ me: '9C 9D 2C', loose: '4S', piles: ['', '7D'] });
+    for (const gen of [legal, legalFast]) {
+      const d = ofCard(gen(s), '9C').find((x) => x.type === 'build' && x.take.length === 0);
+      expect(d && d.value === 9 && d.steals.length === 0 && d.sets === 1).toBe(true);
+    }
+    // No announcement without another card of that value in hand, and never with a steal.
+    expect(ofCard(legal(s), '2C').some((x) => x.type === 'build' && x.take.length === 0)).toBe(false);
+    const one = position({ me: '9C 2C', loose: '4S', piles: ['', '7D'] });
+    expect(legal(one).some((x) => x.type === 'build' && x.take.length === 0)).toBe(false);
+    const decl = ofCard(legal(s), '9C').find((x) => x.type === 'build' && x.take.length === 0)!;
+    apply(s, decl);
+    expect(s.builds).toEqual([{ value: 9, owner: 0, cards: [c('9C')], sets: 1 }]);
+    expect(s.loose).toEqual([c('4S')]);
+    s.toMove = 0;
+    const add = ofCard(legal(s), '2C').find((x) => x.type === 'build' && sameCards(x.steals, '7D'));
+    expect(add).toBeDefined();
+    expect(ofCard(legalFast(s), '2C').some((x) => x.type === 'build' && sameCards(x.steals, '7D'))).toBe(true);
+    apply(s, add!);
+    expect(s.builds[0].cards).toEqual([c('9C'), c('7D'), c('2C')]);
+    expect(s.builds[0].sets).toBe(2);
+    // Pagat: a lone card is only a discard.
+    const p = position({ me: '9C 9D 2C', loose: '4S', piles: ['', '7D'], rules: 'pagat' });
+    expect(legal(p).some((x) => x.type === 'build' && x.take.length === 0)).toBe(false);
+    expect(legalFast(p).some((x) => x.type === 'build' && x.take.length === 0)).toBe(false);
   });
 
   it('build cards are kept set by set, high to low (Alex): 8 = 5 + 3, then 6 stolen + 2 reads 5, 3, 6, 2', () => {

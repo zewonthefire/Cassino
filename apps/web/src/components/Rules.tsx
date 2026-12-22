@@ -25,6 +25,7 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
       items: [
         'A build is a pile of table cards announced as one value from 2 to 10, to be captured later as a unit. Play a card onto table cards and announce the total: a 3 on a 5 builds 8.',
         'You must hold a card of the build’s value, and keep one until you capture it. Each player owns at most one build, and two builds never share a value.',
+        'You may also lay a card on its own and announce “I’m building 9”, as long as you keep another 9. That card is then your build: you can add groups and stolen cards to it on later turns. Laid without announcing, it is just a card on the table.',
         'Add another group of the same value to your build and it becomes locked: 5 + 3 next to a loose 8 makes “eights”. A locked build’s value never changes.',
         'You can never change the value of your own build. An opponent can raise your single (unlocked) build with one card from hand, up to 10, and it becomes theirs. They may add your pile’s top card to that raise (your 7 + their 2 + your stolen ace = 10), and table cards making the new value join it, which locks it.',
         'A build never joins a sum, and is never split.',
@@ -87,6 +88,7 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
       items: [
         'Une construction est un paquet de cartes de la table annoncé comme une seule valeur de 2 à 10, à prendre plus tard d’un bloc. Pose une carte sur des cartes de la table et annonce le total : un 3 sur un 5 construit 8.',
         'Tu dois avoir en main une carte de la valeur de ta construction, et en garder une jusqu’à la prendre. Chaque joueur a au plus une construction, et deux constructions n’ont jamais la même valeur.',
+        'Tu peux aussi poser une carte seule en annonçant « je construis 9 », si tu gardes un autre 9. Cette carte devient ta construction : aux tours suivants, tu peux y ajouter des groupes et des cartes volées. Posée sans annonce, c’est une simple carte sur la table.',
         'Ajoute un autre groupe de même valeur et ta construction est bloquée : 5 + 3 à côté d’un 8 libre fait « des huit ». La valeur d’une construction bloquée ne change plus.',
         'Tu ne peux jamais changer la valeur de ta propre construction. L’adversaire peut monter ta construction simple (non bloquée) avec une carte de sa main, jusqu’à 10, et elle devient la sienne. Il peut ajouter à cette montée la carte du dessus de ton tas (ton 7 + son 2 + ton as volé = 10), et des cartes de la table qui font la nouvelle valeur la rejoignent, ce qui la bloque.',
         'Une construction n’entre jamais dans une somme et ne se sépare jamais.',
