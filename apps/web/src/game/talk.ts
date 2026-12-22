@@ -5,11 +5,12 @@
 // - haibo: a surprise (a whole table swept, two cards stolen in one turn): "Haïbo !".
 // - hint: at 4 players, the computer partner says which build it keeps for the team (public facts only,
 //   never its hand).
+// - announce: a computer lays a card alone as a build and says so (Alex: the build must be announced).
 // Bots never read chat; it changes nothing in their play.
 import { takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
 import { sweptCount } from './narrate.ts';
 
-export type TalkKind = 'slap' | 'burned' | 'haibo' | 'hint';
+export type TalkKind = 'slap' | 'burned' | 'haibo' | 'hint' | 'announce';
 
 export interface TalkEvent {
   kind: TalkKind;
@@ -17,7 +18,7 @@ export interface TalkEvent {
   speaker: number;
   /** Which phrase of the kind's list, chosen from the move so the journal shows the same one again. */
   pick: number;
-  /** Build value, for hints. */
+  /** Build value, for hints and announcements. */
   value?: number;
 }
 
@@ -75,6 +76,11 @@ export function talkFor(before: State, seat: number, m: Move, humans: number[]):
 
   if (isBot(seat) && teamOf(before, seat) !== yourSide && cardsWon(before, m) >= 5) return { kind: 'slap', speaker: seat, pick };
 
+  // A card laid alone as a build is announced out loud.
+  if (isBot(seat) && m.type === 'build' && m.take.length + m.steals.length === 0 && !before.builds.some((b) => b.value === m.value)) {
+    return { kind: 'announce', speaker: seat, pick, value: m.value };
+  }
+
   // Four players: the computer partner names the build it just made for the team.
   if (n === 4 && isBot(seat) && teamOf(before, seat) === yourSide && m.type === 'build' && !before.builds.some((b) => b.owner === seat)) {
     return { kind: 'hint', speaker: seat, pick, value: m.value };
@@ -87,8 +93,9 @@ export const QUICK = ['wellPlayed', 'haibo', 'eish', 'hurry', 'ebanah', 'partner
 export type Quick = (typeof QUICK)[number];
 
 /** The words of a talk event, in the interface language. */
-export function talkText(ev: TalkEvent, t: { talk: { slap: string[]; burned: string[]; haibo: string[]; hint: (v: number) => string } }): string {
+export function talkText(ev: TalkEvent, t: { talk: { slap: string[]; burned: string[]; haibo: string[]; hint: (v: number) => string; announce: (v: number) => string } }): string {
   if (ev.kind === 'hint') return t.talk.hint(ev.value ?? 0);
+  if (ev.kind === 'announce') return t.talk.announce(ev.value ?? 0);
   const list = t.talk[ev.kind];
   return list[ev.pick % list.length];
 }

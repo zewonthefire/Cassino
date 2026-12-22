@@ -241,6 +241,8 @@ function movesVs(s: State, piles: readonly (readonly number[])[]): Move[] {
     if (!mine) {
       for (let v = Math.max(2, x); v <= 10; v++) {
         if (s.builds.some((b) => b.value === v) || !holds(rest, v)) continue;
+        // declareBuild: the lone played card, announced as a build of its value.
+        if (rules.declareBuild && v === x) push(move('build', card, v, [], [], 1));
         const L = s.loose;
         for (let mask = 1; mask < 1 << L.length; mask++) {
           const T = subsetOf(L, mask);

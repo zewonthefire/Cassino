@@ -3,10 +3,12 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 /**
  * Card motion for the game screen, done with FLIP: after each change of position, every card that moved
  * slides from where it was to where it is now. Cards are matched by their data-card id.
- * - A card that moved (your card going to the table, a table card going into a build or a pile top) slides.
- * - A card that appears from nowhere comes from the mover's hand (the opponent's played card), or from the
- *   middle of the table when cards are dealt.
- * - A card that disappears (captured cards under the pile top) flies to the capturer's pile and fades.
+ * Moves are played in steps so a player can follow them (Alex, 2026-12-22):
+ * - Build, take-over, discard: the played card lands first, then each other card joins it one by one
+ *   (table cards, then stolen pile tops sliding out of their pile).
+ * - Capture: the played card goes to the cards it takes; they gather there (stolen cards come out of their
+ *   piles), pause, then fly together to the capturer's pile.
+ * - A card uncovered under a stolen pile top fades in where it is.
  * Face-down cards (data-back) fly in from the middle of the table when they are dealt.
  */
 export interface MotionInfo {
@@ -18,6 +20,9 @@ export interface MotionInfo {
   dealt: boolean;
   /** Animate moves (off in local two-player play, where the board turns round each move). Deals always animate. */
   moves: boolean;
+  /** The card the mover played, and the kind of move. */
+  played?: number | null;
+  kind?: 'capture' | 'build' | 'takeover' | 'discard' | null;
 }
 
 interface Snap {
@@ -26,6 +31,11 @@ interface Snap {
 }
 
 const DURATION = 450;
+/** A step of a move: the played card's flight, then each joining card. */
+const STEP = 600;
+const JOIN_GAP = 110;
+/** A capture: gather (40%), pause (to 62%), then to the pile. */
+const CAPTURE = 1350;
 const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -84,68 +94,135 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, key: unknown,
       }
 
       const seen = new Set<number>();
+      for (const node of cards) seen.add(Number(node.dataset.card));
+      const capture = info.moves && info.mover !== null && info.kind === 'capture';
+      const pileRect = info.mover !== null ? pileOf(info.mover) : null;
+      const pileTo = pileRect ? centre(pileRect) : deck;
+
+      // Where captured cards gather: around the table cards taken, else the middle of the table.
+      let gather = deck;
+      if (capture) {
+        const onTable = [...before].filter(([id, snap]) => {
+          if (seen.has(id)) return false;
+          const c = centre(snap.rect);
+          return c.x >= tableRect.left && c.x <= tableRect.right && c.y >= tableRect.top && c.y <= tableRect.bottom;
+        });
+        if (onTable.length) {
+          gather = {
+            x: onTable.reduce((t, [, sn]) => t + centre(sn.rect).x, 0) / onTable.length,
+            y: onTable.reduce((t, [, sn]) => t + centre(sn.rect).y, 0) / onTable.length,
+          };
+        }
+      }
+      // Captured cards fan out a little at the gathering point, so each one stays visible.
+      let fanIndex = 0;
+      const fan = () => {
+        const k = fanIndex++;
+        return { x: gather.x + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 16, y: gather.y };
+      };
+
+      let joinIndex = 0;
       for (const node of cards) {
         const id = Number(node.dataset.card);
-        seen.add(id);
         if (dealing && (node.closest('.hand') || node.closest('.seat.opponent .backs'))) continue;
         const now = nowRect.get(node)!;
+        const b = centre(now);
         const prev = before.get(id);
-        if (prev) {
-          const a = centre(prev.rect);
-          const b = centre(now);
-          const dx = a.x - b.x;
-          const dy = a.y - b.y;
-          if (Math.abs(dx) < 2 && Math.abs(dy) < 2) continue;
-          const sc = now.width ? prev.rect.width / now.width : 1;
-          node.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${sc})`, zIndex: 50 }, { transform: 'none', zIndex: 50 }], {
-            duration: DURATION,
-            easing: EASE,
-          });
-        } else if (info.moves && info.mover !== null) {
-          // A card nobody saw before: the card the mover just played from their hand.
+        const isPlayed = info.played !== undefined && info.played !== null && id === info.played;
+        let start = prev ? centre(prev.rect) : null;
+        if (!start && isPlayed && info.mover !== null) {
           const from = handOf(info.mover);
-          if (!from) continue;
-          const a = centre(from);
-          const b = centre(now);
+          if (from) start = centre(from);
+        }
+        if (capture && isPlayed && start) {
+          // The capturing card: to the cards it takes, a pause, then on top of the pile.
+          const g = fan();
           node.animate(
             [
-              { transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(0.7)`, opacity: 0.2, zIndex: 50 },
+              { transform: `translate(${start.x - b.x}px, ${start.y - b.y}px)`, zIndex: 60, offset: 0 },
+              { transform: `translate(${g.x - b.x}px, ${g.y - b.y}px) scale(1.05)`, zIndex: 60, offset: 0.4 },
+              { transform: `translate(${g.x - b.x}px, ${g.y - b.y}px) scale(1.05)`, zIndex: 60, offset: 0.62 },
+              { transform: 'none', zIndex: 60, offset: 1 },
+            ],
+            { duration: CAPTURE, easing: 'ease-in-out' },
+          );
+          continue;
+        }
+        if (prev && start) {
+          const dx = start.x - b.x;
+          const dy = start.y - b.y;
+          if (Math.abs(dx) < 2 && Math.abs(dy) < 2) continue;
+          const sc = now.width ? prev.rect.width / now.width : 1;
+          // In a move, the played card lands first and the others join it one after another.
+          const delay = info.moves && info.mover !== null && !isPlayed ? STEP * 0.6 + JOIN_GAP * joinIndex++ : 0;
+          node.animate(
+            [
+              { transform: `translate(${dx}px, ${dy}px) scale(${sc})`, zIndex: 50 },
+              { transform: 'none', zIndex: 50 },
+            ],
+            { duration: info.moves && info.mover !== null ? STEP : DURATION, easing: EASE, delay, fill: 'backwards' },
+          );
+        } else if (info.moves && info.mover !== null && isPlayed && start) {
+          // The played card, never seen before (a computer's card): from its hand.
+          node.animate(
+            [
+              { transform: `translate(${start.x - b.x}px, ${start.y - b.y}px) scale(0.7)`, opacity: 0.2, zIndex: 50 },
               { transform: 'none', opacity: 1, zIndex: 50 },
             ],
-            { duration: DURATION + 100, easing: EASE },
+            { duration: STEP, easing: EASE },
           );
+        } else if (info.moves && info.mover !== null && node.closest('.pile')) {
+          // A card uncovered under a stolen pile top, or a new pile top: fades in once the move is done.
+          node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: capture ? CAPTURE * 0.9 : STEP, fill: 'backwards' });
         }
       }
 
-      // Cards that left the screen: captured cards going under the pile top.
+      // Cards that left the screen. In a capture they gather with the capturing card, then fly to the pile.
       if (info.moves && info.mover !== null) {
-        const pile = pileOf(info.mover);
-        if (pile) {
-          const to = centre(pile);
-          let k = 0;
-          for (const [id, snap] of before) {
-            if (seen.has(id)) continue;
-            const ghost = document.createElement('div');
-            ghost.className = 'motion-ghost';
-            ghost.innerHTML = snap.html;
-            Object.assign(ghost.style, {
-              left: `${snap.rect.left}px`,
-              top: `${snap.rect.top}px`,
-              width: `${snap.rect.width}px`,
-              height: `${snap.rect.height}px`,
-            });
-            document.body.appendChild(ghost);
-            const a = centre(snap.rect);
-            const anim = ghost.animate(
+        let k = 0;
+        for (const [id, snap] of before) {
+          if (seen.has(id)) continue;
+          // The mover's old pile top, now under the new cards: it stays where it is.
+          if (pileRect) {
+            const c = centre(snap.rect);
+            if (c.x >= pileRect.left - 8 && c.x <= pileRect.right + 8 && c.y >= pileRect.top - 8 && c.y <= pileRect.bottom + 8) continue;
+          }
+          const ghost = document.createElement('div');
+          ghost.className = 'motion-ghost';
+          ghost.innerHTML = snap.html;
+          Object.assign(ghost.style, {
+            left: `${snap.rect.left}px`,
+            top: `${snap.rect.top}px`,
+            width: `${snap.rect.width}px`,
+            height: `${snap.rect.height}px`,
+          });
+          document.body.appendChild(ghost);
+          const a = centre(snap.rect);
+          let anim: Animation;
+          if (capture) {
+            const g = fan();
+            const wait = 0.12 + Math.min(k++, 6) * 0.03; // the capturing card sets off first
+            anim = ghost.animate(
+              [
+                { transform: 'none', opacity: 1, offset: 0 },
+                { transform: 'none', opacity: 1, offset: wait },
+                { transform: `translate(${g.x - a.x}px, ${g.y - a.y}px)`, opacity: 1, offset: 0.42 },
+                { transform: `translate(${g.x - a.x}px, ${g.y - a.y}px)`, opacity: 1, offset: 0.62 },
+                { transform: `translate(${pileTo.x - a.x}px, ${pileTo.y - a.y}px) scale(0.7)`, opacity: 0.25, offset: 1 },
+              ],
+              { duration: CAPTURE, easing: 'ease-in-out', fill: 'both' },
+            );
+          } else {
+            anim = ghost.animate(
               [
                 { transform: 'none', opacity: 1 },
-                { transform: `translate(${to.x - a.x}px, ${to.y - a.y}px) scale(0.7)`, opacity: 0.3 },
+                { transform: `translate(${pileTo.x - a.x}px, ${pileTo.y - a.y}px) scale(0.7)`, opacity: 0.3 },
               ],
               { duration: DURATION + 50, easing: EASE, delay: 40 * k++, fill: 'both' },
             );
-            anim.onfinish = () => ghost.remove();
-            anim.oncancel = () => ghost.remove();
           }
+          anim.onfinish = () => ghost.remove();
+          anim.oncancel = () => ghost.remove();
         }
       }
     }
@@ -163,11 +240,15 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, key: unknown,
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
+    const present = new Set<number>();
     for (const node of el.querySelectorAll<HTMLElement>('[data-card]')) {
+      present.add(Number(node.dataset.card));
       if (node.getAnimations?.().length) continue;
       const id = Number(node.dataset.card);
-      const prev = snaps.current.get(id);
-      if (prev) snaps.current.set(id, { rect: node.getBoundingClientRect(), html: prev.html });
+      // New cards too, such as the computer's card shown face up just before it plays it.
+      snaps.current.set(id, { rect: node.getBoundingClientRect(), html: node.outerHTML });
     }
+    // A card shown for a moment and gone without a move (a pile card uncovered by a cancelled steal) is forgotten.
+    for (const id of [...snaps.current.keys()]) if (!present.has(id)) snaps.current.delete(id);
   });
 }

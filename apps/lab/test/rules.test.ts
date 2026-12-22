@@ -6,8 +6,8 @@ import type { State } from '../../../packages/engine/src/engine.ts';
 import { Rng } from '../../../packages/engine/src/rng.ts';
 import { byCard, ids, position, sorted } from './helpers.ts';
 
-test('empty table at the start: only discards are legal', () => {
-  for (const preset of ['khasino', 'pagat']) {
+test('empty table at the start: only discards are legal (announced builds aside)', () => {
+  for (const preset of ['khasino:declareBuild=0', 'pagat']) {
     for (let seed = 1; seed <= 50; seed++) {
       const s = newGame(makeRules(preset), new Rng(seed));
       const moves = legalMoves(s);
@@ -177,7 +177,7 @@ test('a stolen card cannot help create a new build (unless stealOnCreate)', () =
 
 test('playing a 7 beside a loose 7 is a valid (locked) build of 7', () => {
   const s = position({ hand: '7H 7C 2D', loose: '7D' });
-  const b = byCard(legalMoves(s), '7H').find((m) => m.type === 'build' && m.value === 7);
+  const b = byCard(legalMoves(s), '7H').find((m) => m.type === 'build' && m.value === 7 && m.take.length > 0);
   assert.ok(b);
   assert.equal(b.sets, 2);
 });

@@ -58,18 +58,25 @@ export interface Rules {
    * 7 points. True keeps them with three players too. Two players and two teams always score them.
    */
   threeWayMajorities?: boolean;
+  /**
+   * khasino (Alex, 2026-12-22 16:37Z): laying a card alone, you may announce "I build 9" when you keep
+   * another card of its value. The lone card becomes your single build (it can be taken over), so later
+   * turns may add sets and stolen cards to it. Without the announcement a lone card is a plain discard.
+   * Every player count. Missing = false.
+   */
+  declareBuild?: boolean;
 }
 
 export type StealChain = 'none' | 'paired' | 'all';
 
-export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'stealNoBase', 'stealOnCreateWithBase', 'pileKeepsOrder', 'threeWayMajorities'] as const;
+export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'stealNoBase', 'stealOnCreateWithBase', 'pileKeepsOrder', 'threeWayMajorities', 'declareBuild'] as const;
 
 /** "khasino", "pagat", optionally followed by overrides: "khasino:stealChain=none,stealOnCreate=1". */
 export function makeRules(text: string = 'khasino'): Rules {
   const [preset, extra] = text.split(':');
   let r: Rules;
-  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: true };
-  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: false };
+  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: true, declareBuild: true };
+  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: false, declareBuild: false };
   else throw new Error(`Règles inconnues : ${preset} (khasino ou pagat)`);
   if (extra) {
     for (const kv of extra.split(',')) {
@@ -591,7 +598,8 @@ function addBuildVariants(
     if (stealsOk && v.piles.some((p, i) => p.length > k0s[i])) for (const ch of stealChains(t, val, rest & ~E, v.piles, k0s, 2 + v.piles.length - 1, v.rules, true)) chains.push(ch);
     for (const ch of chains) {
       const takeMask = S1 | E | ch.mask;
-      if (creating && takeMask === 0) continue; // a new build must use at least one loose card
+      // A new build must use at least one loose card, unless the lone played card is announced (declareBuild).
+      if (creating && takeMask === 0 && !(v.rules.declareBuild && val === RANK[card] && steals0.length === 0 && ch.steals.length === 0)) continue;
       const steals = steals0.length ? steals0.concat(ch.steals) : ch.steals;
       let sum = RANK[card] + maskSum(t, takeMask);
       for (const c of steals) sum += RANK[c];
