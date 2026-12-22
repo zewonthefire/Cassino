@@ -5,6 +5,31 @@ type Cue = 'tap' | 'lay' | 'capture' | 'steal' | 'build' | 'win' | 'lose' | 'big
 
 let ctx: AudioContext | null = null;
 
+/**
+ * Browsers keep audio silent until it is started inside a tap or key press. Sounds here play after a move,
+ * outside any tap, so every tap or key press (until audio runs) creates and resumes the audio context and
+ * primes the speech voice.
+ */
+function unlock(): void {
+  const a = audio();
+  if (a && a.state !== 'running') void a.resume().catch(() => {});
+  if (!voicePrimed && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    voicePrimed = true;
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    window.speechSynthesis.speak(u);
+  }
+  if (a?.state === 'running' && voicePrimed) {
+    window.removeEventListener('pointerdown', unlock, true);
+    window.removeEventListener('keydown', unlock, true);
+  }
+}
+let voicePrimed = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', unlock, true);
+  window.addEventListener('keydown', unlock, true);
+}
+
 function audio(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;

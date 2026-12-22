@@ -5,15 +5,17 @@
 // Every rule below cites the rules document (R1 to R19).
 
 import { RANK } from './cards.ts';
-import { dropDiscardsThatCouldCapture, opponentsOf, ownBuild, teamOf, type Build, type Move, type Rules, type State } from './engine.ts';
+import { opponentsOf, ownBuild, teamOf, type Build, type Move, type Rules, type State } from './engine.ts';
 
 interface PreOption {
   value: number;
   pre: number[];
   preSteals: number[];
   preSets: number;
-  /** The last stolen card formed a set alone, which ends stealing from that pile (R15). */
-  lastLone: boolean;
+  /** Cards stolen from each pile (piles in the order given to the generator). */
+  ks: number[];
+  /** Per pile: the last stolen card formed a set alone, which ends stealing from that pile (R15). */
+  lastLone: boolean[];
 }
 
 /** True if some subset of cards adds up to x. */
@@ -95,6 +97,41 @@ function pileTop(pile: readonly number[], k: number): number[] {
   return out;
 }
 
+/**
+ * Every way to take some cards off the top of each pile (Alex, 2026-12-22: several piles in one turn),
+ * at most kMax(i) from pile i. S lists the stolen cards pile by pile, top first; ks the count per pile.
+ */
+function stealCombos(piles: readonly (readonly number[])[], kMax: (i: number) => number): { S: number[]; ks: number[] }[] {
+  const out: { S: number[]; ks: number[] }[] = [];
+  const ks = piles.map(() => 0);
+  const rec = (i: number) => {
+    if (i === piles.length) {
+      const S: number[] = [];
+      piles.forEach((p, j) => S.push(...pileTop(p, ks[j])));
+      out.push({ S, ks: ks.slice() });
+      return;
+    }
+    const m = kMax(i);
+    for (let k = 0; k <= m; k++) {
+      ks[i] = k;
+      rec(i + 1);
+    }
+    ks[i] = 0;
+  };
+  rec(0);
+  return out;
+}
+
+/** Stolen cards of S that must share their set with a table or hand card: per pile, all but the last of its steal sequence. */
+function pairsFor(rules: Rules, piles: readonly (readonly number[])[], ks: readonly number[], before: readonly (readonly number[])[] = []): number[] {
+  const out: number[] = [];
+  piles.forEach((p, i) => {
+    const taken = pileTop(p, ks[i]);
+    for (const c of needPairFor(rules, [...(before[i] ?? []), ...taken])) if (taken.includes(c)) out.push(c);
+  });
+  return out;
+}
+
 function maxSteals(rules: Rules, pileLen: number, tableCards: number, alreadyStolen: number): number {
   if (rules.stealChain === 'none') return Math.max(0, Math.min(pileLen, 1 - alreadyStolen));
   // Each stolen card sits in its own set; every set except a final lone one also needs a table or hand card.
@@ -121,31 +158,30 @@ function move(type: Move['type'], card: number, value: number, take: number[], s
 }
 
 /** Table sets the mover may move into their own build before playing a card (R6, R11, R14). */
-function preOptions(s: State, me: number, victim: number): PreOption[] {
+function preOptions(s: State, me: number, piles: readonly (readonly number[])[]): PreOption[] {
   const rules = s.rules;
   const mine = ownBuild(s, me);
-  const pile = s.piles[victim];
   const L = s.loose;
   const out: PreOption[] = [];
   const values = mine ? [mine.value] : [2, 3, 4, 5, 6, 7, 8, 9, 10].filter((v) => !s.builds.some((b) => b.value === v));
   for (const v of values) {
     for (let mask = 0; mask < 1 << L.length; mask++) {
       const T = subsetOf(L, mask);
-      const kMax = mine || rules.stealOnCreate ? maxSteals(rules, pile.length, T.length, 0) : 0;
-      for (let k = 0; k <= kMax; k++) {
+      const combos = mine || rules.stealOnCreate ? stealCombos(piles, (i) => maxSteals(rules, piles[i].length, T.length, 0)) : stealCombos(piles, () => 0);
+      for (const { S, ks } of combos) {
+        const k = S.length;
         if (T.length === 0 && (k === 0 || rules.stealAloneNeedsJoin)) continue;
         if (!mine && T.length + k < 2) continue; // a build holds at least two cards
-        const S = pileTop(pile, k);
         const items = [...T, ...S];
         const total = sumOf(items);
         if (total % v !== 0) continue;
         const sets = total / v;
         if (!mine && k > 0 && sets <= k) continue; // a new build's first set has no stolen card
-        // The last pre steal may be lone, but then the main move cannot steal further.
-        if (!partitionable(items, v, S, needPairFor(rules, S))) continue;
-        // lastLone: the last stolen card can only sit alone in its set, so nothing more can be stolen this turn.
-        const lastLone = k > 0 && !partitionable(items, v, S, S);
-        out.push({ value: v, pre: T, preSteals: S, preSets: sets, lastLone });
+        const pairs = pairsFor(rules, piles, ks);
+        if (!partitionable(items, v, S, pairs)) continue;
+        // lastLone: a pile's last stolen card can only sit alone in its set, so nothing more comes from that pile.
+        const lastLone = piles.map((p, i) => ks[i] > 0 && !partitionable(items, v, S, [...pairs, pileTop(p, ks[i])[ks[i] - 1]]));
+        out.push({ value: v, pre: T, preSteals: S, preSets: sets, ks, lastLone });
       }
     }
   }
@@ -155,34 +191,20 @@ function preOptions(s: State, me: number, victim: number): PreOption[] {
 /** Every legal turn for the player to move. Slow but complete. */
 export function legalMovesExhaustive(s: State): Move[] {
   if (s.done) return [];
-  const victims = opponentsOf(s, s.toMove);
-  if (victims.length === 1) return movesVs(s, victims[0]);
-  // Three or four players: the steals of one move all come from one opponent's pile, and a discard
-  // stands only if its card could capture from no pile (R8, R17).
-  const all: Move[] = [];
-  const seen = new Set<string>();
-  for (const v of victims) {
-    for (const m of movesVs(s, v)) {
-      const key = exactKey(m);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      all.push(m);
-    }
-  }
-  return dropDiscardsThatCouldCapture(all);
+  // Steals may come from every opponent's pile in the same turn (Alex, 2026-12-22).
+  return movesVs(s, opponentsOf(s, s.toMove).map((q) => s.piles[q]));
 }
 
 const exactKey = (m: Move) =>
-  `${m.type}|${m.card}|${m.value}|${m.take.slice().sort((a, b) => a - b)}|${m.steals}|${m.preValue}|${m.pre.slice().sort((a, b) => a - b)}|${m.preSteals}`;
+  `${m.type}|${m.card}|${m.value}|${m.take.slice().sort((a, b) => a - b)}|${m.steals.slice().sort((a, b) => a - b)}|${m.preValue}|${m.pre.slice().sort((a, b) => a - b)}|${m.preSteals.slice().sort((a, b) => a - b)}`;
 
-/** Every legal turn whose steals come from the victim's pile. */
-function movesVs(s: State, victim: number): Move[] {
+/** Every legal turn whose steals come from these piles. */
+function movesVs(s: State, piles: readonly (readonly number[])[]): Move[] {
   const rules = s.rules;
   const me = s.toMove;
   const myTeam = teamOf(s, me);
   const hand = s.hands[me];
   const mine = ownBuild(s, me);
-  const pile = s.piles[victim];
   const moves: Move[] = [];
   const seen = new Set<string>();
   const push = (m: Move) => {
@@ -192,7 +214,7 @@ function movesVs(s: State, victim: number): Move[] {
       moves.push(m);
     }
   };
-  const pres: (PreOption | undefined)[] = [undefined, ...preOptions(s, me, victim)];
+  const pres: (PreOption | undefined)[] = [undefined, ...preOptions(s, me, piles)];
 
   for (const card of hand) {
     const x = RANK[card];
@@ -208,11 +230,9 @@ function movesVs(s: State, victim: number): Move[] {
         const L = s.loose;
         for (let mask = 0; mask < 1 << L.length; mask++) {
           const T = subsetOf(L, mask);
-          const kMax = maxSteals(rules, pile.length, T.length + 1, 0);
-          for (let k = 0; k <= kMax; k++) {
-            const S = pileTop(pile, k);
+          for (const { S, ks } of stealCombos(piles, (i) => maxSteals(rules, piles[i].length, T.length + 1, 0))) {
             const items = [card, ...T, ...S];
-            if (!partitionable(items, v, S, needPairFor(rules, S))) continue;
+            if (!partitionable(items, v, S, pairsFor(rules, piles, ks))) continue;
             push(move('build', card, v, T, S, sumOf(items) / v));
           }
         }
@@ -226,14 +246,14 @@ function movesVs(s: State, victim: number): Move[] {
           const T = subsetOf(L, mask);
           // Steals into a new build: with stealOnCreate, or with a base (a loose card of its value) in it.
           const based = !!rules.stealOnCreateWithBase && T.some((c) => RANK[c] === v);
-          const kMax = rules.stealOnCreate || based ? maxSteals(rules, pile.length, T.length + 1, 0) : 0;
-          for (let k = 0; k <= kMax; k++) {
-            const S = pileTop(pile, k);
+          const stealOk = rules.stealOnCreate || based;
+          for (const { S, ks } of stealCombos(piles, (i) => (stealOk ? maxSteals(rules, piles[i].length, T.length + 1, 0) : 0))) {
+            const k = S.length;
             const items = [card, ...T, ...S];
             const total = sumOf(items);
             if (total % v !== 0) continue;
             if (k > 0 && total / v <= k) continue;
-            if (!partitionable(items, v, S, needPairFor(rules, S))) continue;
+            if (!partitionable(items, v, S, pairsFor(rules, piles, ks))) continue;
             push(move('build', card, v, T, S, total / v));
           }
         }
@@ -246,8 +266,10 @@ function movesVs(s: State, victim: number): Move[] {
     for (const b of s.builds) {
       if (teamOf(s, b.owner) === myTeam || b.sets !== 1) continue;
       const extrasOk = !!rules.takeoverExtras;
-      for (let r0 = 0; r0 <= (extrasOk && pile.length ? 1 : 0); r0++) {
-        const raise = pileTop(pile, r0);
+      // The raise carries no stolen card (r = -1) or the top of one pile r.
+      const raiseFrom = [-1, ...(extrasOk ? piles.map((p, i) => (p.length ? i : -1)).filter((i) => i >= 0) : [])];
+      for (const r of raiseFrom) {
+        const raise = r >= 0 ? pileTop(piles[r], 1) : [];
         const nv = b.value + x + sumOf(raise);
         if (nv > 10) continue;
         // The new value may only meet a build of your team (yours or your partner's), which it joins.
@@ -259,15 +281,14 @@ function movesVs(s: State, victim: number): Move[] {
           push(move('takeover', card, nv, [], [], 0));
           continue;
         }
-        const P = pile.slice(0, pile.length - r0);
+        const P = piles.map((p, i) => (i === r ? p.slice(0, p.length - 1) : p));
+        const before = piles.map((_, i) => (i === r ? raise : []));
         const L = s.loose;
         for (let mask = 0; mask < 1 << L.length; mask++) {
           const T = subsetOf(L, mask);
-          const kMax = maxSteals(rules, P.length, T.length + 1, r0);
-          for (let k = 0; k <= kMax; k++) {
-            const S = pileTop(P, k);
+          for (const { S, ks } of stealCombos(P, (i) => maxSteals(rules, P[i].length, T.length + 1, i === r ? 1 : 0))) {
             const items = [...T, ...S];
-            if (items.length && !partitionable(items, nv, S, needPairFor(rules, [...raise, ...S]).filter((c) => S.includes(c)))) continue;
+            if (items.length && !partitionable(items, nv, S, pairsFor(rules, P, ks, before))) continue;
             push(move('takeover', card, nv, T, [...raise, ...S], sumOf(items) / nv));
           }
         }
@@ -277,9 +298,11 @@ function movesVs(s: State, victim: number): Move[] {
     for (const pre of pres) {
       if (pre && !holds(rest, pre.value)) continue; // R16 for the build the table sets go to
       const L = pre ? s.loose.filter((c) => !pre.pre.includes(c)) : s.loose;
-      const P = pre ? pile.slice(0, pile.length - pre.preSteals.length) : pile;
-      const preK = pre ? pre.preSteals.length : 0;
-      const canStealOn = !pre || preK === 0 || rules.stealChain === 'all' || (rules.stealChain === 'paired' && !pre.lastLone);
+      const P = piles.map((p, i) => (pre ? p.slice(0, p.length - (pre.ks[i] ?? 0)) : p));
+      const preKs = piles.map((_, i) => (pre ? pre.ks[i] ?? 0 : 0));
+      const before = piles.map((p, i) => pileTop(p, preKs[i]));
+      // Per pile: after pre steals, more may come from it only if the chain goes on (R15).
+      const canStealOn = (i: number) => preKs[i] === 0 || rules.stealChain === 'all' || (rules.stealChain === 'paired' && !pre!.lastLone[i]);
       const myAfter: Build | undefined = mine ?? (pre ? { value: pre.value, owner: me, cards: [], sets: 1 } : undefined);
       const builds = myAfter && !mine ? [...s.builds, myAfter] : s.builds;
 
@@ -294,15 +317,15 @@ function movesVs(s: State, victim: number): Move[] {
             const left = subsetOf(L, ~mask & ((1 << L.length) - 1));
             if (hasSubsetSum(left, x)) continue; // a capture takes everything it can
             const base = !!bx || T.some((c) => RANK[c] === x);
-            const kMax = canStealOn && (base || rules.directSteal || rules.stealNoBase) ? maxSteals(rules, P.length, T.length, preK) : 0;
-            for (let k = 0; k <= kMax; k++) {
+            const steal = base || rules.directSteal || rules.stealNoBase;
+            const combos = stealCombos(P, (i) => (steal && canStealOn(i) ? maxSteals(rules, P[i].length, T.length, preKs[i]) : 0));
+            for (const { S, ks } of combos) {
+              const k = S.length;
               if (!bx && T.length === 0 && k === 0) continue;
-              const S = pileTop(P, k);
               if (k > 0) {
                 const items = [...T, ...S];
-                const seq = [...(pre ? pre.preSteals : []), ...S];
                 // With no base (stealNoBase), every stolen card must sit in a set with loose cards.
-                const pairs = !base && !rules.directSteal ? S : needPairFor(rules, seq).filter((c) => S.includes(c));
+                const pairs = !base && !rules.directSteal ? S : pairsFor(rules, P, ks, before);
                 if (!partitionable(items, x, S, pairs)) continue;
               } else if (T.length > 0 && !partitionable(T, x)) continue;
               push(move('capture', card, x, T, S, sumOf([...T, ...S]) / x, pre));

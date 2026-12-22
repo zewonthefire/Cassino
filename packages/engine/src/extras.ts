@@ -11,5 +11,6 @@ export function fullDeck(): number[] {
  */
 export function exactMoveKey(m: Move): string {
   const sorted = (xs: number[]) => xs.slice().sort((a, b) => a - b).join('.');
-  return `${m.type}|${m.card}|${m.value}|${sorted(m.take)}|${m.steals.join('.')}|${m.preValue}|${sorted(m.pre)}|${m.preSteals.join('.')}`;
+  // Steals as a set: from one pile their order is fixed (top first), and piles may be visited in any order.
+  return `${m.type}|${m.card}|${m.value}|${sorted(m.take)}|${sorted(m.steals)}|${m.preValue}|${sorted(m.pre)}|${sorted(m.preSteals)}`;
 }

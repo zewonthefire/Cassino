@@ -96,7 +96,6 @@ export function explainSelection(s: State, card: number | null, items: Set<strin
     const pileOf = (c: number) => s.piles.findIndex((p) => p.includes(c));
     const stolen = keys.filter((k) => k.startsWith('P:')).map((k) => pileOf(Number(k.slice(2))));
     if (stolen.some((p) => p >= 0 && teamOf(s, p) === teamOf(s, me))) return t.refuse.stealPartner;
-    if (new Set(stolen).size > 1) return t.refuse.stealTwoPiles;
     if (build && build.owner !== me) return t.refuse.stealOppBuild;
     if (build && build.owner === me) return t.refuse.stealJoin(build.value);
     return t.refuse.steal;
@@ -134,15 +133,15 @@ export function explainMove(s: State, m: Move, t: Dict): string {
       for (const b of s.builds) if (b.value === m.value) won.push(...b.cards);
       if (m.preValue === m.value) won.push(...m.pre, ...m.preSteals);
       const pts = won.reduce((n, c) => n + POINTS[c], 0);
-      return e.capture(won.length, pts) + (m.steals.length ? ` ${e.steal}` : '');
+      return e.capture(won.length, pts) + (m.steals.length ? ` ${e.steal(new Set(m.steals.map((c) => s.piles.findIndex((p) => p.includes(c)))).size)}` : '');
     }
     case 'build': {
       const b = s.builds.find((x) => x.value === m.value && teamOf(s, x.owner) === teamOf(s, s.toMove));
       const sets = (b ? b.sets : 0) + m.sets;
-      return (sets >= 2 ? e.buildLocked(m.value) : e.build(m.value)) + (m.steals.length ? ` ${e.steal}` : '');
+      return (sets >= 2 ? e.buildLocked(m.value) : e.build(m.value)) + (m.steals.length ? ` ${e.steal(new Set(m.steals.map((c) => s.piles.findIndex((p) => p.includes(c)))).size)}` : '');
     }
     case 'takeover':
-      return e.takeover(m.value) + (m.steals.length ? ` ${e.steal}` : '');
+      return e.takeover(m.value) + (m.steals.length ? ` ${e.steal(new Set(m.steals.map((c) => s.piles.findIndex((p) => p.includes(c)))).size)}` : '');
     case 'discard':
       return e.discard;
   }

@@ -236,3 +236,60 @@ describe('random games', () => {
     }
   }
 });
+
+describe('stealing from several piles in one turn (Alex, 2026-12-22)', () => {
+  const both = (s: State) => {
+    const fast = legalMoves(s);
+    const all = legalMovesExhaustive(s);
+    const keys = new Set(all.map(exactMoveKey));
+    for (const m of fast) expect(keys.has(exactMoveKey(m))).toBe(true);
+    return { fast, all };
+  };
+  const sameSet = (a: number[], b: string) => a.slice().sort((x, y) => x - y).join() === cards(b).sort((x, y) => x - y).join();
+
+  it("Alex's game: my 9 takes the 9 on the table, the 9♥ on one pile and the 9♦ on another", () => {
+    const s = table({
+      hands: ['9S 2C', '3D 4D', '5H 6H', '7C AD'],
+      loose: '9C 8C',
+      piles: ['', '5S 9H', '8S', '3H 9D'],
+      builds: [{ value: 7, owner: 3, cards: '7S 7H', sets: 2 }],
+      teams: [0, 1, 0, 1],
+    });
+    const { fast, all } = both(s);
+    const want = (m: (typeof all)[number]) => m.type === 'capture' && m.card === parseCard('9S') && sameSet(m.steals, '9H 9D');
+    expect(all.some(want)).toBe(true);
+    expect(fast.some(want)).toBe(true);
+    const m = all.find(want)!;
+    apply(s, m);
+    expect(s.piles[1]).toEqual(cards('5S'));
+    expect(s.piles[3]).toEqual(cards('3H'));
+    expect(s.piles[2]).toEqual(cards('8S')); // never the partner's pile
+  });
+
+  it('three players: a build grows with one card from each opponent', () => {
+    const s = table({
+      hands: ['3S 8H', '2C', '4C'],
+      loose: '5D',
+      piles: ['', '6C 8D', 'AH 8C'],
+      builds: [{ value: 8, owner: 0, cards: '6S 2S' }],
+      teams: [0, 1, 2],
+    });
+    const { fast, all } = both(s);
+    const want = (m: (typeof all)[number]) => m.type === 'build' && m.card === parseCard('3S') && m.value === 8 && sameSet(m.steals, '8D 8C');
+    expect(all.some(want)).toBe(true);
+    expect(fast.some(want)).toBe(true);
+  });
+
+  it('a chain still goes down one pile only when each card is paired', () => {
+    const s = table({
+      hands: ['9S 2C', '3D', '4D'],
+      loose: '9C 4H 5H',
+      piles: ['', '7C 5S', '9H'],
+      teams: [0, 1, 2],
+    });
+    const { all } = both(s);
+    // 4♥ + 5♠ (pile 1), then 7♣ uncovered needs 2 more: none left, so it stays; 9♥ (pile 2) joins alone.
+    expect(all.some((m) => m.type === 'capture' && sameSet(m.steals, '5S 9H'))).toBe(true);
+    expect(all.some((m) => m.steals.includes(parseCard('7C')))).toBe(false);
+  });
+});
