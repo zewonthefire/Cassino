@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apply, clone, dealFromDeck, fullDeck, legalMovesExhaustive, makeRules, exactMoveKey, Rng, scoreDetail, teamOf, type Move, type State } from '@kassino/engine';
+import { apply, clone, dealFromDeck, fullDeck, legalMovesExhaustive, makeRules, exactMoveKey, mix, Rng, scoreDetail, teamOf, type Move, type State } from '@kassino/engine';
 import { levelFor, type Level } from '@kassino/bots';
 import { askBot } from './ai.ts';
 
@@ -128,7 +128,8 @@ export function useGame(cfg: GameConfig): GameView {
     setThinking(true);
     const started = performance.now();
     const game = gameNo.current;
-    askBot(s, levelOf(cfg), (seedRef.current + s.ply * 7919) >>> 0).then(({ move: m, level: played }) => {
+    // Hashed: with a seed close to the deck's, the first deal the computer imagines looks like the real one.
+    askBot(s, levelOf(cfg), mix(seedRef.current, s.ply, 0xb07)).then(({ move: m, level: played }) => {
       if (!cancelled) setLevel(played);
       // Let the cards be dealt before the computer plays its first card of a deal.
       const dealPause = log.length === 0 || log[log.length - 1].secondDeal ? 1500 : 0;
