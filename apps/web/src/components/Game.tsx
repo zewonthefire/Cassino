@@ -325,6 +325,8 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
   const rootRef = useRef<HTMLDivElement>(null);
   useCardMotion(rootRef, s, {
     mover: last ? last.seat : null,
+    played: last ? last.move.card : null,
+    kind: last ? last.move.type : null,
     bottom: me,
     dealt: !last || !!last.secondDeal,
     moves: cfg.mode === 'solo',

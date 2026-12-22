@@ -76,7 +76,7 @@ export function resultFor(s: State, seat: number): number {
 
 const botDelay = (m: Move) => (m.type === 'discard' ? 450 : 750);
 /** How long the computer's move stays lit before it is played. */
-const SHOW_MOVE = 750;
+const SHOW_MOVE = 900;
 
 export function useGame(cfg: GameConfig): GameView {
   const seedRef = useRef((Math.random() * 2 ** 32) >>> 0);
@@ -125,7 +125,10 @@ export function useGame(cfg: GameConfig): GameView {
     askBot(s, cfg.level, (seedRef.current + s.ply * 7919) >>> 0).then((m) => {
       // Let the cards be dealt before the computer plays its first card of a deal.
       const dealPause = log.length === 0 || log[log.length - 1].secondDeal ? 1500 : 0;
-      const wait = Math.max(0, botDelay(m) + dealPause - (performance.now() - started));
+      // Let the last capture finish its flight to the pile before the next card is shown.
+      const prev = log[log.length - 1];
+      const capturePause = prev && prev.move.type === 'capture' ? 600 : 0;
+      const wait = Math.max(0, botDelay(m) + dealPause + capturePause - (performance.now() - started));
       setTimeout(() => {
         if (cancelled || game !== gameNo.current) return;
         // Light up what the computer is about to use, then play it.
