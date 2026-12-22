@@ -61,7 +61,10 @@ export function Home({ cfg, setCfg, fourColours, setFourColours, onPlay, onRules
           <Card id={0} still />
           <Card id={1} still />
         </div>
-        <h1>{t.appName}</h1>
+        <h1>
+          {t.appName.split(' ')[0]}
+          {t.appName.includes(' ') && <span className="brand-sub">{t.appName.slice(t.appName.indexOf(' ') + 1)}</span>}
+        </h1>
         <p>{t.tagline}</p>
       </div>
 

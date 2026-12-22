@@ -1,4 +1,4 @@
-# Khasino
+# Khasino Card Game
 
 A browser game of **South African Casino**, the 40-card capture-and-build card game, playable solo against
 the computer or by two people on one device, in French and English.
