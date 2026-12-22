@@ -247,6 +247,9 @@ Pour 3 ou 4 joueurs, ajouter `--players` aux trois commandes, et `--rules` à la
 - À 2 joueurs, chaque position est vue d'une place tirée au hasard. À 3 et 4 joueurs, elle est vue du joueur qui vient de jouer, la
   seule vue dont le bot se sert : à taille égale (40 000 parties), l'erreur sur ces positions baisse de 0,011 ± 0,002 (3 joueurs) et
   0,020 ± 0,002 (4 joueurs).
+- `look=N` fait imaginer N coups de plus pendant que des cartes sont cachées : dans chaque répartition tirée au sort, les 3 meilleurs coups
+  candidats sont suivis des réponses que le réseau préfère pour chaque joueur, parmi 3, puis le réseau juge la position. À 3 et 4 joueurs, N
+  est un multiple du nombre de joueurs. C'est le niveau expérimental du jeu (réglages dans `packages/bots/src/master.ts`).
 - La cible est « victoire ou défaite, plus 0,05 × l'écart avec le meilleur des autres camps ». À 3 joueurs, elle vaut plus de 1 pour le
   premier seul, 0 pour les premiers à égalité, moins de −1 pour les autres : la maximiser revient à viser la première place.
 - Le réseau est refusé au chargement ou au lancement si le nombre de joueurs, l'encodage ou une règle diffère (même si le nom `khasino` est resté le même), ou si le calcul en TypeScript
