@@ -41,6 +41,7 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", nargs="+", help="folders written by `kassino generate`")
     p.add_argument("--out", help="output folder (checkpoint, exports, metrics)")
+    p.add_argument("--players", type=int, choices=(2, 3, 4), help="refuse data for another number of players")
     p.add_argument("--hidden", default="256,256", help="hidden layer sizes")
     p.add_argument("--epochs", type=int, default=10)
     p.add_argument("--batch", type=int, default=4096)
@@ -116,6 +117,8 @@ class Data:
 
     def __init__(self, args, device):
         self.layout, self.manifests, self.shards = load_dataset(args.data)
+        if args.players and args.players != self.layout["players"]:
+            raise SystemExit("the data is for %d players, not %d" % (self.layout["players"], args.players))
         self.args, self.device = args, device
         self.train_rows, val, test, decks = [], [], [], {"train": 0, "val": 0, "test": 0}
         for s in self.shards:
@@ -229,12 +232,14 @@ def train(args):
     log("device: " + device_name(device))
     data = Data(args, device)
     dec = Decoder(data.layout, device)
+    log("%d players, rules %s, %d inputs" % (data.layout["players"], data.layout["rules"], data.layout["inputs"]))
     log("games: %d train, %d validation, %d test; %d training positions; shards per buffer: %d of %d" % (
         data.games["train"], data.games["val"], data.games["test"], data.ntrain, min(data.per_buffer, len(data.shards)), len(data.shards)))
 
     # Everything the result depends on; a checkpoint made with other settings is refused.
     config = {k: getattr(args, k) for k in ("hidden", "epochs", "batch", "lr", "wd", "no_augment", "val_pct", "test_pct", "eval_steps", "buffer_mb", "seed")}
     config["data"] = [{k: m[k] for k in ("commit", "rules", "bots", "eps", "seed", "gamesPerShard", "shards", "encoding")} for m in data.manifests]
+    config["players"] = data.layout["players"]
     config = json.loads(json.dumps(config))
 
     val_x = torch.from_numpy(data.val).to(device)
@@ -311,7 +316,7 @@ def train(args):
                 r = rows[idx]
                 x = dec.inputs(r)
                 if not args.no_augment:
-                    x = x[:, suit_shuffle(x.shape[1], gen).to(device)]
+                    x = x[:, suit_shuffle(x.shape[1], gen, data.layout["locations"]).to(device)]
                 frac = pos["rows"] / total_rows
                 for group in opt.param_groups:
                     group["lr"] = args.lr * (0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * frac)))

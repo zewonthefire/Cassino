@@ -5,24 +5,26 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node
 import { join } from 'node:path';
 import { outcome, parseSpec, specLabel } from '../../../packages/bots/src/bots.ts';
 import type { Bot } from '../../../packages/bots/src/bots.ts';
-import { NINPUTS, RECORD_BYTES, TARGET_OFFSET, encode, packRecord, recordLayout } from '../../../packages/bots/src/encoding.ts';
+import { encodingFor, packRecord, recordLayout } from '../../../packages/bots/src/encoding.ts';
+import type { Players } from '../../../packages/bots/src/encoding.ts';
 import { clone, legalMoves, makeRules } from '../../../packages/engine/src/engine.ts';
 import type { Move, Rules, State } from '../../../packages/engine/src/engine.ts';
 import { apply } from '../../../packages/engine/src/engine.ts';
 import { Rng, mix } from '../../../packages/engine/src/rng.ts';
 import { isSlow } from './arena.ts';
 import { codeVersion, writeAtomic } from './files.ts';
-import { playGame } from './match.ts';
+import { playGame, seating } from './match.ts';
 import { Pool } from './pool.ts';
 import { checkNetRules, resolveSpec } from './weights.ts';
 import type { Job } from './worker.ts';
 
-/** 40 plies in every game; the positions after plies 1 to 39 are recorded (after ply 40 the game is over). */
-export const RECORDS_PER_GAME = 39;
+/** Every position of a game is recorded, except the start and the end: 40 plies in every game, 39 with three players. */
+export const recordsPerGame = (players: number): number => encodingFor(players).plies - 1;
+export const RECORDS_PER_GAME = recordsPerGame(2);
 
 export interface ShardJob {
   file: string;
-  /** Number of the shard's first game: odd games swap the seats. */
+  /** Number of the shard's first game: the bots change sides from one game to the next. */
   firstGame: number;
   /** Probability that a move is replaced by a random legal one. */
   eps: number;
@@ -39,43 +41,54 @@ export function exploring(bot: Bot, eps: number): Bot {
   };
 }
 
-/** Play one game and pack its positions at `at`: each is seen from a random seat, labelled with the final result. */
+/**
+ * Play one game (one bot per seat) and pack its positions at `at`: each is seen from one seat, labelled with the
+ * final result. Two players: a random seat, since the bot also asks for positions deeper in its search. Three and
+ * four: the seat that has just moved, the only view the bot ever asks for (random seats waste most of the data).
+ */
 export function recordGame(rules: Rules, deck: number, bots: Bot[], botSeed: number, out: DataView, at: number): void {
-  const x = new Float32Array(NINPUTS);
+  const players = bots.length;
+  const e = encodingFor(players);
+  const records = recordsPerGame(players);
+  const x = new Float32Array(e.ninputs);
   const seats: number[] = [];
   const rng = new Rng(mix(botSeed, 0x5ea7));
   let last: State | undefined;
   playGame(rules, deck, bots, botSeed, (s, m) => {
     // The state before ply k + 1 is the position reached by ply k.
     if (s.ply > 0) {
-      const me = rng.int(2);
-      encode(s, me, x);
-      packRecord(x, 0, deck, s.ply, out, at + seats.length * RECORD_BYTES);
+      const me = players === 2 ? rng.int(2) : (s.toMove + players - 1) % players;
+      e.encode(s, me, x);
+      packRecord(x, 0, deck, s.ply, out, at + seats.length * e.recordBytes, e);
       seats.push(me);
     }
-    if (s.ply === RECORDS_PER_GAME) {
+    if (s.ply === records) {
       last = clone(s);
       apply(last, m);
     }
   });
-  if (!last?.done || seats.length !== RECORDS_PER_GAME) throw new Error('partie de longueur inattendue');
-  const result = [outcome(last, 0), outcome(last, 1)];
-  seats.forEach((me, i) => out.setFloat32(at + i * RECORD_BYTES + TARGET_OFFSET, result[me], true));
+  if (!last?.done || seats.length !== records) throw new Error('partie de longueur inattendue');
+  const end = last;
+  const result = bots.map((_, seat) => outcome(end, seat));
+  seats.forEach((me, i) => out.setFloat32(at + i * e.recordBytes + e.targetOffset, result[me], true));
 }
 
-export function writeShard(rules: Rules, decks: number[], bots: Bot[], seed: number, o: ShardJob): void {
-  const bytes = new Uint8Array(decks.length * RECORDS_PER_GAME * RECORD_BYTES);
+export function writeShard(rules: Rules, decks: number[], bots: Bot[], seed: number, o: ShardJob, players: Players = 2): void {
+  const gameBytes = recordsPerGame(players) * encodingFor(players).recordBytes;
+  const bytes = new Uint8Array(decks.length * gameBytes);
   const view = new DataView(bytes.buffer);
-  const players = bots.map((b) => exploring(b, o.eps));
+  const [a, b] = bots.map((q) => exploring(q, o.eps));
   decks.forEach((deck, i) => {
-    const seated = (o.firstGame + i) % 2 ? [players[1], players[0]] : players;
-    recordGame(rules, deck, seated, mix(seed, 0xb07, o.firstGame + i), view, i * RECORDS_PER_GAME * RECORD_BYTES);
+    recordGame(rules, deck, seating(a, b, players, o.firstGame + i), mix(seed, 0xb07, o.firstGame + i), view, i * gameBytes);
   });
   writeAtomic(o.file, bytes);
 }
 
 export interface GenerateOptions {
   out: string;
+  /** Default 2. */
+  players?: Players;
+  /** Two bots; the second holds the two other seats with three players, the other team with four. */
   bots: string[];
   games: number;
   shardGames: number;
@@ -90,7 +103,9 @@ export const shardName = (i: number): string => `shard-${String(i).padStart(6, '
 /** What the content of the shards depends on. A run resumes only if all of it is unchanged. */
 function datasetManifest(o: GenerateOptions) {
   const specs = o.bots.map((b) => resolveSpec(parseSpec(b)));
-  checkNetRules(specs, o.rules);
+  const players = o.players ?? 2;
+  const encoding = encodingFor(players);
+  checkNetRules(specs, o.rules, players);
   return {
     specs,
     fixed: {
@@ -102,8 +117,8 @@ function datasetManifest(o: GenerateOptions) {
       eps: o.eps,
       seed: o.seed,
       gamesPerShard: o.shardGames,
-      recordsPerGame: RECORDS_PER_GAME,
-      ...recordLayout(),
+      recordsPerGame: recordsPerGame(players),
+      ...recordLayout(encoding),
     },
   };
 }
@@ -127,19 +142,19 @@ export async function generate(o: GenerateOptions): Promise<void> {
   } else if (readdirSync(o.out).some((f) => f.startsWith('shard-'))) throw new Error(`${o.out} contient des fichiers sans manifeste`);
   writeAtomic(path, JSON.stringify({ ...fixed, shards }, null, 2) + '\n');
 
-  const size = o.shardGames * RECORDS_PER_GAME * RECORD_BYTES;
+  const size = o.shardGames * fixed.recordsPerGame * fixed.record.bytes;
   const todo: number[] = [];
   for (let i = 0; i < shards; i++) {
     const f = join(o.out, shardName(i));
     if (!existsSync(f) || statSync(f).size !== size) todo.push(i);
   }
   const total = todo.length * o.shardGames;
-  console.log(`Données : ${shards} fichiers de ${o.shardGames} parties (${((shards * size) / 1e6).toFixed(0)} Mo), ${shards - todo.length} déjà faits, ${o.threads} threads, encodage v${fixed.encoding}`);
+  console.log(`Données : ${shards} fichiers de ${o.shardGames} parties (${((shards * size) / 1e6).toFixed(0)} Mo), ${shards - todo.length} déjà faits, ${o.threads} threads, ${fixed.players} joueurs, règles ${o.rules}, encodage v${fixed.encoding}`);
   if (!todo.length) return;
   const jobs: Job[] = todo.map((i, id) => {
     const firstGame = i * o.shardGames;
     return {
-      id, kind: 'shard', rules: o.rules, a: specs[0], b: specs[1], seed: o.seed,
+      id, kind: 'shard', players: fixed.players, rules: o.rules, a: specs[0], b: specs[1], seed: o.seed,
       decks: Array.from({ length: o.shardGames }, (_, k) => mix(o.seed, 0xda7a, firstGame + k)),
       shard: { file: join(o.out, shardName(i)), firstGame, eps: o.eps },
     };
@@ -155,7 +170,7 @@ export async function generate(o: GenerateOptions): Promise<void> {
       if (now - last > 5000 || done === total) {
         last = now;
         const sec = (now - t0) / 1000;
-        console.log(`  ${done}/${total} parties, ${(done / sec).toFixed(0)} parties/s, ${((done * RECORDS_PER_GAME) / sec / 1000).toFixed(1)} k positions/s, reste ~${(((total - done) * sec) / done).toFixed(0)} s`);
+        console.log(`  ${done}/${total} parties, ${(done / sec).toFixed(0)} parties/s, ${((done * fixed.recordsPerGame) / sec / 1000).toFixed(1)} k positions/s, reste ~${(((total - done) * sec) / done).toFixed(0)} s`);
       }
     });
   } finally {

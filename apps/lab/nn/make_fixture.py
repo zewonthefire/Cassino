@@ -3,6 +3,8 @@
 
     ./kassino generate --out /tmp/fixture --games 4 --shard-games 1
     python nn/make_fixture.py /tmp/fixture test/fixtures/tiny-net
+
+With --players 3 (or 4) on the first command, the output is tiny-net-3 (or tiny-net-4).
 """
 
 import sys

@@ -3,6 +3,7 @@
 import { parentPort } from 'node:worker_threads';
 import { makeBot } from '../../../packages/bots/src/bots.ts';
 import type { Bot, BotSpec } from '../../../packages/bots/src/bots.ts';
+import type { Players } from '../../../packages/bots/src/encoding.ts';
 import { makeRules } from '../../../packages/engine/src/engine.ts';
 import { addPair, emptyPair, playMirrored } from './match.ts';
 import type { PairResult } from './match.ts';
@@ -17,7 +18,9 @@ export interface Job {
   rules: string;
   a: BotSpec;
   b: BotSpec;
-  /** Each deck seed is played twice (seats swapped). */
+  /** Default 2. */
+  players?: Players;
+  /** Each deck seed is played once with A on each side of the table. */
   decks: number[];
   seed: number;
   /** 'stats': play each deck once (a in seat 0) and collect game statistics. 'shard': write training positions. */
@@ -61,11 +64,11 @@ export function runJob(job: Job): JobResult {
     return { ...total, id: job.id, ms: performance.now() - t0, stats: st };
   }
   if (job.kind === 'shard' && job.shard) {
-    writeShard(rules, job.decks, [a, b], job.seed, job.shard);
+    writeShard(rules, job.decks, [a, b], job.seed, job.shard, job.players);
     total.games = job.decks.length;
     return { ...total, id: job.id, ms: performance.now() - t0 };
   }
-  for (const d of job.decks) addPair(total, playMirrored(rules, d, a, b, mix(job.seed, d)));
+  for (const d of job.decks) addPair(total, playMirrored(rules, d, a, b, mix(job.seed, d), job.players));
   return { ...total, id: job.id, ms: performance.now() - t0 };
 }
 

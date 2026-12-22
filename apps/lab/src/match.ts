@@ -4,6 +4,7 @@ import { cardName, cardsName } from '../../../packages/engine/src/cards.ts';
 import { apply, determinize, newGame, scoreDetail, takeoverFrom } from '../../../packages/engine/src/engine.ts';
 import type { Move, Rules, ScoreDetail, State } from '../../../packages/engine/src/engine.ts';
 import type { Bot } from '../../../packages/bots/src/bots.ts';
+import type { Players } from '../../../packages/bots/src/encoding.ts';
 import { Rng, mix } from '../../../packages/engine/src/rng.ts';
 
 export interface GameResult {
@@ -14,11 +15,11 @@ export interface GameResult {
 
 export type MoveHook = (s: State, m: Move, seat: number) => void;
 
-/** Play one game from a deck seed. bots[0] sits in seat 0 (moves first). Fully reproducible. */
+/** Play one game from a deck seed, one bot per seat (2 to 4; four play as partners). Seat 0 moves first. Fully reproducible. */
 export function playGame(rules: Rules, deckSeed: number, bots: Bot[], botSeed: number, hook?: MoveHook): GameResult {
-  const s = newGame(rules, new Rng(deckSeed));
+  const s = newGame(rules, new Rng(deckSeed), bots.length as Players);
   const viewRng = new Rng(mix(botSeed, 0x51ce));
-  const rngs = [new Rng(mix(botSeed, 1)), new Rng(mix(botSeed, 2))];
+  const rngs = bots.map((_, seat) => new Rng(mix(botSeed, seat + 1)));
   while (!s.done) {
     const seat = s.toMove;
     const view = determinize(s, seat, viewRng);
@@ -30,6 +31,11 @@ export function playGame(rules: Rules, deckSeed: number, bots: Bot[], botSeed: n
   return { points: detail.points, detail, plies: s.ply };
 }
 
+/**
+ * Results of A against B. With three players B holds the two other seats, and a game is worth one win shared by the
+ * players tied for first: aWins and bWins then hold fractions, draws stays 0, and diff compares A with the mean of
+ * the two others.
+ */
 export interface PairResult {
   aWins: number;
   bWins: number;
@@ -55,19 +61,40 @@ export function addPair(t: PairResult, r: PairResult): void {
   t.games += r.games;
 }
 
-/** Mirrored deal: the same deck played twice with seats swapped. */
-export function playMirrored(rules: Rules, deckSeed: number, a: Bot, b: Bot, botSeed: number): PairResult {
+/** Sides at the table: three singles, or two (seats 0 and 2 against 1 and 3 with four players). */
+export function sidesOf(players: Players): 2 | 3 {
+  return players === 3 ? 3 : 2;
+}
+
+/** Who sits where in game g of a deal: A holds side g, B the rest. */
+export function seating<T>(a: T, b: T, players: Players, g: number): T[] {
+  const sides = sidesOf(players);
+  return Array.from({ length: players }, (_, seat) => (seat % sides === g % sides ? a : b));
+}
+
+/** Share of the win for a side: 1 when alone in first place, 1/k when k sides tie for it, else 0. */
+export function winShare(points: number[], side: number): number {
+  const best = Math.max(...points);
+  return points[side] === best ? 1 / points.filter((p) => p === best).length : 0;
+}
+
+/** The same deck played once with A on each side of the table: two games (mirrored), or three with three players. */
+export function playMirrored(rules: Rules, deckSeed: number, a: Bot, b: Bot, botSeed: number, players: Players = 2): PairResult {
   const r = emptyPair();
-  for (let g = 0; g < 2; g++) {
-    const bots = g === 0 ? [a, b] : [b, a];
-    const res = playGame(rules, deckSeed, bots, mix(botSeed, g));
-    const pa = res.points[g === 0 ? 0 : 1];
-    const pb = res.points[g === 0 ? 1 : 0];
+  const sides = sidesOf(players);
+  for (let g = 0; g < sides; g++) {
+    const res = playGame(rules, deckSeed, seating(a, b, players, g), mix(botSeed, g));
+    const pa = res.points[g];
+    const pb = (res.points.reduce((t, p) => t + p, 0) - pa) / (sides - 1);
     r.games++;
     r.aPoints += pa;
     r.bPoints += pb;
     r.diff += pa - pb;
-    if (pa > pb) r.aWins++;
+    if (sides === 3) {
+      const share = winShare(res.points, g);
+      r.aWins += share;
+      r.bWins += 1 - share;
+    } else if (pa > pb) r.aWins++;
     else if (pb > pa) r.bWins++;
     else r.draws++;
   }

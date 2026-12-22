@@ -122,7 +122,7 @@ test('the forward pass gives the outputs PyTorch computed', () => {
 
 test('forward pass by hand on a two-layer network', () => {
   // 2 inputs -> 2 units -> 1. Rows of the matrix are inputs.
-  const net: Net = { id: 't', rules: 'khasino', ruleFlags: {}, sizes: [2, 2, 1], weights: Float32Array.from([1, -1, 2, 3, 0.5, 0, 4, -2, 1]) };
+  const net: Net = { id: 't', players: 2, rules: 'khasino', ruleFlags: {}, sizes: [2, 2, 1], weights: Float32Array.from([1, -1, 2, 3, 0.5, 0, 4, -2, 1]) };
   // x = (1, 1): hidden = (1+2+0.5, -1+3+0) = (3.5, 2) -> 14 - 4 + 1 = 11
   assert.equal(new NetEvaluator(net).forward([1, 1]), 11);
   // x = (1, 0): hidden = (1.5, -1 -> 0) -> 6 + 1 = 7

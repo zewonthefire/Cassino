@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { BotSpec } from '../../../packages/bots/src/bots.ts';
-import { NINPUTS, RECORD_BYTES, unpackInputs } from '../../../packages/bots/src/encoding.ts';
+import { encodingFor, unpackInputs } from '../../../packages/bots/src/encoding.ts';
 import { weightsToArray } from '../../../packages/bots/src/features.ts';
 import { NetEvaluator, parseNet } from '../../../packages/bots/src/net.ts';
 import type { Net, NetManifest } from '../../../packages/bots/src/net.ts';
@@ -40,25 +40,27 @@ export function loadNet(path: string): Net {
 /** Largest difference between this forward pass and reference outputs on packed records. */
 export function checkGap(net: Net, records: Uint8Array, outputs: number[]): number {
   const view = new DataView(records.buffer, records.byteOffset, records.byteLength);
-  const x = new Float32Array(NINPUTS);
+  const enc = encodingFor(net.players);
+  const x = new Float32Array(enc.ninputs);
   const e = new NetEvaluator(net);
-  let gap = records.byteLength === outputs.length * RECORD_BYTES ? 0 : Infinity;
+  let gap = records.byteLength === outputs.length * enc.recordBytes ? 0 : Infinity;
   outputs.forEach((y, i) => {
     if (gap === Infinity) return;
-    unpackInputs(view, i * RECORD_BYTES, x);
+    unpackInputs(view, i * enc.recordBytes, x, enc);
     gap = Math.max(gap, Math.abs(e.forward(x) - y));
   });
   return gap;
 }
 
 /**
- * A network only knows the rules it was trained on. Flags are compared, not the name: "khasino" itself changes over
+ * A network only knows the number of players and the rules it was trained on. Flags are compared, not the name: "khasino" itself changes over
  * time. A flag missing on one side means off.
  */
-export function checkNetRules(specs: BotSpec[], rules: string): void {
+export function checkNetRules(specs: BotSpec[], rules: string, players: number = 2): void {
   const want = { ...makeRules(rules) } as Record<string, unknown>;
   for (const s of specs) {
     if (!s.net) continue;
+    if (s.net.players !== players) throw new Error(`Réseau entraîné à ${s.net.players} joueurs, la partie en a ${players} : il faut un autre réseau`);
     const had = s.net.ruleFlags ?? {};
     const diff = [...new Set([...Object.keys(want), ...Object.keys(had)])].filter((k) => (had[k] ?? false) !== (want[k] ?? false));
     if (diff.length) {

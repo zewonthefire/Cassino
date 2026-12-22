@@ -14,7 +14,7 @@ from torch import nn
 
 SHARD_FORMAT = "kassino-shards-1"
 NET_FORMAT = "kassino-net-1"
-LOCATIONS = 8  # blocks of 40 card inputs at the start of the encoding
+LOCATIONS = 8  # blocks of 40 card inputs at the start of the two-player encoding
 
 
 def write_atomic(path, data):
@@ -73,10 +73,13 @@ def load_dataset(dirs):
         if m["format"] != SHARD_FORMAT:
             raise SystemExit("%s: unknown format %s" % (d, m["format"]))
         mine = {k: m[k] for k in ("encoding", "inputs", "bits", "scalars", "record", "ruleFlags", "rules")}
+        # Missing in the first two-player datasets.
+        mine["players"] = m.get("players", 2)
+        mine["locations"] = m.get("locations", LOCATIONS)
         if layout is None:
             layout = mine
         elif mine != layout:
-            raise SystemExit("%s: encoding or rules differ from the first folder" % d)
+            raise SystemExit("%s: encoding, players or rules differ from the first folder" % d)
         expected = m["gamesPerShard"] * m["recordsPerGame"] * m["record"]["bytes"]
         for i in range(m["shards"]):
             path = os.path.join(d, "shard-%06d.bin" % i)
@@ -109,7 +112,7 @@ class Decoder:
         return t.view(torch.float32).reshape(-1)
 
 
-def suit_shuffle(ninputs, gen):
+def suit_shuffle(ninputs, gen, locations=LOCATIONS):
     """Input order after swapping plain suits, rank by rank.
 
     Hearts, diamonds and clubs of a rank are the same card to the rules (the 10 of diamonds aside), so any such
@@ -121,7 +124,7 @@ def suit_shuffle(ninputs, gen):
         suits = [1, 2, 3] if rank < 9 else [1, 3]
         ids = torch.tensor([s * 10 + rank for s in suits])
         card[ids] = ids[torch.randperm(len(suits), generator=gen)]
-    for loc in range(LOCATIONS):
+    for loc in range(locations):
         order[loc * 40 : loc * 40 + 40] = loc * 40 + card
     return order
 
@@ -170,11 +173,12 @@ def export_net(net, layout, path, sample, info):
     manifest = {
         "format": NET_FORMAT,
         "encoding": layout["encoding"],
+        "players": layout["players"],
         "rules": layout["rules"],
         "ruleFlags": layout["ruleFlags"],
         "sizes": net.sizes,
         "activation": "relu",
-        "target": "sign(d) + 0.05 d, d = final points minus the opponent's",
+        "target": "sign(d) + 0.05 d, d = final points minus those of the best other side",
         "sha256": hashlib.sha256(blob).hexdigest(),
         "check": {
             "records": base64.b64encode(sample.numpy().tobytes()).decode("ascii"),

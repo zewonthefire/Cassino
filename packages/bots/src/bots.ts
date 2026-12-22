@@ -4,7 +4,8 @@ import { POINTS, RANK, SPADE } from '../../engine/src/cards.ts';
 import { apply, clone, determinize, legalMoves, score, teamOf } from '../../engine/src/engine.ts';
 import type { Move, State } from '../../engine/src/engine.ts';
 import { DEFAULT_ARRAY, NF, dot, features, makeCtx } from './features.ts';
-import { NINPUTS, encode } from './encoding.ts';
+import { encodingFor } from './encoding.ts';
+import type { Encoding } from './encoding.ts';
 import { NetEvaluator } from './net.ts';
 import type { Net } from './net.ts';
 import { Rng, mix } from '../../engine/src/rng.ts';
@@ -223,6 +224,21 @@ function playout(s: State, w: Float64Array, rng: Rng, eps: number): void {
   }
 }
 
+/**
+ * Endgame small enough for an exact search, with nothing hidden: the stock is empty, so the unseen cards are the
+ * other hands. With three or four players that holds only once a single other player still has cards (otherwise
+ * their split is unknown).
+ */
+function exactEndgame(view: State, seat: number): boolean {
+  let left = 0;
+  let holders = 0;
+  for (let q = 0; q < view.hands.length; q++) {
+    left += view.hands[q].length;
+    if (q !== seat && view.hands[q].length) holders++;
+  }
+  return view.stock.length === 0 && left <= 8 && holders <= 1;
+}
+
 export class SharpBot implements Bot {
   name = 'sharp';
   regular: RegularBot;
@@ -246,15 +262,7 @@ export class SharpBot implements Bot {
     const sc = this.regular.scoreMoves(view, moves, rng);
     const idx = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]);
 
-    // Endgame: perfect information in the last deal (stock empty), exact search. With three or four players
-    // that holds only once a single other player still has cards (otherwise their split is unknown).
-    let left = 0;
-    let holders = 0;
-    for (let q = 0; q < view.hands.length; q++) {
-      left += view.hands[q].length;
-      if (q !== seat && view.hands[q].length) holders++;
-    }
-    if (view.stock.length === 0 && left <= 8 && holders <= 1) {
+    if (exactEndgame(view, seat)) {
       this.nodes = 0;
       let best = idx[0];
       let alpha = -Infinity;
@@ -330,21 +338,22 @@ export class SharpBot implements Bot {
 // ---------------------------------------------------------------- neural bot (experimental, lab only)
 
 export interface NeuralOptions {
-  /** Sampled worlds per decision in the first deal. */
+  /** Sampled worlds per decision while something is hidden. */
   worlds: number;
   /** Candidate moves kept after the regular bot's ranking. */
   top: number;
-  /** Second deal: moves looked ahead, the candidate included. */
+  /** Second deal of two players: moves looked ahead, the candidate included. */
   depth: number;
-  /** Second deal: positions visited at most per decision. */
+  /** Second deal of two players: positions visited at most per decision. */
   nodes: number;
 }
 
 /**
- * Sharp with its playouts replaced by a value network, for two players. First deal: each candidate is scored by
- * the network on the position it leads to, averaged over sampled worlds. Second deal: the stock is empty, so the
- * unseen cards are the opponent's hand; alpha-beta a few moves deep with the network at the leaves, then sharp's
- * exact search from 8 cards.
+ * Sharp with its playouts replaced by a value network. While something is hidden, each candidate is scored by the
+ * network on the position it leads to, averaged over sampled worlds. Second deal of two players: the stock is
+ * empty, so the unseen cards are the opponent's hand; alpha-beta a few moves deep with the network at the leaves,
+ * then sharp's exact search from 8 cards. With three or four players the split of the unseen cards stays unknown
+ * until one other hand is left, and only then is the search exact.
  */
 export class NeuralBot implements Bot {
   name = 'neural';
@@ -354,35 +363,38 @@ export class NeuralBot implements Bot {
   exact: SharpBot;
   net: NetEvaluator;
   visited = 0;
-  private x = new Float32Array(NINPUTS);
+  private e: Encoding;
+  private x: Float32Array;
 
   constructor(net: Net, w: Float64Array, o: NeuralOptions) {
     this.net = new NetEvaluator(net);
+    this.e = encodingFor(net.players);
+    this.x = new Float32Array(this.e.ninputs);
     this.w = w;
     this.o = o;
     this.regular = new RegularBot(w, false);
     this.exact = new SharpBot(w);
   }
 
-  /** Expected outcome of the position for `seat`. */
+  /** Expected outcome of the position for `seat`; with three or four players, only for the seat that has just moved. */
   value(s: State, seat: number): number {
     if (s.done) return outcome(s, seat);
-    encode(s, seat, this.x);
+    if (this.e.players > 2 && s.toMove !== (seat + 1) % this.e.players) throw new Error('neural : position vue par un autre siège que celui qui vient de jouer');
+    this.e.encode(s, seat, this.x);
     return this.net.forward(this.x);
   }
 
   choose(view: State, seat: number, rng: Rng): Move {
-    if (view.hands.length !== 2) throw new Error('neural : deux joueurs seulement');
+    if (view.hands.length !== this.e.players) throw new Error(`neural : réseau entraîné à ${this.e.players} joueurs, la partie en a ${view.hands.length}`);
     const moves = legalMoves(view);
     if (moves.length === 1) return moves[0];
     const sc = this.regular.scoreMoves(view, moves, rng);
     const ranked = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]).map((i) => moves[i]);
     const cand = ranked.slice(0, Math.max(1, this.o.top));
 
-    if (view.stock.length === 0) {
-      const left = view.hands[0].length + view.hands[1].length;
-      return (left <= 8 ? this.solve(view, seat, ranked) : null) ?? this.lookahead(view, seat, cand);
-    }
+    const exact = exactEndgame(view, seat) ? this.solve(view, seat, ranked) : null;
+    if (exact) return exact;
+    if (this.e.players === 2 && view.stock.length === 0) return this.lookahead(view, seat, cand);
 
     const totals = new Float64Array(cand.length);
     for (let w = 0; w < this.o.worlds; w++) {

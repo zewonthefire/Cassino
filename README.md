@@ -23,7 +23,7 @@ npm run build      # static site in apps/web/dist, works from any static host
 | `packages/engine/src/exhaustive.ts` | Exhaustive legal-move generator. Validates every human move (the fast generator caps rare variants) and is the oracle the fast one is cross-checked against. |
 | `packages/bots` | AI opponents: Rookie, Casual, Regular, Sharp, with the weights trained in the lab (`weights/best.json`). A bot only ever receives `determinize(state, seat)`, never the real state. |
 | `apps/web` | The game: React + Vite, bots in a Web Worker, English and French. |
-| `apps/lab` | Self-play training lab: multi-core arena, training, statistics (`./kassino help`, notes in French). |
+| `apps/lab` | Self-play training lab: multi-core arena, training, statistics, value networks for two, three and four players (`./kassino help`, notes in French). |
 
 ## Rules
 

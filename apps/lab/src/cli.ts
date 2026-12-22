@@ -11,6 +11,7 @@ import type { Job } from './worker.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { isSlow, printArena, runArena } from './arena.ts';
 import { duel, printDuel } from './duel.ts';
+import type { Players } from '../../../packages/bots/src/encoding.ts';
 import { defaultShardGames, generate } from './generate.ts';
 import { train } from './train.ts';
 import { Rng, mix } from '../../../packages/engine/src/rng.ts';
@@ -51,6 +52,12 @@ function str(args: Args, key: string, def: string): string {
   return typeof v === 'string' ? v : def;
 }
 
+function playersArg(args: Args): Players {
+  const n = num(args, 'players', 2);
+  if (n !== 2 && n !== 3 && n !== 4) throw new Error(`--players doit être 2, 3 ou 4 (pas ${n})`);
+  return n;
+}
+
 /** Split a bot list on commas that start a new bot (a bot spec may itself contain commas). */
 export function splitBots(text: string): string[] {
   const out: string[] = [];
@@ -62,7 +69,7 @@ export function splitBots(text: string): string[] {
   return out.filter(Boolean);
 }
 
-const HELP = `Labo Kassino — entraînement et arène d'IA pour le Casino sud-africain à 2 joueurs
+const HELP = `Labo Kassino — entraînement et arène d'IA pour le Casino sud-africain
 
 Commandes :
   ./kassino arena --bots rookie,casual,regular,sharp --games 2000 [--sharp-games 400] [--threads N] [--rules khasino|pagat] [--seed S]
@@ -77,10 +84,14 @@ Commandes :
       Options : --seed S, --sigma 0.25 (taille des essais), --pool a.json,b.json,default (adversaires fixes en plus)
   ./kassino stats --bots regular,regular [--games 20000] [--rules khasino|pagat]
       Statistiques sur beaucoup de parties (victoires du 1er joueur, scores, constructions, vols…).
-  ./kassino duel --bots a,b [--pairs 1000] [--seed S] [--out fichier.jsonl]
-      Deux bots sur des donnes miroir, IC 95 % calculé par paire. Relancer la même commande reprend un duel interrompu.
-  ./kassino generate --out dossier [--games 20000] [--bots a,b] [--eps 0.1] [--shard-games N] [--seed S] [--threads N]
+  ./kassino duel --bots a,b [--players 2|3|4] [--pairs 1000] [--rules khasino|pagat] [--seed S] [--out fichier.jsonl]
+      Deux bots sur les mêmes donnes, places échangées, IC 95 % calculé par donne. À 3 joueurs : a contre deux b, depuis
+      chacune des 3 places (part normale 33,3 %). À 4 : équipe de deux a contre équipe de deux b.
+      Relancer la même commande reprend un duel interrompu.
+  ./kassino generate --out dossier [--players 2|3|4] [--rules khasino|pagat] [--games 20000] [--bots a,b] [--eps 0.1] [--shard-games N] [--seed S] [--threads N]
       Écrit des positions d'auto-apprentissage pour le réseau (voir « Réseau de neurones » dans le README). Reprend tout seul.
+
+  Seuls duel et generate jouent à 3 et 4 joueurs ; les autres commandes sont à 2 joueurs.
 
 Bots : random, rookie, casual, regular, sharp, neural
   Options : regular:weights=runs/run1/champion.json   regular:lite=1
@@ -233,15 +244,17 @@ async function cmdTrain(args: Args): Promise<void> {
 async function cmdDuel(args: Args): Promise<void> {
   const bots = splitBots(str(args, 'bots', 'sharp:worlds=20,top=4,weights=best,regular:weights=best'));
   const seed = num(args, 'seed', 1);
+  const players = playersArg(args);
   const s = await duel({
     bots,
+    players,
     pairs: num(args, 'pairs', 1000),
     rules: str(args, 'rules', 'khasino'),
     seed,
     threads: num(args, 'threads', defaultThreads()),
-    out: str(args, 'out', `runs/duel-${bots.map((b) => b.split(':')[0]).join('-')}-${seed}.jsonl`),
+    out: str(args, 'out', `runs/duel-${bots.map((b) => b.split(':')[0]).join('-')}-${players === 2 ? '' : `${players}j-`}${seed}.jsonl`),
   });
-  printDuel(bots, s);
+  printDuel(bots, s, players);
 }
 
 async function cmdGenerate(args: Args): Promise<void> {
@@ -250,6 +263,7 @@ async function cmdGenerate(args: Args): Promise<void> {
   const bots = splitBots(str(args, 'bots', 'regular:weights=best,regular:weights=best'));
   await generate({
     out,
+    players: playersArg(args),
     bots,
     games: num(args, 'games', 20000),
     shardGames: num(args, 'shard-games', defaultShardGames(bots)),
@@ -262,6 +276,7 @@ async function cmdGenerate(args: Args): Promise<void> {
 
 async function main(): Promise<void> {
   const { cmd, args } = parseArgs(process.argv.slice(2));
+  if (cmd !== 'duel' && cmd !== 'generate' && playersArg(args) !== 2) throw new Error(`${cmd} : deux joueurs seulement (--players sert à duel et generate)`);
   switch (cmd) {
     case 'arena':
       return cmdArena(args);

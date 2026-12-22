@@ -1,6 +1,7 @@
 # Labo Kassino
 
-Labo d'entraînement d'IA pour le **Casino sud-africain à 2 joueurs** (40 cartes, règles canoniques R1-R19).
+Labo d'entraînement d'IA pour le **Casino sud-africain** (40 cartes, règles canoniques R1-R19), à 2 joueurs, et à 3 et 4 joueurs
+pour le réseau de neurones.
 Il contient le moteur de règles, cinq bots de niveaux différents (plus un bot expérimental à réseau de neurones), une arène multi-cœurs et un
 entraînement par auto-apprentissage (les IA jouent des milliers de parties entre elles).
 
@@ -29,7 +30,7 @@ Pour les tests et la vérification des types (une seule fois : `npm install` à 
 ```bash
 export PATH="$HOME/.local/node/bin:$PATH"   # pour cette session de terminal seulement
 npm install                                 # à la racine du dépôt
-node --test test/*.test.ts                  # 57 tests (ou `npm run test:lab` à la racine)
+node --test test/*.test.ts                  # 76 tests (ou `npm run test:lab` à la racine)
 npx tsc --noEmit
 ```
 
@@ -113,6 +114,16 @@ Les deux parties d'une donne miroir partagent leurs cartes : elles ne sont pas i
 l'IC 95 % **par paire** (l'arène le calcule par partie). Chaque paire finie est ajoutée à un fichier
 (`--out`, par défaut dans `runs/`) : relancer la même commande reprend un duel interrompu.
 
+`--players 3` ou `--players 4` (seuls `duel` et `generate` les acceptent) :
+
+| joueurs | parties par donne | qui joue | part normale | score d'une partie |
+|---|---|---|---|---|
+| 2 | 2, places échangées | a contre b | 50 % | 1, ½ si nul |
+| 3 | 3, `a` à chacune des 3 places | a contre deux b | 33,3 % | 1 si premier seul, sinon partagé entre les premiers (½, ⅓) |
+| 4 | 2, équipes échangées | deux a (partenaires) contre deux b | 50 % | 1, ½ si nul |
+
+L'IC est toujours calculé par donne. À 3 joueurs, l'écart est celui de `a` avec la moyenne des deux autres.
+
 ### Statistiques
 
 ```bash
@@ -140,6 +151,10 @@ ce résultat (victoire ou défaite, plus 0,05 × l'écart).
 - **2e donne** : la pioche est vide, donc les cartes cachées sont exactement la main adverse. Recherche
   alpha-bêta de quelques coups (`depth`, au plus `nodes` positions) avec le réseau aux feuilles, puis calcul exact à 8 cartes ou moins.
 
+**3 et 4 joueurs** : le talon est vide dès le début, mais on ne sait pas qui a quelle carte. Le bot fait donc à tous les tours
+comme en 1re donne : 20 répartitions possibles des mains cachées, une note du réseau par coup candidat. Le calcul exact ne
+démarre que s'il ne reste qu'une autre main (la même condition que `sharp`).
+
 Le bot ne reçoit, comme les autres, qu'une vue redistribuée ; un test vérifie que changer les vraies cartes
 cachées ne change pas son coup.
 
@@ -150,7 +165,7 @@ Python 3.10 à 3.13. Sur le PC, installer d'abord PyTorch 2.9.1 en version ROCm 
 ```bash
 pip install -r nn/requirements.txt          # torch 2.9.1, numpy 1.26.4
 python nn/train.py --bench                  # vitesse du processeur, puis de la carte graphique
-python -m unittest discover -s nn           # 8 tests
+python -m unittest discover -s nn           # 11 tests
 ```
 
 Une carte AMD s'appelle aussi `cuda` dans PyTorch : `--device auto` la prend si elle est visible.
@@ -170,6 +185,38 @@ coupure, **relancer exactement la même commande** : elle reprend à l'étape en
 avec le nouveau bot : `--name r2 --bots neural:net=runs/nn/r1/train/net.json,weights=best,regular:weights=best`
 (bien plus lent), en ajoutant si on veut les parties d'avant avec `--more-data runs/nn/r1/data`.
 
+### Les cinq tours « Maître » (3 et 4 joueurs, et règles pagat)
+
+Le réseau r1 couvre 2 joueurs en règles `khasino`. Il faut un réseau par cas pour les cinq autres. À lancer l'un après l'autre :
+
+```bash
+nn/iterate.sh --name p2 --players 2 --rules pagat   --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
+nn/iterate.sh --name k3 --players 3 --rules khasino --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
+nn/iterate.sh --name p3 --players 3 --rules pagat   --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
+nn/iterate.sh --name k4 --players 4 --rules khasino --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
+nn/iterate.sh --name p4 --players 4 --rules pagat   --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
+```
+
+Le nom du tour fixe les graines : garder ces noms. 2 millions de parties, comme r1, parce que la force monte encore nettement avec
+le nombre de parties. Essais sur processeur en `khasino`, contre `sharp:worlds=20,top=4,weights=best` (IC 95 % par donne) :
+
+| parties d'entraînement | 3 joueurs (part normale 33,3 %) | 4 joueurs |
+|---|---|---|
+| 40 000 | 26,3 % [23,0 – 29,5] | 43,8 % [39,3 – 48,2] |
+| 300 000 | 34,2 % [31,0 – 37,3] | 55,0 % [51,5 – 58,5] |
+
+| cas | entrées du réseau | octets par position | positions par partie | disque pour 2 M de parties |
+|---|---|---|---|---|
+| 2 joueurs (p2) | 440 | 76 | 39 | 5,9 Go |
+| 3 joueurs (k3, p3) | 580 | 100 | 38 | 7,6 Go chacun |
+| 4 joueurs (k4, p4) | 754 | 120 | 39 | 9,4 Go chacun |
+
+Soit environ 40 Go pour les cinq. Le dossier `runs/nn/<nom>/data` peut être effacé une fois le tour terminé : le réseau est dans
+`runs/nn/<nom>/train/net.json` et `net.bin`. Objectif de chaque réseau contre `sharp` (ligne `RÉSULTAT` de la fin du journal) :
+au moins 55 % à 2 et 4 joueurs, au moins 38 % à 3 joueurs.
+
+### Graines et reprise
+
 Les graines viennent du nom du tour : un nouveau nom donne de nouvelles donnes, pour les parties comme pour l'évaluation.
 Ne pas choisir des réglages d'après la graine d'évaluation (`--eval-seed`) : essayer sur une autre graine avec `duel`.
 Pendant un tour, ne pas changer le code (ni `git pull`) : la reprise serait refusée. Le lancer depuis un `git worktree` à part.
@@ -182,16 +229,24 @@ python nn/train.py --data runs/nn/r1/data --out runs/nn/r1/train # reprend au de
 ./kassino duel --bots neural:net=runs/nn/r1/train/net.json,weights=best,sharp:worlds=20,top=4,weights=best --pairs 1000
 ```
 
-- `generate` écrit des fichiers `shard-*.bin` (76 octets par position, 39 positions par partie, 1 coup au hasard
-  sur 10, réglable avec `--eps`) et `manifest.json` (commit, règles, bots, version de l'encodage). Le contenu ne dépend que des
+Pour 3 ou 4 joueurs, ajouter `--players` aux trois commandes, et `--rules` à la première et à la dernière.
+
+- `generate` écrit des fichiers `shard-*.bin` (76 octets par position et 39 positions par partie à 2 joueurs, 1 coup au hasard
+  sur 10, réglable avec `--eps`) et `manifest.json` (commit, joueurs, règles, bots, version de l'encodage). Le contenu ne dépend que des
   réglages : une reprise donne les mêmes fichiers. Si le code ou un réglage a changé, elle est refusée.
 - `train.py` sépare **par partie** : 5 % pour choisir le meilleur point de sauvegarde, 5 % pour le bilan final. Il compare
   le réseau au meilleur modèle linéaire sur les mêmes entrées, avec un IC par partie. Résultat dans `train/` :
   `net.json` + `net.bin`, `linear.json` + `linear.bin` (utilisable aussi avec `neural:net=`), `metrics.json`, `checkpoint.pt`.
-- Le réseau est refusé au chargement si l'encodage ou une règle diffère (même si le nom `khasino` est resté le même), ou si le calcul en TypeScript
+- À 2 joueurs, chaque position est vue d'une place tirée au hasard. À 3 et 4 joueurs, elle est vue du joueur qui vient de jouer, la
+  seule vue dont le bot se sert : à taille égale (40 000 parties), l'erreur sur ces positions baisse de 0,011 ± 0,002 (3 joueurs) et
+  0,020 ± 0,002 (4 joueurs).
+- La cible est « victoire ou défaite, plus 0,05 × l'écart avec le meilleur des autres camps ». À 3 joueurs, elle vaut plus de 1 pour le
+  premier seul, 0 pour les premiers à égalité, moins de −1 pour les autres : la maximiser revient à viser la première place.
+- Le réseau est refusé au chargement ou au lancement si le nombre de joueurs, l'encodage ou une règle diffère (même si le nom `khasino` est resté le même), ou si le calcul en TypeScript
   ne redonne pas les sorties de PyTorch sur les 16 positions témoins du manifeste.
-- L'encodage est dans `packages/bots/src/encoding.ts`. Le modifier = augmenter `ENCODING_VERSION`, puis refaire
-  le petit réseau des tests (`nn/make_fixture.py`).
+- Les encodages sont dans `packages/bots/src/encoding.ts` : version 1 à 2 joueurs, version 2 à 3 et 4 joueurs, où les places sont
+  comptées à partir de soi (moi, suivant, partenaire, précédent). Modifier l'un = augmenter sa version, puis refaire
+  le petit réseau des tests qui va avec (`nn/make_fixture.py`).
 
 ## Les bots
 
@@ -377,7 +432,8 @@ jouent à peu près aussi bien, les critères se recoupent.
 
 ## Limites
 
-- Deux joueurs seulement.
+- Arène, statistiques, `watch` et entraînement des poids de `regular` : deux joueurs seulement. À 4 joueurs, le réseau ne connaît que
+  le jeu en équipes.
 - Plafonds d'énumération pour garder la vitesse : au plus 12 variantes de prise par carte, 8 variantes
   de construction par valeur, 3 rangements préalables par tour, et un budget de calcul par carte.
   Dans des tables très chargées, certaines variantes rares ne sont donc pas proposées (la prise
