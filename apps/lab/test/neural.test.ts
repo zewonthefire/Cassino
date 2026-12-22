@@ -152,8 +152,6 @@ test('the neural bot is the Master level, offered only where it has a network', 
     assert.equal(levelFor('master', players, preset), has ? 'master' : 'sharp');
     for (const l of LEVELS.slice(0, 4)) assert.equal(levelFor(l, players, preset), l);
   }
-  // Two players with the default rules: the first network.
-  assert.equal(levelFor('master', 2, 'khasino'), 'master');
   assert.equal(levelFor('master', 5, 'khasino'), 'sharp');
 });
 

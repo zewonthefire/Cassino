@@ -14,5 +14,5 @@ it.each(MASTER_NETS)('loads the network for $players players, $preset', async (e
 });
 
 it('fails when the network is not in the build', async () => {
-  await expect(loadMasterNet({ ...MASTER_NETS[0], file: 'absent' })).rejects.toThrow();
+  await expect(loadMasterNet({ players: 2, preset: 'khasino', file: 'absent', worlds: 20, top: 4 })).rejects.toThrow();
 });

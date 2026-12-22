@@ -14,9 +14,7 @@ export interface MasterNet {
 }
 
 /** To add a network: copy its two files, then add a line here. The level then shows up for that game. */
-export const MASTER_NETS: MasterNet[] = [
-  { players: 2, preset: 'khasino', file: 'r1', worlds: 20, top: 4 },
-];
+export const MASTER_NETS: MasterNet[] = [];
 
 export function masterNet(players: number, preset: string): MasterNet | undefined {
   return MASTER_NETS.find((n) => n.players === players && n.preset === preset);

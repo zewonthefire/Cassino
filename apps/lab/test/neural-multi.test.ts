@@ -29,6 +29,8 @@ const FIXTURE: Record<Players, string> = { 2: at('./fixtures/tiny-net.json'), 3:
 const R1 = at('../weights/neural-r1.json');
 const MULTI = [3, 4] as const;
 const RULES = ['khasino', 'pagat'] as const;
+/** Before Alex's rule of 2026-12-22 16:37Z (declareBuild): the rules of r1, of the test networks and of the reference hashes. */
+const OLD = 'khasino:declareBuild=0';
 const sha = (x: string | Uint8Array): string => createHash('sha256').update(x).digest('hex');
 const spec = (text: string) => resolveSpec(parseSpec(text));
 const neural = (players: Players, opts = ''): Bot => makeBot(spec(`neural:net=${FIXTURE[players]},weights=best${opts}`));
@@ -79,29 +81,30 @@ test('two players: shards, duels and the moves of r1 are those of the code that 
   for (const rules of RULES) {
     const dir = tempDir(t);
     const out = join(dir, 'g'), file = join(dir, 'd.jsonl');
-    await quiet(() => generate({ out, bots, games: 20, shardGames: 10, eps: 0.1, rules, seed: 9, threads: 2 }));
+    await quiet(() => generate({ out, bots, games: 20, shardGames: 10, eps: 0.1, rules: rules === 'khasino' ? OLD : rules, seed: 9, threads: 2 }));
     assert.deepEqual([0, 1].map((i) => sha(readFileSync(join(out, shardName(i))))), want[rules].shards, rules);
-    await quiet(() => duel({ bots, pairs: 12, rules, seed: 3, threads: 2, out: file }));
+    await quiet(() => duel({ bots, pairs: 12, rules: rules === 'khasino' ? OLD : rules, seed: 3, threads: 2, out: file }));
     assert.equal(sha(readFileSync(file, 'utf8').split('\n').slice(1).filter(Boolean).sort().join('\n')), want[rules].duel, rules);
   }
   const pair = [makeBot(spec(`neural:net=${R1},worlds=5,weights=best`)), makeBot(spec('sharp:worlds=3,top=4,weights=best'))];
   const moves: Move[] = [];
-  for (let g = 0; g < 6; g++) playGame(makeRules('khasino'), mix(41, g), g % 2 ? [pair[1], pair[0]] : pair, mix(42, g), (_, m) => moves.push(m));
+  for (let g = 0; g < 6; g++) playGame(makeRules(OLD), mix(41, g), g % 2 ? [pair[1], pair[0]] : pair, mix(42, g), (_, m) => moves.push(m));
   assert.equal(moves.length, 240);
   assert.equal(sha(JSON.stringify(moves)), 'd222aaacdd25db89e72366556772b21977fcf61bf881fb4e1a23a0b74e8461d6');
 });
 
-test('r1 loads as a two-player khasino network and is refused elsewhere', async (t) => {
+test('r1 loads as a two-player network for the khasino rules of its time and is refused elsewhere', async (t) => {
   const s = spec(`neural:net=${R1},weights=best`);
   assert.equal(s.net!.players, 2);
-  checkNetRules([s], 'khasino');
+  checkNetRules([s], OLD);
   assert.throws(() => checkNetRules([s], 'pagat'), /autres règles/);
+  assert.throws(() => checkNetRules([s], 'khasino'), /declareBuild/);
   for (const players of MULTI) {
-    assert.throws(() => checkNetRules([s], 'khasino', players), /2 joueurs/);
-    const game = newGame(makeRules('khasino'), new Rng(1), players);
+    assert.throws(() => checkNetRules([s], OLD, players), /2 joueurs/);
+    const game = newGame(makeRules(OLD), new Rng(1), players);
     assert.throws(() => makeBot(s).choose(determinize(game, 0, new Rng(1)), 0, new Rng(1)), /2 joueurs/);
     const bots = [`neural:net=${R1}`, 'casual'];
-    const o = { bots, rules: 'khasino', seed: 1, threads: 1, players };
+    const o = { bots, rules: OLD, seed: 1, threads: 1, players };
     await assert.rejects(quiet(() => duel({ ...o, pairs: 1, out: join(tempDir(t), 'd.jsonl') })), /2 joueurs/);
     await assert.rejects(quiet(() => generate({ ...o, games: 1, shardGames: 1, eps: 0, out: join(tempDir(t), 'g') })), /2 joueurs/);
   }
@@ -251,10 +254,10 @@ test('three- and four-player networks: PyTorch outputs, and refusal of what does
     assert.throws(() => parseNet({ ...m, encoding: 1 }, bytes), /encodage/);
     assert.throws(() => parseNet({ ...m, players: 5 }, bytes));
     const s = spec(`neural:net=${FIXTURE[players]}`);
-    checkNetRules([s], 'khasino', players);
-    for (const other of [2, 3, 4]) if (other !== players) assert.throws(() => checkNetRules([s], 'khasino', other), /joueurs/);
+    checkNetRules([s], OLD, players);
+    for (const other of [2, 3, 4]) if (other !== players) assert.throws(() => checkNetRules([s], OLD, other), /joueurs/);
     assert.throws(() => checkNetRules([s], 'pagat', players), /autres règles/);
-    assert.throws(() => checkNetRules([s], 'khasino:threeWayMajorities=1', players), /threeWayMajorities/);
+    assert.throws(() => checkNetRules([s], `${OLD},threeWayMajorities=1`, players), /threeWayMajorities/);
   }
 });
 

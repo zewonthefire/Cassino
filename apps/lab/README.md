@@ -185,17 +185,21 @@ coupure, **relancer exactement la même commande** : elle reprend à l'étape en
 avec le nouveau bot : `--name r2 --bots neural:net=runs/nn/r1/train/net.json,weights=best,regular:weights=best`
 (bien plus lent), en ajoutant si on veut les parties d'avant avec `--more-data runs/nn/r1/data`.
 
-### Les cinq tours « Maître » (3 et 4 joueurs, et règles pagat)
+### Les six tours « Maître »
 
-Le réseau r1 couvre 2 joueurs en règles `khasino`. Il faut un réseau par cas pour les cinq autres. À lancer l'un après l'autre :
+Un réseau par nombre de joueurs et par jeu de règles, soit six. À lancer l'un après l'autre :
 
 ```bash
 nn/iterate.sh --name p2 --players 2 --rules pagat   --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
-nn/iterate.sh --name k3 --players 3 --rules khasino --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
 nn/iterate.sh --name p3 --players 3 --rules pagat   --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
-nn/iterate.sh --name k4 --players 4 --rules khasino --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
 nn/iterate.sh --name p4 --players 4 --rules pagat   --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
+nn/iterate.sh --name d2 --players 2 --rules khasino --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
+nn/iterate.sh --name d3 --players 3 --rules khasino --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
+nn/iterate.sh --name d4 --players 4 --rules khasino --games 2000000 --epochs 6 --batch 8192 --pairs 2000 --regular-pairs 2000
 ```
+
+Les réseaux r1 (2 joueurs) et k3 (3 joueurs) ont été entraînés en `khasino` avant la règle `declareBuild` du 22/12/2026 (annoncer une carte
+posée seule comme construction). Ils sont refusés avec les règles d'aujourd'hui : d2 et d3 les remplacent. Les règles `pagat` n'ont pas changé.
 
 Le nom du tour fixe les graines : garder ces noms. 2 millions de parties, comme r1, parce que la force monte encore nettement avec
 le nombre de parties. Essais sur processeur en `khasino`, contre `sharp:worlds=20,top=4,weights=best` (IC 95 % par donne) :
@@ -210,11 +214,11 @@ entraînés avec cette règle, donc sur ce moteur ou un plus récent.
 
 | cas | entrées du réseau | octets par position | positions par partie | disque pour 2 M de parties |
 |---|---|---|---|---|
-| 2 joueurs (p2) | 440 | 76 | 39 | 5,9 Go |
-| 3 joueurs (k3, p3) | 580 | 100 | 38 | 7,6 Go chacun |
-| 4 joueurs (k4, p4) | 754 | 120 | 39 | 9,4 Go chacun |
+| 2 joueurs (p2, d2) | 440 | 76 | 39 | 5,9 Go |
+| 3 joueurs (p3, d3) | 580 | 100 | 38 | 7,6 Go chacun |
+| 4 joueurs (p4, d4) | 754 | 120 | 39 | 9,4 Go chacun |
 
-Soit environ 40 Go pour les cinq. Le dossier `runs/nn/<nom>/data` peut être effacé une fois le tour terminé : le réseau est dans
+Soit environ 46 Go pour les six. Le dossier `runs/nn/<nom>/data` peut être effacé une fois le tour terminé : le réseau est dans
 `runs/nn/<nom>/train/net.json` et `net.bin`. Objectif de chaque réseau contre `sharp` (ligne `RÉSULTAT` de la fin du journal) :
 au moins 55 % à 2 et 4 joueurs, au moins 38 % à 3 joueurs.
 
