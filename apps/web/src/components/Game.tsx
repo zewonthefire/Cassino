@@ -400,14 +400,19 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
         </div>
       </header>
 
-      <div className={`opponents n${n}`}>
+      {/* Players sit around the table (Alex, 2026-12-22): you at the bottom; at 2 players the opponent faces
+          you; at 3 one opponent on each side; at 4 your partner faces you and the opponents sit on the sides.
+          Play goes anticlockwise, so the next player sits on your right. */}
+      <div className={`arena n${n}`}>
         {others.map((opp) => {
           const partner = teamOf(s, opp) === teamOf(s, me);
+          const off = (opp - me + n) % n; // 1 = next player
+          const pos = off === 1 && n > 2 ? 'right' : off === n - 1 && n > 2 ? 'left' : 'top';
           return (
             <section
               key={opp}
               data-seat={opp}
-              className={`seat opponent ${n > 2 ? 'compact' : ''} ${partner ? 'partner' : ''} ${s.toMove === opp && !s.done ? 'to-move' : ''}`}
+              className={`seat opponent pos-${pos} ${pos !== 'top' ? 'compact side' : ''} ${partner ? 'partner' : ''} ${s.toMove === opp && !s.done ? 'to-move' : ''}`}
               aria-label={nameOf(opp)}
             >
               <div className="who">
@@ -420,7 +425,8 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
                 </span>
               )}
               <div className="backs" aria-label={`${s.hands[opp].length}`}>
-                {s.hands[opp].map((_, i) => (
+                {/* Side seats are narrow: a short stack of backs, the count says how many. */}
+                {s.hands[opp].slice(0, pos === 'top' ? undefined : 4).map((_, i) => (
                   <Card key={i} faceDown small style={{ marginLeft: i ? 'calc(var(--back-step, 16px) - var(--card-w))' : 0 }} />
                 ))}
                 <span className="count">{s.hands[opp].length}</span>
@@ -447,7 +453,6 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
             </section>
           );
         })}
-      </div>
 
       <section className={`table ${drag?.over === 'table' ? 'over' : ''}`} aria-label={t.table} data-drop={myTurn ? 'table' : undefined}>
         {s.loose.length === 0 && s.builds.length === 0 && <p className="empty">{t.emptyTable}</p>}
@@ -489,6 +494,7 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
             );
           })}
       </section>
+      </div>
 
       <Journal
         s={s}
