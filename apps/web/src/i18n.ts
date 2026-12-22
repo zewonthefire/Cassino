@@ -4,7 +4,7 @@ import { createContext, useContext } from 'react';
 export type Lang = 'fr' | 'en';
 
 const en = {
-  appName: 'Khasino Card Game',
+  appName: 'Cassino 40',
   tagline: 'South African Casino, 40 cards, against the computer',
   newGame: 'New game',
   play: 'Play',
@@ -211,7 +211,7 @@ export type Dict = typeof en;
 const de = (name: string) => (/^[aeiouyàâéèêh]/i.test(name) ? `d’${name}` : `de ${name}`);
 
 const fr: Dict = {
-  appName: 'Khasino Card Game',
+  appName: 'Cassino 40',
   tagline: 'Le Casino sud-africain à 40 cartes, contre l’ordinateur',
   newGame: 'Nouvelle partie',
   play: 'Jouer',

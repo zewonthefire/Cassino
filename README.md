@@ -1,9 +1,9 @@
-# Khasino Card Game
+# Cassino 40
 
 A browser game of **South African Casino**, the 40-card capture-and-build card game, playable solo against
 the computer or by two people on one device, in French and English.
 
-> "Khasino" is also the name of an existing commercial game. Check the trademark before any public release.
+> The game is named Cassino 40. "Khasino" is an existing commercial game, so this project uses its own name and art; the "Khasino" rules preset only names the rules source. Check the name before any public release.
 
 ## Play locally
 

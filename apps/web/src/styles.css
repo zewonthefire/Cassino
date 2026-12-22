@@ -1503,12 +1503,3 @@ button.card {
   }
 }
 
-/* Brand: "Khasino" large, "Card Game" small beneath */
-.brand-sub {
-  display: block;
-  font-size: 0.36em;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  margin-top: 0.15em;
-  opacity: 0.85;
-}
