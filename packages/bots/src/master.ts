@@ -17,6 +17,9 @@ export interface MasterNet {
 // +0.08 [0.01, 0.15] points a game, 1,500 games, p3.
 /** To add a network: copy its two files, then add a line here. The level then shows up for that game. */
 export const MASTER_NETS: MasterNet[] = [
+  { players: 2, preset: 'khasino', file: 'd2', worlds: 20, top: 4 },
+  { players: 3, preset: 'khasino', file: 'd3', worlds: 40, top: 8 },
+  { players: 4, preset: 'khasino', file: 'd4', worlds: 20, top: 4 },
   { players: 2, preset: 'pagat', file: 'p2', worlds: 20, top: 4 },
   { players: 3, preset: 'pagat', file: 'p3', worlds: 40, top: 8 },
   { players: 4, preset: 'pagat', file: 'p4', worlds: 20, top: 4 },
