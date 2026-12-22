@@ -45,7 +45,10 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
   // Help mode (Alex, 17:41Z): lit playable cards, explained moves, hint and card counter.
   const help = cfg.help !== false;
   const toggleHelp = () => setCfg({ ...cfg, help: !help, aids: undefined });
-  const toggleSound = () => setCfg({ ...cfg, sound: !cfg.sound });
+  const toggleSound = () => {
+    if (!cfg.sound) sound('capture'); // a sound right away, inside the tap, so the person hears it works
+    setCfg({ ...cfg, sound: !cfg.sound });
+  };
   const [hint, setHint] = useState<Move | null>(null);
   const [readySeat, setReadySeat] = useState<number | null>(cfg.mode === 'local' ? null : -1);
 
