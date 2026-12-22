@@ -118,7 +118,7 @@ export function Home({ cfg, setCfg, fourColours, setFourColours, onPlay, onRules
             name={t.preset}
             value={cfg.preset}
             options={[
-              { value: 'khasino', label: 'Khasino', hint: t.presetKhasinoHint },
+              { value: 'khasino', label: t.presetMain, hint: t.presetKhasinoHint },
               { value: 'pagat', label: 'Pagat', hint: t.presetPagatHint },
             ]}
             onChange={(v) => setCfg({ ...cfg, preset: v })}

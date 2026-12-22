@@ -342,7 +342,7 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
         <div className={`status ${myTurn ? 'mine' : ''}`}>
           <strong>{status}</strong>
           <span>
-            <span className="preset">{s.rules.preset === 'pagat' ? 'Pagat · ' : 'Khasino · '}</span>
+            <span className="preset">{s.rules.preset === 'pagat' ? 'Pagat · ' : `${t.presetMain} · `}</span>
             {n > 2 ? t.playersShort(n) : t.dealShort(s.deal)}
             {s.stock.length ? ` · ${t.stockShort(s.stock.length)}` : ''}
           </span>
