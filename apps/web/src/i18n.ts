@@ -163,6 +163,17 @@ const en = {
   journalEmpty: 'The moves of the game will show here.',
   journalStart: (n: number, first: string, you = false) => `New game, ${n} players. ${first} ${you ? 'lead' : 'leads'}.`,
   journalPlaying: 'is playing…',
+  talk: {
+    button: 'Say',
+    title: 'Say something',
+    slap: ['Take that!', 'Sharp sharp!', 'Thank you very much!'],
+    burned: ['Ebanaaah!'],
+    haibo: ['Haibo!'],
+    hint: (v: number) => `My ${v}-build is for the team, partner.`,
+    quick: { wellPlayed: 'Well played!', haibo: 'Haibo!', eish: 'Eish…', hurry: 'Come on, play!', ebanah: 'Ebanaaah!', partner: 'Your turn, partner!' } as Record<string, string>,
+    reply: { wellPlayed: 'Thanks!', haibo: 'Hehe.', eish: 'Chin up!', hurry: 'Coming, coming…', ebanah: 'Ha!', partner: 'I’m on it.' } as Record<string, string>,
+    said: (name: string, text: string) => `${name}: “${text}”`,
+  },
   journalEnd: (verdict: string) => `Game over. ${verdict}`,
   narr: {
     // you: the person playing (second person), otherwise the name (third person).
@@ -371,6 +382,17 @@ const fr: Dict = {
   journalEmpty: 'Les coups de la partie s’afficheront ici.',
   journalStart: (n: number, first: string, you = false) => `Nouvelle partie à ${n} joueurs. ${you ? 'Tu commences' : `${first} commence`}.`,
   journalPlaying: 'joue…',
+  talk: {
+    button: 'Dire',
+    title: 'Dire quelque chose',
+    slap: ['Tiens, prends ça !', 'Sharp sharp !', 'Merci bien !'],
+    burned: ['Ebanaaah !'],
+    haibo: ['Haïbo !'],
+    hint: (v: number) => `Ma construction de ${v} est pour l’équipe, partenaire.`,
+    quick: { wellPlayed: 'Bien joué !', haibo: 'Haïbo !', eish: 'Eish…', hurry: 'Allez, joue !', ebanah: 'Ebanaaah !', partner: 'À toi, partenaire !' },
+    reply: { wellPlayed: 'Merci !', haibo: 'Hé hé.', eish: 'Courage !', hurry: 'J’arrive, j’arrive…', ebanah: 'Ha !', partner: 'Je m’en occupe.' },
+    said: (name: string, text: string) => `${name} : « ${text} »`,
+  },
   journalEnd: (verdict: string) => `Partie terminée. ${verdict}`,
   narr: {
     who: (you: boolean, name: string) => (you ? 'Tu' : name),

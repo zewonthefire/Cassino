@@ -1,7 +1,7 @@
 // Small table sounds, made on the fly with Web Audio (no sound files): a card laid, a capture, a steal,
-// a build, the end of the game. Off unless the player turns sound on.
+// a build, the end of the game, the township slap and the cries. On by default; the ⋯ menu turns it off.
 
-type Cue = 'tap' | 'lay' | 'capture' | 'steal' | 'build' | 'win' | 'lose';
+type Cue = 'tap' | 'lay' | 'capture' | 'steal' | 'build' | 'win' | 'lose' | 'bigslap';
 
 let ctx: AudioContext | null = null;
 
@@ -30,6 +30,20 @@ function slap(a: AudioContext, at: number, gain: number, freq: number) {
   g.gain.value = gain;
   src.connect(f).connect(g).connect(a.destination);
   src.start(at);
+}
+
+/** A low, fast-dying thump: the table under the slap. */
+function thump(a: AudioContext, at: number, gain: number) {
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(140, at);
+  o.frequency.exponentialRampToValueAtTime(45, at + 0.18);
+  g.gain.setValueAtTime(gain, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+  o.connect(g).connect(a.destination);
+  o.start(at);
+  o.stop(at + 0.25);
 }
 
 function tone(a: AudioContext, at: number, freq: number, dur: number, gain: number, type: OscillatorType = 'triangle') {
@@ -70,6 +84,12 @@ export function play(cue: Cue): void {
       tone(a, t + 0.02, 1200, 0.12, 0.04, 'sine');
       tone(a, t + 0.08, 900, 0.16, 0.04, 'sine');
       break;
+    case 'bigslap':
+      // The township slap: a card banged down hard on the table, with a wooden thump under it.
+      thump(a, t, 0.9);
+      slap(a, t, 1.0, 900);
+      slap(a, t + 0.012, 0.7, 2600);
+      break;
     case 'win':
       [523, 659, 784, 1047].forEach((f, i) => tone(a, t + i * 0.12, f, 0.35, 0.07));
       break;
@@ -77,4 +97,32 @@ export function play(cue: Cue): void {
       [392, 330, 262].forEach((f, i) => tone(a, t + i * 0.16, f, 0.4, 0.06));
       break;
   }
+}
+
+/**
+ * The cries, said by the browser's own voice (no recordings yet): "Ebanaaah !" when a computer gets
+ * burned, "Haïbo !" for a surprise. A South African English voice is used when the device has one.
+ */
+export type Cry = 'ebanah' | 'haibo';
+
+const SPOKEN: Record<'fr' | 'en', Record<Cry, string>> = {
+  fr: { ebanah: 'Ébanaaaa !', haibo: 'Haï-bo !' },
+  en: { ebanah: 'Eh, banaaaa!', haibo: 'High-boh!' },
+};
+
+export function cry(kind: Cry, lang: 'fr' | 'en'): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const synth = window.speechSynthesis;
+  const voices = synth.getVoices();
+  const za = voices.find((v) => /^(en|zu|xh|af)[-_]ZA/i.test(v.lang));
+  const voice = za ?? voices.find((v) => v.lang.toLowerCase().startsWith(lang));
+  const useLang = za ? 'en' : lang;
+  const u = new SpeechSynthesisUtterance(SPOKEN[useLang][kind]);
+  if (voice) u.voice = voice;
+  u.lang = voice?.lang ?? (lang === 'fr' ? 'fr-FR' : 'en-GB');
+  u.rate = kind === 'ebanah' ? 0.75 : 1;
+  u.pitch = kind === 'ebanah' ? 0.8 : 1.3;
+  u.volume = 1;
+  synth.cancel();
+  synth.speak(u);
 }

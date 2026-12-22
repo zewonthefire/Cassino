@@ -1503,3 +1503,76 @@ button.card {
   }
 }
 
+
+/* Table talk: a speech bubble on the seat of whoever speaks */
+.seat {
+  position: relative;
+}
+.bubble {
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  top: calc(100% + 8px);
+  transform: translateX(-50%);
+  max-width: min(80vw, 300px);
+  width: max-content;
+  padding: 0.45rem 0.8rem;
+  border-radius: 14px;
+  background: #fffdf5;
+  color: #1d2a22;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.25;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: bubble-pop 2.8s ease forwards;
+}
+.bubble::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  margin-left: -7px;
+  border: 7px solid transparent;
+  border-top: 0;
+  border-bottom-color: #fffdf5;
+}
+.bubble.mine {
+  top: auto;
+  bottom: calc(100% + 8px);
+  background: #f3c24f;
+}
+.bubble.mine::before {
+  top: auto;
+  bottom: -7px;
+  border-bottom: 0;
+  border-top: 7px solid #f3c24f;
+}
+@keyframes bubble-pop {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.6); }
+  8% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+  14% { transform: translateX(-50%) scale(1); }
+  85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.journal li.talk {
+  font-style: italic;
+  color: #f3dc9a;
+}
+.talk-sheet h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+}
+.talk-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+.talk-picks .pick {
+  flex: 1 1 40%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble { animation: none; }
+}

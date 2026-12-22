@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { RANK, SPADE, cardName, exactMoveKey, scoreDetail, teamOf, unseenCards, type Build, type Move, type State } from '@kassino/engine';
 import { useI18n } from '../i18n.ts';
 import { describeMove, explainMove, explainSelection, implicitItems, moveItems } from '../game/describe.ts';
-import { play as sound } from '../game/sound.ts';
+import { cry, play as sound } from '../game/sound.ts';
+import { QUICK, talkFor, talkText, type Quick } from '../game/talk.ts';
 import { askBot } from '../game/ai.ts';
 import { useGame, type GameConfig } from '../game/useGame.ts';
 import { useCardMotion } from '../game/motion.ts';
@@ -19,7 +20,7 @@ interface Props {
 }
 
 export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const g = useGame(cfg);
   const { s } = g;
   const [selCard, setSelCard] = useState<number | null>(null);
@@ -27,6 +28,10 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
   const [hover, setHover] = useState<Move | null>(null);
   const [showDebug, setShowDebug] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [showTalk, setShowTalk] = useState(false);
+  // What someone just said at the table (a bubble on their seat), and what the person said (for the journal).
+  const [bubble, setBubble] = useState<{ seat: number; text: string; id: number } | null>(null);
+  const [chats, setChats] = useState<{ at: number; seat: number; text: string }[]>([]);
   // The score sheet waits for the last cards to land on the piles.
   const [summaryReady, setSummaryReady] = useState(false);
   useEffect(() => {
@@ -265,22 +270,54 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
     return `KASSINO DEBUG ${__BUILD__}\n${lines.join('\n')}\n---\n${JSON.stringify(data)}`;
   };
 
-  // Table sounds, when turned on: one per move, and a jingle at the end.
+  // After each move: what a computer says (a bubble, always shown), and the table sounds when turned on.
   useEffect(() => {
-    if (!cfg.sound || !last) return;
+    if (!last) return;
     const m = last.move;
+    const ev = cfg.mode === 'solo' ? talkFor(last.before, last.seat, m, g.humans) : null;
+    if (ev) setBubble({ seat: ev.speaker, text: talkText(ev, t), id: g.log.length });
+    if (!cfg.sound) return;
     if (s.done) {
       const mine = g.humans.length === 1 ? g.humans[0] : -1;
       if (mine >= 0) {
         const pts = scoreDetail(s).points;
         const best = Math.max(...pts.filter((_, i) => i !== teamOf(s, mine)));
         sound(pts[teamOf(s, mine)] > best ? 'win' : pts[teamOf(s, mine)] < best ? 'lose' : 'lay');
+        if (ev?.kind === 'burned') cry('ebanah', lang);
         return;
       }
     }
-    sound(m.steals.length || m.preSteals.length ? 'steal' : m.type === 'capture' ? 'capture' : m.type === 'discard' ? 'lay' : 'build');
+    if (ev?.kind === 'slap') sound('bigslap');
+    else sound(m.steals.length || m.preSteals.length ? 'steal' : m.type === 'capture' ? 'capture' : m.type === 'discard' ? 'lay' : 'build');
+    if (ev?.kind === 'burned') cry('ebanah', lang);
+    if (ev?.kind === 'haibo') cry('haibo', lang);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g.log.length]);
+
+  useEffect(() => {
+    if (!bubble) return;
+    const id = setTimeout(() => setBubble((b) => (b && b.id === bubble.id ? null : b)), 2800);
+    return () => clearTimeout(id);
+  }, [bubble]);
+
+  // The person says a quick phrase; a computer answers a moment later. Bots never read it to choose a move.
+  const say = (q: Quick) => {
+    setShowTalk(false);
+    const text = t.talk.quick[q];
+    const id = Date.now();
+    setBubble({ seat: me, text, id });
+    setChats((c) => [...c, { at: g.log.length, seat: me, text }]);
+    if (cfg.sound && (q === 'haibo' || q === 'ebanah')) cry(q, lang);
+    const bots = others.filter((x) => !g.humans.includes(x));
+    const mate = bots.find((x) => teamOf(s, x) === teamOf(s, me));
+    const replier = q === 'partner' && mate !== undefined ? mate : bots.includes(s.toMove) ? s.toMove : bots.find((x) => x !== mate) ?? bots[0];
+    if (replier === undefined) return;
+    const at = g.log.length;
+    setTimeout(() => {
+      setBubble({ seat: replier, text: t.talk.reply[q], id: id + 1 });
+      setChats((c) => [...c, { at, seat: replier, text: t.talk.reply[q] }]);
+    }, 1100);
+  };
 
   const rootRef = useRef<HTMLDivElement>(null);
   useCardMotion(rootRef, s, {
@@ -374,6 +411,11 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
                 <span className="name">{nameOf(opp)}</span>
                 {cfg.mode === 'solo' && <span className="badge">{t.levels[cfg.level]}</span>}
               </div>
+              {bubble?.seat === opp && (
+                <span className="bubble" key={bubble.id} role="status">
+                  {bubble.text}
+                </span>
+              )}
               <div className="backs" aria-label={`${s.hands[opp].length}`}>
                 {s.hands[opp].map((_, i) => (
                   <Card key={i} faceDown small style={{ marginLeft: i ? 'calc(var(--back-step, 16px) - var(--card-w))' : 0 }} />
@@ -450,6 +492,8 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
         entries={g.log}
         pending={g.pending}
         who={{ nameOf, isYou: (seat) => cfg.mode === 'solo' && g.humans.includes(seat) }}
+        humans={cfg.mode === 'solo' ? g.humans : []}
+        chats={chats}
       />
 
       <section className="seat me" data-seat={me} aria-label={nameOf(me)}>
@@ -460,7 +504,17 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
               💡 {t.hint}
             </button>
           )}
+          {cfg.mode === 'solo' && (
+            <button type="button" className="ghost small" onClick={() => setShowTalk(true)} aria-label={t.talk.title} title={t.talk.title}>
+              💬 {t.talk.button}
+            </button>
+          )}
         </div>
+        {bubble?.seat === me && cfg.mode === 'solo' && (
+          <span className="bubble mine" key={bubble.id} role="status">
+            {bubble.text}
+          </span>
+        )}
         <Pile s={s} seat={me} stealable={new Set()} glow={glowItems} selected={new Set()} onSteal={() => {}} label={t.pile} t={t} />
       </section>
 
@@ -526,6 +580,24 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
 
 
       {showDebug && <DebugExport text={debugText()} onClose={() => setShowDebug(false)} />}
+
+      {showTalk && (
+        <div className="overlay sheet-overlay" onClick={() => setShowTalk(false)}>
+          <div className="sheet talk-sheet" role="dialog" aria-label={t.talk.title} onClick={(e) => e.stopPropagation()}>
+            <h2>{t.talk.title}</h2>
+            <div className="talk-picks">
+              {QUICK.filter((q) => q !== 'partner' || n === 4).map((q) => (
+                <button key={q} type="button" className="pick" onClick={() => say(q)}>
+                  {t.talk.quick[q]}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="primary" onClick={() => setShowTalk(false)}>
+              {t.close}
+            </button>
+          </div>
+        </div>
+      )}
 
       {showMenu && (
         <div className="overlay sheet-overlay" onClick={() => setShowMenu(false)}>
@@ -886,21 +958,29 @@ function TurnPanel({
  * The game log (Alex, 17:17Z): every move in one plain sentence, who played it, which pile a card was
  * stolen from, new deals and the last sweep. A column on wide screens, the last lines under the table otherwise.
  */
-function Journal({ s, entries, pending, who }: { s: State; entries: ReturnType<typeof useGame>['log']; pending: Move | null; who: Who }) {
+function Journal({ s, entries, pending, who, humans, chats }: { s: State; entries: ReturnType<typeof useGame>['log']; pending: Move | null; who: Who; humans: number[]; chats: { at: number; seat: number; text: string }[] }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const listRef = useRef<HTMLOListElement>(null);
-  const lines: { key: string; seat: number; text: string; kind?: 'note' | 'pending' }[] = [];
+  const lines: { key: string; seat: number; text: string; kind?: 'note' | 'pending' | 'talk' }[] = [];
+  const said = (at: number) =>
+    chats.forEach((c, k) => {
+      if (c.at === at) lines.push({ key: `c${k}`, seat: c.seat, text: t.talk.said(who.isYou(c.seat) ? t.you : who.nameOf(c.seat), c.text), kind: 'talk' });
+    });
   const n = s.hands.length;
   const first = entries.length ? entries[0].before : s;
   lines.push({ key: 'start', seat: -1, text: t.journalStart(n, who.isYou(first.toMove) ? t.you : who.nameOf(first.toMove), who.isYou(first.toMove)), kind: 'note' });
+  said(0);
   entries.forEach((e, i) => {
     lines.push({ key: `m${i}`, seat: e.seat, text: narrate(e.before, e.move, who, t) });
+    const ev = humans.length === 1 ? talkFor(e.before, e.seat, e.move, humans) : null;
+    if (ev) lines.push({ key: `t${i}`, seat: ev.speaker, text: t.talk.said(who.nameOf(ev.speaker), talkText(ev, t)), kind: 'talk' });
     if (e.secondDeal) lines.push({ key: `d${i}`, seat: -1, text: t.secondDeal, kind: 'note' });
     if (e.lastCapture !== undefined && e.lastCapture >= 0) {
       const k = sweptCount(e.before, e.move);
       if (k > 0) lines.push({ key: `w${i}`, seat: e.lastCapture, text: t.narr.lastSweep(who.isYou(e.lastCapture), who.nameOf(e.lastCapture), k), kind: 'note' });
     }
+    said(i + 1);
   });
   if (pending) lines.push({ key: 'pending', seat: s.toMove, text: narrate(s, pending, who, t), kind: 'pending' });
   else if (!s.done && !who.isYou(s.toMove) && entries.length) lines.push({ key: 'playing', seat: s.toMove, text: `${who.nameOf(s.toMove)} ${t.journalPlaying}`, kind: 'pending' });
