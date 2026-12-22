@@ -1,0 +1,244 @@
+{
+ "format": "kassino-net-1",
+ "encoding": 1,
+ "players": 2,
+ "rules": "khasino",
+ "ruleFlags": {
+  "preset": "khasino",
+  "spadesFivePlus": false,
+  "directSteal": false,
+  "stealChain": "paired",
+  "stealAloneNeedsJoin": true,
+  "stealOnCreate": false,
+  "takeoverExtras": true,
+  "stealNoBase": false,
+  "stealOnCreateWithBase": false,
+  "pileKeepsOrder": true,
+  "declareBuild": true
+ },
+ "sizes": [
+  440,
+  256,
+  256,
+  1
+ ],
+ "activation": "relu",
+ "target": "sign(d) + 0.05 d, d = final points minus those of the best other side",
+ "sha256": "70860ab79169ad426553e04c56f998e04a98185efa2d22993b1a4b2e3a621c68",
+ "check": {
+  "records": "tkAgYABBIICTiAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAIn18MdgAAAAAAAAAAAABAAAAAAQAAAAAAAAAJCmZmhr9fotOTAQAAAAAABAAAAAAAAAAIAgAAEQAAAAAAAAAAAAAnjRJgINBw6Z/OAAAAAACAAAAAQAgAAEAAAAAALAAABwANFgUDAQAAAKA/E5SpGCcAAAAAAAAAAAAAAACAAgAAAgAAAAAAAIACICAAGGEcQQRlnMOcewAAAAAAAAEAAQAgAAAAAgAAgBYAAwICCxYDBAABzcysv391sAcnAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAEAACP/xN6xBAA6IQ7YAAAAAAAAAEAgAIAAAAAEAAEAUAAEFAhgNCQEAAc3MrD8UYeHzJwAAAAAAAAIAAAAAAABAAAgAACDsAAAAAAAAAACeArMlpgERRNhZAAAAAABAAAAgAAABAAEAAAIALQQABAISDQYCAQDNzKw/6BiSLCcAAAAAAAAAAAAAAABAAAIAAAAAAAAAAAthFBUD9Jzj6jwAAAgAgAAAAAAAgAAAQAAEAAAAAQAAQBYABwQAFwIFAAABMzOTP63ij+knAAAAAAAQAAAAAAAAAAAAAACAAAAAAAAAAAAAABQIyzVy6/ckyg0AAAAAAAABAAQAIAAAEAAAAAAsAAACBBAWAggBAM3MrL+pzB5cJwAAAAAAAAAAAAAAAEABgAAAIAAAAAAABAwhgxqgEopIAFphVDSFAAAAAACAAAAAAAICAAABAABAJgAFAQQJEAMFAAGambm/B58+zycAAAAAAAAAAAAACAAAAAAAABwAAAAAACmgABAA0h5HrqMEQbBBQAAAAAAAAgAAAIAIAACAAAAAgBYAAwQCFQkFAgABMzOTPzF5MYknAAAAAAAAAIAAAAAAAAAAAFAAsZXRoA0AAAAAAAgIJgBgRmIIDxIAAAAAAAABAAQAAAQAAAgAIAAdCAAAAQcNAQQBAJqZuT/PaTvXJwAAAAAAAAAAAAAAIAAAAAAEAAAAAAAAAAQAEgJTwCXBeaw72giEAAAAAAAQAAABAAgAAAAQAACAFgACAwEREQQGAAEAAKC/ybAHmycAAAAAAAAIAAAAAAAAAAAAAACBACIFCQAAAAAAEAAAAABu/93y9gAAAAAAAEAAIAAAAAAEAAAIAC0FAAAGAR4BBwEAmpm5vwCMRzEnAAAAAAAAAgAAAAAAAEAAAAAAMAAQAAgAAAAAAAAAAgiRj//t9WYAAAAAAIAAAEAAAAIAAAIAAgAtAwAABgUdAAcBAJqZub/rcS0XJwAAAAAAAAAIAAAAAAAAEAQAAACAAAAAAAAAAAAAAAAAAP9v+//3AAAAAAAAAABAAAAAAAACAAIALAEAAAcAJAAKAQBmZsa/nY1h9icAAAAAAAAIAAAAAAAAAAAAAAgEQIABIwAAAAAAcaAJogSKH3ZU0AAAAAAAEAAAQAAIAIAAAAAIAC0EAAMEDBMEBQEAZmaGP4JbxOEnAAAAAAAAAAAAAAAQABAAEAAAAAAAAAAsAQAABMO8x2xxAEIog4oAAAAAAAAAAgAAARAAAAEAAEAWAAMGABYKBAEAAQAAoD8PxSYpJwAAAA==",
+  "outputs": [
+   -0.39671215415000916,
+   1.1696555614471436,
+   -1.337127685546875,
+   1.3069993257522583,
+   1.348007321357727,
+   1.1757434606552124,
+   -1.299810528755188,
+   -1.4443848133087158,
+   1.0575212240219116,
+   1.4384206533432007,
+   -1.2007126808166504,
+   -1.425390362739563,
+   -1.4342488050460815,
+   -1.4784430265426636,
+   0.714310348033905,
+   1.1137691736221313
+  ]
+ },
+ "training": {
+  "config": {
+   "hidden": [
+    256,
+    256
+   ],
+   "epochs": 6,
+   "batch": 8192,
+   "lr": 0.001,
+   "wd": 0.0001,
+   "no_augment": false,
+   "val_pct": 5,
+   "test_pct": 5,
+   "eval_steps": 1000,
+   "buffer_mb": 4096,
+   "seed": 740422807,
+   "data": [
+    {
+     "commit": "212dcd2b94657ad2350d2f1f0127e9451af34228",
+     "rules": "khasino",
+     "bots": [
+      {
+       "spec": "regular:weights=best",
+       "weights": [
+        1.00448,
+        0.286791,
+        0.753487,
+        0.471037,
+        0.809371,
+        2.396195,
+        0.431716,
+        -1.160431,
+        1.093895,
+        0.162163,
+        -0.101701,
+        0.32538,
+        0.623937,
+        1.072525,
+        -0.414395,
+        0.153013,
+        0.615807,
+        1.818987,
+        1.075481,
+        -2.119768,
+        -0.055678,
+        -0.855091,
+        -2.012074,
+        -2.08319,
+        -1.244479,
+        0.751564,
+        0.876169,
+        -1.451602,
+        -0.877025
+       ],
+       "net": null
+      },
+      {
+       "spec": "regular:weights=best",
+       "weights": [
+        1.00448,
+        0.286791,
+        0.753487,
+        0.471037,
+        0.809371,
+        2.396195,
+        0.431716,
+        -1.160431,
+        1.093895,
+        0.162163,
+        -0.101701,
+        0.32538,
+        0.623937,
+        1.072525,
+        -0.414395,
+        0.153013,
+        0.615807,
+        1.818987,
+        1.075481,
+        -2.119768,
+        -0.055678,
+        -0.855091,
+        -2.012074,
+        -2.08319,
+        -1.244479,
+        0.751564,
+        0.876169,
+        -1.451602,
+        -0.877025
+       ],
+       "net": null
+      }
+     ],
+     "eps": 0.1,
+     "seed": 740422807,
+     "gamesPerShard": 1000,
+     "shards": 2000,
+     "encoding": 1
+    }
+   ],
+   "players": 2
+  },
+  "metrics": {
+   "steps": 51419,
+   "best_validation_mse": 0.9415505852584406,
+   "device": "AMD Radeon RX 9070 XT (17.0 GB), torch 2.9.1+rocm7.2.1.gitff65f5bc",
+   "train_games": 1799867,
+   "train_positions": 70194813,
+   "seconds": 143.25971833837684,
+   "test": {
+    "games": 100365,
+    "positions": 3914235,
+    "models": {
+     "linear": {
+      "mse": [
+       1.088758233593668,
+       1.0848900828058567,
+       1.0926263843814794
+      ],
+      "sign_accuracy": [
+       0.7452797289891895,
+       0.7436953618806634,
+       0.7468640960977155
+      ]
+     },
+     "net": {
+      "mse": [
+       0.9392365575750816,
+       0.9353861581051861,
+       0.9430869570449771
+      ],
+      "sign_accuracy": [
+       0.7714493381209865,
+       0.7699696563705738,
+       0.7729290198713992
+      ]
+     },
+     "constant": {
+      "mse": [
+       1.7115153448754832,
+       1.7089548664490077,
+       1.7140758233019586
+      ],
+      "sign_accuracy": [
+       0.4998797977127075,
+       0.49938242127705285,
+       0.5003771741483621
+      ]
+     }
+    },
+    "by_ply": [
+     {
+      "plies": [
+       1,
+       10
+      ],
+      "linear": 1.5788493704619488,
+      "net": 1.5292725383591241,
+      "constant": 1.7115152200666917
+     },
+     {
+      "plies": [
+       11,
+       20
+      ],
+      "linear": 1.4104996524153701,
+      "net": 1.3559088148832483,
+      "constant": 1.7115152846971309
+     },
+     {
+      "plies": [
+       21,
+       30
+      ],
+      "linear": 0.8087342508079811,
+      "net": 0.5859028002802987,
+      "constant": 1.7115154481782884
+     },
+     {
+      "plies": [
+       31,
+       39
+      ],
+      "linear": 0.4978598192555634,
+      "net": 0.2132649122446071,
+      "constant": 1.711515435635863
+     }
+    ],
+    "linear_minus_net_mse": [
+     0.14952167601858635,
+     0.14802221152738582,
+     0.15102114050978688
+    ]
+   }
+  }
+ }
+}
