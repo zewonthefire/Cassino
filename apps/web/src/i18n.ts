@@ -136,7 +136,7 @@ const en = {
   startHint: (n: number, level: string) => `${n} players · ${level}`,
   explain: {
     capture: (cards: number, pts: number) => `You win ${cards} card${cards > 1 ? 's' : ''}${pts ? `, ${pts} point${pts > 1 ? 's' : ''} in aces, 10♦ or 2♠` : ''}.`,
-    steal: 'The stolen card leaves that pile.',
+    steal: (n: number): string => (n > 1 ? 'The stolen cards leave their piles.' : 'The stolen card leaves that pile.'),
     build: (v: number) => `You will have to capture it later with your ${v}; until then an opponent may take it with a ${v}.`,
     buildLocked: (v: number) => `Two sets of ${v}: the build is locked, only a ${v} can take it.`,
     takeover: (v: number) => `The build becomes yours, worth ${v}.`,
@@ -188,6 +188,7 @@ const en = {
     pre: (you: boolean, what: string, v: number) => `${you ? 'move' : 'moves'} ${what} into the ${v}-build`,
     then: ', then ',
     steal: (_you: boolean, what: string, from: string) => `, stealing ${what} from ${from}`,
+    stealMore: (what: string, from: string) => ` and ${what} from ${from}`,
     /** A build named by its owner: yours, or another player's. */
     buildOf: (yours: boolean, name: string, v: number) => (yours ? `your ${v}-build` : `${name}’s ${v}-build`),
     /** The mover's own build, told in the third person. */
@@ -213,7 +214,6 @@ const en = {
     stealJoin: (v: number) => `The stolen card must make ${v} with a card from your hand or the table, and you must keep a ${v} to capture your build.`,
     partnerBuild: (v: number) => `You can't change the value of your partner's build. Add a group that makes ${v} (you must hold ${v === 8 ? 'an' : 'a'} ${v}), or capture it with ${v === 8 ? 'an' : 'a'} ${v}.`,
     stealPartner: "You never steal from your partner's pile.",
-    stealTwoPiles: 'In one turn you steal from one pile only.',
   },
 };
 
@@ -355,7 +355,7 @@ const fr: Dict = {
   startHint: (n: number, level: string) => `${n} joueurs · ${level}`,
   explain: {
     capture: (cards: number, pts: number) => `Tu gagnes ${cards} carte${cards > 1 ? 's' : ''}${pts ? `, dont ${pts} point${pts > 1 ? 's' : ''} (as, 10♦ ou 2♠)` : ''}.`,
-    steal: 'La carte volée quitte ce tas.',
+    steal: (n: number) => (n > 1 ? 'Les cartes volées quittent leur tas.' : 'La carte volée quitte ce tas.'),
     build: (v: number) => `Tu devras la prendre plus tard avec ton ${v} ; d’ici là, un adversaire peut la prendre avec un ${v}.`,
     buildLocked: (v: number) => `Deux groupes de ${v} : la construction est bloquée, seul un ${v} peut la prendre.`,
     takeover: (v: number) => `La construction devient la tienne et vaut ${v}.`,
@@ -406,6 +406,7 @@ const fr: Dict = {
     pre: (you: boolean, what: string, v: number) => `${you ? 'ranges' : 'range'} ${what} dans la construction de ${v}`,
     then: ', puis ',
     steal: (_you: boolean, what: string, from: string) => `, en volant ${what} dans ${from}`,
+    stealMore: (what: string, from: string) => ` et ${what} dans ${from}`,
     buildOf: (yours: boolean, name: string, v: number) => (yours ? `ta construction de ${v}` : `la construction de ${v} ${de(name)}`),
     theirOwn: (v: number) => `sa construction de ${v}`,
     pileOf: (you: boolean, name: string) => (you ? 'ton tas' : `le tas ${de(name)}`),
@@ -429,7 +430,6 @@ const fr: Dict = {
     stealJoin: (v: number) => `La carte volée doit faire ${v} avec une carte de ta main ou de la table, et tu dois garder un ${v} pour prendre ta construction.`,
     partnerBuild: (v: number) => `Tu ne peux pas changer la valeur de la construction de ton partenaire. Ajoute un groupe qui fait ${v} (avec un ${v} en main), ou prends-la avec un ${v}.`,
     stealPartner: 'On ne vole jamais dans le tas de son partenaire.',
-    stealTwoPiles: 'En un tour, on ne vole que dans un seul tas.',
   },
 };
 

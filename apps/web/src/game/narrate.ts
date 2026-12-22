@@ -28,11 +28,22 @@ export function narrate(s: State, m: Move, who: Who, t: Dict): string {
     if (p >= 0) piles[p].pop();
     return p;
   };
+  // Stolen cards grouped by the pile they came from (several piles in one turn are allowed).
   const steal = (cards: number[]) => {
     if (!cards.length) return '';
-    const from = fromOf(cards[0]);
-    for (const c of cards.slice(1)) fromOf(c);
-    return n.steal(you, list(cards, t), n.pileOf(who.isYou(from), who.nameOf(from)));
+    const groups: { from: number; cards: number[] }[] = [];
+    for (const c of cards) {
+      const from = fromOf(c);
+      const g = groups.find((x) => x.from === from);
+      if (g) g.cards.push(c);
+      else groups.push({ from, cards: [c] });
+    }
+    return groups
+      .map((g, i) => {
+        const pile = n.pileOf(who.isYou(g.from), who.nameOf(g.from));
+        return i === 0 ? n.steal(you, list(g.cards, t), pile) : n.stealMore(list(g.cards, t), pile);
+      })
+      .join('');
   };
 
   let text = '';

@@ -440,43 +440,73 @@ interface Chain {
   mask: number;
   /** Some stolen card forms a set on its own. */
   alone: boolean;
+  /** Cards taken from each pile, in the order of the piles given. */
+  ks: number[];
+  /** Piles closed by a lone stolen card (it uncovers nothing). */
+  shut: boolean[];
 }
 
 /**
- * Steal options of value x from the opponent's pile, starting k0 cards below the top:
- * each step takes the current top alone (if its rank is x and aloneOk) or with loose cards summing to x.
- * rules.stealChain decides whether a steal uncovers the next card (see Rules). Returns only non-empty maximal chains.
+ * Steal options of value x from the opponents' piles (Alex, 2026-12-22: several piles in one turn),
+ * pile i starting k0s[i] cards below its top: each step takes a pile's current top alone (if its rank is x
+ * and aloneOk) or with loose cards summing to x. Piles are walked in order, which reaches every mix.
+ * rules.stealChain decides whether a steal uncovers the next card of that pile (see Rules).
+ * Returns only non-empty chains that cannot be extended.
  */
-function stealChains(t: Tab, x: number, avail: number, pile: number[], k0: number, limit: number, rules: Rules, aloneOk: boolean): Chain[] {
+function stealChains(t: Tab, x: number, avail: number, piles: number[][], k0s: number[], limit: number, rules: Rules, aloneOk: boolean): Chain[] {
   const out: Chain[] = [];
-  const maxK = rules.stealChain !== 'none' ? pile.length : Math.min(pile.length, k0 === 0 ? 1 : 0);
   const loneStops = rules.stealChain !== 'all';
-  const rec = (k: number, av: number, steals: number[], mask: number, alone: boolean): void => {
+  const maxKs = piles.map((pile, i) => (rules.stealChain !== 'none' ? pile.length : Math.min(pile.length, k0s[i] === 0 ? 1 : 0)));
+  const ks = piles.map(() => 0);
+  const shut = piles.map(() => false);
+  const rec = (p: number, k: number, av: number, steals: number[], mask: number, alone: boolean): void => {
     if (out.length >= limit) return;
+    if (p >= piles.length) {
+      if (steals.length > 0) out.push({ steals, mask, alone, ks: ks.slice(), shut: shut.slice() });
+      return;
+    }
+    const pile = piles[p];
     let ext = false;
-    if (k < maxK && budget > 0) {
+    if (k < maxKs[p] && budget > 0) {
       budget--;
       const top = pile[pile.length - 1 - k];
       const need = x - RANK[top];
       if (need === 0) {
         if (aloneOk) {
           ext = true;
-          // A lone stolen card uncovers nothing (unless stealChain = 'all').
-          rec(loneStops ? maxK : k + 1, av, [...steals, top], mask, true);
+          // A lone stolen card uncovers nothing (unless stealChain = 'all'): this pile is done.
+          ks[p]++;
+          if (loneStops) shut[p] = true;
+          rec(loneStops ? p + 1 : p, loneStops ? (k0s[p + 1] ?? 0) : k + 1, av, [...steals, top], mask, true);
+          ks[p]--;
+          shut[p] = false;
         }
       } else if (need > 0) {
-        for (const s of subsetsSum(t, need, av, 3)) {
+        for (const sub of subsetsSum(t, need, av, 3)) {
           ext = true;
-          rec(k + 1, av & ~s, [...steals, top], mask | s, alone);
+          ks[p]++;
+          rec(p, k + 1, av & ~sub, [...steals, top], mask | sub, alone);
+          ks[p]--;
           if (out.length >= limit) return;
         }
       }
     }
-    if (!ext && steals.length > 0) out.push({ steals, mask, alone });
+    if (!ext) rec(p + 1, k0s[p + 1] ?? 0, av, steals, mask, alone);
   };
-  rec(k0, avail, [], 0, false);
+  rec(0, k0s[0] ?? 0, avail, [], 0, false);
   return out;
 }
+
+/** k0s with one card already taken from pile i. */
+const after = (piles: number[][], i: number): number[] => piles.map((_, j) => (j === i ? 1 : 0));
+const zeros = (piles: number[][]): number[] => piles.map(() => 0);
+const tops = (piles: number[][]): { i: number; top: number }[] => {
+  const out: { i: number; top: number }[] = [];
+  piles.forEach((p, i) => {
+    if (p.length) out.push({ i, top: p[p.length - 1] });
+  });
+  return out;
+};
 
 // ---------------------------------------------------------------- move generation
 
@@ -487,7 +517,8 @@ interface View {
   hand: number[];
   tab: Tab;
   builds: Build[];
-  oppPile: number[];
+  /** Opponents' piles the mover may still steal from this turn (several in one turn). */
+  piles: number[][];
   /** Seats on the mover's team (the mover included). */
   mates: number[];
   pre: number[];
@@ -505,13 +536,10 @@ function canCaptureQuick(v: View, card: number): boolean {
   for (const b of v.builds) if (b.value === x) return true;
   const reach = reachable(v.tab, v.tab.all);
   if ((reach >> x) & 1) return true;
-  if (v.rules.directSteal && v.oppPile.length) {
-    const need = x - RANK[v.oppPile[v.oppPile.length - 1]];
-    if (need === 0 || (need > 0 && (reach >> need) & 1)) return true;
-  }
-  if (v.rules.stealNoBase && v.oppPile.length) {
-    const need = x - RANK[v.oppPile[v.oppPile.length - 1]];
-    if (need > 0 && (reach >> need) & 1) return true;
+  for (const { top } of tops(v.piles)) {
+    const need = x - RANK[top];
+    if (v.rules.directSteal && (need === 0 || (need > 0 && (reach >> need) & 1))) return true;
+    if (v.rules.stealNoBase && need > 0 && (reach >> need) & 1) return true;
   }
   return false;
 }
@@ -526,14 +554,14 @@ function genCaptures(v: View, card: number, out: Move[]): void {
   const unions = sets.length ? maximalUnions(t, x, sets, CAPTURE_CAP) : [0];
   let base = build !== undefined;
   if (!base) for (let j = 0; j < t.n; j++) if (t.ranks[j] === x) base = true;
-  const canSteal = (base || v.rules.directSteal || !!v.rules.stealNoBase) && v.oppPile.length > 0;
+  const canSteal = (base || v.rules.directSteal || !!v.rules.stealNoBase) && v.piles.some((p) => p.length > 0);
   // A stolen card on its own joins the base captured this turn (or is taken directly in pagat);
   // with no base, each stolen card must be combined with loose cards.
   const aloneOk = base || v.rules.directSteal;
   let count = 0;
   for (const U of unions) {
-    const variants: Chain[] = [{ steals: [], mask: 0, alone: false }];
-    if (canSteal) for (const ch of stealChains(t, x, t.all & ~U, v.oppPile, 0, 3, v.rules, aloneOk)) variants.push(ch);
+    const variants: Chain[] = [NO_CHAIN];
+    if (canSteal) for (const ch of stealChains(t, x, t.all & ~U, v.piles, zeros(v.piles), 3 + v.piles.length - 1, v.rules, aloneOk)) variants.push(ch);
     for (const ch of variants) {
       if (U === 0 && !build && ch.steals.length === 0) continue;
       out.push(mk('capture', card, x, maskCards(t, U | ch.mask), ch.steals, 0, v));
@@ -542,8 +570,10 @@ function genCaptures(v: View, card: number, out: Move[]): void {
   }
 }
 
+const NO_CHAIN: Chain = { steals: [], mask: 0, alone: false, ks: [], shut: [] };
+
 function addBuildVariants(
-  v: View, card: number, val: number, S1: number, steals0: number[], k0: number,
+  v: View, card: number, val: number, S1: number, steals0: number[], k0s: number[],
   creating: boolean, out: Move[], count: number,
 ): number {
   const t = v.tab;
@@ -557,8 +587,8 @@ function addBuildVariants(
     if (creating && v.rules.stealOnCreateWithBase) for (let j = 0; j < t.n; j++) if ((S1 | E) & (1 << j) && t.ranks[j] === val) based = true;
     const stealsOk = !creating || v.rules.stealOnCreate || based;
     if (steals0.length && !stealsOk) continue;
-    const chains: Chain[] = [{ steals: [], mask: 0, alone: false }];
-    if (v.oppPile.length > k0 && stealsOk) for (const ch of stealChains(t, val, rest & ~E, v.oppPile, k0, 2, v.rules, true)) chains.push(ch);
+    const chains: Chain[] = [NO_CHAIN];
+    if (stealsOk && v.piles.some((p, i) => p.length > k0s[i])) for (const ch of stealChains(t, val, rest & ~E, v.piles, k0s, 2 + v.piles.length - 1, v.rules, true)) chains.push(ch);
     for (const ch of chains) {
       const takeMask = S1 | E | ch.mask;
       if (creating && takeMask === 0) continue; // a new build must use at least one loose card
@@ -590,17 +620,17 @@ function genBuilds(v: View, card: number, out: Move[]): void {
       const firsts = val === r ? [0] : subsetsSum(t, val - r, t.all, 6);
       let count = 0;
       for (const S1 of firsts) {
-        count = addBuildVariants(v, card, val, S1, [], 0, true, out, count);
+        count = addBuildVariants(v, card, val, S1, [], zeros(v.piles), true, out, count);
         if (count >= BUILD_CAP) break;
       }
       // With a base on the table, the played card's set may hold the stolen top card.
-      if (v.rules.stealOnCreateWithBase && v.oppPile.length && count < BUILD_CAP) {
-        const top = v.oppPile[v.oppPile.length - 1];
-        const need = val - r - RANK[top];
-        if (need >= 0) {
+      if (v.rules.stealOnCreateWithBase && count < BUILD_CAP) {
+        for (const { i, top } of tops(v.piles)) {
+          const need = val - r - RANK[top];
+          if (need < 0) continue;
           const f2 = need === 0 ? [0] : subsetsSum(t, need, t.all, 4);
           for (const S1 of f2) {
-            count = addBuildVariants(v, card, val, S1, [top], 1, true, out, count);
+            count = addBuildVariants(v, card, val, S1, [top], after(v.piles, i), true, out, count);
             if (count >= BUILD_CAP) break;
           }
         }
@@ -620,19 +650,17 @@ function augment(v: View, card: number, val: number, out: Move[]): void {
   let count = 0;
   const firsts = val === r ? [0] : subsetsSum(t, val - r, t.all, 6);
   for (const S1 of firsts) {
-    count = addBuildVariants(v, card, val, S1, [], 0, false, out, count);
+    count = addBuildVariants(v, card, val, S1, [], zeros(v.piles), false, out, count);
     if (count >= BUILD_CAP) return;
   }
   // The played card's set may also contain the stolen top card.
-  if (v.oppPile.length) {
-    const top = v.oppPile[v.oppPile.length - 1];
+  for (const { i, top } of tops(v.piles)) {
     const need = val - r - RANK[top];
-    if (need >= 0) {
-      const f2 = need === 0 ? [0] : subsetsSum(t, need, t.all, 4);
-      for (const S1 of f2) {
-        count = addBuildVariants(v, card, val, S1, [top], 1, false, out, count);
-        if (count >= BUILD_CAP) return;
-      }
+    if (need < 0) continue;
+    const f2 = need === 0 ? [0] : subsetsSum(t, need, t.all, 4);
+    for (const S1 of f2) {
+      count = addBuildVariants(v, card, val, S1, [top], after(v.piles, i), false, out, count);
+      if (count >= BUILD_CAP) return;
     }
   }
 }
@@ -643,12 +671,11 @@ function genTakeovers(v: View, card: number, out: Move[]): void {
   const t = v.tab;
   // Extras (stolen card in the raise, table sets, more steals) only without table sets moved first.
   const extrasOk = !!v.rules.takeoverExtras && v.pre.length === 0 && v.preSteals.length === 0;
-  const top = v.oppPile.length ? v.oppPile[v.oppPile.length - 1] : -1;
   for (const b of v.builds) {
     if (v.mates.includes(b.owner) || b.sets !== 1) continue;
-    const raises: number[][] = [[]];
-    if (extrasOk && top >= 0) raises.push([top]);
-    for (const raise of raises) {
+    const raises: { raise: number[]; k0s: number[] }[] = [{ raise: [], k0s: zeros(v.piles) }];
+    if (extrasOk) for (const { i, top } of tops(v.piles)) raises.push({ raise: [top], k0s: after(v.piles, i) });
+    for (const { raise, k0s } of raises) {
       const nv = b.value + r + (raise.length ? RANK[raise[0]] : 0);
       if (nv > 10) continue;
       // The new value may only meet a build of the mover's team (own or partner's), which it joins.
@@ -670,8 +697,8 @@ function genTakeovers(v: View, card: number, out: Move[]): void {
       if (extraSets.length) for (const u of maximalUnions(t, nv, extraSets, 2, t.all)) if (u) extras.push(u);
       let count = 0;
       for (const E of extras) {
-        const chains: Chain[] = [{ steals: [], mask: 0, alone: false }];
-        if (v.oppPile.length > raise.length) for (const ch of stealChains(t, nv, t.all & ~E, v.oppPile, raise.length, 2, v.rules, true)) chains.push(ch);
+        const chains: Chain[] = [NO_CHAIN];
+        if (v.piles.some((p, i) => p.length > k0s[i])) for (const ch of stealChains(t, nv, t.all & ~E, v.piles, k0s, 2 + v.piles.length - 1, v.rules, true)) chains.push(ch);
         for (const ch of chains) {
           const takeMask = E | ch.mask;
           let sum = maskSum(t, takeMask);
@@ -690,10 +717,12 @@ interface PreOption {
   value: number;
   sets: number;
   steals: number[];
-  alone: boolean;
+  /** Cards taken from each pile, and piles closed by a lone stolen card. */
+  ks: number[];
+  shut: boolean[];
 }
 
-function preOptions(s: State, t: Tab, victim: number): PreOption[] {
+function preOptions(s: State, t: Tab, piles: number[][]): PreOption[] {
   const me = s.toMove;
   const hand = s.hands[me];
   const own = ownBuild(s, me);
@@ -707,19 +736,18 @@ function preOptions(s: State, t: Tab, victim: number): PreOption[] {
       for (const u of maximalUnions(t, v, sets, 2)) {
         if (u) {
           unions.push(u);
-          opts.push({ mask: u, value: v, sets: maskSum(t, u) / v, steals: [], alone: false });
+          opts.push({ mask: u, value: v, sets: maskSum(t, u) / v, steals: [], ks: [], shut: [] });
         }
       }
     }
     // A table set may carry the stolen top card (only into a build owned before the turn).
-    const pile = s.piles[victim];
-    if (pile.length) {
+    if (piles.some((p) => p.length)) {
       for (const u of unions) {
         const aloneOk = u !== 0 || !s.rules.stealAloneNeedsJoin;
-        for (const ch of stealChains(t, v, t.all & ~u, pile, 0, 2, s.rules, aloneOk)) {
+        for (const ch of stealChains(t, v, t.all & ~u, piles, zeros(piles), 2 + piles.length - 1, s.rules, aloneOk)) {
           let sum = maskSum(t, u | ch.mask);
           for (const c of ch.steals) sum += RANK[c];
-          opts.push({ mask: u | ch.mask, value: v, sets: sum / v, steals: ch.steals, alone: ch.alone });
+          opts.push({ mask: u | ch.mask, value: v, sets: sum / v, steals: ch.steals, ks: ch.ks, shut: ch.shut });
         }
       }
     }
@@ -736,13 +764,13 @@ function preOptions(s: State, t: Tab, victim: number): PreOption[] {
     if (!sets.length) continue;
     const u = maximalUnions(t, val, sets, 1)[0];
     if (popcount(u) < 2) continue;
-    opts.push({ mask: u, value: val, sets: maskSum(t, u) / val, steals: [], alone: false });
+    opts.push({ mask: u, value: val, sets: maskSum(t, u) / val, steals: [], ks: [], shut: [] });
   }
   opts.sort((a, b) => popcount(b.mask) - popcount(a.mask));
   return opts.slice(0, MAX_PRE_OPTIONS);
 }
 
-function makeView(s: State, t: Tab, p: PreOption | undefined, victim: number): View {
+function makeView(s: State, t: Tab, p: PreOption | undefined, piles: number[][]): View {
   const me = s.toMove;
   const mates: number[] = [];
   for (let q = 0; q < s.hands.length; q++) if (teamOf(s, q) === teamOf(s, me)) mates.push(q);
@@ -753,7 +781,7 @@ function makeView(s: State, t: Tab, p: PreOption | undefined, victim: number): V
     hand: s.hands[me],
     tab: t,
     builds: s.builds,
-    oppPile: s.piles[victim],
+    piles,
     mates,
     pre: [],
     preValue: 0,
@@ -767,10 +795,13 @@ function makeView(s: State, t: Tab, p: PreOption | undefined, victim: number): V
   v.preSets = p.sets;
   v.preSteals = p.steals;
   if (p.steals.length) {
-    // What the pre-step steals uncovered may still be stolen this turn, per stealChain.
-    const pile = s.piles[victim];
-    const open = s.rules.stealChain === 'all' || (s.rules.stealChain === 'paired' && !p.alone);
-    v.oppPile = open ? pile.slice(0, pile.length - p.steals.length) : [];
+    // What the pre-step steals uncovered may still be stolen this turn, per stealChain, pile by pile.
+    v.piles = piles.map((pile, i) => {
+      const k = p.ks[i] ?? 0;
+      if (!k) return pile;
+      const open = s.rules.stealChain === 'all' || (s.rules.stealChain === 'paired' && !p.shut[i]);
+      return open ? pile.slice(0, pile.length - k) : [];
+    });
   }
   const joined = p.steals.length ? pre.concat(p.steals) : pre;
   v.tab = makeTab(maskCards(t, t.all & ~p.mask).concat(t.cards.slice(t.n)));
@@ -800,19 +831,14 @@ export function takeoverFrom(m: Move): number {
 
 export function moveKey(m: Move): string {
   const cls = (arr: number[]): string => arr.map((c) => CLASS[c]).sort((a, b) => a - b).join('.');
-  return `${m.type[0]}${CLASS[m.card]}:${m.value}:${cls(m.take)}:${m.steals.join('.')}:${cls(m.pre)}:${m.preValue}:${m.preSteals.join('.')}`;
+  return `${m.type[0]}${CLASS[m.card]}:${m.value}:${cls(m.take)}:${[...m.steals].sort((a, b) => a - b).join('.')}:${cls(m.pre)}:${m.preValue}:${[...m.preSteals].sort((a, b) => a - b).join('.')}`;
 }
 
 /** All legal whole turns for the side to move. Never empty while the game is running. */
 export function legalMoves(s: State): Move[] {
   if (s.done) return [];
-  const victims = opponentsOf(s, s.toMove);
-  if (victims.length === 1) return legalMovesVs(s, victims[0]);
-  // Several opponents: the steals of one move come from one pile. A discard stands only if its card
-  // could capture from no pile (R8, R17).
-  const all: Move[] = [];
-  for (const v of victims) for (const m of legalMovesVs(s, v)) all.push(m);
-  return dedupeMoves(dropDiscardsThatCouldCapture(all));
+  // Steals may come from every opponent's pile in the same turn (Alex, 2026-12-22).
+  return legalMovesVs(s, opponentsOf(s, s.toMove).map((q) => s.piles[q]));
 }
 
 /** Pre-step identity of a move, for matching a discard with captures of the same card after the same table sets. */
@@ -836,16 +862,16 @@ function dedupeMoves(moves: Move[]): Move[] {
   return out;
 }
 
-/** Legal turns when steals come from the victim's pile. */
-function legalMovesVs(s: State, victim: number): Move[] {
+/** Legal turns when steals come from these piles. */
+function legalMovesVs(s: State, piles: number[][]): Move[] {
   const me = s.toMove;
   const hand = s.hands[me];
   const t0 = makeTab(s.loose);
   const raw: Move[] = [];
-  const base = makeView(s, t0, undefined, victim);
+  const base = makeView(s, t0, undefined, piles);
   for (const c of hand) genBuilds(base, c, raw);
   const views: View[] = [base];
-  for (const p of preOptions(s, t0, victim)) views.push(makeView(s, t0, p, victim));
+  for (const p of preOptions(s, t0, piles)) views.push(makeView(s, t0, p, piles));
   for (const v of views) {
     const own = ownBuild(v, me);
     // R16: no discard while owning a build, in the first of the two deals of the two-player game.

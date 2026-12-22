@@ -61,6 +61,15 @@ describe('narrate', () => {
     expect(narrate(s, lay, who4, dictionaries.fr)).toBe('Tu poses le 2♣ sur la table.');
   });
 
+  it('names each pile when cards are stolen from two piles in one turn', () => {
+    const s: State = { ...t1, piles: [[], c('9D 9H'), c('AH 9C')], loose: c('9S'), builds: [] };
+    s.hands = [c('9S 2C'), s.hands[1], s.hands[2]];
+    s.loose = c('2D');
+    const m = { type: 'capture' as const, card: c('9S')[0], value: 9, take: [], steals: c('9H 9C'), sets: 0, pre: [], preValue: 0, preSets: 0, preSteals: [] };
+    const text = narrate(s, m, who, dictionaries.fr);
+    expect(text).toContain('9♥ dans le tas d’Ordinateur 1 et 9♣ dans le tas d’Ordinateur 2');
+  });
+
   it('counts the cards swept at the end', () => {
     const s: State = { ...t1, hands: [c('7S'), [], []], loose: c('7H 4C AD'), builds: [], piles: [[], [], []] };
     const m = legalMovesExhaustive(s).find((x) => x.type === 'capture')!;
