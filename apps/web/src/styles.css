@@ -1135,16 +1135,19 @@ button.card {
 }
 
 /* Game: the whole table fits the screen, the hand at the bottom within thumb reach. */
+/* On a short screen (a desktop window, an embedded viewer) nothing is squashed: the page scrolls instead. */
 .game {
   height: 100dvh;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .game .table {
   flex: 1 1 0;
   min-height: 90px;
   overflow: auto;
 }
+.game > * { flex-shrink: 0; }
 .game .arena { order: 1; }
 .game .journal { order: 3; }
 .game .tracker { order: 4; }
@@ -1393,8 +1396,12 @@ button.card {
   .journal h2 {
     font-size: 0.68rem;
   }
+  /* The last two lines, each shown whole however long (a cut sentence is no use). */
   .journal ol {
-    max-height: 2.3rem;
+    max-height: none;
+  }
+  .journal:not(.open) li:not(:nth-last-child(-n + 2)) {
+    display: none;
   }
   .journal li {
     font-size: 0.78rem;
@@ -1578,23 +1585,23 @@ button.card {
 
 /* Seats around the table (Alex, 2026-12-22): you at the bottom, the partner across, opponents on the sides. */
 .game .arena {
-  flex: 1 1 0;
+  flex: 1 0 auto;
   min-height: 0;
   display: grid;
   gap: 0.45rem;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(auto, 1fr);
   grid-template-areas:
     'top top top'
     'left table right';
 }
 .game .arena.n3 {
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: minmax(auto, 1fr);
   grid-template-areas: 'left table right';
 }
 .arena > .table {
   grid-area: table;
-  min-height: 0;
+  min-height: 140px;
   margin: 0;
 }
 .arena > .pos-top {
@@ -1602,7 +1609,7 @@ button.card {
 }
 .arena.n4 > .pos-top {
   justify-self: center;
-  width: min(100%, 440px);
+  width: min(100%, 680px);
 }
 .arena > .pos-left {
   grid-area: left;
@@ -1722,5 +1729,30 @@ button.card {
     flex-direction: column;
     align-items: flex-start;
     gap: 0.1rem;
+  }
+}
+@media (max-width: 600px) {
+  .arena > .table {
+    min-height: 96px;
+  }
+}
+
+/* A short, wide screen (a laptop window, the game shown inside another page): side seats lay their backs and
+   pile side by side, and the log shows two lines, so the hand stays in view. */
+@media (min-width: 601px) and (max-height: 760px) {
+  .seat.opponent.side {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: clamp(120px, 18vw, 170px);
+  }
+  .seat.opponent.side .who {
+    flex-basis: 100%;
+  }
+  .journal ol {
+    max-height: 2.6rem;
+  }
+  .arena > .table {
+    min-height: 120px;
   }
 }
