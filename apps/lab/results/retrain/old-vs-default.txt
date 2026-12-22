@@ -1,0 +1,11 @@
+Arène : regular:weights=../../packages/bots/weights/best.json | regular — 20000 parties par confrontation, 14 threads, règles khasino, graine 501
+
+Confrontations (règles khasino, donnes miroir, taux de victoire de A, nul = ½) :
+A                                                      B                                                      parties    V A   V B  nuls   taux A            IC 95 %  écart pts  parties/s/cœur
+regular:weights=../../packages/bots/weights/best.json  regular                                                  20000  13110  6890     0   65.5 %  [ 64.9 % –  66.2 %]      +2.34           441.5
+
+Classement (Elo ajusté sur tous les résultats, moyenne 1500) :
+ 1. regular:weights=../../packages/bots/weights/best.json  Elo  1556   score  65.5 %  (20000 parties)
+ 2. regular                                                Elo  1444   score  34.4 %  (20000 parties)
+
+Durée : 3.4 s. Résultats enregistrés dans results/retrain/arena-2026-12-21T14-16-04.json

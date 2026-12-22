@@ -1,0 +1,14 @@
+{
+  "name": "@kassino/bots",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AI opponents for Kassino. They only ever see observe(state, seat).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./master-net": "./src/master-net.ts"
+  },
+  "dependencies": {
+    "@kassino/engine": "0.1.0"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@kassino/lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Labo d'entra\u00eenement d'IA pour le Casino sud-africain \u00e0 deux joueurs",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc -p ../../tsconfig.json --noEmit",
+    "bench": "node src/cli.ts bench"
+  }
+}

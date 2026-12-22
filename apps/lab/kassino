@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Lanceur du labo Kassino : utilise ~/.local/node si présent, sinon le node du PATH.
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+NODE="$HOME/.local/node/bin/node"
+[ -x "$NODE" ] || NODE="$(command -v node)"
+if [ -z "$NODE" ]; then echo "Node.js introuvable (attendu dans ~/.local/node/bin/node)" >&2; exit 1; fi
+exec "$NODE" "$DIR/src/cli.ts" "$@"

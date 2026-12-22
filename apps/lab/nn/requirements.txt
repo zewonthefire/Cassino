@@ -1,0 +1,5 @@
+# Python 3.10 to 3.13. On the PC with the Radeon card, install AMD's ROCm build of torch 2.9.1 first
+# (torch.cuda.is_available() must say True); this file then keeps it.
+torch==2.9.1
+numpy==1.26.4; python_version < "3.13"
+numpy==2.5.5; python_version >= "3.13"

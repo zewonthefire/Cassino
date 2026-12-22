@@ -1,0 +1,31 @@
+Arène : regular | regular:weights=../../packages/bots/weights/best.json | regular:weights=runs/takeover-B/champion.json | sharp:worlds=20,top=4,weights=../../packages/bots/weights/best.json | sharp:worlds=20,top=4,weights=runs/takeover-B/champion.json — 10000 parties par confrontation, 14 threads, règles khasino, graine 701
+
+Confrontations (règles khasino, donnes miroir, taux de victoire de A, nul = ½) :
+A                                                                    B                                                                    parties    V A   V B  nuls   taux A            IC 95 %  écart pts  parties/s/cœur
+regular                                                              regular:weights=../../packages/bots/weights/best.json                  10000   3440  6560     0   34.4 %  [ 33.5 % –  35.3 %]      -2.33           446.1
+regular                                                              regular:weights=runs/takeover-B/champion.json                          10000   3279  6721     0   32.8 %  [ 31.9 % –  33.7 %]      -2.63           456.5
+regular                                                              sharp:worlds=20,top=4,weights=../../packages/bots/weights/best.json      500    145   355     0   29.0 %  [ 25.2 % –  33.1 %]      -3.14             2.3
+regular                                                              sharp:worlds=20,top=4,weights=runs/takeover-B/champion.json              500    169   331     0   33.8 %  [ 29.8 % –  38.1 %]      -2.64             2.4
+regular:weights=../../packages/bots/weights/best.json                regular:weights=runs/takeover-B/champion.json                          10000   4759  5241     0   47.6 %  [ 46.6 % –  48.6 %]      -0.32           478.7
+regular:weights=../../packages/bots/weights/best.json                sharp:worlds=20,top=4,weights=../../packages/bots/weights/best.json      500    171   329     0   34.2 %  [ 30.2 % –  38.5 %]      -2.49             2.3
+regular:weights=../../packages/bots/weights/best.json                sharp:worlds=20,top=4,weights=runs/takeover-B/champion.json              500    189   311     0   37.8 %  [ 33.7 % –  42.1 %]      -1.92             2.3
+regular:weights=runs/takeover-B/champion.json                        sharp:worlds=20,top=4,weights=../../packages/bots/weights/best.json      500    191   309     0   38.2 %  [ 34.0 % –  42.5 %]      -1.76             2.3
+regular:weights=runs/takeover-B/champion.json                        sharp:worlds=20,top=4,weights=runs/takeover-B/champion.json              500    197   303     0   39.4 %  [ 35.2 % –  43.7 %]      -1.62             2.3
+sharp:worlds=20,top=4,weights=../../packages/bots/weights/best.json  sharp:worlds=20,top=4,weights=runs/takeover-B/champion.json              500    251   249     0   50.2 %  [ 45.8 % –  54.6 %]      -0.21             1.2
+
+Matrice des taux de victoire (ligne contre colonne) :
+                                                                            #1     #2     #3     #4     #5
+#1  sharp:worlds=20,top=4,weights=../../packages/bots/weights/best.json      —   50.2   61.8   65.8   71.0
+#2  sharp:worlds=20,top=4,weights=runs/takeover-B/champion.json           49.8      —   60.6   62.2   66.2
+#3  regular:weights=runs/takeover-B/champion.json                         38.2   39.4      —   52.4   67.2
+#4  regular:weights=../../packages/bots/weights/best.json                 34.2   37.8   47.6      —   65.6
+#5  regular                                                               29.0   33.8   32.8   34.4      —
+
+Classement (Elo ajusté sur tous les résultats, moyenne 1500) :
+ 1. sharp:worlds=20,top=4,weights=../../packages/bots/weights/best.json  Elo  1572   score  62.2 %  (2000 parties)
+ 2. sharp:worlds=20,top=4,weights=runs/takeover-B/champion.json          Elo  1557   score  59.7 %  (2000 parties)
+ 3. regular:weights=runs/takeover-B/champion.json                        Elo  1504   score  58.8 %  (21000 parties)
+ 4. regular:weights=../../packages/bots/weights/best.json                Elo  1488   score  55.6 %  (21000 parties)
+ 5. regular                                                              Elo  1380   score  33.5 %  (21000 parties)
+
+Durée : 126.8 s. Résultats enregistrés dans results/retrain/arena-2026-12-21T14-57-36.json

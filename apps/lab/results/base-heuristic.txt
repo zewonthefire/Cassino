@@ -1,0 +1,25 @@
+Arène : random | rookie | casual | regular — 20000 parties par confrontation, 16 threads, règles khasino, graine 101
+
+Confrontations (règles khasino, donnes miroir, taux de victoire de A, nul = ½) :
+A           B           parties    V A   V B  nuls   taux A            IC 95 %  écart pts  parties/s/cœur
+random      rookie        20000   6661 13339     0   33.3 %  [ 32.7 % –  34.0 %]      -2.24           705.2
+random      casual        20000   2495 17505     0   12.5 %  [ 12.0 % –  12.9 %]      -5.80          1242.0
+random      regular       20000    518 19482     0    2.6 %  [  2.4 % –   2.8 %]      -8.19           540.1
+rookie      casual        20000   4274 15726     0   21.4 %  [ 20.8 % –  21.9 %]      -4.43          1090.5
+rookie      regular       20000    861 19139     0    4.3 %  [  4.0 % –   4.6 %]      -7.59           612.3
+casual      regular       20000   2403 17597     0   12.0 %  [ 11.6 % –  12.5 %]      -5.28           676.0
+
+Matrice des taux de victoire (ligne contre colonne) :
+                   #1     #2     #3     #4
+#1  regular         —   88.0   95.7   97.4
+#2  casual       12.0      —   78.6   87.5
+#3  rookie        4.3   21.4      —   66.7
+#4  random        2.6   12.5   33.3      —
+
+Classement (Elo ajusté sur tous les résultats, moyenne 1500) :
+ 1. regular     Elo  1889   score  93.7 %  (60000 parties)
+ 2. casual      Elo  1556   score  59.4 %  (60000 parties)
+ 3. rookie      Elo  1337   score  30.8 %  (60000 parties)
+ 4. random      Elo  1219   score  16.1 %  (60000 parties)
+
+Durée : 10.4 s. Résultats enregistrés dans results/arena-2026-12-21T11-38-01.json
