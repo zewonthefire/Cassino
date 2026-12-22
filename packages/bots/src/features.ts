@@ -72,7 +72,8 @@ export function makeCtx(s: State, seat: number): Ctx {
   const p = new Float64Array(11);
   for (let t = 1; t <= 10; t++) {
     if (k[t] === 0 || h === 0) continue;
-    if (s.stock.length === 0 || h >= U) {
+    // Every unseen card is in that hand. An empty stock is not enough with three or four players.
+    if (h >= U) {
       p[t] = 1;
       continue;
     }
@@ -325,7 +326,8 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
       }
     }
   }
-  ORDER.sort((a, b) => tc[b] + 3 * tp[b] + ts[b] - (tc[a] + 3 * tp[a] + ts[a]));
+  // Ties by value: ORDER keeps the order of the previous call, which must not show in the result.
+  ORDER.sort((a, b) => tc[b] + 3 * tp[b] + ts[b] - (tc[a] + 3 * tp[a] + ts[a]) || a - b);
   let remaining = 1, ec = 0, ep = 0, es = 0;
   for (const t of ORDER) {
     if (tc[t] === 0) continue;

@@ -30,7 +30,7 @@ Pour les tests et la vérification des types (une seule fois : `npm install` à 
 ```bash
 export PATH="$HOME/.local/node/bin:$PATH"   # pour cette session de terminal seulement
 npm install                                 # à la racine du dépôt
-node --test test/*.test.ts                  # 76 tests (ou `npm run test:lab` à la racine)
+node --test test/*.test.ts                  # 78 tests (ou `npm run test:lab` à la racine)
 npx tsc --noEmit
 ```
 

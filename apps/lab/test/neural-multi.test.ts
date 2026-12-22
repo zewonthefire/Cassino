@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseCards } from '../../../packages/engine/src/cards.ts';
+import { RANK, parseCards } from '../../../packages/engine/src/cards.ts';
 import { apply, clone, determinize, legalMoves, makeRules, newGame, teamOf, unseenCards } from '../../../packages/engine/src/engine.ts';
 import type { Move, State } from '../../../packages/engine/src/engine.ts';
 import { Rng, mix } from '../../../packages/engine/src/rng.ts';
@@ -15,6 +15,7 @@ import { NeuralBot, makeBot, outcome, parseSpec } from '../../../packages/bots/s
 import type { Bot } from '../../../packages/bots/src/bots.ts';
 import { encodingFor, packRecord, unpackInputs } from '../../../packages/bots/src/encoding.ts';
 import type { Players } from '../../../packages/bots/src/encoding.ts';
+import { NF, features, makeCtx } from '../../../packages/bots/src/features.ts';
 import { parseNet } from '../../../packages/bots/src/net.ts';
 import type { NetManifest } from '../../../packages/bots/src/net.ts';
 import { duel, pairedStats } from '../src/duel.ts';
@@ -506,4 +507,42 @@ test('command line: --players is checked, and refused where it has no effect', (
   };
   assert.match(run('duel', '--players', '5'), /2, 3 ou 4/);
   assert.match(run('arena', '--players', '3'), /deux joueurs seulement/);
+});
+
+test('threat estimate: with three and four players the unseen cards are shared between the other hands', () => {
+  for (const players of MULTI) {
+    let shared = 0;
+    randomGames(players, 'khasino', 20, 0x7ea7, (s) => {
+      const seat = s.toMove;
+      const { p } = makeCtx(s, seat);
+      const unseen = unseenCards(s, seat).map((c) => RANK[c]);
+      const next = s.hands[(seat + 1) % players].length;
+      for (let v = 1; v <= 10; v++) {
+        if (next === 0 || !unseen.includes(v)) assert.equal(p[v], 0);
+        else if (next === unseen.length) assert.equal(p[v], 1);
+        else if (unseen.filter((r) => r !== v).length >= next) {
+          assert.ok(p[v] > 0 && p[v] < 1);
+          shared++;
+        }
+      }
+    });
+    assert.ok(shared > 100);
+  }
+});
+
+test('features do not depend on the positions seen before', () => {
+  for (const players of [2, 3, 4] as const) {
+    const cases: { s: State; m: Move }[] = [];
+    randomGames(players, 'pagat', 40, 0x0de5, (s) => {
+      for (const m of legalMoves(s)) cases.push({ s: clone(s), m });
+    });
+    const run = ({ s, m }: { s: State; m: Move }): string => {
+      const out = new Float64Array(NF);
+      features(s, m, makeCtx(s, s.toMove), out);
+      return out.join();
+    };
+    const forward = cases.map(run);
+    const backward = cases.slice().reverse().map(run).reverse();
+    assert.deepEqual(backward, forward);
+  }
 });
