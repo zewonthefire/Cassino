@@ -17,6 +17,8 @@ export interface GameConfig {
   help?: boolean;
   /** Table sounds. */
   sound?: boolean;
+  /** Settings version: 2 once sound became on by default. */
+  v?: number;
 }
 
 export interface LogEntry {

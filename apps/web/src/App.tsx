@@ -10,11 +10,12 @@ type Screen = 'home' | 'game' | 'rules';
 function loadCfg(): GameConfig {
   try {
     const c = JSON.parse(localStorage.getItem('kassino.cfg') ?? '');
-    if (c && c.mode && c.level && c.preset) return { ...c, help: c.help ?? true };
+    // v2 (2026-12-22): sound is on by default, with the township slap and the cries; earlier saves had it off.
+    if (c && c.mode && c.level && c.preset) return { ...c, help: c.help ?? true, sound: c.v === 2 ? !!c.sound : true, v: 2 };
   } catch {
     /* first visit */
   }
-  return { mode: 'solo', level: 'casual', preset: 'khasino', help: true };
+  return { mode: 'solo', level: 'casual', preset: 'khasino', help: true, sound: true, v: 2 };
 }
 
 export function App() {

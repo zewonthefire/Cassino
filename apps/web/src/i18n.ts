@@ -4,7 +4,7 @@ import { createContext, useContext } from 'react';
 export type Lang = 'fr' | 'en';
 
 const en = {
-  appName: 'Kassino',
+  appName: 'Cassino 40',
   tagline: 'South African Casino, 40 cards, against the computer',
   newGame: 'New game',
   play: 'Play',
@@ -13,7 +13,8 @@ const en = {
   language: 'Language',
   opponent: 'Opponent',
   preset: 'Table rules',
-  presetKhasino: 'Khasino (default)',
+  presetKhasino: 'South African (default)',
+  presetMain: 'South African',
   presetPagat: 'Pagat',
   presetKhasinoHint: 'Most spades scores 2. A pile top is only stolen into your build, a take-over, or a capture with a card or build of that value on the table.',
   rulesBadge: (name: string) => `${name} rules`,
@@ -162,6 +163,17 @@ const en = {
   journalEmpty: 'The moves of the game will show here.',
   journalStart: (n: number, first: string, you = false) => `New game, ${n} players. ${first} ${you ? 'lead' : 'leads'}.`,
   journalPlaying: 'is playing…',
+  talk: {
+    button: 'Say',
+    title: 'Say something',
+    slap: ['Take that!', 'Sharp sharp!', 'Thank you very much!'],
+    burned: ['Ebanaaah!'],
+    haibo: ['Haibo!'],
+    hint: (v: number) => `My ${v}-build is for the team, partner.`,
+    quick: { wellPlayed: 'Well played!', haibo: 'Haibo!', eish: 'Eish…', hurry: 'Come on, play!', ebanah: 'Ebanaaah!', partner: 'Your turn, partner!' } as Record<string, string>,
+    reply: { wellPlayed: 'Thanks!', haibo: 'Hehe.', eish: 'Chin up!', hurry: 'Coming, coming…', ebanah: 'Ha!', partner: 'I’m on it.' } as Record<string, string>,
+    said: (name: string, text: string) => `${name}: “${text}”`,
+  },
   journalEnd: (verdict: string) => `Game over. ${verdict}`,
   narr: {
     // you: the person playing (second person), otherwise the name (third person).
@@ -211,7 +223,7 @@ export type Dict = typeof en;
 const de = (name: string) => (/^[aeiouyàâéèêh]/i.test(name) ? `d’${name}` : `de ${name}`);
 
 const fr: Dict = {
-  appName: 'Kassino',
+  appName: 'Cassino 40',
   tagline: 'Le Casino sud-africain à 40 cartes, contre l’ordinateur',
   newGame: 'Nouvelle partie',
   play: 'Jouer',
@@ -220,7 +232,8 @@ const fr: Dict = {
   language: 'Langue',
   opponent: 'Adversaire',
   preset: 'Règles de table',
-  presetKhasino: 'Khasino (par défaut)',
+  presetKhasino: 'Sud-africaines (par défaut)',
+  presetMain: 'Sud-africaines',
   presetPagat: 'Pagat',
   presetKhasinoHint: 'La majorité de piques vaut 2. Le dessus d’un tas ne se vole que dans ta construction, une reprise, ou une prise quand une carte ou une construction de cette valeur est sur le tapis.',
   rulesBadge: (name: string) => `Règles ${name}`,
@@ -369,6 +382,17 @@ const fr: Dict = {
   journalEmpty: 'Les coups de la partie s’afficheront ici.',
   journalStart: (n: number, first: string, you = false) => `Nouvelle partie à ${n} joueurs. ${you ? 'Tu commences' : `${first} commence`}.`,
   journalPlaying: 'joue…',
+  talk: {
+    button: 'Dire',
+    title: 'Dire quelque chose',
+    slap: ['Tiens, prends ça !', 'Sharp sharp !', 'Merci bien !'],
+    burned: ['Ebanaaah !'],
+    haibo: ['Haïbo !'],
+    hint: (v: number) => `Ma construction de ${v} est pour l’équipe, partenaire.`,
+    quick: { wellPlayed: 'Bien joué !', haibo: 'Haïbo !', eish: 'Eish…', hurry: 'Allez, joue !', ebanah: 'Ebanaaah !', partner: 'À toi, partenaire !' },
+    reply: { wellPlayed: 'Merci !', haibo: 'Hé hé.', eish: 'Courage !', hurry: 'J’arrive, j’arrive…', ebanah: 'Ha !', partner: 'Je m’en occupe.' },
+    said: (name: string, text: string) => `${name} : « ${text} »`,
+  },
   journalEnd: (verdict: string) => `Partie terminée. ${verdict}`,
   narr: {
     who: (you: boolean, name: string) => (you ? 'Tu' : name),
