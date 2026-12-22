@@ -1,9 +1,9 @@
-# Kassino
+# Khasino
 
 A browser game of **South African Casino**, the 40-card capture-and-build card game, playable solo against
 the computer or by two people on one device, in French and English.
 
-> Working title. "Khasino" is the name of an existing commercial game, so this project ships under its own name and art.
+> "Khasino" is also the name of an existing commercial game. Check the trademark before any public release.
 
 ## Play locally
 
