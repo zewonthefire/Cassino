@@ -205,6 +205,9 @@ le nombre de parties. Essais sur processeur en `khasino`, contre `sharp:worlds=2
 | 40 000 | 26,3 % [23,0 – 29,5] | 43,8 % [39,3 – 48,2] |
 | 300 000 | 34,2 % [31,0 – 37,3] | 55,0 % [51,5 – 58,5] |
 
+Ces essais datent d'avant la règle du vol sur plusieurs tas dans le même tour (moteur 549236f). Les réseaux de 3 et 4 joueurs doivent être
+entraînés avec cette règle, donc sur ce moteur ou un plus récent.
+
 | cas | entrées du réseau | octets par position | positions par partie | disque pour 2 M de parties |
 |---|---|---|---|---|
 | 2 joueurs (p2) | 440 | 76 | 39 | 5,9 Go |
