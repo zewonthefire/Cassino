@@ -90,7 +90,7 @@ export function Home({ cfg, setCfg, fourColours, setFourColours, onPlay, onRules
             value={level}
             options={levelsFor(playersOf(cfg), cfg.preset).map((l: Level) => ({
               value: l,
-              label: `${'★'.repeat(LEVELS.indexOf(l) + 1)} ${t.levels[l]}`,
+              label: `${l === 'deep' ? '🧪' : '★'.repeat(LEVELS.indexOf(l) + 1)} ${t.levels[l]}`,
               hint: level === cfg.level ? t.levelHints[l] : t.masterMissing,
             }))}
             onChange={(v) => setCfg({ ...cfg, level: v })}

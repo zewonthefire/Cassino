@@ -1,5 +1,5 @@
 import { determinize, Rng, type Move, type State } from '@kassino/engine';
-import { levelBot, type Level } from '@kassino/bots';
+import { levelBot, needsNet, type Level } from '@kassino/bots';
 import type { AiAnswer, AiRequest } from '../ai.worker.ts';
 
 export interface BotMove {
@@ -18,7 +18,7 @@ function answerHere(id: number): void {
   if (!p) return;
   pending.delete(id);
   const { view, seat, seed } = p.req;
-  const level = p.req.level === 'master' ? 'sharp' : p.req.level;
+  const level = needsNet(p.req.level) ? 'sharp' : p.req.level;
   p.done({ move: levelBot(level).choose(view, seat, new Rng(seed)), level });
 }
 
