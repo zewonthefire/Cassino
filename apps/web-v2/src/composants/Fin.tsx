@@ -98,7 +98,7 @@ export function Fin({ g, t, record, onAgain, onHome }: Props) {
             ))}
           </tbody>
         </table>
-        {r && <p className="bilan">{`${names.opp} : ${t.record(r.won, r.played)}`}</p>}
+        {r && <p className="bilan">{t.recordAgainst(names.opp, r.won, r.played)}</p>}
         <Picker level={level} onPick={setLevel} record={record} t={t} />
         <button type="button" className="btn grand" onClick={() => onAgain(level)}>
           {level === g.saved.level ? t.again(names.opp) : t.against(personaOf(level).name[t.lang])}

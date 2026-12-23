@@ -94,6 +94,7 @@ export interface Texts {
   language: string;
   otherLanguage: string;
   record: (won: number, played: number) => string;
+  recordAgainst: (name: string, won: number, played: number) => string;
   never: string;
   // table
   back: string;
@@ -210,6 +211,7 @@ const fr: Texts = {
   language: 'Langue : français',
   otherLanguage: 'English',
   record: (w, p) => (w > 1 ? `${w} gagnées sur ${p}` : `${w} gagnée sur ${p}`),
+  recordAgainst: (o, w, n) => `Contre ${o} : ${fr.record(w, n)}`,
   never: 'jamais joué',
   back: 'Accueil',
   menu: 'Menu',
@@ -440,6 +442,7 @@ const en: Texts = {
   language: 'Language: English',
   otherLanguage: 'Français',
   record: (w, p) => `${w} won of ${p}`,
+  recordAgainst: (o, w, n) => `Against ${o}: ${en.record(w, n)}`,
   never: 'never played',
   back: 'Home',
   menu: 'Menu',

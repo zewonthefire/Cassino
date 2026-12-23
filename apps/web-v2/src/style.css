@@ -82,6 +82,8 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .tas .derniere { position: absolute; inset: auto 1px 1px; background: var(--doux); color: var(--encre); font: 700 12px/12px Hanken, sans-serif; text-align: center; border-radius: 0 0 4px 4px; letter-spacing: -0.01em; }
 .tas .vide { display: block; width: 52px; height: 50px; border: 2px dashed var(--trait); border-radius: 5px; }
 .tas .volees { position: absolute; left: 58px; top: 0; display: flex; gap: 8px; z-index: 6; }
+/* The turn's stolen cards take the room of the counts, which are read again afterwards. */
+.tas:has(.volees) ~ * { visibility: hidden; }
 .tas .volees .carte { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune), 12px 0 0 6px var(--piece), 4px 0 0 6px var(--piece); }
 .vole { position: absolute; inset: auto 0 5px; text-align: center; font: 700 13px/1 Hanken, sans-serif; color: var(--encre); }
 .comptes { font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }

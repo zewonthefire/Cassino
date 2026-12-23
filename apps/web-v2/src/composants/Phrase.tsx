@@ -3,7 +3,8 @@ import type { Texts } from '../textes.ts';
 import { Icon, Rich } from './dessins.tsx';
 
 /** The big sentence: two lines at most, in a height that never changes. The longest wording that fits is kept. */
-export function Phrase({ lines, t, refused, width }: { lines: string[]; t: Texts; refused?: boolean; width: number }) {
+export function Phrase({ lines: given, t, refused, width }: { lines: string[]; t: Texts; refused?: boolean; width: number }) {
+  const lines = [...new Set(given)];
   const probe = useRef<HTMLDivElement>(null);
   const [pick, setPick] = useState({ i: 0, small: false });
   const key = lines.join('|');

@@ -235,6 +235,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       if (fresh && !game.log.length) {
         setSays({ kind: 'start' });
         setSay(() => ['Cassino 40']);
+        // The hand is drawn once its zone is measured, at the end of this same task.
+        await null;
         await tellDeal(st, root.current!);
       } else if (game.log.length) {
         const i = game.log.map((e) => e.seat === opp).lastIndexOf(true);
