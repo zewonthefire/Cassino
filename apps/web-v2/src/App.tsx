@@ -1,0 +1,89 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { Move } from '@kassino/engine';
+import { Accueil } from './composants/Accueil.tsx';
+import { Icon } from './composants/dessins.tsx';
+import { Fin } from './composants/Fin.tsx';
+import { Rules, Sheet } from './composants/Panneaux.tsx';
+import { Partie } from './composants/Partie.tsx';
+import { loadGame, loadRecord, loadSettings, saveGame, saveSettings, type Settings } from './jeu/memoire.ts';
+import { newGame, nextSeat, restore, type Game } from './jeu/partie.ts';
+import { loadPosition } from './jeu/positions.ts';
+import { setSound } from './jeu/son.ts';
+import { TEXTS } from './textes.ts';
+
+type Screen = { at: 'home' } | { at: 'game'; key: number; game: Game; fresh: boolean; touches?: string[]; answer?: Move } | { at: 'end'; game: Game };
+
+/** Test helpers in the address (README.md): ?position=vol  ?vitesse=4  ?graine=123 */
+const query = new URLSearchParams(location.search);
+const speed = Math.min(20, Math.max(0.25, Number(query.get('vitesse')) || 1));
+const seedText = query.get('graine');
+const seed = seedText !== null && Number.isFinite(Number(seedText)) ? Number(seedText) >>> 0 : undefined;
+
+function firstScreen(settings: Settings): Screen {
+  const p = loadPosition(query.get('position') ?? '');
+  if (!p) return { at: 'home' };
+  const level = settings.level === 'rookie' ? 'regular' : settings.level;
+  return { at: 'game', key: 0, game: restore({ v: 1, seed: seed ?? 1, seat: 0, level, preset: 'khasino', deck: [], moves: [] }, p.s), fresh: false, touches: p.touches, answer: p.answer };
+}
+
+/** The saved game, if it still replays: a rule change may have made one of its moves illegal. */
+function savedGame(): Game | null {
+  const saved = loadGame();
+  if (!saved) return null;
+  try {
+    const g = restore(saved);
+    return g.s.done || !g.log.length ? null : g;
+  } catch {
+    saveGame(null);
+    return null;
+  }
+}
+
+export function App() {
+  const [settings, setSettings] = useState(loadSettings);
+  const [screen, setScreen] = useState<Screen>(() => firstScreen(settings));
+  const [rules, setRules] = useState(false);
+  const t = TEXTS[settings.lang];
+  useEffect(() => {
+    saveSettings(settings);
+    setSound(settings.sound);
+    document.documentElement.lang = settings.lang;
+  }, [settings]);
+
+  const saved = useMemo(() => (screen.at === 'home' ? savedGame() : null), [screen]);
+  const play = (level: string, seat?: number) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level, seed, seat }), fresh: true });
+
+  return (
+    <>
+      {screen.at === 'home' && (
+        <div inert={rules}>
+          <Accueil settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => play(settings.level)} onResume={() => saved && setScreen({ at: 'game', key: Date.now(), game: saved, fresh: false })} onRules={() => setRules(true)} />
+        </div>
+      )}
+      {screen.at === 'game' && (
+        <Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answer={screen.answer} speed={speed} settings={settings} setSettings={setSettings} onHome={() => setScreen({ at: 'home' })} onEnd={(game) => setScreen({ at: 'end', game })} />
+      )}
+      {screen.at === 'end' && (
+        <Fin
+          g={screen.game}
+          t={t}
+          record={loadRecord()}
+          onHome={() => setScreen({ at: 'home' })}
+          onAgain={(level) => {
+            setSettings({ ...settings, level });
+            play(level, nextSeat(screen.game));
+          }}
+        />
+      )}
+      {rules && (
+        <Sheet title={t.rules} t={t} onClose={() => setRules(false)}>
+          <Rules t={t} help={settings.help} />
+        </Sheet>
+      )}
+      <div className="tourne">
+        <Icon name="phone" />
+        <p>{t.turnPhone}</p>
+      </div>
+    </>
+  );
+}

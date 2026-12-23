@@ -1,0 +1,162 @@
+// Sheets opened on demand, over the game: menu, journal, rules, card counter. They never push anything.
+import { useEffect, useRef, type ReactNode } from 'react';
+import { POINTS, RANK, parseCards, unseenCards, type State } from '@kassino/engine';
+import type { Settings } from '../jeu/memoire.ts';
+import type { Game } from '../jeu/partie.ts';
+import { QUICK, type Names, type Quick, type Texts } from '../textes.ts';
+import { Card, Chip, Icon, Rich } from './dessins.tsx';
+
+export function Sheet({ title, t, onClose, children }: { title: string; t: Texts; onClose: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const from = document.activeElement as HTMLElement | null;
+    box.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    return () => from?.focus?.({ preventScroll: true });
+  }, []);
+  return (
+    <div className="voile" onClick={onClose}>
+      <div className="feuille" role="dialog" aria-modal="true" aria-label={title} ref={box} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+        <header>
+          <h2>{title}</h2>
+          <button type="button" className="ico" onClick={onClose} aria-label={t.close}>
+            <Icon name="cross" />
+          </button>
+        </header>
+        <div className="contenu">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+type Open = 'journal' | 'rules' | 'counter';
+
+export function Menu({ t, settings, setSettings, onSay, onOpen, onQuit }: { t: Texts; settings: Settings; setSettings: (s: Settings) => void; onSay: (q: Quick) => void; onOpen: (p: Open) => void; onQuit: () => void; test: boolean }) {
+  const toggle = (label: string, on: boolean, set: () => void) => (
+    <button type="button" className="ligne" role="switch" aria-checked={on} onClick={set}>
+      <span>{label}</span>
+      <b>{on ? t.on : t.off}</b>
+    </button>
+  );
+  return (
+    <>
+      {toggle(t.help, settings.help, () => setSettings({ ...settings, help: !settings.help }))}
+      {toggle(t.sound, settings.sound, () => setSettings({ ...settings, sound: !settings.sound }))}
+      <button type="button" className="ligne" onClick={() => setSettings({ ...settings, lang: settings.lang === 'fr' ? 'en' : 'fr' })}>
+        <span>{t.language}</span>
+        <b>{t.otherLanguage}</b>
+      </button>
+      <button type="button" className="ligne" onClick={() => onOpen('rules')}>
+        <span>{t.rules}</span>
+      </button>
+      {settings.help && (
+        <button type="button" className="ligne" onClick={() => onOpen('counter')}>
+          <span>{t.counter}</span>
+        </button>
+      )}
+      <h3>{t.say}</h3>
+      <div className="mots">
+        {QUICK.map((q) => (
+          <button type="button" key={q} onClick={() => onSay(q)}>
+            {t.quick[q]}
+          </button>
+        ))}
+      </div>
+      <button type="button" className="ligne quitter" onClick={onQuit}>
+        <span>{t.quit}</span>
+        <small>{t.quitNote}</small>
+      </button>
+    </>
+  );
+}
+
+/** Every move in one plain sentence, the latest first. */
+export function Journal({ g, me, t, names }: { g: Game; me: number; t: Texts; names: Names }) {
+  if (!g.log.length) return <p className="rien">{t.emptyJournal}</p>;
+  const rows: ReactNode[] = [];
+  let deal = 0;
+  g.log.forEach((e, i) => {
+    if (e.before.deal !== deal) {
+      deal = e.before.deal;
+      rows.push(
+        <li key={`d${deal}`} className="donne">
+          {t.deal(deal)}
+        </li>,
+      );
+    }
+    rows.push(
+      <li key={i} className={e.seat === me ? 'a-moi' : ''}>
+        <Rich text={(e.seat === me ? t.mine : t.theirs)(e.before, e.move, names)[0]} t={t} />
+      </li>,
+    );
+  });
+  return <ol className="journal">{rows.reverse()}</ol>;
+}
+
+/** Cards not seen yet, by value; and who already holds the cards that score. */
+export function Counter({ s, me, t, name }: { s: State; me: number; t: Texts; name: string }) {
+  const unseen = unseenCards(s, me);
+  const won = (seat: number) => s.piles[seat].filter((c) => POINTS[c] > 0);
+  return (
+    <>
+      <p className="note">{t.counterNote}</p>
+      <div className="compteur">
+        {Array.from({ length: 10 }, (_, r) => (
+          <div key={r}>
+            <b>{r ? r + 1 : 'A'}</b>
+            {unseen
+              .filter((c) => RANK[c] === r + 1)
+              .map((c) => (
+                <Chip key={c} c={c} t={t} />
+              ))}
+          </div>
+        ))}
+      </div>
+      <h3>{t.won}</h3>
+      {[me, 1 - me].map((seat) => (
+        <p className="gagnees" key={seat}>
+          <b>{seat === me ? t.yourPile : name}</b>
+          {won(seat).map((c) => (
+            <Chip key={c} c={c} t={t} />
+          ))}
+          {!won(seat).length && <span>{t.points(0)}</span>}
+        </p>
+      ))}
+    </>
+  );
+}
+
+/** The rules drawn: one small picture and two sentences for each thing a turn can do. */
+export function Rules({ t, help }: { t: Texts; help: boolean }) {
+  const pic = (text: string) =>
+    text.split(' ').map((x, i) => {
+      if (/^[A\d]+[SHDC]$/.test(x)) return <Card key={i} c={parseCards(x)[0]} t={t} />;
+      if (x[0] === '[') return <span key={i} className={`bloc${x.includes('!') ? ' pris' : ''}`}>{x.replace(/[[\]!]/g, '')}</span>;
+      return <i key={i}>{x}</i>;
+    });
+  const pictures = ['9D → 9S , 5H + 4C', '3S + 5D → [8]', '[8] + 8H → [8!]', '[7] + 2D → [9]', '9C → 9H , 3H + 6S', '10D AS 2S'];
+  return (
+    <div className="regles">
+      {t.rulesList.map((r, i) => (
+        <section key={r.title}>
+          <h3>{r.title}</h3>
+          <div className="exemple" aria-hidden="true">
+            {pic(pictures[i])}
+          </div>
+          <p>
+            <Rich text={r.text} t={t} />
+          </p>
+        </section>
+      ))}
+      {help && (
+        <section className="signes">
+          <h3>{t.tabs.title}</h3>
+          <p><span className="langu fixe"><i /></span>{t.tabs.take}</p>
+          <p><span className="langu fixe"><i /><i /></span>{t.tabs.build}</p>
+          <p><span className="langu fixe" />{t.tabs.none}</p>
+          <p><span className="signe cible" />{t.tabs.dotted}</p>
+          <p><span className="signe dedans" />{t.tabs.inTurn}</p>
+        </section>
+      )}
+    </div>
+  );
+}
