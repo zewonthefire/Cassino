@@ -1,0 +1,302 @@
+// The turn being composed: one hand card and any number of table items, touched in any order.
+// Pure logic, no React. The engine's exhaustive list of legal moves is the only source of truth:
+// a step is accepted when at least one legal move still holds every touched item, and only moves of
+// that list ever reach a Confirm button.
+import { POINTS, RANK, legalMovesExhaustive, ownBuild, type Move, type State } from '@kassino/engine';
+import { implicitItems, moveItems } from '../../../web/src/game/describe.ts';
+
+/** Table items: L:<card> a loose card, B:<value> a build, P:<card> a card of the opponent's pile. */
+export type Item = string;
+
+export interface Turn {
+  card: number | null;
+  /** What the person touched, in order. What the game completed is worked out by read(). */
+  touched: Item[];
+  /** Answers given when one choice of cards allows more than three moves (see buttonsFor). */
+  path: string[];
+}
+
+export const EMPTY: Turn = { card: null, touched: [], path: [] };
+
+export interface Position {
+  s: State;
+  moves: Move[];
+  items: Map<Move, Set<Item>>;
+  implicit: Map<Move, Set<Item>>;
+}
+
+/** Everything the turn needs to know about a position, worked out once. */
+export function prepare(s: State): Position {
+  const moves = legalMovesExhaustive(s);
+  const items = new Map<Move, Set<Item>>();
+  const implicit = new Map<Move, Set<Item>>();
+  for (const m of moves) {
+    items.set(m, moveItems(s, m));
+    implicit.set(m, implicitItems(s, m));
+  }
+  return { s, moves, items, implicit };
+}
+
+/** The legal moves that hold this card (any card when null) and all these items. */
+export function poolOf(p: Position, card: number | null, touched: readonly Item[]): Move[] {
+  return p.moves.filter((m) => {
+    if (card !== null && m.card !== card) return false;
+    const it = p.items.get(m)!;
+    return touched.every((k) => it.has(k));
+  });
+}
+
+export interface View {
+  /** Moves still open. */
+  pool: Move[];
+  /** Items in the turn: touched by the person or completed by the game. */
+  done: Set<Item>;
+  /** The part of `done` the game added: every open move needs it. */
+  completed: Set<Item>;
+  /** Items that can still join the turn. */
+  possible: Set<Item>;
+  /** Hand cards that go with what is touched. */
+  hand: Set<number>;
+  /** Moves these cards make as they stand: what Confirm plays. */
+  options: Move[];
+  /** Yellow button: the cards were pointed at, or the card has nothing else to do. */
+  full: boolean;
+  /** One option, and a bigger move of the same kind that keeps these cards. */
+  bigger: Move | null;
+}
+
+export function read(p: Position, t: Turn): View {
+  const pool = poolOf(p, t.card, t.touched);
+  const touched = new Set(t.touched);
+  const completed = new Set<Item>();
+  const hand = new Set(poolOf(p, null, t.touched).map((m) => m.card));
+  let options: Move[] = [];
+  let full = false;
+  if (t.card !== null && pool.length) {
+    if (touched.size === 0) {
+      // Only the hand card. A single main move is prepared; table sets moved first stay optional extras.
+      const plain = pool.filter((m) => m.preValue === 0);
+      const main = plain.length ? plain : pool;
+      if (main.length === 1) {
+        for (const k of p.items.get(main[0])!) completed.add(k);
+        options = main;
+        full = true;
+      } else {
+        options = main.filter((m) => p.items.get(m)!.size === 0);
+        full = options.length === main.length;
+      }
+    } else {
+      // What every open move needs comes along by itself.
+      for (const k of p.items.get(pool[0])!) {
+        if (!touched.has(k) && pool.every((m) => p.items.get(m)!.has(k))) completed.add(k);
+      }
+      options = pool.filter((m) => {
+        const free = p.implicit.get(m)!;
+        for (const k of p.items.get(m)!) if (!touched.has(k) && !completed.has(k) && !free.has(k)) return false;
+        return true;
+      });
+      full = options.length > 0;
+    }
+  }
+  const done = new Set([...touched, ...completed]);
+  const possible = new Set<Item>();
+  if (t.card !== null || touched.size) for (const m of pool) for (const k of p.items.get(m)!) if (!done.has(k)) possible.add(k);
+  return { pool, done, completed, possible, hand, options: sortOptions(p.s, options), full, bigger: options.length === 1 ? biggerThan(p, pool, options[0]) : null };
+}
+
+const VERB_ORDER = { discard: 0, capture: 1, takeover: 2, build: 3 };
+/** Laying first, then taking, taking over, building; plain moves before those that move table sets first. */
+function sortOptions(s: State, moves: Move[]): Move[] {
+  void s;
+  return moves.slice().sort((a, b) => a.preValue - b.preValue || VERB_ORDER[a.type] - VERB_ORDER[b.type] || a.value - b.value);
+}
+
+/** Number of cards of the pile a move digs through: 1 when it only takes the visible top. */
+const visibleSteals = (p: Position, m: Move, base: Move) => {
+  const extra = [...m.steals, ...m.preSteals].filter((c) => !base.steals.includes(c) && !base.preSteals.includes(c));
+  return extra.length <= 1;
+};
+
+function biggerThan(p: Position, pool: Move[], m: Move): Move | null {
+  const mine = p.items.get(m)!;
+  let best: Move | null = null;
+  for (const x of pool) {
+    if (x === m || x.type !== m.type || x.value !== m.value) continue;
+    const its = p.items.get(x)!;
+    if (its.size <= mine.size || ![...mine].every((k) => its.has(k)) || !visibleSteals(p, x, m)) continue;
+    // The table cards this move already uses must keep their use.
+    if (!m.take.every((c) => x.take.includes(c))) continue;
+    if (!best || rate(x) > rate(best)) best = x;
+  }
+  return best;
+}
+/** Simplest addition first: no table sets moved before, then the fewest cards. */
+const rate = (m: Move) => -(m.preValue ? 100 : 0) - m.take.length - m.steals.length - m.pre.length;
+
+// ---------------------------------------------------------------- touches
+
+export type Refusal =
+  | { why: 'keep'; value: number; card: number }
+  | { why: 'noLay'; value: number; card: number }
+  | { why: 'tooHigh'; a: number; b: number; card: number }
+  | { why: 'needCard'; a: number; b: number; card: number }
+  | { why: 'haveBuild'; value: number; card: number }
+  | { why: 'valueTaken'; value: number; card: number }
+  | { why: 'ownBuild'; value: number; card: number }
+  | { why: 'locked'; value: number; card: number }
+  | { why: 'steal'; card: number }
+  | { why: 'together'; card: number }
+  | { why: 'noHand' };
+
+export interface Answer {
+  turn: Turn;
+  /** The step was not possible and is undone. `way`: a legal move of the same card, to show the way out. */
+  refusal?: Refusal & { way: Move | null };
+  /** A card the game completed was touched: it stays. */
+  pulse?: Item;
+  /** With pulse: the only capture this card can make, when it has to be made. */
+  must?: Move;
+}
+
+/** Touches a card of the hand: chooses it, replaces the chosen one, or cancels the turn. */
+export function touchHand(p: Position, t: Turn, card: number): Answer {
+  if (t.card === card) return { turn: EMPTY };
+  if (!poolOf(p, card, []).length) return { turn: t, refusal: { ...stuck(p, card), way: null } };
+  if (t.card === null && t.touched.length && !poolOf(p, card, t.touched).length) {
+    return { turn: t, refusal: { ...explain(p, card, t.touched, t.touched[t.touched.length - 1]), way: wayOut(p, card) } };
+  }
+  // Replacing: the table cards that still fit stay.
+  const keep: Item[] = [];
+  for (const k of t.touched) if (poolOf(p, card, [...keep, k]).length) keep.push(k);
+  return { turn: { card, touched: keep, path: [] } };
+}
+
+/** Touches a loose card, a build or a pile card: adds it to the turn or takes it back. */
+export function touchItem(p: Position, t: Turn, key: Item): Answer {
+  if (t.touched.includes(key)) {
+    const next: Turn = { card: t.card, touched: t.touched.filter((k) => k !== key && !under(p, key, k)), path: [] };
+    if (next.card !== null && read(p, next).completed.has(key)) return { turn: next, pulse: key, must: mustTake(p, next) };
+    return { turn: next };
+  }
+  const before = read(p, t);
+  const next: Turn = { card: t.card, touched: [...t.touched, key], path: [] };
+  if (!poolOf(p, t.card, next.touched).length) {
+    if (t.card === null) return { turn: t, refusal: { why: 'noHand', way: null } };
+    return { turn: t, refusal: { ...explain(p, t.card, t.touched, key), way: wayOut(p, t.card) } };
+  }
+  if (before.completed.has(key)) return { turn: next, pulse: key, must: mustTake(p, next) };
+  return { turn: next };
+}
+
+/** Is pile card b below pile card a? Putting the upper card back puts the lower one back too. */
+function under(p: Position, a: Item, b: Item): boolean {
+  if (a[0] !== 'P' || b[0] !== 'P') return false;
+  const ca = Number(a.slice(2));
+  const cb = Number(b.slice(2));
+  return p.s.piles.some((pile) => pile.includes(ca) && pile.includes(cb) && pile.indexOf(cb) < pile.indexOf(ca));
+}
+
+function mustTake(p: Position, t: Turn): Move | undefined {
+  const { options, pool } = read(p, t);
+  return options.length === 1 && options[0].type === 'capture' && pool.every((m) => m.type === 'capture') ? options[0] : undefined;
+}
+
+/** A good legal move of this card, the one a refusal points to: the largest plain capture, else a build, a raise, laying it. */
+export function wayOut(p: Position, card: number): Move | null {
+  const score = (m: Move) =>
+    ({ capture: 300, takeover: 200, build: 100, discard: 0 })[m.type] - (m.preValue ? 1000 : 0) - 10 * m.steals.length + (m.type === 'capture' ? m.take.length : -m.take.length);
+  let best: Move | null = null;
+  for (const m of p.moves) if (m.card === card && (!best || score(m) > score(best))) best = m;
+  return best;
+}
+
+/** Why a hand card has no legal move at all. */
+function stuck(p: Position, card: number): Refusal {
+  const mine = ownBuild(p.s, p.s.toMove);
+  const value = mine?.value ?? 0;
+  const others = p.s.hands[p.s.toMove].filter((c) => c !== card && RANK[c] === value);
+  if (mine && RANK[card] === value && !others.length) return { why: 'keep', value, card };
+  return { why: 'noLay', value, card };
+}
+
+/** Why `key` cannot join the turn, by the first rule that forbids it. */
+function explain(p: Position, card: number, touched: readonly Item[], key: Item): Refusal {
+  const s = p.s;
+  const me = s.toMove;
+  const x = RANK[card];
+  const alone = poolOf(p, card, [key]).length > 0;
+  if (alone && touched.some((k) => k !== key)) return { why: 'together', card };
+  const mine = ownBuild(s, me);
+  const holds = (v: number) => s.hands[me].some((c) => c !== card && RANK[c] === v);
+  const n = Number(key.slice(2));
+  if (key[0] === 'P') return { why: 'steal', card };
+  if (key[0] === 'B') {
+    const b = s.builds.find((y) => y.value === n)!;
+    if (b.owner === me) return { why: 'ownBuild', value: n, card };
+    if (b.sets > 1) return { why: 'locked', value: n, card };
+  }
+  const b = key[0] === 'B' ? n : RANK[n];
+  const sum = x + b;
+  if (sum > 10) return { why: 'tooHigh', a: x, b, card };
+  if (mine) return { why: 'haveBuild', value: mine.value, card };
+  if (s.builds.some((y) => y.value === sum)) return { why: 'valueTaken', value: sum, card };
+  if (!holds(sum)) return { why: 'needCard', a: x, b, card };
+  return { why: 'together', card };
+}
+
+// ---------------------------------------------------------------- buttons
+
+export type Button =
+  | { kind: 'play'; key: string; move: Move }
+  /** More than three moves for the same cards: the first question is which verb, then which value. */
+  | { kind: 'ask'; key: string; by: 'verb' | 'value' | 'pre' | 'rest'; moves: Move[] };
+
+const MAX = 3;
+
+/** One button per move, three at most. Beyond that the buttons ask first; `path` holds the answers so far. */
+export function buttonsFor(options: Move[], path: readonly string[]): Button[] {
+  const row = split(options);
+  if (!path.length) return row;
+  const picked = row.find((b) => b.key === path[0]);
+  return picked && picked.kind === 'ask' ? buttonsFor(picked.moves, path.slice(1)) : row;
+}
+
+function split(moves: Move[]): Button[] {
+  const plays = (list: Move[]): Button[] => list.map((move, i) => ({ kind: 'play', key: `${move.type}${move.value}.${move.preValue}.${i}`, move }));
+  if (moves.length <= MAX) return plays(moves);
+  const by = (name: 'verb' | 'value' | 'pre', of: (m: Move) => string): Button[] | null => {
+    const groups = new Map<string, Move[]>();
+    for (const m of moves) groups.set(of(m), [...(groups.get(of(m)) ?? []), m]);
+    if (groups.size < 2) return null;
+    const row: Button[] = [...groups].map(([k, list]) => (list.length === 1 ? { ...plays(list)[0], key: `${name}-${k}` } : { kind: 'ask', key: `${name}-${k}`, by: name, moves: list }));
+    if (row.length <= MAX) return row;
+    const rest = row.slice(MAX - 1).flatMap((b) => (b.kind === 'play' ? [b.move] : b.moves));
+    return [...row.slice(0, MAX - 1), { kind: 'ask', key: `${name}-rest`, by: 'rest', moves: rest }];
+  };
+  return (
+    by('verb', (m) => m.type) ??
+    by('value', (m) => String(m.value)) ??
+    by('pre', (m) => `${m.preValue}`) ?? [...plays(moves.slice(0, MAX - 1)), { kind: 'ask', key: 'rest', by: 'rest', moves: moves.slice(MAX - 1) }]
+  );
+}
+
+// ---------------------------------------------------------------- what a hand card can do (the tabs above it)
+
+/** 0: can only be laid. 1: can take. 2: can build or take over. */
+export function tabsOf(p: Position): Map<number, 0 | 1 | 2> {
+  const out = new Map<number, 0 | 1 | 2>();
+  for (const m of p.moves) {
+    if (m.preValue) continue;
+    const v = m.type === 'capture' ? 1 : m.type === 'discard' ? 0 : 2;
+    out.set(m.card, Math.max(out.get(m.card) ?? 0, v) as 0 | 1 | 2);
+  }
+  return out;
+}
+
+/** Cards a move wins, points included: used by the end sheet and the talk. */
+export function cardsOf(s: State, m: Move): number[] {
+  if (m.type !== 'capture') return [];
+  const b = s.builds.find((x) => x.value === m.value);
+  return [m.card, ...m.take, ...m.steals, ...(b ? b.cards : []), ...(m.preValue === m.value ? [...m.pre, ...m.preSteals] : [])];
+}
+export const pointsIn = (cards: readonly number[]) => cards.reduce((n, c) => n + POINTS[c], 0);
