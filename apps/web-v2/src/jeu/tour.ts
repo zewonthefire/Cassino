@@ -331,13 +331,19 @@ function split(moves: Move[]): Button[] {
 
 // ---------------------------------------------------------------- what a hand card can do (the tabs above it)
 
-/** 0: can only be laid. 1: can take. 2: can build or take over. */
-export function tabsOf(p: Position): Map<number, 0 | 1 | 2> {
-  const out = new Map<number, 0 | 1 | 2>();
+/** Neither: the card can only be laid. */
+export interface Tabs {
+  take: boolean;
+  /** Build or take over. */
+  build: boolean;
+}
+
+export function tabsOf(p: Position): Map<number, Tabs> {
+  const out = new Map<number, Tabs>();
   for (const m of p.moves) {
     if (m.preValue) continue;
-    const v = m.type === 'capture' ? 1 : m.type === 'discard' ? 0 : 2;
-    out.set(m.card, Math.max(out.get(m.card) ?? 0, v) as 0 | 1 | 2);
+    const old = out.get(m.card) ?? { take: false, build: false };
+    out.set(m.card, { take: old.take || m.type === 'capture', build: old.build || m.type === 'build' || m.type === 'takeover' });
   }
   return out;
 }

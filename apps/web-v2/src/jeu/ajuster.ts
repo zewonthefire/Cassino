@@ -9,7 +9,8 @@ function fits(el: HTMLElement, range: Range): boolean {
   const a = range.getBoundingClientRect();
   const look = getComputedStyle(el);
   const w = el.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight);
-  return a.width <= w + 0.5 && a.height <= el.clientHeight + 0.5;
+  const h = el.clientHeight - parseFloat(look.paddingTop) - parseFloat(look.paddingBottom);
+  return a.width <= w + 0.5 && a.height <= h + 0.5;
 }
 
 /** Every element marked data-ajuste under `root`. */

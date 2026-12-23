@@ -17,13 +17,13 @@ export interface ButtonFace {
  * The words on Confirm. A button that lays a card always says so, and is yellow only when that card can do nothing
  * else. `told`: a refusal was just shown, so the button names its move instead of a bare "Confirm".
  */
-export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts, told = false): ButtonFace[] {
+export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts, told = false, names: Names = { me: p.s.toMove, of: () => '' }): ButtonFace[] {
   const layOnly = p.moves.every((m) => m.card !== turn.card || m.type === 'discard');
   const row = buttonsFor(view.options, turn.path);
   const faces = row.map((button): ButtonFace => {
     if (button.kind === 'ask') {
       const m = button.moves[0];
-      const word = button.by === 'verb' ? t.verbOf(m.type) : button.by === 'value' ? t.verb(p.s, m, { opp: '' }) : t.verbOf('rest');
+      const word = button.by === 'verb' ? t.verbOf(m.type) : button.by === 'value' ? t.verb(p.s, m, names) : t.verbOf('rest');
       return { button, label: t.ask(word), strong: false };
     }
     const word = t.button(p.s, button.move, view.options);

@@ -1,5 +1,5 @@
 // One game: its deal, its moves, what is saved, and what is shown on the table. Pure logic, no React.
-import { Rng, apply, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, scoreDetail, takeoverFrom, type Move, type State } from '@kassino/engine';
+import { Rng, apply, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, opponentsOf, score, takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
 import type { Preset } from '@kassino/engine';
 
 export interface Entry {
@@ -12,6 +12,12 @@ export interface Entry {
 export interface Saved {
   v: 1;
   seed: number;
+  /** Tells one game from another when two tabs are open. */
+  id?: string;
+  /** Two today. Kept with the game, so that today's games still open once there are more. */
+  players: 2 | 3 | 4;
+  /** The side of each seat. */
+  teams: number[];
   /** The person's seat; seat 0 leads. */
   seat: number;
   level: string;
@@ -42,13 +48,13 @@ export const freshSeed = () => (Math.random() * 2 ** 32) >>> 0;
 
 export function newGame(o: { level: string; preset?: Preset; seed?: number; seat?: number }): Game {
   const seed = o.seed ?? freshSeed();
-  const saved: Saved = { v: 1, seed, seat: o.seat ?? (seed & 1 ? 0 : 1), level: o.level, preset: o.preset ?? 'khasino', deck: new Rng(seed).shuffle(fullDeck()), moves: [] };
+  const saved: Saved = { v: 1, id: `${Date.now().toString(36)}${freshSeed().toString(36)}`, players: 2, teams: [0, 1], seed, seat: o.seat ?? (seed & 1 ? 0 : 1), level: o.level, preset: o.preset ?? 'khasino', deck: new Rng(seed).shuffle(fullDeck()), moves: [] };
   return restore(saved);
 }
 
 /** Replays the saved moves one by one, without any animation. */
 export function restore(saved: Saved, from?: State): Game {
-  const start = from ?? dealFromDeck(makeRules(saved.preset), saved.deck, 2);
+  const start = from ?? dealFromDeck(makeRules(saved.preset), saved.deck, saved.players);
   let game: Game = { saved: { ...saved, moves: [] }, start, test: !!from, s: start, shown: showFirst(start), log: [] };
   for (const m of saved.moves) game = playOn(game, m);
   return game;
@@ -101,12 +107,12 @@ export const nextSlot = (x: Shown, taken: readonly number[] = []): number => {
  */
 export function justAfter(before: State, m: Move): State {
   const s = clone(before);
-  const other = 1 - before.toMove;
-  const held = s.hands[other].length;
-  // One card more in the other hand keeps the engine from dealing or sweeping.
-  if (!held) s.hands[other] = [m.card];
+  const next = (before.toMove + 1) % s.hands.length;
+  // One card more in the next hand keeps the engine from dealing or sweeping.
+  const last = s.hands.every((h, seat) => seat === before.toMove || !h.length);
+  if (last) s.hands[next] = [m.card];
   apply(s, m);
-  if (!held) s.hands[other] = [];
+  if (last) s.hands[next] = [];
   return s;
 }
 
@@ -131,7 +137,7 @@ export interface Loss {
 
 /** What the opponent's move took from the person: their build, or cards of their pile. */
 export function lossOf(e: Entry, me: number): Loss | null {
-  if (e.seat === me) return null;
+  if (teamOf(e.before, e.seat) === teamOf(e.before, me)) return null;
   const { before: s, move: m } = e;
   const pile = s.piles[me];
   const out: Loss = { cards: [...m.preSteals, ...m.steals].filter((c) => pile.includes(c)).sort((a, b) => pile.indexOf(b) - pile.indexOf(a)) };
@@ -143,13 +149,18 @@ export function lossOf(e: Entry, me: number): Loss | null {
   return out.build !== undefined || out.cards.length ? out : null;
 }
 
+/** The seats that play against the person: one today. */
+export const rivals = (g: Game): number[] => opponentsOf(g.s, g.saved.seat);
+/** The person made at least one move: before that there is nothing to come back to. */
+export const begun = (g: Game): boolean => g.log.some((e) => e.seat === g.saved.seat);
+
 export interface Result {
   mine: number;
   theirs: number;
 }
 export function resultOf(g: Game): Result {
-  const p = scoreDetail(g.s).points;
-  return { mine: p[g.saved.seat], theirs: p[1 - g.saved.seat] };
+  const points = score(g.s);
+  return { mine: points[g.saved.seat], theirs: Math.max(...rivals(g).map((seat) => points[seat])) };
 }
 
 /** Winner deals, so the loser leads the next game; after a draw the same side leads again. */

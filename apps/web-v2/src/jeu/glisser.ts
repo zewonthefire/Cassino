@@ -14,7 +14,8 @@ export interface DragEvents {
   cancel: () => void;
 }
 
-const START = 10;
+/** Below this the finger only slipped: it is a tap. A mouse is steadier. */
+const START = { touch: 24, mouse: 10 };
 const MAGNET = 24;
 const ABOVE = 40;
 
@@ -23,10 +24,12 @@ const distance = (r: DOMRect, x: number, y: number) => Math.hypot(Math.max(r.lef
 /** Listens on the game's root. Hand cards carry data-hand, table items data-item. Returns the clean-up. */
 export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents): () => void {
   let stop: (() => void) | null = null;
-  let swallow = false;
+  /** The browser may still send a click for a gesture already dealt with: it must not count twice. */
+  let swallow = 0;
 
   const onDown = (e: PointerEvent) => {
     if (e.button > 0 || stop) return;
+    swallow = 0;
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-hand],[data-item]');
     if (!el || !ev.can()) return;
     const key = el.dataset.hand !== undefined ? `H:${el.dataset.hand}` : el.dataset.item!;
@@ -68,6 +71,10 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
       if (performance.now() - scanned > 250) scan();
       const cx = x;
       const cy = above ? y - above - h / 2 : y;
+      // Right under the finger first, then what the lifted card is over or close to.
+      if (distance(origin, x, y) === 0) return null;
+      const under = targets.filter((t) => distance(t.box, x, y) === 0).at(-1);
+      if (under) return under;
       let best: { key: string; el: HTMLElement } | null = null;
       let near = MAGNET + 0.01;
       for (const t of targets) {
@@ -84,7 +91,7 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
       x = m.clientX;
       y = m.clientY;
       if (!ghost) {
-        if (Math.hypot(x - x0, y - y0) < START) return;
+        if (Math.hypot(x - x0, y - y0) < (e.pointerType === 'mouse' ? START.mouse : START.touch)) return;
         begin();
       }
       m.preventDefault();
@@ -113,10 +120,11 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
       const inside = table && x >= table.left && x <= table.right && (above ? y - above : y) <= table.bottom && y >= table.top;
       const home = distance(origin, x, y) === 0;
       end();
-      if (!was) return;
-      // The browser may still send a click for this gesture: it must not count twice.
-      swallow = true;
-      setTimeout(() => (swallow = false), 0);
+      const slipped = Math.hypot(x - x0, y - y0) > 3;
+      // Still on its card: the browser's own click follows.
+      if (!was && !slipped) return;
+      swallow = performance.now() + 400;
+      if (!was) return ev.tap(key);
       if (home && !target) ev.tap(key);
       else if (target) ev.drop(key, target.key);
       else if (inside) ev.drop(key, 'table');
@@ -133,7 +141,7 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
     window.addEventListener('pointercancel', onCancel);
   };
   const onClick = (e: MouseEvent) => {
-    if (swallow) {
+    if (performance.now() < swallow) {
       e.stopPropagation();
       e.preventDefault();
     }

@@ -57,7 +57,7 @@ export function Table({ x, me, size, level, name, t, stateOf, onItem, onOpen, gh
         </div>
       )}
       {note && (
-        <p className="explique" style={box({ ...plan.build(1, 1), w: plan.stacked ? size.w - 16 - 2 * (plan.build(1, 1).x - 8) : size.w / 2 - 13 })} data-ajuste>
+        <p className="explique" style={box(plan.note)} data-ajuste>
           <span>
             <Rich text={note} t={t} />
           </span>
@@ -114,7 +114,7 @@ function BuildView({ b, p, mine, level, t, state, label, onItem, onOpen }: { b: 
         {!summed && (
           <span className="eventail" aria-hidden="true">
             {b.cards.map((c, i) => (
-              <span key={c} className={cardClasses(c, 'bande')} style={{ left: i * p.band, width: i === b.cards.length - 1 ? p.last : p.band + 4, '--cw': pct(p.card.w), '--ch': pct(p.card.h), zIndex: i } as CSSProperties}>
+              <span key={c} className={cardClasses(c, 'bande')} style={{ left: i * p.band, width: i === b.cards.length - 1 ? p.last : p.band + 4, '--cw': pct(p.card.w), '--ch': pct(p.card.h), '--rang': p.band >= 38 && p.h > 70 ? '26px' : p.band >= 30 ? '22px' : '19px', zIndex: i } as CSSProperties}>
                 <CardFace c={c} />
               </span>
             ))}
@@ -124,11 +124,11 @@ function BuildView({ b, p, mine, level, t, state, label, onItem, onOpen }: { b: 
           <span className="resume" aria-hidden="true">
             <span>{t.spades(spades)}</span>
             <span className="valeurs">
-              {points.slice(0, p.w > 200 ? 4 : 0).map((c) => (
+              {points.slice(0, p.w > 200 ? 3 : 0).map((c) => (
                 <Chip key={c} c={c} t={t} />
               ))}
               {(p.w <= 200 || !points.length) && t.points(points.reduce((n, c) => n + POINTS[c], 0))}
-              {p.w > 200 && points.length > 4 && `+${points.length - 4}`}
+              {p.w > 200 && points.length > 3 && <span>+{points.length - 3}</span>}
             </span>
           </span>
         )}

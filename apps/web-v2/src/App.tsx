@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Move } from '@kassino/engine';
 import { Accueil } from './composants/Accueil.tsx';
 import { Icon } from './composants/dessins.tsx';
 import { Fin } from './composants/Fin.tsx';
 import { Rules, Sheet } from './composants/Panneaux.tsx';
 import { Partie } from './composants/Partie.tsx';
-import { loadGame, loadRecord, loadSettings, saveGame, saveSettings, type Settings } from './jeu/memoire.ts';
-import { newGame, nextSeat, restore, type Game } from './jeu/partie.ts';
+import { loadGame, loadRecord, loadSettings, onOtherTab, saveGame, saveSettings, type Settings } from './jeu/memoire.ts';
+import { begun, newGame, nextSeat, restore, type Game } from './jeu/partie.ts';
 import { loadPosition } from './jeu/positions.ts';
 import { setSound } from './jeu/son.ts';
 import { TEXTS } from './textes.ts';
@@ -21,9 +21,10 @@ const seed = seedText !== null && Number.isFinite(Number(seedText)) ? Number(see
 
 function firstScreen(settings: Settings): Screen {
   const p = loadPosition(query.get('position') ?? '');
-  if (!p) return { at: 'home' };
+  // Closed between the last card and the score: the score comes first.
+  if (!p) return home();
   const level = settings.level === 'rookie' ? 'regular' : settings.level;
-  return { at: 'game', key: 0, game: restore({ v: 1, seed: seed ?? 1, seat: 0, level, preset: 'khasino', deck: [], moves: [] }, p.s), fresh: false, touches: p.touches, answer: p.answer };
+  return { at: 'game', key: 0, game: restore({ v: 1, players: 2, teams: [0, 1], seed: seed ?? 1, seat: 0, level, preset: 'khasino', deck: [], moves: [] }, p.s), fresh: false, touches: p.touches, answer: p.answer };
 }
 
 /** The saved game, if it still replays: a rule change may have made one of its moves illegal. */
@@ -32,11 +33,17 @@ function savedGame(): Game | null {
   if (!saved) return null;
   try {
     const g = restore(saved);
-    return g.s.done || !g.log.length ? null : g;
+    return begun(g) ? g : null;
   } catch {
     saveGame(null);
     return null;
   }
+}
+
+/** The home screen, unless a finished game still has its score to show. */
+function home(): Screen {
+  const g = savedGame();
+  return g?.s.done ? { at: 'end', game: g } : { at: 'home' };
 }
 
 export function App() {
@@ -51,6 +58,9 @@ export function App() {
   }, [settings]);
 
   const saved = useMemo(() => (screen.at === 'home' ? savedGame() : null), [screen]);
+  const goHome = useCallback(() => setScreen(home()), []);
+  // Another tab played on: the home screen shows the game as it is now.
+  useEffect(() => onOtherTab(() => setScreen((x) => (x.at === 'home' ? home() : x))), []);
   const play = (level: string, seat?: number) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level, preset: settings.preset, seed, seat }), fresh: true });
 
   return (
@@ -61,7 +71,7 @@ export function App() {
         </div>
       )}
       {screen.at === 'game' && (
-        <Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answer={screen.answer} speed={speed} settings={settings} setSettings={setSettings} onHome={() => setScreen({ at: 'home' })} onEnd={(game) => setScreen({ at: 'end', game })} />
+        <Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answer={screen.answer} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={(game) => setScreen({ at: 'end', game })} />
       )}
       {screen.at === 'end' && (
         <Fin
@@ -83,6 +93,9 @@ export function App() {
       <div className="tourne">
         <Icon name="phone" />
         <p>{t.turnPhone}</p>
+      </div>
+      <div className="tourne basse">
+        <p>{t.widen}</p>
       </div>
     </>
   );

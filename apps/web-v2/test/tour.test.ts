@@ -132,7 +132,7 @@ function refused(s: State, hand: string, keys: string[]) {
     a = touchItem(p, a.turn, k[0] === 'B' ? k : `${k[0]}:${card(k.slice(2))}`);
   }
   expect(a.refusal).toBeDefined();
-  return { why: a.refusal!.why, text: TEXTS.fr.refuse(s, a.refusal!, { opp: 'Virgule' }).at(-1) };
+  return { why: a.refusal!.why, text: TEXTS.fr.refuse(s, a.refusal!, { me: 0, of: () => 'Virgule' }).at(-1) };
 }
 
 describe('the reason of a refusal is the rule that forbids it', () => {
@@ -157,7 +157,7 @@ describe('the reason of a refusal is the rule that forbids it', () => {
 
 describe('sentences and buttons', () => {
   it('always say what else is lit, name a card that is laid, and keep yellow for the rest', () => {
-    const names = { opp: 'Virgule' };
+    const names = { me: 0, of: () => 'Virgule' };
     let more = 0;
     let lays = 0;
     for (const s of positions('khasino', 40, 31)) {

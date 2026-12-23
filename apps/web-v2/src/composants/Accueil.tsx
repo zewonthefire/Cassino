@@ -2,10 +2,10 @@ import { levelsFor } from '@kassino/bots';
 import type { Preset } from '@kassino/engine';
 import { useRef, type CSSProperties } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
-import { recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
-import type { Game } from '../jeu/partie.ts';
+import { canSave, recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
+import { rivals, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
-import { TEXTS, type Texts } from '../textes.ts';
+import { TEXTS, type Names, type Texts } from '../textes.ts';
 import { Face, Icon, Rich } from './dessins.tsx';
 
 /** The opponents, one per level of the bots' package. The experimental level stands apart. */
@@ -57,6 +57,8 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
   const theirLast = saved?.log.filter((e) => e.seat !== saved.saved.seat).at(-1);
   const face = saved ? saved.saved.level : settings.level;
   const seat = saved?.saved.seat ?? 0;
+  const them = saved ? rivals(saved)[0] : 1;
+  const names: Names = { me: seat, of: () => (facing ? facing.name[lang] : '') };
   return (
     <main ref={root} className={`accueil${saved ? ' reprise' : ''}`} style={{ '--coul': personaOf(face).colour } as CSSProperties}>
       <div className="barre">
@@ -67,7 +69,7 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
         </button>
       </div>
       <p className="but">
-        <b>{t.subtitle}.</b> {t.goal}
+        <b>{t.subtitle}.</b> {canSave() ? t.goal : t.notKept}
       </p>
       <div className="scene">
         <span className="bord" />
@@ -78,10 +80,10 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
       {saved && facing ? (
         <div className="fiche">
           <h2>{t.facing(facing.name[lang])}</h2>
-          <p>{t.resumeAt(saved.s.deal, saved.s.piles[seat].length, saved.s.piles[1 - seat].length)}</p>
+          <p>{t.resumeAt(saved.s.deal, saved.s.piles[seat].length, saved.s.piles[them].length)}</p>
           {theirLast && (
             <p>
-              <Rich text={t.lastMove(t.theirs(theirLast.before, theirLast.move, { opp: facing.name[lang] })[1])} t={t} />
+              <Rich text={t.lastMove(t.theirs(theirLast.before, theirLast.move, names)[1])} t={t} />
             </p>
           )}
           <button type="button" className="btn grand" data-ajuste onClick={onResume}>

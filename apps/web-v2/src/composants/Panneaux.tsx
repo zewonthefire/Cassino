@@ -1,7 +1,7 @@
 // Sheets opened on demand, over the game: menu, journal, rules, card counter. They never push anything.
 import { useEffect, useRef, type ReactNode } from 'react';
-import { POINTS, RANK, parseCards, unseenCards, type Preset, type State } from '@kassino/engine';
-import type { Settings } from '../jeu/memoire.ts';
+import { POINTS, RANK, opponentsOf, parseCards, unseenCards, type Preset, type State } from '@kassino/engine';
+import { canSave, type Settings } from '../jeu/memoire.ts';
 import type { Game } from '../jeu/partie.ts';
 import { useLayer } from '../jeu/retour.ts';
 import { QUICK, type Names, type Quick, type Texts } from '../textes.ts';
@@ -47,6 +47,7 @@ export function Menu({ t, settings, setSettings, onSay, onOpen, onQuit, kept }: 
     <>
       {toggle(t.help, settings.help, () => setSettings({ ...settings, help: !settings.help }))}
       {toggle(t.sound, settings.sound, () => setSettings({ ...settings, sound: !settings.sound }))}
+      {toggle(t.fast, settings.fast, () => setSettings({ ...settings, fast: !settings.fast }))}
       <button type="button" className="ligne" onClick={() => setSettings({ ...settings, lang: settings.lang === 'fr' ? 'en' : 'fr' })}>
         <span>{t.language}</span>
         <b>{t.otherLanguage}</b>
@@ -69,7 +70,7 @@ export function Menu({ t, settings, setSettings, onSay, onOpen, onQuit, kept }: 
       </div>
       <button type="button" className="ligne quitter" onClick={onQuit}>
         <span>{t.quit}</span>
-        <small>{kept ? t.quitNote : t.quitNothing}</small>
+        <small>{!canSave() ? t.notKept : kept ? t.quitNote : t.quitNothing}</small>
       </button>
     </>
   );
@@ -90,7 +91,8 @@ export function Journal({ g, me, t, names }: { g: Game; me: number; t: Texts; na
       );
     }
     rows.push(
-      <li key={i} className={e.seat === me ? 'a-moi' : ''}>
+      <li key={i} className={`${e.seat === me ? 'a-moi' : ''}${i === g.log.length - 1 ? ' dernier' : ''}`}>
+        {i === g.log.length - 1 && <small>{t.lastOne}</small>}
         <Rich text={(e.seat === me ? t.mine : t.theirs)(e.before, e.move, names)[0]} t={t} />
       </li>,
     );
@@ -99,7 +101,7 @@ export function Journal({ g, me, t, names }: { g: Game; me: number; t: Texts; na
 }
 
 /** Cards not seen yet, by value; and who already holds the cards that score. */
-export function Counter({ s, me, t, name }: { s: State; me: number; t: Texts; name: string }) {
+export function Counter({ s, me, t, names }: { s: State; me: number; t: Texts; names: Names }) {
   const unseen = unseenCards(s, me);
   const won = (seat: number) => s.piles[seat].filter((c) => POINTS[c] > 0);
   return (
@@ -118,9 +120,9 @@ export function Counter({ s, me, t, name }: { s: State; me: number; t: Texts; na
         ))}
       </div>
       <h3>{t.won}</h3>
-      {[me, 1 - me].map((seat) => (
+      {[me, ...opponentsOf(s, me)].map((seat) => (
         <p className="gagnees" key={seat}>
-          <b>{seat === me ? t.yourPile : name}</b>
+          <b>{seat === me ? t.yourPile : names.of(seat)}</b>
           {won(seat).map((c) => (
             <Chip key={c} c={c} t={t} />
           ))}
@@ -185,7 +187,7 @@ export function Rules({ t, help, preset, choose }: { t: Texts; help: boolean; pr
         <section className="signes">
           <h3>{t.tabs.title}</h3>
           <p><span className="langu fixe"><i /></span>{t.tabs.take}</p>
-          <p><span className="langu fixe"><i /><i /></span>{t.tabs.build}</p>
+          <p><span className="langu fixe"><i className="vide" /></span>{t.tabs.build}</p>
           <p><span className="langu fixe" />{t.tabs.none}</p>
           <p><span className="signe cible" />{t.tabs.dotted}</p>
           <p><span className="signe dedans" />{t.tabs.inTurn}</p>

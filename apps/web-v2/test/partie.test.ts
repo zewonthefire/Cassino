@@ -1,7 +1,7 @@
 // Games around the engine: saving, what is drawn, the table's layout, the prepared positions, the words.
 import { describe, expect, it } from 'vitest';
 import { Rng, exactMoveKey, legalMovesExhaustive, mix, type State } from '@kassino/engine';
-import { newGame, nextSlot, justAfter, places, playOn, restore, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
+import { newGame, nextSlot, justAfter, lossOf, places, playOn, restore, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
 import { linesOf } from '../src/jeu/personnages.ts';
 import { planTable, rowOf, type Box } from '../src/jeu/plan.ts';
 import { POSITION_NAMES, flaws, loadPosition } from '../src/jeu/positions.ts';
@@ -199,7 +199,7 @@ describe('words', () => {
         if (!a.refusal) continue;
         seen.add(a.refusal.why);
         for (const lang of ['fr', 'en'] as const) {
-          for (const line of TEXTS[lang].refuse(g.s, a.refusal, { opp: 'Virgule' })) {
+          for (const line of TEXTS[lang].refuse(g.s, a.refusal, { me: 0, of: () => 'Virgule' })) {
             expect(line).not.toMatch(/undefined|NaN/);
             expect(wordCount(line), line).toBeLessThanOrEqual(REFUSAL_WORDS);
           }
@@ -210,12 +210,15 @@ describe('words', () => {
   });
 
   it('tells every move in full sentences, never with a hole', () => {
+    let i = 0;
     for (const g of games(40, 10)) {
       const e = g.log[g.log.length - 1];
+      i++;
       if (!e) continue;
       for (const lang of ['fr', 'en'] as const) {
         const t = TEXTS[lang];
-        for (const line of [...t.mine(e.before, e.move, { opp: 'Virgule' }), ...t.theirs(e.before, e.move, { opp: 'Virgule' }), t.bubble(e.before, e.move)]) {
+        const names = { me: 1 - e.seat, of: () => 'Virgule' };
+        for (const line of [...t.yourTurnAfter(e.before, e.move, names, lossOf(e, 1 - e.seat), i % 2 > 0), ...t.advice(e.before, e.move, names), ...t.mine(e.before, e.move, { me: 0, of: () => 'Virgule' }), ...t.theirs(e.before, e.move, { me: 0, of: () => 'Virgule' }), t.bubble(e.before, e.move)]) {
           expect(line).toMatch(/[.!]$/);
           expect(line, exactMoveKey(e.move)).not.toMatch(/undefined|NaN|\b0 (cartes?|cards?)\b| (build|construit|construis) 0/);
         }

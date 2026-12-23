@@ -94,7 +94,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .haut .points { height: 54px; flex: 1; }
 .points { display: flex; flex-wrap: wrap; gap: 3px; align-content: center; font-size: 13px; min-width: 0; max-width: 88px; }
 .explique { padding: 4px 8px; display: grid; align-items: center; border-left: 4px solid var(--papier); background: var(--piece); font-size: calc(14px * var(--k, 1)); line-height: 1.22; font-weight: 600; pointer-events: none; z-index: 8; }
-.gain { position: absolute; left: 50%; bottom: 2px; padding: 3px 7px; border-radius: 4px; background: var(--jaune); color: var(--encre); font: 700 17px/1.1 Rowdies, sans-serif; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
+.gain { position: absolute; left: 50%; bottom: 2px; padding: 3px 7px; border-radius: 4px; background: var(--papier); box-shadow: 0 0 0 2px var(--encre); color: var(--encre); font: 700 17px/1.1 Rowdies, sans-serif; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
 @keyframes gain { 0% { opacity: 0; transform: translate(-50%, 10px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
 
 .table { position: relative; margin: 0 6px; background: var(--table); border-radius: 22px; overflow: hidden; }
@@ -103,6 +103,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .libre { touch-action: none; --fs: min(clamp(17px, calc(var(--cw) * 0.44), 34px), calc(var(--pas) * 0.68)); }
 .fantome { border: 2.5px dashed var(--papier); border-radius: 6px; display: grid; place-items: center; font: 700 calc(var(--cw) * 0.46)/1 Rowdies, sans-serif; pointer-events: none; z-index: 1; }
 .trace { border: 2px dashed var(--doux); border-radius: 8px; display: grid; place-items: center; text-align: center; font-weight: 650; font-size: 15px; padding: 0 10px; color: var(--papier); }
+/* What the person says, on their side of the table. */
+.bulle.mienne { left: 10px; bottom: 10px; background: var(--papier); z-index: 25; }
+.bulle.mienne::before { left: 16px; bottom: -8px; border: 7px solid transparent; border-top: 9px solid var(--papier); border-bottom: 0; }
 .montre { left: 50%; top: 10px; z-index: 20; transform: translateX(-50%); }
 .montre .carte { --cw: 84px; --ch: 116px; }
 .cri { inset: 0; display: grid; place-items: center; font: 700 52px/1 Rowdies, sans-serif; color: var(--jaune); -webkit-text-stroke: 8px var(--encre); paint-order: stroke fill; z-index: 30; pointer-events: none; animation: cri 0.9s both; }
@@ -118,7 +121,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .construction .visage svg { filter: drop-shadow(0 0 0 var(--encre)); }
 .construction .eventail { position: absolute; left: calc(var(--tete) + 2px); right: 8px; top: 6px; bottom: 6px; }
 .construction .bande { position: absolute; top: 0; overflow: hidden; --fs: 20px; --tb: 24px; }
-.construction .bande .tete { flex-direction: column; height: auto; width: 20px; padding: 3px 0 0; gap: 1px; align-items: center; background: none; font-size: 19px; }
+.construction .bande .tete { flex-direction: column; height: auto; width: 20px; padding: 3px 0 0; gap: 1px; align-items: center; background: none; font-size: var(--rang); width: calc(var(--rang) + 2px); }
 .construction .bande.pts { background: var(--encre); color: var(--papier); }
 .construction .bande.pts.rouge { background: var(--rouge); }
 .construction .bande .tete svg { width: 14px; height: 14px; }
@@ -172,8 +175,10 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .main .carte.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
 .main .carte:not(.courte) .corps:has(.nom) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
 .main .carte .nom { margin: 0; align-self: center; font-size: 13px; }
-.langu { position: absolute; left: 22%; right: 22%; top: -7px; height: 7px; display: flex; gap: 5px; pointer-events: none; }
-.langu i { flex: 1; background: var(--jaune); border: 1.5px solid var(--encre); border-bottom: 0; border-radius: 3px 3px 0 0; }
+.langu { position: absolute; left: 14%; right: 26%; top: -8px; height: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; pointer-events: none; }
+.langu i { grid-column: 1; background: var(--jaune); border: 1.5px solid var(--encre); border-bottom: 0; border-radius: 3px 3px 0 0; }
+/* Solid: takes. Hollow: builds or takes over. */
+.langu i.vide { grid-column: 2; background: var(--encre); border: 2px solid var(--jaune); border-bottom: 0; }
 
 /* copies in flight */
 .calque { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
@@ -197,6 +202,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .journal li { padding: 8px 0; border-top: 1px solid #6b3a4d; font-size: 15px; line-height: 1.4; }
 .journal .a-moi { color: var(--papier); }
 .journal li:not(.a-moi) { color: var(--doux); }
+.journal .dernier { font-size: 16px; color: var(--papier); padding: 2px 0 12px; }
+.journal .dernier small { display: block; color: var(--doux); font-size: 13px; font-weight: 600; }
+.journal li.dernier:not(.a-moi) { color: var(--papier); }
 .journal .donne { font: 700 15px/1.3 Rowdies, sans-serif; color: var(--papier); }
 .note, .rien { color: var(--doux); }
 .compteur { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 10px; font-size: 16px; }
@@ -279,8 +287,12 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 
 .tourne { display: none; }
 @media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
-  .tourne { position: fixed; inset: 0; z-index: 100; background: var(--piece); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font: 700 20px/1.3 Rowdies, sans-serif; text-align: center; padding: 20px; }
-  .tourne svg { width: 56px; height: 56px; transform: rotate(-90deg); }
+  .tourne:not(.basse) { position: fixed; inset: 0; z-index: 100; background: var(--piece); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font: 700 20px/1.3 Rowdies, sans-serif; text-align: center; padding: 20px; }
+  .tourne:not(.basse) svg { width: 56px; height: 56px; transform: rotate(-90deg); }
+}
+/* A computer window too low for the table: say it rather than cut the cards. */
+@media (max-height: 479px) and (pointer: fine) {
+  .tourne.basse { position: fixed; inset: 0; z-index: 100; background: var(--piece); display: flex; align-items: center; justify-content: center; font: 700 22px/1.3 Rowdies, sans-serif; text-align: center; padding: 20px; }
 }
 /* short screens: the home and the end keep everything in view */
 @media (max-height: 620px) {
@@ -295,7 +307,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 }
 
 /* ---------------------------------------------------------------- computer (same limits as isWide) */
-@media (min-width: 1000px) and (min-height: 640px) {
+@media (min-width: 1000px) and (min-height: 480px) {
   .partie.large { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
   .large .jeu { max-width: 960px; width: 100%; grid-template-rows: 128px minmax(0, 1fr) 60px 56px 152px; padding: 8px 12px; row-gap: 8px; }
   .large .lui { max-width: 520px; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; }
@@ -328,6 +340,23 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .voile { align-items: center; }
   .feuille { border: 3px solid var(--papier); border-radius: 10px; }
   .ouverte { margin-bottom: 0; }
+}
+
+/* A low computer window: the sentence and Confirm share a line, the table gets the room. */
+@media (min-width: 1000px) and (min-height: 480px) and (max-height: 779px) {
+  .large .jeu { grid-template: 100px minmax(0, 1fr) 58px 124px / minmax(0, 1fr) minmax(0, 1.05fr); padding: 4px 12px; row-gap: 6px; }
+  .large .haut, .large .table, .large .main { grid-column: 1 / -1; }
+  .large .lui { max-width: 480px; grid-template-columns: 76px minmax(0, 1fr); }
+  .large .portrait .visage { width: 76px; height: 74px; }
+  .large .portrait .visage svg { height: 78px; margin-top: -4px; }
+  .large .portrait b { font-size: 14px; line-height: 20px; }
+  .large .infos { grid-template-rows: 40px 54px; }
+  .large .bulle { font-size: 15px; padding: 6px 11px; }
+  .large .haut .points { height: 54px; }
+  .large .phrase p { font-size: 22px; line-height: 28px; text-align: left; }
+  .large .phrase p.petite { font-size: 20px; line-height: 26px; }
+  .large .moi { grid-template: 37px 18px / 52px 100px minmax(0, 1fr); }
+  .large .actions.n3 .btn { --t: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

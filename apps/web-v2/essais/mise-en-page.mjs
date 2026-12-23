@@ -1,4 +1,4 @@
-// Layout check in a real browser, at six window sizes, then with text enlarged by 130 % on the narrowest phone. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`.
+// Layout check in a real browser, at seven window sizes, then with text enlarged by 130 % on the narrowest phone. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`.
 //   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots]
 // Fails when something overflows, when the table, the hand or Confirm moves between two states, when a target
 // is too small, or when a sentence, a button or a card label is cut.
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { serve } from './serveur.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [412, 915], [1280, 800]];
+const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [412, 915], [1280, 610], [1280, 800]];
 const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte'];
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -54,6 +54,8 @@ function measure() {
   inside('.btn > span', '.btn');
   inside('.construction .valeur b, .construction .valeur small, .construction .resume > span', '.construction');
   inside('.construction .valeur small', '.valeur');
+  inside('.explique, .explique > span, .mienne, .trace', '.table');
+  inside('.explique > span', '.explique');
   inside('.infos > *, .infos .points > *', '.infos');
   inside('.moi > *', '.moi');
   // The visible part of a hand card: what lies below the next row is not a target.

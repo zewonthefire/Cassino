@@ -8,7 +8,7 @@ npm install                              # once, at the root
 npm run dev -w @kassino/web-v2           # while working
 npm run build -w @kassino/web-v2         # writes apps/web-v2/dist, which works from any folder
 npx vitest run apps/web-v2               # tests
-node apps/web-v2/essais/mise-en-page.mjs # layout at six window sizes and with larger text (build first)
+node apps/web-v2/essais/mise-en-page.mjs # layout at seven window sizes and with larger text (build first)
 node apps/web-v2/essais/gestes.mjs       # drag, keyboard, resume, sheets, in a real browser (build first)
 ```
 

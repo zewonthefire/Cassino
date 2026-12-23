@@ -25,6 +25,15 @@ async function step(name, run, options = {}) {
       await page.evaluate(() => document.fonts.ready);
     },
     mine: () => page.waitForSelector('.ico[aria-disabled="false"]'),
+    /** One move, the one the hint gives. */
+    play: async () => {
+      await page.waitForSelector('.voile', { state: 'detached' });
+      await page.waitForSelector('.ico[aria-disabled="false"]');
+      await page.click('.ico[aria-disabled="false"]');
+      await page.waitForSelector('.actions .btn:not(.repos)');
+      await page.waitForTimeout(320);
+      await page.click('.actions .btn');
+    },
     say: () => page.locator('.lu').textContent(),
     buttons: () => page.$$eval('.actions .btn', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ').trim())),
     middle: async (sel) => {
@@ -219,7 +228,7 @@ await Promise.all([
       await h.open(query);
       if (query.includes('graine')) await h.page.click('.btn.grand');
       await h.page.waitForSelector(loose(other));
-      await h.page.waitForFunction(() => /^À toi/.test(document.querySelector('.lu').textContent));
+      await h.page.waitForFunction(() => /À toi\./.test(document.querySelector('.lu').textContent));
       await h.page.tap(hand(card));
       await h.page.tap(loose(other));
       h.is(await h.say(), want, 'sentence');
@@ -293,7 +302,67 @@ await Promise.all([
     await h.page.click('.coin .ico[aria-label="Menu"]');
     await h.page.click('.ligne >> text=Règles');
     h.is(await h.page.locator('.reglage').innerText(), /Pagat[^]*5 piques ou plus/, 'rules');
+    await h.page.keyboard.press('Escape');
+    h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie')), null, 'nothing saved before the first move');
+    await h.play();
     h.is(await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie')).preset), 'pagat', 'saved rules');
+  }),
+  step('a tap that slips by fifteen pixels is still a tap', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.tap(hand('2♦'));
+    const at = await h.middle(loose('3♥'));
+    await h.finger(at, { x: at.x + 15, y: at.y });
+    h.is(await h.say(), /construis 5/, 'sentence');
+  }),
+  step('a new game replaces the one that waits only once a card is played', async (h) => {
+    await h.open('?graine=123&vitesse=8');
+    await h.page.click('.btn.grand');
+    await h.play();
+    await h.mine();
+    const kept = await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie'));
+    await h.open('?graine=9&vitesse=8');
+    await h.page.click('text=Nouvelle partie');
+    await h.mine();
+    await h.page.click('.coin .ico[aria-label="Accueil"]');
+    await h.page.waitForSelector('text=Reprendre');
+    h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie')), kept, 'saved game');
+  }),
+  step('closed between the last card and the score: the score is shown on return', async (h) => {
+    await h.open('?graine=5&vitesse=20');
+    await h.page.click('.btn.grand');
+    for (let i = 0; i < 20; i++) await h.play();
+    await h.page.waitForFunction(() => JSON.parse(localStorage.getItem('cassino40.v2.partie')).moves.length === 40);
+    const saved = await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie'));
+    await h.page.waitForSelector('.fin');
+    h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie')), null, 'nothing waits once the score is seen');
+    await h.page.evaluate((x) => localStorage.setItem('cassino40.v2.partie', x), saved);
+    await h.open('');
+    await h.page.waitForSelector('.fin .verdict');
+  }),
+  step('what the person says is shown, then answered', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.click('.coin .ico[aria-label="Menu"]');
+    await h.page.click('text=Bien joué !');
+    h.is(await h.page.locator('.mienne').innerText(), /Bien joué/, 'own words');
+    await h.page.waitForFunction(() => /Sharp sharp/.test(document.querySelector('.lui .bulle')?.textContent));
+    h.is(await h.page.locator('.mienne').count(), 0, 'own words gone');
+  }),
+  step('two tabs: the one left behind goes home, where the game waits', async (h) => {
+    await h.open('?graine=123&vitesse=8');
+    await h.page.click('.btn.grand');
+    await h.play();
+    await h.mine();
+    const other = await h.context.newPage();
+    await other.goto(h.page.url().split('?')[0] + '?vitesse=8');
+    await other.click('text=Reprendre');
+    await other.waitForSelector('.ico[aria-disabled="false"]');
+    await other.click('.ico[aria-disabled="false"]');
+    await other.waitForSelector('.actions .btn:not(.repos)');
+    await other.waitForTimeout(320);
+    await other.click('.actions .btn');
+    await h.page.waitForSelector('text=Reprendre');
   }),
   step('the last card: sweep, score, next game', async (h) => {
     await h.open('?position=derniere-carte&vitesse=4');

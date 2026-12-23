@@ -22,6 +22,8 @@ export interface TablePlan {
   loose: (slot: number) => Box;
   /** row 0: the opponent's build, row 1: yours. Its left edge is fixed; it grows to the right. */
   build: (row: 0 | 1, count: number) => BuildPlan;
+  /** The free place of your own build: a note can stand there. */
+  note: Box;
 }
 
 export interface BuildPlan extends Box {
@@ -81,6 +83,8 @@ export function planTable(W: number, H: number, most: number): TablePlan {
   /** Builds up to this width start at the same place whatever they hold. */
   const usual = Math.min(half, 250);
 
+  const at = (row: 0 | 1) => ({ x: PAD + (stacked ? 0 : row * (half + 10)) + (half - usual) / 2, y: stacked && row === 1 ? bottom : top });
+
   return {
     cols,
     room: cols * rows,
@@ -90,7 +94,7 @@ export function planTable(W: number, H: number, most: number): TablePlan {
     stacked,
     loose: (slot) => ({ x: left + order[slot % cols] * (cw + gap), y: looseTop + Math.floor(slot / cols) * step, w: cw, h: ch }),
     build: (row, count) => {
-      const x = PAD + (stacked ? 0 : row * (half + 10)) + (half - usual) / 2;
+      const { x, y } = at(row);
       const most = Math.min(460, half - (half - usual) / 2);
       const card = { w: Math.round((bh - 12) * 0.74), h: bh - 12 };
       const inner = most - head - 12;
@@ -108,8 +112,9 @@ export function planTable(W: number, H: number, most: number): TablePlan {
         } else band = card.w;
       }
       const width = band ? head + 12 + (count - 1) * band + last : Math.min(most, head + 160);
-      return { x, y: stacked && row === 1 ? bottom : top, w: width, h: bh, head, card, band, last };
+      return { x, y, w: width, h: bh, head, card, band, last };
     },
+    note: { ...at(1), w: stacked ? W - 2 * at(1).x : Math.min(460, W - PAD - at(1).x), h: bh },
   };
 }
 

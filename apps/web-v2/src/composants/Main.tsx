@@ -1,5 +1,6 @@
 // The person's hand: two rows at fixed places on a phone. A played card leaves a hole; nothing slides.
 import type { CSSProperties } from 'react';
+import type { Tabs } from '../jeu/tour.ts';
 import type { Texts } from '../textes.ts';
 import { CardFace, Tick, cardClasses, cardLabel } from './dessins.tsx';
 
@@ -39,8 +40,8 @@ interface Props {
   chosen: number | null;
   /** Table cards touched first: the hand cards that go with them. */
   possible: Set<number> | null;
-  /** With help: 0 nothing, 1 can take, 2 can build. */
-  tabs: Map<number, 0 | 1 | 2> | null;
+  /** With help: what each card can do. */
+  tabs: Map<number, Tabs> | null;
   onCard: (c: number) => void;
 }
 
@@ -53,14 +54,14 @@ export function Hand({ places, size, wide, t, chosen, possible, tabs, onCard }: 
         const style = { left: p.left, top: p.top, width: p.w, height: p.h, '--cw': `${p.w}px`, '--ch': `${p.h}px`, zIndex: p.back ? 1 : 2 } as CSSProperties;
         if (c === null) return <span key={`trou${i}`} className="trou" style={{ ...style, zIndex: 0 }} aria-hidden="true" />;
         const tab = tabs?.get(c);
-        const state = c === chosen ? t.state.chosen : possible?.has(c) ? t.state.possible : tab === 1 ? t.state.canTake : tab === 2 ? t.state.canBuild : tab === 0 ? t.state.onlyLay : undefined;
+        const state = c === chosen ? t.state.chosen : possible?.has(c) ? t.state.possible : tab ? [tab.take && t.state.canTake, tab.build && t.state.canBuild].filter(Boolean).join(', ') || t.state.onlyLay : undefined;
         return (
           <button type="button" key={c} data-hand={c} data-rove="main" className={cardClasses(c, `${plan.short ? 'courte ' : ''}${c === chosen ? 'dedans' : ''} ${possible?.has(c) ? 'cible' : ''}`)} style={style} aria-pressed={c === chosen} aria-label={cardLabel(c, t, state)} onClick={() => onCard(c)}>
             <CardFace c={c} />
-            {!!tab && c !== chosen && (
+            {tab && (tab.take || tab.build) && c !== chosen && (
               <span className="langu" aria-hidden="true">
-                <i />
-                {tab === 2 && <i />}
+                {tab.take && <i />}
+                {tab.build && <i className="vide" />}
               </span>
             )}
             {c === chosen && <Tick />}

@@ -36,8 +36,12 @@ export interface Settings {
   preset: Preset;
   help: boolean;
   sound: boolean;
+  /** Moves told twice as fast. */
+  fast: boolean;
   /** The note that explains building has been shown. */
   buildTip: boolean;
+  /** The note that explains the tabs on the hand cards has been shown. */
+  tabTip: boolean;
 }
 
 /** A level this version does not have would never answer: the middle one takes its seat. */
@@ -45,16 +49,22 @@ export const knownLevel = (level: string): string => ((LEVELS as readonly string
 
 export function loadSettings(): Settings {
   const browser: Lang = typeof navigator !== 'undefined' && /^fr/i.test(navigator.language) ? 'fr' : 'en';
-  const s: Settings = { lang: browser, level: 'rookie', preset: 'khasino', help: true, sound: true, buildTip: false, ...get<Partial<Settings>>('reglages') };
+  const s: Settings = { lang: browser, level: 'rookie', preset: 'khasino', help: true, sound: true, fast: false, buildTip: false, tabTip: false, ...get<Partial<Settings>>('reglages') };
   return { ...s, level: knownLevel(s.level), preset: s.preset === 'pagat' ? 'pagat' : 'khasino' };
 }
 export const saveSettings = (s: Settings) => put('reglages', s);
 
 export function loadGame(): Saved | null {
   const g = get<Saved>('partie');
-  return g && g.v === 1 && Array.isArray(g.moves) && g.deck?.length === 40 ? { ...g, level: knownLevel(g.level) } : null;
+  return g && g.v === 1 && Array.isArray(g.moves) && g.deck?.length === 40 ? { ...g, players: g.players ?? 2, teams: g.teams ?? [0, 1], level: knownLevel(g.level) } : null;
 }
 export const saveGame = (g: Saved | null) => put('partie', g);
+/** Another tab of the browser saved a game, or finished one. Returns the clean-up. */
+export function onOtherTab(run: (g: Saved | null) => void): () => void {
+  const listen = (e: StorageEvent) => e.key === `${KEY}partie` && run(loadGame());
+  window.addEventListener('storage', listen);
+  return () => window.removeEventListener('storage', listen);
+}
 
 /** Games won and played, by level and number of players. A game left unfinished does not count. */
 export type Record2 = Record<string, { won: number; played: number }>;
