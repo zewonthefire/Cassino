@@ -1,0 +1,140 @@
+// Drag and drop without React: while the finger moves, one copy follows with a transform and nothing else runs.
+// Dropping prepares the turn, it never plays it.
+
+export interface DragEvents {
+  /** May this element be dragged now? */
+  can: () => boolean;
+  /** The drag began: a hand card becomes the chosen card, so that its targets light up. */
+  lift: (key: string) => void;
+  /** Dropped on a target: an item key, or 'table' for the empty table. */
+  drop: (key: string, target: string) => void;
+  /** Came back to where it started: same as a tap. */
+  tap: (key: string) => void;
+  /** Interrupted by the system: the turn goes back to what it was before the drag. */
+  cancel: () => void;
+}
+
+const START = 10;
+const MAGNET = 24;
+const ABOVE = 40;
+
+const distance = (r: DOMRect, x: number, y: number) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+
+/** Listens on the game's root. Hand cards carry data-hand, table items data-item. Returns the clean-up. */
+export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents): () => void {
+  let stop: (() => void) | null = null;
+  let swallow = false;
+
+  const onDown = (e: PointerEvent) => {
+    if (e.button > 0 || stop) return;
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-hand],[data-item]');
+    if (!el || !ev.can()) return;
+    const key = el.dataset.hand !== undefined ? `H:${el.dataset.hand}` : el.dataset.item!;
+    // A build is too big to carry; it is a target only.
+    if (key[0] === 'B') return;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const id = e.pointerId;
+    const origin = el.getBoundingClientRect();
+    let ghost: HTMLElement | null = null;
+    let targets: { key: string; box: DOMRect; el: HTMLElement }[] = [];
+    let table: DOMRect | null = null;
+    let over: { key: string; el: HTMLElement } | null = null;
+    let x = x0;
+    let y = y0;
+    const above = e.pointerType === 'mouse' ? 0 : ABOVE;
+    const w = Math.min(origin.width, 72);
+    const h = Math.min(origin.height, 96);
+
+    const begin = () => {
+      ev.lift(key);
+      ghost = el.cloneNode(true) as HTMLElement;
+      ghost.removeAttribute('data-hand');
+      ghost.removeAttribute('data-item');
+      ghost.classList.add('vol-copie', 'tenue');
+      ghost.style.cssText += `;position:absolute;left:0;top:0;margin:0;width:${w}px;height:${h}px;--ch:${h}px;will-change:transform;`;
+      layer.appendChild(ghost);
+      el.classList.add('emportee');
+      targets = [...root.querySelectorAll<HTMLElement>('[data-item]')].filter((t) => t !== el).map((t) => ({ key: t.dataset.item!, box: t.getBoundingClientRect(), el: t }));
+      table = root.querySelector('.table')!.getBoundingClientRect();
+    };
+    const aim = () => {
+      const cx = x;
+      const cy = above ? y - above - h / 2 : y;
+      let best: { key: string; el: HTMLElement } | null = null;
+      let near = MAGNET + 0.01;
+      for (const t of targets) {
+        const d = Math.min(distance(t.box, cx, cy), distance(t.box, x, y) + 0.001);
+        if (d < near) {
+          near = d;
+          best = t;
+        }
+      }
+      return best;
+    };
+    const onMove = (m: PointerEvent) => {
+      if (m.pointerId !== id) return;
+      x = m.clientX;
+      y = m.clientY;
+      if (!ghost) {
+        if (Math.hypot(x - x0, y - y0) < START) return;
+        begin();
+      }
+      m.preventDefault();
+      ghost!.style.transform = `translate(${x - w / 2}px, ${above ? y - above - h : y - h / 2}px)`;
+      const next = aim();
+      if (next?.key !== over?.key) {
+        over?.el.classList.remove('visee');
+        next?.el.classList.add('visee');
+        over = next;
+      }
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      over?.el.classList.remove('visee');
+      el.classList.remove('emportee');
+      ghost?.remove();
+      stop = null;
+    };
+    const onUp = (u: PointerEvent) => {
+      if (u.pointerId !== id) return;
+      const was = ghost !== null;
+      const target = over;
+      const inside = table && x >= table.left && x <= table.right && (above ? y - above : y) <= table.bottom && y >= table.top;
+      const home = distance(origin, x, y) === 0;
+      end();
+      if (!was) return;
+      // The browser may still send a click for this gesture: it must not count twice.
+      swallow = true;
+      setTimeout(() => (swallow = false), 0);
+      if (home && !target) ev.tap(key);
+      else if (target) ev.drop(key, target.key);
+      else if (inside) ev.drop(key, 'table');
+    };
+    const onCancel = (c: PointerEvent) => {
+      if (c.pointerId !== id) return;
+      const was = ghost !== null;
+      end();
+      if (was) ev.cancel();
+    };
+    stop = end;
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+  };
+  const onClick = (e: MouseEvent) => {
+    if (swallow) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  };
+  root.addEventListener('pointerdown', onDown);
+  root.addEventListener('click', onClick, true);
+  return () => {
+    stop?.();
+    root.removeEventListener('pointerdown', onDown);
+    root.removeEventListener('click', onClick, true);
+  };
+}
