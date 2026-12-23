@@ -73,7 +73,8 @@ export function CardFace({ c, body = true, tag }: { c: number; body?: boolean; t
       </span>
       {body && (
         <span className="corps">
-          {name ? <span className="nom">{name}</span> : <SuitIcon c={c} />}
+          {name && <span className="nom">{name}</span>}
+          <SuitIcon c={c} />
           {POINTS[c] > 0 && <span className="plus">+{POINTS[c]}</span>}
         </span>
       )}

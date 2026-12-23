@@ -71,7 +71,14 @@ export function planTable(W: number, H: number, slots: number): TablePlan {
     }
     if (best) break;
   }
-  const { size, stacked, cols, step } = best ?? { size: SIZES[SIZES.length - 1], stacked: false, cols: 6, step: 24 };
+  if (!best) {
+    // Tiny window or crowded table: the smallest cards, their rows as far apart as they can be.
+    const size = SIZES[SIZES.length - 1];
+    const cols = colsOf(size.w);
+    const rows = Math.max(1, Math.ceil(slots / cols));
+    best = { size, stacked: false, cols, step: rows > 1 ? (h - bh - ROW - size.h) / (rows - 1) : size.h };
+  }
+  const { size, stacked, cols, step } = best;
   const rows = Math.max(1, Math.ceil(slots / cols));
   const looseH = size.h + (rows - 1) * step;
   const air = Math.max(0, h - (stacked ? 2 * bh : bh) - looseH);

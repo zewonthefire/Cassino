@@ -1,0 +1,142 @@
+// Layout check in a real browser, at six window sizes. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`.
+//   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots]
+// Fails when something overflows, when the table, the hand or Confirm moves between two states, when a target
+// is too small, or when a sentence, a button or a card label is cut.
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { serve } from './serveur.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [412, 915], [1280, 800]];
+const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte'];
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+
+const { base, close } = await serve();
+
+const problems = [];
+let checks = 0;
+const check = (ok, where, text) => {
+  checks++;
+  if (!ok) problems.push(`${where}: ${text}`);
+};
+
+/** Runs in the page: boxes of the fixed zones, and everything that is too small, cut or outside. */
+function measure() {
+  const out = { zones: {}, faults: [] };
+  const W = document.documentElement.clientWidth;
+  const H = window.innerHeight;
+  const box = (e) => e.getBoundingClientRect();
+  const id = (e) => `${e.className || e.tagName} « ${(e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 40)} »`;
+  const d = document.documentElement;
+  if (d.scrollWidth > W || d.scrollHeight > H) out.faults.push(`page ${d.scrollWidth}x${d.scrollHeight} in ${W}x${H}`);
+  for (const [name, sel] of [['table', '.table'], ['main', '.main'], ['valider', '.actions'], ['phrase', '.phrase']]) {
+    const e = document.querySelector(sel);
+    if (e) out.zones[name] = Object.fromEntries(['left', 'top', 'width', 'height'].map((k) => [k, Math.round(box(e)[k] * 10) / 10]));
+  }
+  const seen = [...document.querySelectorAll('button, [role="switch"], .phrase p, .comptes li, .bulle, .derniere')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.calque'));
+  for (const e of seen) {
+    const b = box(e);
+    if (!b.width) continue;
+    if (b.left < -0.5 || b.right > W + 0.5 || b.top < -0.5 || (b.bottom > H + 0.5 && document.querySelector('.partie'))) out.faults.push(`outside the window: ${id(e)}`);
+    if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && !e.matches('.carte, .construction button')) out.faults.push(`cut: ${id(e)}`);
+  }
+  // Text inside its own frame, up to a pixel.
+  const inside = (sel, frame) => {
+    for (const e of [...document.querySelectorAll(sel)].filter((x) => x.checkVisibility({ visibilityProperty: true }))) {
+      const b = box(e);
+      const f = box(e.closest(frame));
+      if (b.width && (b.left < f.left - 1 || b.right > f.right + 1 || b.top < f.top - 1 || b.bottom > f.bottom + 1)) out.faults.push(`spills out of ${frame}: ${id(e)}`);
+    }
+  };
+  inside('.phrase p', '.phrase');
+  inside('.btn > span', '.btn');
+  inside('.construction .valeur b, .construction .valeur small, .construction .resume > span', '.construction');
+  inside('.construction .valeur small', '.valeur');
+  inside('.infos > *, .infos .points > *', '.infos');
+  inside('.moi > *', '.moi');
+  // The visible part of a hand card: what lies below the next row is not a target.
+  const hand = [...document.querySelectorAll('[data-hand]')];
+  for (const e of hand) {
+    const b = box(e);
+    let bottom = b.bottom;
+    for (const f of hand) {
+      const c = box(f);
+      if (f !== e && c.top > b.top + 1 && c.left < b.right - 1 && c.right > b.left + 1) bottom = Math.min(bottom, c.top);
+    }
+    if (bottom - b.top < 44 || b.width < 45) out.faults.push(`hand target ${Math.round(b.width)}x${Math.round(bottom - b.top)}: ${id(e)}`);
+    const label = e.querySelector('.nom');
+    if (label && box(label).width > b.width - 2) out.faults.push(`label wider than its card: ${id(e)}`);
+  }
+  for (const e of document.querySelectorAll('.actions .btn, .ico')) if (box(e).height < 44 || box(e).width < 44) out.faults.push(`target ${Math.round(box(e).width)}x${Math.round(box(e).height)}: ${id(e)}`);
+  // Loose cards and builds stay inside the table and never cover the rank of another.
+  const table = document.querySelector('.table');
+  if (table) {
+    const t = box(table);
+    const items = [...table.querySelectorAll('.carte[data-item], .construction')];
+    for (const e of items) {
+      const b = box(e);
+      if (b.left < t.left || b.right > t.right || b.top < t.top || b.bottom > t.bottom) out.faults.push(`out of the table: ${id(e)}`);
+      for (const f of items) {
+        const c = box(f);
+        if (f === e || c.top < b.top) continue;
+        const over = Math.min(b.right, c.right) - Math.max(b.left, c.left) > 1 && c.top < b.top + 30 && c.bottom > b.top;
+        if (over) out.faults.push(`${id(f)} covers ${id(e)}`);
+      }
+    }
+  }
+  return out;
+}
+
+const browser = await chromium.launch();
+async function size([w, h]) {
+  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 2 : 1, locale: 'fr-FR', hasTouch: w < 900, isMobile: w < 900 });
+  const page = await context.newPage();
+  const where = (s) => `${w}x${h} ${s}`;
+  page.on('pageerror', (e) => problems.push(where(e.message)));
+  page.on('console', (m) => m.type() === 'error' && problems.push(where(m.text())));
+  let zones = null;
+  const look = async (name) => {
+    const { zones: z, faults } = await page.evaluate(measure);
+    check(!faults.length, where(name), faults.join('; '));
+    if (Object.keys(z).length) {
+      zones ??= z;
+      check(JSON.stringify(z) === JSON.stringify(zones), where(name), `moved: ${JSON.stringify(z)} instead of ${JSON.stringify(zones)}`);
+    }
+    if (shots) await page.screenshot({ path: join(shots, `${w}x${h}-${name}.jpg`), type: 'jpeg', quality: 80 });
+  };
+  const mine = () => page.waitForSelector('.ico[aria-disabled="false"]');
+
+  await page.goto(base);
+  await page.waitForSelector('.accueil');
+  await page.evaluate(() => document.fonts.ready);
+  await look('accueil');
+  for (const lang of ['fr', 'en']) {
+    if (lang === 'en') await page.evaluate(() => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ ...JSON.parse(localStorage.getItem('cassino40.v2.reglages')), lang: 'en' })));
+    for (const p of POSITIONS) {
+      await page.goto(`${base}?position=${p}&vitesse=20`);
+      await mine();
+      await page.waitForTimeout(80);
+      await look(`${p}-${lang}`);
+      // Every hand card in turn, then the first table card: the longest sentences and buttons.
+      for (const card of await page.$$eval('[data-hand]', (x) => x.map((e) => e.dataset.hand))) {
+        await page.evaluate((c) => {
+          const e = document.querySelector(`[data-hand="${c}"]`);
+          if (e.getAttribute('aria-pressed') !== 'true') e.click();
+        }, card);
+        await look(`${p}-${lang}-main${card}`);
+        await page.evaluate(() => document.querySelector('.table [data-item]:not(.dedans), .construction .prendre')?.click());
+        await look(`${p}-${lang}-main${card}-table`);
+      }
+    }
+  }
+  await context.close();
+}
+await Promise.all(SIZES.slice(0, 3).map(size));
+await Promise.all(SIZES.slice(3).map(size));
+await browser.close();
+close();
+for (const p of problems) console.log(p);
+console.log(problems.length ? `${problems.length} problems in ${checks} checks` : `${checks} checks, no problem`);
+process.exit(problems.length ? 1 : 0);

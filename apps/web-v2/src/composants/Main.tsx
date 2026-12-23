@@ -5,6 +5,8 @@ import { CardFace, Tick, cardClasses, cardLabel } from './dessins.tsx';
 
 export interface HandPlan {
   zone: number;
+  /** Two rows: a card shows little more than its band. */
+  short: boolean;
   cards: { left: number; top: number; w: number; h: number; back: boolean }[];
 }
 
@@ -26,7 +28,7 @@ export function planHand(W: number, H: number, n: number, wide: boolean): HandPl
     const full = Math.min(h, Math.round(w * 1.42));
     return { left: x0 + k * (w + gap), top: two ? top + (front ? band : 0) : top + (h - full), w, h: two ? h - band + (front ? 0 : 14) : full, back: two && !front };
   });
-  return { zone: H, cards };
+  return { zone: H, cards, short: two };
 }
 
 interface Props {
@@ -49,11 +51,11 @@ export function Hand({ places, size, wide, t, chosen, possible, tabs, onCard }: 
       {places.map((c, i) => {
         const p = plan.cards[i];
         const style = { left: p.left, top: p.top, width: p.w, height: p.h, '--cw': `${p.w}px`, '--ch': `${p.h}px`, zIndex: p.back ? 1 : 2 } as CSSProperties;
-        if (c === null) return <span key={`trou${i}`} className="trou" style={style} aria-hidden="true" />;
+        if (c === null) return <span key={`trou${i}`} className="trou" style={{ ...style, zIndex: 0 }} aria-hidden="true" />;
         const tab = tabs?.get(c);
         const state = c === chosen ? t.state.chosen : possible?.has(c) ? t.state.possible : tab === 1 ? t.state.canTake : tab === 2 ? t.state.canBuild : tab === 0 ? t.state.onlyLay : undefined;
         return (
-          <button type="button" key={c} data-hand={c} data-rove="main" className={cardClasses(c, `${c === chosen ? 'dedans' : ''} ${possible?.has(c) ? 'cible' : ''}`)} style={style} aria-pressed={c === chosen} aria-label={cardLabel(c, t, state)} onClick={() => onCard(c)}>
+          <button type="button" key={c} data-hand={c} data-rove="main" className={cardClasses(c, `${plan.short ? 'courte ' : ''}${c === chosen ? 'dedans' : ''} ${possible?.has(c) ? 'cible' : ''}`)} style={style} aria-pressed={c === chosen} aria-label={cardLabel(c, t, state)} onClick={() => onCard(c)}>
             <CardFace c={c} />
             {!!tab && c !== chosen && (
               <span className="langu" aria-hidden="true">

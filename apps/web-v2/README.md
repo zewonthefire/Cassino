@@ -1,0 +1,60 @@
+# Cassino 40, v2 interface
+
+A new interface for the same game: the rules (`packages/engine`) and the computer players (`packages/bots`) are
+shared with `apps/web`, which stays as it is. This version plays with two players, you against the computer.
+
+```
+npm install                              # once, at the root
+npm run dev -w @kassino/web-v2           # while working
+npm run build -w @kassino/web-v2         # writes apps/web-v2/dist, which works from any folder
+npx vitest run apps/web-v2               # tests
+node apps/web-v2/essais/mise-en-page.mjs # layout at six window sizes, in a real browser (build first)
+node apps/web-v2/essais/gestes.mjs       # drag, keyboard, resume, sheets, in a real browser (build first)
+```
+
+The two browser scripts need Playwright and its Chromium, which are not dependencies of this repository.
+
+## Test helpers
+
+Add these to the address. They can be combined.
+
+| Address | What it does |
+| --- | --- |
+| `?position=<name>` | Opens the game on a prepared table. Nothing is saved or counted. |
+| `?vitesse=4` | Plays every animation and wait 4 times faster (0.25 to 20). |
+| `?graine=123` | Deals the same cards at every new game, and the computer answers the same way. |
+
+Positions:
+
+| Name | Table |
+| --- | --- |
+| `repos` | Your turn: a build of 7 against you, three loose cards, ten cards in hand |
+| `vol` | 9♦ takes 9♠, and the top of the computer's pile could join |
+| `refus` | A step that is not allowed, with its reason |
+| `deux-coups` | The same cards make two moves: two buttons |
+| `trois-coups` | The same cards make three moves: three buttons |
+| `reprise-subie` | The computer takes your build of 9 and steals from your pile |
+| `grandes-constructions` | A build of eleven cards and one of seven, summed up |
+| `derniere-carte` | One card each: last capture, the table picked up, the score |
+
+## Layout of the code
+
+| Path | Role |
+| --- | --- |
+| `src/jeu/tour.ts` | The turn being composed. The engine's list of legal moves is the only source of truth. |
+| `src/jeu/partie.ts` | One game: deal, moves, saving, what is drawn where |
+| `src/jeu/plan.ts` | Places of cards and builds on the table |
+| `src/jeu/scene.ts` | Moves told beat by beat; one clock for every wait and animation |
+| `src/jeu/glisser.ts`, `son.ts`, `voix.ts`, `personnages.ts` | Dragging, sounds, table talk, characters |
+| `src/jeu/positions.ts` | The prepared tables above |
+| `src/textes.ts` | Every word, French and English. A sentence is a list, longest first: the first that fits is shown. |
+| `src/composants/` | React components |
+
+Settings, the game in progress and the results are kept in the browser under `cassino40.v2.`, apart from the first
+version's. The page makes no request to another site.
+
+`tour.ts` and the texts reuse `apps/web/src/game/describe.ts`, `talk.ts` and `ai.ts`: a change there reaches both versions.
+
+## Typefaces
+
+Rowdies and Hanken Grotesk, both under the SIL Open Font License 1.1. The files are in `src/polices`, the licences in `public`.

@@ -38,7 +38,7 @@ export function Fin({ g, t, record, onAgain, onHome }: Props) {
   const best = g.log.filter((e) => e.seat === me && e.move.type === 'capture').sort((a, b) => worth(cardsOf(b.before, b.move)) - worth(cardsOf(a.before, a.move)))[0];
   const line = linesOf(g.saved.level, t.lang, theirs > mine ? 'won' : 'lost')[g.saved.seed % 2];
   const r = record[recordKey(g.saved.level)];
-  const dots = (n: number, side: string) => (
+  const dots = (n: number, side: string) => n > 0 && (
     <span className={`pt ${side}`} role="img" aria-label={t.points(n)}>
       {Array.from({ length: n }, (_, i) => (
         <i key={i} />
@@ -80,15 +80,19 @@ export function Fin({ g, t, record, onAgain, onHome }: Props) {
             {rows.map((x) => (
               <tr key={x.label}>
                 <td>
-                  <span>{x.a}</span>
-                  {dots(x.pts[0], 'moi')}
+                  <div>
+                    <span>{x.a}</span>
+                    {dots(x.pts[0], 'moi')}
+                  </div>
                 </td>
                 <th scope="row">
                   <Rich text={x.label} t={t} />
                 </th>
                 <td>
-                  {dots(x.pts[1], 'lui')}
-                  <span>{x.b}</span>
+                  <div>
+                    {dots(x.pts[1], 'lui')}
+                    <span>{x.b}</span>
+                  </div>
                 </td>
               </tr>
             ))}

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Texts } from '../textes.ts';
 import { Icon, Rich } from './dessins.tsx';
 
@@ -7,12 +7,19 @@ export function Phrase({ lines, t, refused, width }: { lines: string[]; t: Texts
   const probe = useRef<HTMLDivElement>(null);
   const [pick, setPick] = useState({ i: 0, small: false });
   const key = lines.join('|');
+  // Measured again once the typeface is there: the first measure may have used the system's.
+  const [fonts, setFonts] = useState(0);
+  useEffect(() => {
+    const again = () => setFonts((n) => n + 1);
+    document.fonts.addEventListener('loadingdone', again);
+    return () => document.fonts.removeEventListener('loadingdone', again);
+  }, []);
   useLayoutEffect(() => {
     const el = probe.current;
     if (!el) return;
     const all = [...el.children] as HTMLElement[];
     const n = all.length / 2;
-    const max = 58;
+    const max = 60;
     // First every wording at full size, then the shortest one slightly smaller.
     let i = all.slice(0, n).findIndex((x) => x.offsetHeight <= max);
     let small = false;
@@ -22,7 +29,7 @@ export function Phrase({ lines, t, refused, width }: { lines: string[]; t: Texts
       if (i < 0) i = n - 1;
     }
     setPick((old) => (old.i === i && old.small === small ? old : { i, small }));
-  }, [key, width, refused]);
+  }, [key, width, refused, fonts]);
   const cross = refused && (
     <span className="croix">
       <Icon name="cross" />

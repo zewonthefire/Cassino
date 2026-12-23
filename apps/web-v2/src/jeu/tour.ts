@@ -2,7 +2,7 @@
 // Pure logic, no React. The engine's exhaustive list of legal moves is the only source of truth:
 // a step is accepted when at least one legal move still holds every touched item, and only moves of
 // that list ever reach a Confirm button.
-import { POINTS, RANK, legalMovesExhaustive, ownBuild, type Move, type State } from '@kassino/engine';
+import { POINTS, RANK, exactMoveKey, legalMovesExhaustive, ownBuild, type Move, type State } from '@kassino/engine';
 import { implicitItems, moveItems } from '../../../web/src/game/describe.ts';
 
 /** Table items: L:<card> a loose card, B:<value> a build, P:<card> a card of the opponent's pile. */
@@ -186,6 +186,17 @@ export function touchItem(p: Position, t: Turn, key: Item): Answer {
   }
   if (before.completed.has(key)) return { turn: next, pulse: key, must: mustTake(p, next) };
   return { turn: next };
+}
+
+/** The turn that shows a given legal move, for the hint. */
+export function turnOf(p: Position, move: Move): Turn {
+  const key = exactMoveKey(move);
+  const m = p.moves.find((x) => exactMoveKey(x) === key);
+  if (!m) return EMPTY;
+  const items = [...p.items.get(m)!];
+  const free = p.implicit.get(m)!;
+  const t: Turn = { card: m.card, touched: items.filter((k) => !free.has(k)), path: [] };
+  return read(p, t).options.includes(m) ? t : { ...t, touched: items };
 }
 
 /** Is pile card b below pile card a? Putting the upper card back puts the lower one back too. */

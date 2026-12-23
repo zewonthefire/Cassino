@@ -119,19 +119,26 @@ export function places(g: Game, s: State): (number | null)[] {
 
 // ---------------------------------------------------------------- reading a move
 
-/** What the opponent's move took from the person: their build, or the top of their pile. */
-export function lossOf(e: Entry, me: number): { build?: number; raised?: boolean; card?: number } | null {
+export interface Loss {
+  build?: number;
+  /** The build was taken over with a higher value, not captured. */
+  raised?: boolean;
+  /** Cards stolen from the pile, the top one first. */
+  cards: number[];
+}
+
+/** What the opponent's move took from the person: their build, or cards of their pile. */
+export function lossOf(e: Entry, me: number): Loss | null {
   if (e.seat === me) return null;
   const { before: s, move: m } = e;
-  const out: { build?: number; raised?: boolean; card?: number } = {};
+  const pile = s.piles[me];
+  const out: Loss = { cards: [...m.preSteals, ...m.steals].filter((c) => pile.includes(c)).sort((a, b) => pile.indexOf(b) - pile.indexOf(a)) };
   if (m.type === 'capture' && s.builds.some((b) => b.owner === me && b.value === m.value)) out.build = m.value;
   if (m.type === 'takeover') {
     out.build = takeoverFrom(m);
     out.raised = true;
   }
-  const stolen = [...m.preSteals, ...m.steals];
-  if (stolen.length) out.card = stolen[0];
-  return out.build !== undefined || out.card !== undefined ? out : null;
+  return out.build !== undefined || out.cards.length ? out : null;
 }
 
 export interface Result {

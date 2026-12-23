@@ -34,11 +34,15 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .carte .tete svg { width: 0.7em; height: 0.7em; flex: none; }
 .carte .corps { position: absolute; inset: var(--tb) 0 0; display: grid; place-items: center; overflow: hidden; border-radius: 0 0 4px 4px; }
 .carte .corps > svg { width: calc(var(--cw) * 0.44); height: calc(var(--cw) * 0.44); max-height: 78%; }
+.carte .nom ~ svg { display: none; }
+/* No room for the name: the suit instead, like any other card. */
+.carte.courte .nom { display: none; }
+.carte.courte .nom ~ svg { display: block; }
 .carte.pts .tete { background: var(--encre); color: var(--papier); }
 .carte.pts.rouge .tete { background: var(--rouge); }
 .carte .nom { font: 700 max(12px, calc(var(--cw) * 0.2))/1 Rowdies, sans-serif; transform: rotate(-7deg); white-space: nowrap; align-self: start; margin-top: 12%; }
 .carte .plus { position: absolute; right: 4px; bottom: 3px; font: 700 13px/1 Rowdies, sans-serif; }
-.carte .nom + .plus { right: 0; left: 0; text-align: center; }
+.carte:not(.courte) .nom ~ .plus { right: 0; left: 0; text-align: center; }
 /* A possible target: yellow dashes. In the turn: ink frame, yellow edge, tick. The paper never changes. */
 .cible { outline: 3px dashed var(--jaune); outline-offset: 1.5px; }
 .carte.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
@@ -82,7 +86,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .vole { position: absolute; inset: auto 0 5px; text-align: center; font: 700 13px/1 Hanken, sans-serif; color: var(--encre); }
 .comptes { font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .points { display: flex; flex-wrap: wrap; gap: 3px; align-content: center; font-size: 13px; min-width: 0; max-width: 88px; }
-.gain { position: absolute; left: 50%; top: 2px; padding: 3px 7px; border-radius: 4px; background: var(--jaune); color: var(--encre); font: 700 17px/1.1 Rowdies, sans-serif; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
+.gain { position: absolute; left: 50%; bottom: 2px; padding: 3px 7px; border-radius: 4px; background: var(--jaune); color: var(--encre); font: 700 17px/1.1 Rowdies, sans-serif; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
 @keyframes gain { 0% { opacity: 0; transform: translate(-50%, 10px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
 
 .table { position: relative; margin: 0 6px; background: var(--table); border-radius: 22px; overflow: hidden; }
@@ -137,7 +141,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .btn { flex: 1; min-width: 0; height: 50px; border-radius: 7px; background: var(--jaune); color: var(--encre); font: 750 17px/1.12 Hanken, sans-serif; text-align: center; padding: 0 6px; }
 .btn.second { background: none; color: var(--papier); box-shadow: inset 0 0 0 2px var(--papier); }
 .btn.repos { background: none; box-shadow: inset 0 0 0 2px var(--trait); color: var(--doux); font-weight: 600; }
-.actions.n2 .btn { font-size: 15px; }
+.actions.n2 .btn { font-size: 15px; padding: 0 2px; }
 .actions.n3 .btn { font-size: 13px; line-height: 1.08; padding: 0 1px; letter-spacing: -0.02em; }
 .actions.n3 { gap: 16px; }
 
@@ -145,14 +149,15 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .main { position: relative; }
 .main > * { position: absolute; }
 .main .carte { touch-action: none; }
-.main .trou { border: 2px dashed #6f3f52; border-radius: 5px; }
+/* Emptied places: a flat hollow, quieter than a card, never drawn over one. */
+.main .trou { background: #30091c; border-radius: 5px; }
 .main .carte .coche { right: -3px; top: -9px; }
 .main .carte { --fs: 28px; --tb: 38px; }
 .main .carte.pts:not(.rouge) { box-shadow: 0 0 0 1.5px var(--papier); }
 .main .carte.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
-.main .carte .corps:has(.nom) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+.main .carte:not(.courte) .corps:has(.nom) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
 .main .carte .nom { margin: 0; align-self: center; font-size: 13px; }
-.main .carte .nom + .plus { position: static; font-size: 12px; }
+.main .carte:not(.courte) .nom ~ .plus { position: static; font-size: 12px; }
 .langu { position: absolute; left: 22%; right: 22%; top: -7px; height: 7px; display: flex; gap: 5px; pointer-events: none; }
 .langu i { flex: 1; background: var(--jaune); border: 1.5px solid var(--encre); border-bottom: 0; border-radius: 3px 3px 0 0; }
 
@@ -210,8 +215,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .but { font-size: 15px; line-height: 1.35; }
 .accueil .scene { position: relative; flex: 1 1 0; min-height: 60px; display: flex; align-items: flex-end; justify-content: center; container-type: size; }
 .scene .bord { position: absolute; left: -12px; right: -12px; bottom: 0; height: 26px; background: var(--table); border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
-.scene .visage { position: relative; width: min(calc(100cqh - 12px), 200px); height: min(calc(100cqh - 12px), 200px); margin-bottom: 8px; flex: none; }
+.scene .visage { position: relative; width: min(calc(100cqh - 12px), 58cqw, 330px); height: min(calc(100cqh - 12px), 58cqw, 330px); margin-bottom: 8px; flex: none; }
 .scene .bulle { max-width: 190px; align-self: center; margin-left: 10px; font-size: 15px; }
+.toutes .carte.pts:not(.rouge) { box-shadow: 0 0 0 1.5px var(--papier); }
 .fiche h2 { font-size: 20px; }
 .fiche p { font-size: 14px; line-height: 1.4; }
 .fiche .btn { margin-top: 8px; }
@@ -237,11 +243,13 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .decompte { border-collapse: collapse; width: 100%; font-size: 14px; table-layout: fixed; }
 .decompte th, .decompte td { height: 27px; border-top: 1px solid #6b3a4d; font-weight: 550; padding: 0; text-align: center; }
 .decompte thead th, .decompte thead td { border-top: 0; font-weight: 750; height: 22px; }
-.decompte tr > :first-child { width: 27%; text-align: left; }
-.decompte tr > :last-child { width: 27%; text-align: right; }
-.decompte td span { display: inline-block; vertical-align: middle; font-variant-numeric: tabular-nums; }
-.decompte td > span:not(.pt) { min-width: 20px; }
-.pt i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--papier); margin: 0 2px; }
+.decompte tr > :first-child { width: 28%; text-align: left; }
+.decompte tr > :last-child { width: 28%; text-align: right; }
+.decompte td > div { display: flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.decompte td:last-child > div { justify-content: flex-end; }
+.decompte td div > span:not(.pt) { min-width: 18px; }
+.pt { display: flex; gap: 3px; }
+.pt i { width: 11px; height: 11px; border-radius: 50%; background: var(--papier); }
 .pt.lui i { background: var(--coul); }
 .bilan { font-size: 14px; color: var(--doux); }
 

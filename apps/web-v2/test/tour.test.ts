@@ -1,7 +1,7 @@
 // The turn composer against the engine: every legal move can be composed, and nothing else can be confirmed.
 import { describe, expect, it } from 'vitest';
 import { Rng, apply, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, type Move, type State } from '@kassino/engine';
-import { EMPTY, buttonsFor, prepare, read, touchHand, touchItem, type Position, type Turn } from '../src/jeu/tour.ts';
+import { EMPTY, buttonsFor, prepare, read, touchHand, touchItem, turnOf, type Position, type Turn } from '../src/jeu/tour.ts';
 
 const GAMES = 260;
 
@@ -60,9 +60,8 @@ describe.each([['khasino', GAMES], ['pagat', 60]] as const)('turn composer, %s r
       seen++;
       const p = prepare(s);
       const legal = new Set(legalMovesExhaustive(s).map(exactMoveKey));
-      // A sample of the richest positions, all moves elsewhere.
-      const moves = p.moves.length > 60 ? rng.shuffle(p.moves.slice()).slice(0, 60) : p.moves;
-      for (const m of moves) {
+      for (const m of p.moves) {
+        expect(read(p, turnOf(p, m)).options).toContain(m);
         const v = read(p, compose(p, m, rng));
         const can = reachable(v.options);
         expect(can.has(m)).toBe(true);

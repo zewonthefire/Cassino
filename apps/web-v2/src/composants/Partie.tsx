@@ -13,7 +13,7 @@ import { buttonFaces, composing } from '../jeu/phrase.ts';
 import { rowOf } from '../jeu/plan.ts';
 import { Stage, tellDeal, tellMove, tellSweep } from '../jeu/scene.ts';
 import { cry as shout } from '../jeu/son.ts';
-import { EMPTY, cardsOf, prepare, read, tabsOf, touchHand, touchItem, type Answer, type Turn, type View } from '../jeu/tour.ts';
+import { EMPTY, cardsOf, prepare, read, tabsOf, turnOf, touchHand, touchItem, type Answer, type Turn, type View } from '../jeu/tour.ts';
 import { voices, type Voice } from '../jeu/voix.ts';
 import { TEXTS, aloud, type Quick } from '../textes.ts';
 import { Card, CardFace, Chip, Face, Icon, Rich, Tick, cardClasses, cardLabel } from './dessins.tsx';
@@ -131,8 +131,9 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       against: !!lossOf(entry, me),
     });
     const i = after.log.length - 1;
+    const settled = !after.s.done && after.s.deal === mid.deal;
     flushSync(() => {
-      setScreen({ g: after, x: midShown });
+      setScreen({ g: after, x: settled ? after.shown : midShown });
       setShownCard(null);
       setPeeled(0);
       setFrozen(null);
@@ -390,11 +391,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     if (!mine || !position) return;
     const { move } = await askBot(s, 'regular', botSeed(truth.current));
     if (now.current.phase !== 'mine' || truth.current.s !== s) return;
-    const m = position.moves.find((x) => x.card === move.card && x.type === move.type && x.value === move.value && [...x.take].sort().join() === [...move.take].sort().join() && x.steals.length === move.steals.length && x.preValue === move.preValue);
-    if (!m) return;
-    let a: Answer = touchHand(position, EMPTY, m.card);
-    for (const k of position.items.get(m)!) if (!position.implicit.get(m)!.has(k)) a = touchItem(position, a.turn, k);
-    take({ turn: a.turn });
+    take({ turn: turnOf(position, move) });
   };
 
   const cancel = () => {
@@ -577,12 +574,12 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
             {gain?.who === 'moi' && <Gain key={gain.id} n={gain.n} />}
           </div>
           <ul className="comptes">
-            {loss?.card === undefined && <li>{t.yourPile}</li>}
+            {!loss?.cards.length && <li>{t.yourPile}</li>}
             <li>{t.cards(ours.cards)}</li>
             <li>{t.spades(ours.spades)}</li>
-            {loss?.card !== undefined && (
+            {!!loss?.cards.length && (
               <li className="perte">
-                <Rich text={t.stolenTag(cardText(loss.card))} t={t} />
+                <Rich text={loss.cards.length > 1 ? t.stolenMany(loss.cards.length) : t.stolenTag(cardText(loss.cards[0]))} t={t} />
               </li>
             )}
           </ul>

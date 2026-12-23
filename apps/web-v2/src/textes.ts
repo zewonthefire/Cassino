@@ -2,6 +2,7 @@
 // never glued together from translated pieces. Card names (9♦) are written plainly; the interface draws them.
 // Functions returning a list give the same sentence from longest to shortest: the screen keeps the longest that fits.
 import { RANK, cardName, orderBuildCards, takeoverFrom, type Build, type Move, type State } from '@kassino/engine';
+import type { Loss } from './jeu/partie.ts';
 import type { Refusal } from './jeu/tour.ts';
 
 export type Lang = 'fr' | 'en';
@@ -28,7 +29,12 @@ export function setsOf(cards: readonly number[], value: number, first: readonly 
 
 type Naming = 'cards' | 'ranks';
 const rankName = (c: number) => (RANK[c] === 1 ? 'A' : String(RANK[c]));
+/** A refusal is read at a glance: a reason and a way out, in this many words at most. */
+export const REFUSAL_WORDS = 15;
+export const wordCount = (x: string) => x.replace(/[«»+=:;,.!?…]/g, ' ').trim().split(/\s+/).length;
 const wordName = (c: number, lang: Lang) => (RANK[c] === 1 ? (lang === 'fr' ? 'as' : 'ace') : String(RANK[c]));
+/** English: a 7, an 8. */
+const an = (v: number) => `${v === 8 ? 'an' : 'a'} ${v}`;
 const nameOf = (c: number, how: Naming) => (how === 'cards' ? cardName(c) : rankName(c));
 
 interface Words {
@@ -111,6 +117,8 @@ export interface Texts {
   buildName: (b: Build, owner: string | null) => string;
   takenFromYou: (value: number, name: string) => string;
   stolenTag: (card: string) => string;
+  /** Under the person's pile, after several cards were stolen. */
+  stolenMany: (n: number) => string;
   close: string;
   confirm: string;
   confirmDo: (what: string) => string;
@@ -138,7 +146,7 @@ export interface Texts {
   also: (s: State, m: Move, bigger: Move) => string;
   mustTake: (s: State, m: Move, names: Names) => string[];
   refuse: (s: State, r: Refusal & { way: Move | null }, names: Names) => string[];
-  yourTurnAfter: (name: string, loss: { build?: number; raised?: boolean; card?: number }) => string[];
+  yourTurnAfter: (name: string, loss: Loss) => string[];
   sweep: (name: string | null, n: number) => string[];
   secondDeal: string[];
   // end
@@ -224,6 +232,7 @@ const fr: Texts = {
   buildName: (b, o) => `Construction de ${b.value}, ${o ? `à ${o}` : 'à toi'}${b.sets > 1 ? ', bloquée' : ''}, ${b.cards.length} ${b.cards.length > 1 ? 'cartes' : 'carte'}`,
   takenFromYou: (v, n) => `Ton ${v}, pris par ${n}`,
   stolenTag: (c) => `${c} volé`,
+  stolenMany: (n) => `${n} volées`,
   close: 'Fermer',
   confirm: 'Valider',
   confirmDo: (x) => `Valider : ${x}`,
@@ -280,7 +289,9 @@ const fr: Texts = {
           ? `Tu construis ${m.value} avec ${n + 1} cartes.`
           : m.type === 'takeover'
             ? `Tu montes le ${takeoverFrom(m)} à ${m.value}.`
-            : `Tu ranges ${n} cartes et tu poses.`;
+            : m.preValue
+              ? `${s.builds.some((b) => b.owner === s.toMove) ? 'Tu complètes ton' : 'Tu construis'} ${m.preValue}, puis tu poses ${cardName(m.card)}.`
+              : say('ranks');
     return [cap(say('cards')), cap(say('ranks')), short];
   },
   theirs: (s, m, { opp }) => {
@@ -305,7 +316,7 @@ const fr: Texts = {
     const hit = s.builds.find((b) => b.value === m.value && b.owner !== s.toMove);
     const n = 1 + m.take.length + m.steals.length;
     const short =
-      m.type === 'capture' ? (hit ? `${opp} prend ton ${m.value}.` : `${opp} prend ${n} cartes.`) : m.type === 'takeover' ? `${opp} monte ton ${takeoverFrom(m)} à ${m.value}.` : `${opp} construit ${m.value}.`;
+      m.type === 'capture' ? (hit ? `${opp} prend ton ${m.value}.` : `${opp} prend ${n} cartes.`) : m.type === 'takeover' ? `${opp} monte ton ${takeoverFrom(m)} à ${m.value}.` : m.type === 'build' ? `${opp} construit ${m.value}.` : say('ranks');
     return [say('cards'), say('ranks'), short];
   },
   bubble: (s, m) => {
@@ -339,19 +350,19 @@ const fr: Texts = {
       keep: () => `Garde ton ${c} : il doit prendre ta construction.`,
       noLay: () => `Tu as un ${(r as { value: number }).value} construit : à la première donne, on ne pose pas.`,
       tooHigh: () => `${(r as { a: number }).a} + ${(r as { b: number }).b} = ${(r as { a: number }).a + (r as { b: number }).b}, trop haut.`,
-      needCard: () => `Pour construire ${(r as { a: number }).a + (r as { b: number }).b}, il te faut un ${(r as { a: number }).a + (r as { b: number }).b} en main.`,
-      haveBuild: () => `Une seule construction à la fois : tu as déjà un ${(r as { value: number }).value}.`,
-      valueTaken: () => `Il y a déjà un ${(r as { value: number }).value} construit sur la table.`,
+      needCard: () => `Construire ${(r as { a: number }).a + (r as { b: number }).b} demande un ${(r as { a: number }).a + (r as { b: number }).b} en main.`,
+      haveBuild: () => 'Une construction à la fois.',
+      valueTaken: () => `Il y a déjà un ${(r as { value: number }).value} construit.`,
       ownBuild: () => `Ta construction reste à ${(r as { value: number }).value}.`,
-      locked: () => `Ce ${(r as { value: number }).value} est bloqué : seul un ${(r as { value: number }).value} le prend.`,
-      steal: () => 'On ne vole pas une carte seule : il faut prendre ou grossir avec.',
-      together: () => 'Ces cartes ne vont pas dans le même coup.',
+      locked: () => `Bloqué : seul un ${(r as { value: number }).value} prend ce ${(r as { value: number }).value}.`,
+      steal: () => 'On ne vole pas une carte seule.',
+      together: () => 'Ces cartes ne vont pas ensemble.',
     }[r.why]();
-    const way = r.way && r.way.preValue === 0 ? wayFr(s, r.way, opp) : null;
-    return way ? [`${cause} ${way}`, cause] : [cause];
+    const ways = r.way && r.way.preValue === 0 ? wayFr(s, r.way, opp) : [];
+    return [...ways.map((w) => `${cause} ${w}`).filter((x) => wordCount(x) <= REFUSAL_WORDS), cause];
   },
   yourTurnAfter: (n, l) => {
-    const what = [l.build !== undefined && `${l.raised ? 'repris' : 'pris'} ton ${l.build}`, l.card !== undefined && `volé ${cardName(l.card)}`].filter(Boolean).join(' et ');
+    const what = [l.build !== undefined && `${l.raised ? 'repris' : 'pris'} ton ${l.build}`, l.cards.length > 0 && `volé ${l.cards.length > 2 ? `${l.cards.length} cartes` : l.cards.map(cardName).join(' + ')}`].filter(Boolean).join(' et ');
     return [`${n} a ${what}. À toi.`, 'À toi.'];
   },
   sweep: (n, k) => [n ? `${n} a pris en dernier et ramasse ${k > 1 ? `les ${k} cartes` : 'la carte'} de la table.` : `Tu as pris en dernier : ${k > 1 ? `les ${k} cartes` : 'la carte'} de la table ${k > 1 ? 'sont' : 'est'} à toi.`],
@@ -391,18 +402,20 @@ const fr: Texts = {
   ace: 'as',
 };
 
-function wayFr(s: State, m: Move, opp: string): string {
+function wayFr(s: State, m: Move, opp: string): string[] {
   const p = parts(s, m, 'fr', 'cards');
   const c = wordName(m.card, 'fr');
   switch (m.type) {
-    case 'capture':
-      return `Ton ${c} prend ${joinList([...(p.captured ? [p.captured.owner === p.me ? `ton ${m.value}` : `le ${m.value} de ${opp}`] : []), ...p.groups], 'fr')}.`;
+    case 'capture': {
+      const all = [...(p.captured ? [p.captured.owner === p.me ? `ton ${m.value}` : `le ${m.value} de ${opp}`] : []), ...p.groups];
+      return [all, all.slice(0, 1)].map((x) => `Ton ${c} prend ${joinList(x, 'fr')}.`);
+    }
     case 'build':
-      return p.own ? `Ton ${c} peut aller sur ton ${m.value}.` : `Ton ${c} peut construire ${m.value}.`;
+      return [p.own ? `Ton ${c} peut aller sur ton ${m.value}.` : `Ton ${c} peut construire ${m.value}.`];
     case 'takeover':
-      return `Ton ${c} peut reprendre le ${takeoverFrom(m)}.`;
+      return [`Ton ${c} peut reprendre le ${takeoverFrom(m)}.`];
     case 'discard':
-      return `Ton ${c} peut être posé.`;
+      return [`Ton ${c} peut être posé.`];
   }
 }
 
@@ -449,6 +462,7 @@ const en: Texts = {
   buildName: (b, o) => `Build of ${b.value}, ${o ? `${o}’s` : 'yours'}${b.sets > 1 ? ', locked' : ''}, ${b.cards.length} ${b.cards.length > 1 ? 'cards' : 'card'}`,
   takenFromYou: (v, n) => `Your ${v}, taken by ${n}`,
   stolenTag: (c) => `${c} stolen`,
+  stolenMany: (n) => `${n} stolen`,
   close: 'Close',
   confirm: 'Confirm',
   confirmDo: (x) => `Confirm: ${x}`,
@@ -505,7 +519,9 @@ const en: Texts = {
           ? `You build ${m.value} with ${n + 1} cards.`
           : m.type === 'takeover'
             ? `You raise the ${takeoverFrom(m)} to ${m.value}.`
-            : `You tuck ${n} cards, then lay one.`;
+            : m.preValue
+              ? `You ${s.builds.some((b) => b.owner === s.toMove) ? 'add to your' : 'build'} ${m.preValue}, then lay ${cardName(m.card)}.`
+              : say('ranks');
     return [cap(say('cards')), cap(say('ranks')), short];
   },
   theirs: (s, m, { opp }) => {
@@ -529,7 +545,7 @@ const en: Texts = {
     };
     const hit = s.builds.find((b) => b.value === m.value && b.owner !== s.toMove);
     const n = 1 + m.take.length + m.steals.length;
-    const short = m.type === 'capture' ? (hit ? `${opp} takes your ${m.value}.` : `${opp} takes ${n} cards.`) : m.type === 'takeover' ? `${opp} raises your ${takeoverFrom(m)} to ${m.value}.` : `${opp} builds ${m.value}.`;
+    const short = m.type === 'capture' ? (hit ? `${opp} takes your ${m.value}.` : `${opp} takes ${n} cards.`) : m.type === 'takeover' ? `${opp} raises your ${takeoverFrom(m)} to ${m.value}.` : m.type === 'build' ? `${opp} builds ${m.value}.` : say('ranks');
     return [say('cards'), say('ranks'), short];
   },
   bubble: (s, m) => {
@@ -563,19 +579,19 @@ const en: Texts = {
       keep: () => `Keep your ${c}: it has to take your build.`,
       noLay: () => `You have a build of ${(r as { value: number }).value}: no laying cards in the first deal.`,
       tooHigh: () => `${(r as { a: number }).a} + ${(r as { b: number }).b} = ${(r as { a: number }).a + (r as { b: number }).b}, too high.`,
-      needCard: () => `To build ${(r as { a: number }).a + (r as { b: number }).b}, you need a ${(r as { a: number }).a + (r as { b: number }).b} in hand.`,
-      haveBuild: () => `One build at a time: you already have a ${(r as { value: number }).value}.`,
-      valueTaken: () => `There is already a build of ${(r as { value: number }).value} on the table.`,
+      needCard: () => `Building ${(r as { a: number }).a + (r as { b: number }).b} needs ${an((r as { a: number }).a + (r as { b: number }).b)} in hand.`,
+      haveBuild: () => 'One build at a time.',
+      valueTaken: () => `There is already a build of ${(r as { value: number }).value}.`,
       ownBuild: () => `Your build stays at ${(r as { value: number }).value}.`,
-      locked: () => `This ${(r as { value: number }).value} is locked: only a ${(r as { value: number }).value} takes it.`,
-      steal: () => 'You can’t steal a card alone: take or add with it.',
-      together: () => 'These cards don’t go in the same move.',
+      locked: () => `Locked: only ${an((r as { value: number }).value)} takes this ${(r as { value: number }).value}.`,
+      steal: () => 'A card can’t be stolen alone.',
+      together: () => 'These cards don’t go together.',
     }[r.why]();
-    const way = r.way && r.way.preValue === 0 ? wayEn(s, r.way, opp) : null;
-    return way ? [`${cause} ${way}`, cause] : [cause];
+    const ways = r.way && r.way.preValue === 0 ? wayEn(s, r.way, opp) : [];
+    return [...ways.map((w) => `${cause} ${w}`).filter((x) => wordCount(x) <= REFUSAL_WORDS), cause];
   },
   yourTurnAfter: (n, l) => {
-    const what = [l.build !== undefined && `${l.raised ? 'took over' : 'took'} your ${l.build}`, l.card !== undefined && `stole ${cardName(l.card)}`].filter(Boolean).join(' and ');
+    const what = [l.build !== undefined && `${l.raised ? 'took over' : 'took'} your ${l.build}`, l.cards.length > 0 && `stole ${l.cards.length > 2 ? `${l.cards.length} cards` : l.cards.map(cardName).join(' + ')}`].filter(Boolean).join(' and ');
     return [`${n} ${what}. Your turn.`, 'Your turn.'];
   },
   sweep: (n, k) => [n ? `${n} took last and picks up ${k > 1 ? `the ${k} cards` : 'the card'} left on the table.` : `You took last: ${k > 1 ? `the ${k} cards` : 'the card'} left on the table ${k > 1 ? 'are' : 'is'} yours.`],
@@ -615,18 +631,20 @@ const en: Texts = {
   ace: 'ace',
 };
 
-function wayEn(s: State, m: Move, opp: string): string {
+function wayEn(s: State, m: Move, opp: string): string[] {
   const p = parts(s, m, 'en', 'cards');
   const c = wordName(m.card, 'en');
   switch (m.type) {
-    case 'capture':
-      return `Your ${c} takes ${joinList([...(p.captured ? [p.captured.owner === p.me ? `your ${m.value}` : `${opp}’s ${m.value}`] : []), ...p.groups], 'en')}.`;
+    case 'capture': {
+      const all = [...(p.captured ? [p.captured.owner === p.me ? `your ${m.value}` : `${opp}’s ${m.value}`] : []), ...p.groups];
+      return [all, all.slice(0, 1)].map((x) => `Your ${c} takes ${joinList(x, 'en')}.`);
+    }
     case 'build':
-      return p.own ? `Your ${c} can join your ${m.value}.` : `Your ${c} can build ${m.value}.`;
+      return [p.own ? `Your ${c} can join your ${m.value}.` : `Your ${c} can build ${m.value}.`];
     case 'takeover':
-      return `Your ${c} can take over the ${takeoverFrom(m)}.`;
+      return [`Your ${c} can take over the ${takeoverFrom(m)}.`];
     case 'discard':
-      return `Your ${c} can be laid.`;
+      return [`Your ${c} can be laid.`];
   }
 }
 

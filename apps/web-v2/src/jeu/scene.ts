@@ -76,6 +76,12 @@ export class Stage {
     c.tabIndex = -1;
     c.style.cssText += `;position:absolute;margin:0;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;`;
     c.classList.add('vol-copie');
+    // On the layer, the sizes given by the place it lay in no longer reach it.
+    const look = getComputedStyle(el);
+    for (const v of ['--cw', '--ch', '--fs', '--tb', '--coul', '--tete']) c.style.setProperty(v, look.getPropertyValue(v));
+    // Marks that belong to the place or to the turn, not to the card.
+    for (const x of c.querySelectorAll('.derniere, .langu, .coche')) x.remove();
+    c.classList.remove('dedans', 'cible');
     this.layer.appendChild(c);
     if (hide) {
       el.style.visibility = 'hidden';
@@ -145,6 +151,7 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
   // 1. The card: from the person's hand, or shown large by the opponent.
   const start = mine ? q(root, `[data-hand="${m.card}"]`)! : o.reveal(m.card);
   const card = stage.copy(start);
+  card.el.style.zIndex = '5';
   const plainLay = m.type === 'discard' && !m.preValue;
   if (!mine) await stage.wait(plainLay ? 350 : 500);
 
@@ -193,8 +200,6 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
   const big = 0.92;
   const hx = target.left + (build ? Math.min(60, target.width * 0.3) : target.width * 0.18);
   const hy = target.top + (build ? 2 : target.height * 0.22) - (o.against && build ? 12 : 0);
-  // The played card lies on top of what it takes.
-  stage.layer.appendChild(card.el);
   await stage.fly(card, hx, hy, mine ? 200 : strikeMs, { easing: STRIKE, scale: big });
   sound(cueOf(m), o.hard);
   o.onStrike();
@@ -206,7 +211,12 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
   }
   if (lift.length) await stage.wait(o.against && !build ? 200 : 120);
   const around = [...table.filter((x) => x !== first), ...lift];
-  await Promise.all(around.map((x, i) => stage.fly(x, hx + (build ? 70 : w * 0.45) + i * 20, hy - 10 + (i % 2) * 16, 250)));
+  // Fanned to the right of the card, tighter when there are many; stolen cards on top, so that they are seen.
+  const x0 = hx + (build ? 70 : w * 0.45);
+  const right = root.getBoundingClientRect().right - 14 - w * 0.8;
+  const gap = Math.min(30, Math.max(8, (right - x0) / Math.max(1, around.length - 1)));
+  for (const x of lift) x.el.style.zIndex = '6';
+  await Promise.all(around.map((x, i) => stage.fly(x, x0 + i * gap, hy - 10 + (i % 2) * 16, 250)));
   if (!around.length) await stage.wait(mine ? 60 : 250);
   await stage.wait(mine ? 220 : 400);
 
