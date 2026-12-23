@@ -1,9 +1,9 @@
-// The five opponents, one per level, drawn for Cassino 40 (shapes from the "La tablée" mock-up).
+// The opponents, one per level, drawn for Cassino 40 (shapes from the "La tablée" mock-up).
 // Skins are deliberately unreal. A level this file does not know still gets a seat (see personaOf).
 import type { Lang } from '../textes.ts';
 
 export type Mood = '' | 'oh' | 'aie' | 'content';
-type Drawing = 'nuage' | 'gourmand' | 'virgule' | 'malice' | 'legende';
+type Drawing = 'nuage' | 'gourmand' | 'virgule' | 'malice' | 'legende' | 'enigme';
 
 export interface Persona {
   drawing: Drawing;
@@ -11,8 +11,6 @@ export interface Persona {
   name: Record<Lang, string>;
   /** The level, written next to the name. */
   level: Record<Lang, string>;
-  /** Shorter word under the face on the home screen, when the level's name is too long for it. */
-  short?: Record<Lang, string>;
   about: Record<Lang, string>;
 }
 
@@ -53,18 +51,17 @@ const PERSONAS: Record<string, Persona> = {
     about: { fr: 'A appris sur un très grand nombre de parties.', en: 'Learned from a very large number of games.' },
   },
   deep: {
-    drawing: 'legende',
-    colour: '#D8CFA8',
-    name: { fr: 'Légende bis', en: 'Legend II' },
+    drawing: 'enigme',
+    colour: '#DDD08F',
+    name: { fr: 'Énigme', en: 'Riddle' },
     level: { fr: 'Expérimental', en: 'Experimental' },
-    short: { fr: 'À l’essai', en: 'On trial' },
     about: { fr: 'Voit plus loin que Maître. À l’essai, plus lent.', en: 'Looks further ahead than Master. On trial, slower.' },
   },
 };
 
 /** Whatever levels the bots' package lists, each one gets a persona. */
 export function personaOf(level: string): Persona {
-  return PERSONAS[level] ?? { ...PERSONAS.deep, name: { fr: level, en: level }, level: { fr: level, en: level }, short: undefined, about: { fr: 'Un nouveau niveau, à l’essai.', en: 'A new level, on trial.' } };
+  return PERSONAS[level] ?? { ...PERSONAS.deep, name: { fr: level, en: level }, level: { fr: level, en: level }, about: { fr: 'Un nouveau niveau, à l’essai.', en: 'A new level, on trial.' } };
 }
 
 const INK = '#2A0E1C';
@@ -112,6 +109,15 @@ export function faceSvg(d: Drawing, mood: Mood, colour: string): string {
   ${mood === 'oh' ? `<circle cx="39" cy="53" r="3.500" fill="${INK}"/><circle cx="61" cy="53" r="3.500" fill="${INK}"/>` : line('M32 53q7 5 13 0') + line('M55 53q7 5 13 0')}
   ${line('M31 45q6-4 12-1', 3)}${line('M69 45q-6-4-12-1', 3)}<path d="M32 61l4 2M68 61l-4 2M50 56v8" stroke="#3C8F81" stroke-width="2.500" stroke-linecap="round" fill="none"/>
   ${line(mood === 'content' ? 'M42 72q8 5 16 0' : mood === 'aie' ? 'M43 75q7-4 14 0' : 'M44 73h12', 3)}`;
+  if (d === 'enigme')
+    g = `<path d="M12 100q4-19 38-19t38 19z" fill="#4D5A22"/><path d="M41 76h18v11q-9 6-18 0z" fill="#B7A85F"/><path d="M36 83l14 8 14-8 3 6-17 9-17-9z" fill="#B8432A"/>
+  <circle cx="24" cy="56" r="6" fill="#B7A85F"/><circle cx="76" cy="56" r="6" fill="#B7A85F"/>
+  <path d="M25 50q0-25 25-25t25 25v7q0 26-25 28-25-2-25-28z" fill="${colour}"/>
+  <path d="M25 47q1-22 25-22t25 22q-25-10-50 0z" fill="#4D5A22"/><path d="M50 30q0-8 7-11 7-4 5-10-3-6-10-5-6 1-7 7" fill="none" stroke="#4D5A22" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="38" cy="56" r="6" fill="${PAPER}"/><circle cx="62" cy="55" r="10" fill="${PAPER}" stroke="${INK}" stroke-width="3"/><path d="M72 58q4 8 2 18" fill="none" stroke="${INK}" stroke-width="2"/>
+  <circle cx="${mood === 'content' ? 40 : 38}" cy="${mood === 'aie' ? 58 : 56}" r="3.200" fill="${INK}"/><circle cx="${mood === 'content' ? 64 : 62}" cy="${mood === 'aie' ? 58 : 55}" r="4" fill="${INK}"/>
+  ${mood === 'oh' ? line('M31 44q7-4 12 0', 3) : line('M31 47q7-3 13 1', 3)}
+  ${mood === 'oh' ? `<ellipse cx="49" cy="74" rx="4" ry="4.500" fill="${INK}"/>` : mood === 'aie' ? line('M42 76q7-5 14 0', 3) : mood === 'content' ? line('M40 71q9 9 18 0', 3) : line('M43 74q7 2 12-3', 3)}`;
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${g}</svg>`;
 }
 
@@ -119,24 +125,28 @@ export function faceSvg(d: Drawing, mood: Mood, colour: string): string {
 export type LineKind = 'start' | 'capture' | 'steal' | 'burned' | 'lost' | 'won';
 const LINES: Record<Drawing, Record<Lang, Record<LineKind, string[]>>> = {
   nuage: {
-    fr: { start: ['On joue à quoi, déjà ?'], capture: ['Tiens, ça marche !', 'C’est pour moi, ça ?'], steal: ['J’ai volé, là ?', 'Oups. Je garde.'], burned: ['Hé, j’étais là !', 'C’est parti où ?'], lost: ['Déjà fini ?', 'C’était bien quand même.'], won: ['J’ai gagné ? Moi ?', 'Pas fait exprès !'] },
-    en: { start: ['What are we playing again?'], capture: ['Oh, that works!', 'Is that mine?'], steal: ['Did I just steal?', 'Oops. Keeping it.'], burned: ['Hey, I was there!', 'Where did it go?'], lost: ['Is it over?', 'Still had fun.'], won: ['I won? Me?', 'Total accident!'] },
+    fr: { start: ['On joue à quoi, déjà ?', 'Je pose où, moi ?', 'C’est joli, les cartes.'], capture: ['Tiens, ça marche !', 'C’est pour moi, ça ?'], steal: ['J’ai volé, là ?', 'Oups. Je garde.'], burned: ['Hé, j’étais là !', 'C’est parti où ?'], lost: ['Déjà fini ?', 'C’était bien quand même.'], won: ['J’ai gagné ? Moi ?', 'Pas fait exprès !'] },
+    en: { start: ['What are we playing again?', 'Where do I put mine?', 'Pretty cards, aren’t they?'], capture: ['Oh, that works!', 'Is that mine?'], steal: ['Did I just steal?', 'Oops. Keeping it.'], burned: ['Hey, I was there!', 'Where did it go?'], lost: ['Is it over?', 'Still had fun.'], won: ['I won? Me?', 'Total accident!'] },
   },
   gourmand: {
-    fr: { start: ['J’ai une petite faim.'], capture: ['Miam.', 'Encore une bouchée !'], steal: ['Je goûte, c’est tout.', 'Ça allait refroidir.'], burned: ['Mon assiette !', 'J’avais pas fini !'], lost: ['J’ai encore faim.', 'Qui a tout mangé ?'], won: ['Quel festin !', 'Je me ressers.'] },
-    en: { start: ['Getting a bit hungry.'], capture: ['Yum.', 'One more bite!'], steal: ['Just a taste.', 'It was getting cold.'], burned: ['My plate!', 'I wasn’t done!'], lost: ['Still hungry.', 'Who ate it all?'], won: ['What a feast!', 'Seconds, please!'] },
+    fr: { start: ['J’ai une petite faim.', 'On grignote une partie ?', 'Elle sent bon, cette table.'], capture: ['Miam.', 'Encore une bouchée !'], steal: ['Je goûte, c’est tout.', 'Ça allait refroidir.'], burned: ['Mon assiette !', 'J’avais pas fini !'], lost: ['J’ai encore faim.', 'Qui a tout mangé ?'], won: ['Quel festin !', 'Je me ressers.'] },
+    en: { start: ['Getting a bit hungry.', 'Fancy a bite of a game?', 'This table smells good.'], capture: ['Yum.', 'One more bite!'], steal: ['Just a taste.', 'It was getting cold.'], burned: ['My plate!', 'I wasn’t done!'], lost: ['Still hungry.', 'Who ate it all?'], won: ['What a feast!', 'Seconds, please!'] },
   },
   virgule: {
-    fr: { start: ['Quarante cartes. Vérifié.'], capture: ['Tout est rangé.', 'C’est noté.'], steal: ['Petite correction.', 'Je range ça ici.'], burned: ['Ce n’était pas prévu.', 'Je refais mes comptes.'], lost: ['Vérifié. C’est juste.', 'Erreur de calcul.'], won: ['Point final.', 'Le compte y est.'] },
-    en: { start: ['Forty cards. I counted.'], capture: ['That adds up.', 'Noted.'], steal: ['Minor correction.', 'Filing that here.'], burned: ['Not in my notes.', 'Back to my sums.'], lost: ['Checked. It’s right.', 'I miscounted.'], won: ['That settles it.', 'Checked it twice.'] },
+    fr: { start: ['Quarante cartes. Vérifié.', 'Lunettes propres. On y va.', 'Dix chacun. Le compte y est.'], capture: ['Tout est rangé.', 'C’est noté.'], steal: ['Petite correction.', 'Je range ça ici.'], burned: ['Ce n’était pas prévu.', 'Je refais mes comptes.'], lost: ['Vérifié. C’est juste.', 'Erreur de calcul.'], won: ['Point final.', 'Le compte y est.'] },
+    en: { start: ['Forty cards. I counted.', 'Glasses clean. Let’s go.', 'Ten each. That adds up.'], capture: ['That adds up.', 'Noted.'], steal: ['Minor correction.', 'Filing that here.'], burned: ['Not in my notes.', 'Back to my sums.'], lost: ['Checked. It’s right.', 'I miscounted.'], won: ['That settles it.', 'Checked it twice.'] },
   },
   malice: {
-    fr: { start: ['Installe-toi. À ton aise.'], capture: ['Trop facile.', 'Comme c’est gentil.'], steal: ['Ni vu ni connu.', 'Fallait surveiller.'], burned: ['Joli. Pour cette fois.', 'Je m’en souviendrai.'], lost: ['On remet ça ?', 'Ça n’arrivera pas deux fois.'], won: ['Sans forcer.', 'Je m’y attendais.'] },
-    en: { start: ['Do sit down. Get comfy.'], capture: ['Too easy.', 'How very kind.'], steal: ['Nobody saw that.', 'Should’ve watched it.'], burned: ['Nice. Just this once.', 'I’ll remember that.'], lost: ['Go again?', 'Won’t happen twice.'], won: ['Didn’t even try.', 'Saw that coming.'] },
+    fr: { start: ['Installe-toi. À ton aise.', 'Prends ton temps. Ou pas.', 'Surveille bien ton tas.'], capture: ['Trop facile.', 'Comme c’est gentil.'], steal: ['Ni vu ni connu.', 'Fallait surveiller.'], burned: ['Joli. Pour cette fois.', 'Je m’en souviendrai.'], lost: ['On remet ça ?', 'Ça n’arrivera pas deux fois.'], won: ['Sans forcer.', 'Je m’y attendais.'] },
+    en: { start: ['Do sit down. Get comfy.', 'Take your time. Or don’t.', 'Do watch your pile.'], capture: ['Too easy.', 'How very kind.'], steal: ['Nobody saw that.', 'Should’ve watched it.'], burned: ['Nice. Just this once.', 'I’ll remember that.'], lost: ['Go again?', 'Won’t happen twice.'], won: ['Didn’t even try.', 'Saw that coming.'] },
   },
   legende: {
-    fr: { start: ['Encore une ? Avec plaisir.'], capture: ['Voilà.', 'Déjà vu.'], steal: ['Un classique.', 'Un tas, ça se garde.'], burned: ['Ah. Joli.', 'Ça faisait longtemps.'], lost: ['On apprend toujours.', 'Bien joué.'], won: ['Encore une.', 'Belle partie.'] },
-    en: { start: ['Another one? Gladly.'], capture: ['There.', 'Seen it before.'], steal: ['An old favourite.', 'Piles need guarding.'], burned: ['Ah. Nice one.', 'It’s been a while.'], lost: ['Always learning.', 'Well played.'], won: ['Another one.', 'Good game.'] },
+    fr: { start: ['Encore une ? Avec plaisir.', 'Je connais cette table.', 'Voyons ce que tu tentes.'], capture: ['Voilà.', 'Déjà vu.'], steal: ['Un classique.', 'Un tas, ça se garde.'], burned: ['Ah. Joli.', 'Ça faisait longtemps.'], lost: ['On apprend toujours.', 'Bien joué.'], won: ['Encore une.', 'Belle partie.'] },
+    en: { start: ['Another one? Gladly.', 'I know this table.', 'Let’s see what you try.'], capture: ['There.', 'Seen it before.'], steal: ['An old favourite.', 'Piles need guarding.'], burned: ['Ah. Nice one.', 'It’s been a while.'], lost: ['Always learning.', 'Well played.'], won: ['Another one.', 'Good game.'] },
+  },
+  enigme: {
+    fr: { start: ['Devine ce que j’ai en main.', 'Tout a un sens. Cherche.', 'Je vois plusieurs fins.'], capture: ['C’était écrit.', 'Un indice de plus.'], steal: ['Ta carte ? Quelle carte ?', 'Rien ne se perd.'], burned: ['Ça, je ne l’ai pas vu.', 'Intéressant.'], lost: ['Tu as trouvé la réponse.', 'Une fin que j’ignorais.'], won: ['Tu donnes ta langue ?', 'La solution était là.'] },
+    en: { start: ['Guess what I’m holding.', 'It all means something.', 'I can see several endings.'], capture: ['It was written.', 'One more clue.'], steal: ['Your card? What card?', 'Nothing is ever lost.'], burned: ['I didn’t see that one.', 'Interesting.'], lost: ['You found the answer.', 'An ending I had missed.'], won: ['Do you give up?', 'The answer was right there.'] },
   },
 };
 

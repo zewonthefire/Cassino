@@ -8,7 +8,7 @@ npm install                              # once, at the root
 npm run dev -w @kassino/web-v2           # while working
 npm run build -w @kassino/web-v2         # writes apps/web-v2/dist, which works from any folder
 npx vitest run apps/web-v2               # tests
-node apps/web-v2/essais/mise-en-page.mjs # layout at six window sizes, in a real browser (build first)
+node apps/web-v2/essais/mise-en-page.mjs # layout at six window sizes and with larger text (build first)
 node apps/web-v2/essais/gestes.mjs       # drag, keyboard, resume, sheets, in a real browser (build first)
 ```
 
@@ -45,6 +45,8 @@ Positions:
 | `src/jeu/partie.ts` | One game: deal, moves, saving, what is drawn where |
 | `src/jeu/plan.ts` | Places of cards and builds on the table |
 | `src/jeu/scene.ts` | Moves told beat by beat; one clock for every wait and animation |
+| `src/jeu/retour.ts` | What Escape and the phone's back button close |
+| `src/jeu/ajuster.ts` | Labels that get smaller when the phone enlarges text |
 | `src/jeu/glisser.ts`, `son.ts`, `voix.ts`, `personnages.ts` | Dragging, sounds, table talk, characters |
 | `src/jeu/positions.ts` | The prepared tables above |
 | `src/textes.ts` | Every word, French and English. A sentence is a list, longest first: the first that fits is shown. |

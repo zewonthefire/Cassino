@@ -1,11 +1,12 @@
 // The table: builds lying on their side, loose cards at fixed places. Positions come from jeu/plan.ts.
 import { POINTS, SPADE, type Build } from '@kassino/engine';
 import type { CSSProperties } from 'react';
+import { useLayer } from '../jeu/retour.ts';
 import type { Shown } from '../jeu/partie.ts';
 import { planTable, rowOf, type BuildPlan, type TablePlan } from '../jeu/plan.ts';
 import { personaOf } from '../jeu/personnages.ts';
 import type { Texts } from '../textes.ts';
-import { CardFace, Chip, Face, Tick, cardClasses, cardLabel, rankText } from './dessins.tsx';
+import { CardFace, Chip, Face, Rich, Tick, cardClasses, cardLabel, rankText } from './dessins.tsx';
 
 export type ItemState = 'done' | 'possible' | '';
 
@@ -23,25 +24,27 @@ interface Props {
   ghost: { card: number; slot: number } | null;
   /** Your build the opponent just took. */
   trace: { value: number } | null;
+  /** What building is, where the build will lie. Once per device. */
+  note: string | null;
 }
 
 const box = (b: { x: number; y: number; w: number; h: number }): CSSProperties => ({ left: b.x, top: b.y, width: b.w, height: b.h });
 const pct = (n: number) => `${Math.round(n)}px`;
 
-export const tablePlan = (size: { w: number; h: number }, x: Shown): TablePlan => planTable(size.w, size.h, Math.max(1, x.slots.length + 1));
+export const tablePlan = (size: { w: number; h: number }, x: Shown): TablePlan => planTable(size.w, size.h, x.most);
 
-export function Table({ x, me, size, level, name, t, stateOf, onItem, onOpen, ghost, trace }: Props) {
+export function Table({ x, me, size, level, name, t, stateOf, onItem, onOpen, ghost, trace, note }: Props) {
   const plan = tablePlan(size, x);
   const { s, slots } = x;
   const said = (k: string) => ({ done: t.state.inTurn, possible: t.state.possible, '': '' })[stateOf(k)];
-  const traceAt = trace && (plan.stacked || !s.builds.length) && !s.builds.some((b) => b.owner === me) ? plan.build(1, 2, true) : null;
+  const traceAt = trace && !s.builds.some((b) => b.owner === me) ? plan.build(1, 6) : null;
   return (
     <>
       {s.builds
         .slice()
         .sort((a, b) => rowOf(a, me) - rowOf(b, me))
         .map((b) => {
-          const p = plan.build(rowOf(b, me), b.cards.length, s.builds.length === 1);
+          const p = plan.build(rowOf(b, me), b.cards.length);
           const key = `B:${b.value}`;
           const mine = b.owner === me;
           return (
@@ -49,9 +52,16 @@ export function Table({ x, me, size, level, name, t, stateOf, onItem, onOpen, gh
           );
         })}
       {traceAt && (
-        <div className="trace" style={{ ...box(traceAt), width: Math.max(150, traceAt.w), left: size.w / 2 - Math.max(150, traceAt.w) / 2 }}>
+        <div className="trace" style={box(traceAt)}>
           {t.takenFromYou(trace!.value, name)}
         </div>
+      )}
+      {note && (
+        <p className="explique" style={box({ ...plan.build(1, 1), w: plan.stacked ? size.w - 16 - 2 * (plan.build(1, 1).x - 8) : size.w / 2 - 13 })} data-ajuste>
+          <span>
+            <Rich text={note} t={t} />
+          </span>
+        </p>
       )}
       {slots.map((c, i) => {
         if (c === null) return null;
@@ -65,7 +75,7 @@ export function Table({ x, me, size, level, name, t, stateOf, onItem, onOpen, gh
             data-item={key}
             data-rove="table"
             className={cardClasses(c, `libre ${st === 'done' ? 'dedans' : st === 'possible' ? 'cible' : ''}`)}
-            style={{ ...box(p), '--cw': pct(p.w), '--ch': pct(p.h), zIndex: 2 + Math.floor(i / plan.cols) } as CSSProperties}
+            style={{ ...box(p), '--cw': pct(p.w), '--ch': pct(p.h), '--pas': pct(plan.step), zIndex: 2 + Math.floor(i / plan.cols) } as CSSProperties}
             aria-label={cardLabel(c, t, said(key))}
             aria-pressed={st === 'done'}
             onClick={() => onItem(key)}
@@ -75,7 +85,7 @@ export function Table({ x, me, size, level, name, t, stateOf, onItem, onOpen, gh
           </button>
         );
       })}
-      {ghost && (
+      {ghost && ghost.slot < plan.room && (
         <span className="fantome" style={{ ...box(plan.loose(ghost.slot)), '--cw': pct(plan.card.w) } as CSSProperties} aria-hidden="true">
           {rankText(ghost.card)}
         </span>
@@ -98,7 +108,7 @@ function BuildView({ b, p, mine, level, t, state, label, onItem, onOpen }: { b: 
       <button type="button" className="prendre" data-rove="table" aria-label={label} aria-pressed={state === 'done'} onClick={onItem}>
         <span className="valeur">
           <b>{b.value}</b>
-          <small>{locked ? t.locked : mine ? t.you : ''}</small>
+          <small data-ajuste>{locked ? t.locked : mine ? t.you : ''}</small>
         </span>
         {!mine && <Face level={level} />}
         {!summed && (
@@ -136,6 +146,7 @@ function BuildView({ b, p, mine, level, t, state, label, onItem, onOpen }: { b: 
 
 /** Every card of a big build, over the table, without moving anything. */
 export function BuildSheet({ b, name, t, onClose }: { b: Build; name: string | null; t: Texts; onClose: () => void }) {
+  useLayer(onClose, true);
   return (
     <div className="ouverte" role="dialog" aria-label={t.buildName(b, name)}>
       <header>

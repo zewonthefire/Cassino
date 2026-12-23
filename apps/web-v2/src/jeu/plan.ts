@@ -1,5 +1,5 @@
-// The table's layout, worked out from its size alone: a card keeps its place whatever else is on the table.
-// Pure function, tested without a browser (test/plan.test.ts).
+// The table's layout, worked out from its size alone: room for two rows of loose cards is kept from the deal,
+// so a card never changes place. Pure function, tested without a browser (test/partie.test.ts).
 import type { Build } from '@kassino/engine';
 
 export interface Box {
@@ -11,6 +11,8 @@ export interface Box {
 
 export interface TablePlan {
   cols: number;
+  /** How many loose cards have a place. */
+  room: number;
   card: { w: number; h: number };
   /** Vertical step between two rows of loose cards; below the card's height the rows overlap. */
   step: number;
@@ -18,8 +20,8 @@ export interface TablePlan {
   /** The opponent's build at the top and yours at the bottom, loose cards between; or side by side when the table is short. */
   stacked: boolean;
   loose: (slot: number) => Box;
-  /** row 0: the opponent's build, row 1: yours. `alone`: the other row is empty. */
-  build: (row: 0 | 1, count: number, alone: boolean) => BuildPlan;
+  /** row 0: the opponent's build, row 1: yours. Its left edge is fixed; it grows to the right. */
+  build: (row: 0 | 1, count: number) => BuildPlan;
 }
 
 export interface BuildPlan extends Box {
@@ -33,82 +35,67 @@ export interface BuildPlan extends Box {
   last: number;
 }
 
-const GAP = 10;
 const PAD = 8;
 /** Least space between a row of builds and the loose cards. */
-const ROW = 12;
+const AIR = 9;
 /** Beyond this many cards a build is summed up. */
 export const FAN_MAX = 6;
 export const BAND_MIN = 20;
-const SIZES = [
-  { w: 92, h: 124 },
-  { w: 84, h: 114 },
-  { w: 74, h: 100 },
-  { w: 66, h: 90 },
-  { w: 58, h: 78 },
-  { w: 50, h: 66 },
-  { w: 44, h: 56 },
-];
 
-export function planTable(W: number, H: number, slots: number): TablePlan {
+/** Loose cards that fit at the size of the deal. One more, and the table shrinks once, until the next deal. */
+export const roomOf = (W: number) => (W >= 560 ? 14 : 10);
+
+/** `most`: the highest number of places used since the deal. */
+export function planTable(W: number, H: number, most: number): TablePlan {
   const w = W - 2 * PAD;
   const h = H - 2 * PAD;
   const wide = w >= 620;
-  const bh = wide ? 96 : h >= 380 ? 84 : h >= 270 ? 74 : 64;
-  const colsOf = (cw: number) => Math.min(wide ? 9 : 6, Math.floor((w + GAP) / (cw + GAP)));
-  let best: { size: (typeof SIZES)[number]; stacked: boolean; cols: number; step: number } | null = null;
-  // Prefer a row for each build, then the largest cards that hold every slot.
-  for (const stacked of wide ? [false] : [true, false]) {
-    const room = h - (stacked ? 2 * (bh + ROW) : bh + ROW);
-    for (const size of SIZES) {
-      if (size.h > (wide ? 124 : h >= 380 ? 114 : 90)) continue;
-      const cols = colsOf(size.w);
-      const rows = Math.max(1, Math.ceil(slots / cols));
-      const step = rows > 1 ? Math.min(size.h + GAP, (room - size.h) / (rows - 1)) : size.h + GAP;
-      if (size.h > room || step < Math.min(34, size.h * 0.5)) continue;
-      best = { size, stacked, cols, step };
-      break;
-    }
-    if (best) break;
-  }
-  if (!best) {
-    // Tiny window or crowded table: the smallest cards, their rows as far apart as they can be.
-    const size = SIZES[SIZES.length - 1];
-    const cols = colsOf(size.w);
-    const rows = Math.max(1, Math.ceil(slots / cols));
-    best = { size, stacked: false, cols, step: rows > 1 ? (h - bh - ROW - size.h) / (rows - 1) : size.h };
-  }
-  const { size, stacked, cols, step } = best;
-  const rows = Math.max(1, Math.ceil(slots / cols));
-  const looseH = size.h + (rows - 1) * step;
-  const air = Math.max(0, h - (stacked ? 2 * bh : bh) - looseH);
-  const between = Math.min(wide ? 44 : 34, Math.max(ROW, air / (stacked ? 4 : 3)));
-  const top = PAD + Math.max(0, (air - between * (stacked ? 2 : 1)) / 2);
+  const tight = most > roomOf(W);
+  const bh = wide ? (h >= 250 ? 92 : 74) : h >= 380 ? 84 : 64;
+  const cols = W >= 560 ? (tight ? 10 : 7) : tight ? 6 : 5;
+  const rows = tight ? Math.max(W >= 560 ? 2 : 3, Math.ceil(most / cols)) : 2;
+  const gap = wide ? 12 : tight ? 5 : 8;
+  // Builds each in a row when the loose cards keep a readable band; the same choice before and after shrinking.
+  const free = (stacked: boolean) => h - (stacked ? 2 : 1) * (bh + AIR);
+  const stacked = !wide && free(true) >= 78 + 36;
+  const room = free(stacked);
+  const cw = Math.min(wide ? 88 : 80, Math.floor((w - (cols - 1) * gap) / cols));
+  // Tall enough to look like a card, short enough to leave every row its rank and suit.
+  const least = tight ? 26 : 30;
+  const ch = Math.round(Math.max(Math.min(52, room - (rows - 1) * 20), Math.min(cw * 1.38, room - (rows - 1) * least, Math.max((room - (rows - 1) * gap) / rows, room * 0.72))));
+  const step = Math.min(ch + gap, (room - ch) / (rows - 1));
+  const looseH = ch + (rows - 1) * step;
+  const spare = Math.max(0, room - looseH);
+  const between = AIR + Math.min(26, spare / (stacked ? 4 : 3));
+  const top = PAD + Math.max(0, (h - (stacked ? 2 : 1) * (bh + between) - looseH) / 2);
   const looseTop = top + bh + between;
   const bottom = looseTop + looseH + between;
 
-  // From the centre outwards, so that a few cards look centred and none ever moves.
+  // From the centre outwards, so that a few cards look centred.
   const order: number[] = [];
   for (let i = 0; i < cols; i++) order.push(Math.floor((cols - 1) / 2) + (i % 2 ? (i + 1) / 2 : -i / 2));
-  const rowW = cols * size.w + (cols - 1) * GAP;
-  const left = (W - rowW) / 2;
+  const left = (W - (cols * cw + (cols - 1) * gap)) / 2;
+
+  const head = wide ? 72 : bh >= 84 ? 58 : 52;
+  const half = stacked ? w : (w - 10) / 2;
+  /** Builds up to this width start at the same place whatever they hold. */
+  const usual = Math.min(half, 250);
 
   return {
     cols,
-    card: size,
+    room: cols * rows,
+    card: { w: cw, h: ch },
     step,
     buildH: bh,
     stacked,
-    loose: (slot) => ({ x: left + order[slot % cols] * (size.w + GAP), y: looseTop + Math.floor(slot / cols) * step, w: size.w, h: size.h }),
-    build: (row, count, alone) => {
-      const full = Math.min(w, 460);
-      const room = stacked || alone ? full : (w - GAP) / 2;
-      const head = wide ? 72 : bh >= 74 ? 58 : 52;
+    loose: (slot) => ({ x: left + order[slot % cols] * (cw + gap), y: looseTop + Math.floor(slot / cols) * step, w: cw, h: ch }),
+    build: (row, count) => {
+      const x = PAD + (stacked ? 0 : row * (half + 10)) + (half - usual) / 2;
+      const most = Math.min(460, half - (half - usual) / 2);
       const card = { w: Math.round((bh - 12) * 0.74), h: bh - 12 };
-      const inner = room - head - 12;
+      const inner = most - head - 12;
       let band = 0;
       let last = card.w;
-      let width: number;
       if (count <= FAN_MAX) {
         if (count > 1) {
           band = Math.min(card.w + 4, Math.floor((inner - card.w) / (count - 1)));
@@ -120,14 +107,11 @@ export function planTable(W: number, H: number, slots: number): TablePlan {
           if (band < BAND_MIN) band = 0;
         } else band = card.w;
       }
-      if (band) width = head + 12 + (count - 1) * (count > 1 ? band : 0) + last;
-      else width = Math.min(room, head + 160);
-      const y = stacked && row === 1 ? bottom : top;
-      const x = stacked || alone ? (W - width) / 2 : row === 0 ? PAD + (room - width) / 2 : PAD + room + GAP + (room - width) / 2;
-      return { x, y, w: width, h: bh, head, card, band, last };
+      const width = band ? head + 12 + (count - 1) * band + last : Math.min(most, head + 160);
+      return { x, y: stacked && row === 1 ? bottom : top, w: width, h: bh, head, card, band, last };
     },
   };
 }
 
 /** Rows of the two builds: the opponent's above (or on the left), yours below (or on the right). */
-export const rowOf = (b: Build, me: number): 0 | 1 => (b.owner === me ? 1 : 0);
+export const rowOf = (b: Pick<Build, 'owner'>, me: number): 0 | 1 => (b.owner === me ? 1 : 0);

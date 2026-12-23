@@ -1,8 +1,10 @@
 import { POINTS, scoreDetail } from '@kassino/engine';
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
+import { useFit } from '../jeu/ajuster.ts';
 import { recordKey, type Record2 } from '../jeu/memoire.ts';
 import { resultOf, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
+import { useLayer } from '../jeu/retour.ts';
 import { cardsOf } from '../jeu/tour.ts';
 import type { Texts } from '../textes.ts';
 import { Picker } from './Accueil.tsx';
@@ -18,6 +20,9 @@ interface Props {
 }
 
 export function Fin({ g, t, record, onAgain, onHome }: Props) {
+  useLayer(onHome, false);
+  const root = useRef<HTMLElement>(null);
+  useFit(root);
   const [level, setLevel] = useState(g.saved.level);
   const [journal, setJournal] = useState(false);
   const me = g.saved.seat;
@@ -25,11 +30,12 @@ export function Fin({ g, t, record, onAgain, onHome }: Props) {
   const names = { opp: p.name[t.lang] };
   const { mine, theirs } = resultOf(g);
   const d = scoreDetail(g.s);
+  const five = g.s.rules.spadesFivePlus;
   const share = (list: number[]) => (list[me] > list[1 - me] ? [2, 0] : list[me] < list[1 - me] ? [0, 2] : [1, 1]);
   const one = (side: number, points: number) => (side === me ? [points, 0] : side === 1 - me ? [0, points] : [0, 0]);
   const rows: { label: string; a: string; b: string; pts: number[] }[] = [
     { label: t.rows.cards, a: String(d.cards[me]), b: String(d.cards[1 - me]), pts: share(d.cards) },
-    { label: t.rows.spades, a: String(d.spades[me]), b: String(d.spades[1 - me]), pts: share(d.spades) },
+    { label: five ? t.rows.fiveSpades : t.rows.spades, a: String(d.spades[me]), b: String(d.spades[1 - me]), pts: five ? [d.spades[me] >= 5 ? 1 : 0, d.spades[1 - me] >= 5 ? 1 : 0] : share(d.spades) },
     { label: t.rows.mummy, a: '', b: '', pts: one(d.tenDiamonds, 2) },
     { label: t.rows.spy, a: '', b: '', pts: one(d.twoSpades, 1) },
     { label: t.rows.aces, a: String(d.aces[me]), b: String(d.aces[1 - me]), pts: [d.aces[me], d.aces[1 - me]] },
@@ -47,7 +53,7 @@ export function Fin({ g, t, record, onAgain, onHome }: Props) {
   );
   return (
     <>
-      <main className="accueil fin" inert={journal} style={{ '--coul': p.colour } as CSSProperties}>
+      <main ref={root} className="accueil fin" inert={journal} style={{ '--coul': p.colour } as CSSProperties}>
         <div className="barre">
           <button type="button" className="ico" onClick={onHome} aria-label={t.back}>
             <Icon name="back" />
@@ -99,8 +105,8 @@ export function Fin({ g, t, record, onAgain, onHome }: Props) {
           </tbody>
         </table>
         {r && <p className="bilan">{t.recordAgainst(names.opp, r.won, r.played)}</p>}
-        <Picker level={level} onPick={setLevel} record={record} t={t} />
-        <button type="button" className="btn grand" onClick={() => onAgain(level)}>
+        <Picker preset={g.saved.preset} level={level} onPick={setLevel} record={record} t={t} />
+        <button type="button" className="btn grand" data-ajuste onClick={() => onAgain(level)}>
           {level === g.saved.level ? t.again(names.opp) : t.against(personaOf(level).name[t.lang])}
         </button>
       </main>

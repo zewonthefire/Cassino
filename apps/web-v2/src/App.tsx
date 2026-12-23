@@ -51,7 +51,7 @@ export function App() {
   }, [settings]);
 
   const saved = useMemo(() => (screen.at === 'home' ? savedGame() : null), [screen]);
-  const play = (level: string, seat?: number) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level, seed, seat }), fresh: true });
+  const play = (level: string, seat?: number) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level, preset: settings.preset, seed, seat }), fresh: true });
 
   return (
     <>
@@ -77,7 +77,7 @@ export function App() {
       )}
       {rules && (
         <Sheet title={t.rules} t={t} onClose={() => setRules(false)}>
-          <Rules t={t} help={settings.help} />
+          <Rules t={t} help={settings.help} preset={settings.preset} choose={(preset) => setSettings({ ...settings, preset })} />
         </Sheet>
       )}
       <div className="tourne">

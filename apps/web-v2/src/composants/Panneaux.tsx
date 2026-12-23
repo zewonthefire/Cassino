@@ -1,21 +1,27 @@
 // Sheets opened on demand, over the game: menu, journal, rules, card counter. They never push anything.
 import { useEffect, useRef, type ReactNode } from 'react';
-import { POINTS, RANK, parseCards, unseenCards, type State } from '@kassino/engine';
+import { POINTS, RANK, parseCards, unseenCards, type Preset, type State } from '@kassino/engine';
 import type { Settings } from '../jeu/memoire.ts';
 import type { Game } from '../jeu/partie.ts';
+import { useLayer } from '../jeu/retour.ts';
 import { QUICK, type Names, type Quick, type Texts } from '../textes.ts';
 import { Card, Chip, Icon, Rich } from './dessins.tsx';
 
+/** What had the focus before the first of the open sheets: it gets it back when the last one closes. */
+let opener: HTMLElement | null = null;
+
 export function Sheet({ title, t, onClose, children }: { title: string; t: Texts; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  useLayer(onClose, true);
   useEffect(() => {
     const from = document.activeElement as HTMLElement | null;
+    if (from && from !== document.body) opener = from;
     box.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
-    return () => from?.focus?.({ preventScroll: true });
+    return () => opener?.focus({ preventScroll: true });
   }, []);
   return (
     <div className="voile" onClick={onClose}>
-      <div className="feuille" role="dialog" aria-modal="true" aria-label={title} ref={box} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <div className="feuille" role="dialog" aria-modal="true" aria-label={title} ref={box} onClick={(e) => e.stopPropagation()}>
         <header>
           <h2>{title}</h2>
           <button type="button" className="ico" onClick={onClose} aria-label={t.close}>
@@ -30,7 +36,7 @@ export function Sheet({ title, t, onClose, children }: { title: string; t: Texts
 
 type Open = 'journal' | 'rules' | 'counter';
 
-export function Menu({ t, settings, setSettings, onSay, onOpen, onQuit }: { t: Texts; settings: Settings; setSettings: (s: Settings) => void; onSay: (q: Quick) => void; onOpen: (p: Open) => void; onQuit: () => void; test: boolean }) {
+export function Menu({ t, settings, setSettings, onSay, onOpen, onQuit, kept }: { t: Texts; settings: Settings; setSettings: (s: Settings) => void; onSay: (q: Quick) => void; onOpen: (p: Open) => void; onQuit: () => void; kept: boolean }) {
   const toggle = (label: string, on: boolean, set: () => void) => (
     <button type="button" className="ligne" role="switch" aria-checked={on} onClick={set}>
       <span>{label}</span>
@@ -63,7 +69,7 @@ export function Menu({ t, settings, setSettings, onSay, onOpen, onQuit }: { t: T
       </div>
       <button type="button" className="ligne quitter" onClick={onQuit}>
         <span>{t.quit}</span>
-        <small>{t.quitNote}</small>
+        <small>{kept ? t.quitNote : t.quitNothing}</small>
       </button>
     </>
   );
@@ -125,23 +131,51 @@ export function Counter({ s, me, t, name }: { s: State; me: number; t: Texts; na
   );
 }
 
-/** The rules drawn: one small picture and two sentences for each thing a turn can do. */
-export function Rules({ t, help }: { t: Texts; help: boolean }) {
+/** The rules drawn: one small picture and a few sentences for each thing a turn can do. On the home screen, `choose` picks the table's rules. */
+export function Rules({ t, help, preset, choose }: { t: Texts; help: boolean; preset: Preset; choose?: (p: Preset) => void }) {
   const pic = (text: string) =>
     text.split(' ').map((x, i) => {
       if (/^[A\d]+[SHDC]$/.test(x)) return <Card key={i} c={parseCards(x)[0]} t={t} />;
       if (x[0] === '[') return <span key={i} className={`bloc${x.includes('!') ? ' pris' : ''}`}>{x.replace(/[[\]!]/g, '')}</span>;
       return <i key={i}>{x}</i>;
     });
-  const pictures = ['9D → 9S , 5H + 4C', '3S + 5D → [8]', '[8] + 8H → [8!]', '[7] + 2D → [9]', '9C → 9H , 3H + 6S', '10D AS 2S'];
+  const pictures = ['', '9D → 9S , 5H + 4C', '', '3S + 5D → [8]', '[8] + 8H → [8!]', '[7] + 2D → [9]', '9C → 9H , 3H + 6S', '10D 2S AS'];
+  const names: Preset[] = ['khasino', 'pagat'];
   return (
     <div className="regles">
-      {t.rulesList.map((r, i) => (
+      <section className="reglage">
+        <h3>{t.presets.title}</h3>
+        {choose ? (
+          <div className="nombre deux" role="radiogroup" aria-label={t.presets.title}>
+            {names.map((x) => (
+              <button type="button" key={x} role="radio" aria-checked={x === preset} className={x === preset ? 'on' : ''} onClick={() => choose(x)}>
+                {t.presets.name[x]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p>
+            <b>{t.presets.name[preset]}</b>
+          </p>
+        )}
+        {(choose || preset === 'pagat') && (
+          <ul>
+            {t.presets.changes.map((x) => (
+              <li key={x}>
+                <b>Pagat.</b> {x}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {t.rulesList(preset).map((r, i) => (
         <section key={r.title}>
           <h3>{r.title}</h3>
-          <div className="exemple" aria-hidden="true">
-            {pic(pictures[i])}
-          </div>
+          {pictures[i] && (
+            <div className="exemple" aria-hidden="true">
+              {pic(pictures[i])}
+            </div>
+          )}
           <p>
             <Rich text={r.text} t={t} />
           </p>

@@ -1,14 +1,16 @@
 import { levelsFor } from '@kassino/bots';
-import type { CSSProperties } from 'react';
+import type { Preset } from '@kassino/engine';
+import { useRef, type CSSProperties } from 'react';
+import { useFit } from '../jeu/ajuster.ts';
 import { recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
 import type { Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
 import { TEXTS, type Texts } from '../textes.ts';
 import { Face, Icon, Rich } from './dessins.tsx';
 
-/** The opponents, one per level of the bots' package. With more than five, the names under the faces get shorter. */
-export function Picker({ level, onPick, record, t }: { level: string; onPick: (l: string) => void; record: Record2; t: Texts }) {
-  const levels: string[] = levelsFor(2, 'khasino');
+/** The opponents, one per level of the bots' package. The experimental level stands apart. */
+export function Picker({ preset, level, onPick, record, t }: { preset: Preset; level: string; onPick: (l: string) => void; record: Record2; t: Texts }) {
+  const levels: string[] = levelsFor(2, preset);
   const any = levels.some((l) => record[recordKey(l)]);
   const move = (e: React.KeyboardEvent, i: number) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -19,14 +21,14 @@ export function Picker({ level, onPick, record, t }: { level: string; onPick: (l
     (e.currentTarget.parentElement!.children[j] as HTMLElement).focus();
   };
   return (
-    <div className="choix" role="radiogroup" aria-label={t.opponent} style={{ '--n': levels.length } as CSSProperties}>
+    <div className="choix" role="radiogroup" aria-label={t.opponent}>
       {levels.map((l, i) => {
         const p = personaOf(l);
         const r = record[recordKey(l)];
         return (
-          <button type="button" key={l} role="radio" aria-checked={l === level} tabIndex={l === level ? 0 : -1} className={l === level ? 'on' : ''} onClick={() => onPick(l)} onKeyDown={(e) => move(e, i)} aria-label={`${p.name[t.lang]}, ${p.level[t.lang]}, ${r ? t.record(r.won, r.played) : t.never}`}>
+          <button type="button" key={l} role="radio" aria-checked={l === level} tabIndex={l === level ? 0 : -1} className={`${l === level ? 'on' : ''}${l === 'deep' ? ' essaie' : ''}`} onClick={() => onPick(l)} onKeyDown={(e) => move(e, i)} aria-label={`${p.name[t.lang]}, ${p.level[t.lang]}, ${r ? t.record(r.won, r.played) : t.never}`}>
             <Face level={l} />
-            <span className="n">{levels.length > 5 && p.short ? p.short[t.lang] : p.level[t.lang]}</span>
+            <span className="n" data-ajuste="niveaux">{p.level[t.lang]}</span>
             {any && <span className="b">{r ? `${r.won}/${r.played}` : '–'}</span>}
           </button>
         );
@@ -46,6 +48,8 @@ interface Props {
 }
 
 export function Accueil({ settings, setSettings, record, saved, onPlay, onResume, onRules }: Props) {
+  const root = useRef<HTMLElement>(null);
+  useFit(root);
   const t = TEXTS[settings.lang];
   const lang = settings.lang;
   const p = personaOf(settings.level);
@@ -54,7 +58,7 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
   const face = saved ? saved.saved.level : settings.level;
   const seat = saved?.saved.seat ?? 0;
   return (
-    <main className={`accueil${saved ? ' reprise' : ''}`} style={{ '--coul': personaOf(face).colour } as CSSProperties}>
+    <main ref={root} className={`accueil${saved ? ' reprise' : ''}`} style={{ '--coul': personaOf(face).colour } as CSSProperties}>
       <div className="barre">
         <h1>Cassino 40</h1>
         <button type="button" className="langue" onClick={() => setSettings({ ...settings, lang: lang === 'fr' ? 'en' : 'fr' })} aria-label={t.language} lang={lang === 'fr' ? 'en' : 'fr'}>
@@ -68,7 +72,7 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
       <div className="scene">
         <span className="bord" />
         <Face level={face} />
-        {!saved && <p className="bulle"><Rich text={linesOf(settings.level, lang, 'start')[0]} t={t} /></p>}
+        {!saved && <p className="bulle"><Rich text={linesOf(settings.level, lang, 'start')[(record[recordKey(settings.level)]?.played ?? 0) % 3]} t={t} /></p>}
         {saved && theirLast && <p className="bulle"><Rich text={t.bubble(theirLast.before, theirLast.move)} t={t} /></p>}
       </div>
       {saved && facing ? (
@@ -80,7 +84,7 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
               <Rich text={t.lastMove(t.theirs(theirLast.before, theirLast.move, { opp: facing.name[lang] })[1])} t={t} />
             </p>
           )}
-          <button type="button" className="btn grand" onClick={onResume}>
+          <button type="button" className="btn grand" data-ajuste onClick={onResume}>
             {t.resume}
           </button>
         </div>
@@ -92,25 +96,26 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
           <p>{p.about[lang]}</p>
         </div>
       )}
-      <Picker level={settings.level} onPick={(level) => setSettings({ ...settings, level })} record={record} t={t} />
+      <Picker preset={settings.preset} level={settings.level} onPick={(level) => setSettings({ ...settings, level })} record={record} t={t} />
       <div className="nombre" role="radiogroup" aria-label={t.players}>
         <button type="button" role="radio" aria-checked="true" className="on">
           {t.modes.two}
         </button>
         {[t.modes.three, t.modes.four, t.modes.here].map((x) => (
           <button type="button" key={x} role="radio" aria-checked="false" aria-disabled="true">
-            {x}
-            <small>{t.soon}</small>
+            <span data-ajuste="joueurs">{x}</span>
+            <small data-ajuste>{t.soon}</small>
           </button>
         ))}
       </div>
-      <button type="button" className={`btn grand${saved ? ' second' : ''}`} onClick={onPlay}>
+      <button type="button" data-ajuste className={`btn grand${saved ? ' second' : ''}`} onClick={onPlay}>
         {saved ? `${t.newGame}, ${p.name[lang]}` : t.play}
       </button>
       <div className="duo">
         <button type="button" onClick={onRules}>
           <Icon name="rules" />
           {t.rules}
+          {settings.preset === 'pagat' && ' Pagat'}
         </button>
         <button type="button" role="switch" aria-checked={settings.help} onClick={() => setSettings({ ...settings, help: !settings.help })}>
           <Icon name="help" />

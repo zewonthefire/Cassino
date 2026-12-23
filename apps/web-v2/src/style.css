@@ -41,8 +41,8 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .carte.pts .tete { background: var(--encre); color: var(--papier); }
 .carte.pts.rouge .tete { background: var(--rouge); }
 .carte .nom { font: 700 max(12px, calc(var(--cw) * 0.2))/1 Rowdies, sans-serif; transform: rotate(-7deg); white-space: nowrap; align-self: start; margin-top: 12%; }
-.carte .plus { position: absolute; right: 4px; bottom: 3px; font: 700 13px/1 Rowdies, sans-serif; }
-.carte:not(.courte) .nom ~ .plus { right: 0; left: 0; text-align: center; }
+.carte .plus { position: absolute; right: -4px; top: -7px; padding: 0 3px; border-radius: 3px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre); font: 700 12px/15px Rowdies, sans-serif; z-index: 1; }
+.carte.rouge .plus { color: var(--rouge); }
 /* A possible target: yellow dashes. In the turn: ink frame, yellow edge, tick. The paper never changes. */
 .cible { outline: 3px dashed var(--jaune); outline-offset: 1.5px; }
 .carte.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
@@ -79,22 +79,28 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .tas { position: relative; width: 52px; height: 50px; flex: none; }
 .tas .carte { --cw: 52px; --ch: 50px; --fs: 21px; --tb: 25px; }
 .tas .dessus { animation: none; }
-.tas .derniere { position: absolute; inset: auto 1px 1px; background: var(--doux); color: var(--encre); font: 700 12px/12px Hanken, sans-serif; text-align: center; border-radius: 0 0 4px 4px; letter-spacing: -0.01em; }
+.tas .derniere { position: absolute; inset: auto 1px 1px; height: 12px; background: var(--doux); color: var(--encre); font: 700 calc(12px * var(--k, 1))/12px Hanken, sans-serif; text-align: center; white-space: nowrap; border-radius: 0 0 4px 4px; letter-spacing: -0.01em; }
 .tas .vide { display: block; width: 52px; height: 50px; border: 2px dashed var(--trait); border-radius: 5px; }
 .tas .volees { position: absolute; left: 58px; top: 0; display: flex; gap: 8px; z-index: 6; }
 /* The turn's stolen cards take the room of the counts, which are read again afterwards. */
 .tas:has(.volees) ~ * { visibility: hidden; }
 .tas .volees .carte { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune), 12px 0 0 6px var(--piece), 4px 0 0 6px var(--piece); }
 .vole { position: absolute; inset: auto 0 5px; text-align: center; font: 700 13px/1 Hanken, sans-serif; color: var(--encre); }
-.comptes { font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.comptes { min-width: 0; font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.haut .comptes { flex: 0 0 64px; }
+.comptes .pastille { font-size: 1em; }
+.comptes li { font-size: calc(13px * var(--k, 1)); height: 16px; }
+.points .pastille { font-size: calc(var(--p, 13px) * var(--k, 1)); }
+.haut .points { height: 54px; flex: 1; }
 .points { display: flex; flex-wrap: wrap; gap: 3px; align-content: center; font-size: 13px; min-width: 0; max-width: 88px; }
+.explique { padding: 4px 8px; display: grid; align-items: center; border-left: 4px solid var(--papier); background: var(--piece); font-size: calc(14px * var(--k, 1)); line-height: 1.22; font-weight: 600; pointer-events: none; z-index: 8; }
 .gain { position: absolute; left: 50%; bottom: 2px; padding: 3px 7px; border-radius: 4px; background: var(--jaune); color: var(--encre); font: 700 17px/1.1 Rowdies, sans-serif; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
 @keyframes gain { 0% { opacity: 0; transform: translate(-50%, 10px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
 
 .table { position: relative; margin: 0 6px; background: var(--table); border-radius: 22px; overflow: hidden; }
 .table::before { content: ''; position: absolute; left: 14%; right: 14%; bottom: -34px; height: 78px; border-radius: 50%; background: var(--relief); }
 .table > * { position: absolute; }
-.libre { touch-action: none; }
+.libre { touch-action: none; --fs: min(clamp(17px, calc(var(--cw) * 0.44), 34px), calc(var(--pas) * 0.68)); }
 .fantome { border: 2.5px dashed var(--papier); border-radius: 6px; display: grid; place-items: center; font: 700 calc(var(--cw) * 0.46)/1 Rowdies, sans-serif; pointer-events: none; z-index: 1; }
 .trace { border: 2px dashed var(--doux); border-radius: 8px; display: grid; place-items: center; text-align: center; font-weight: 650; font-size: 15px; padding: 0 10px; color: var(--papier); }
 .montre { left: 50%; top: 10px; z-index: 20; transform: translateX(-50%); }
@@ -107,7 +113,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .construction .prendre { position: absolute; inset: 0; width: 100%; border-radius: 8px; }
 .construction .valeur { position: absolute; left: 0; top: 0; bottom: 0; width: var(--tete); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .construction .valeur b { font: 700 34px/1 Rowdies, sans-serif; letter-spacing: -0.03em; }
-.construction .valeur small { font: 700 12px/13px Hanken, sans-serif; letter-spacing: -0.02em; }
+.construction .valeur small { width: 100%; height: 14px; text-align: center; white-space: nowrap; font: 700 calc(12px * var(--k, 1))/13px Hanken, sans-serif; letter-spacing: -0.02em; }
 .construction .visage { position: absolute; left: -9px; top: -11px; width: 27px; height: 27px; }
 .construction .visage svg { filter: drop-shadow(0 0 0 var(--encre)); }
 .construction .eventail { position: absolute; left: calc(var(--tete) + 2px); right: 8px; top: 6px; bottom: 6px; }
@@ -117,6 +123,8 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .construction .bande.pts.rouge { background: var(--rouge); }
 .construction .bande .tete svg { width: 14px; height: 14px; }
 .construction .bande .corps { display: none; }
+.construction .bande .plus { position: absolute; left: 0; right: auto; top: auto; bottom: 1px; width: 20px; padding: 0; text-align: center; background: none; box-shadow: none; color: inherit; font-size: 13px; line-height: 13px; }
+.construction .bande:last-child { overflow: hidden; }
 .construction .resume { position: absolute; left: calc(var(--tete) + 56px); right: 6px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; font: 700 13px/1.15 Hanken, sans-serif; white-space: nowrap; }
 .construction .valeurs { display: flex; gap: 3px; }
 .construction .ouvrir { position: absolute; left: var(--tete); top: 50%; margin-top: -22px; width: 46px; height: 44px; background: var(--papier); color: var(--encre); border-radius: 5px; box-shadow: 0 0 0 1.5px var(--encre); display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -130,21 +138,26 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .phrase { position: relative; padding: 0 10px; display: flex; align-items: center; max-width: 100%; overflow: hidden; }
 .phrase p { font: 700 22px/28px Rowdies, sans-serif; letter-spacing: -0.012em; text-wrap: balance; width: 100%; }
 .phrase p.petite { font-size: 20px; line-height: 26px; }
+.phrase p.menue { font-size: 16px; line-height: 20px; }
 .phrase .essai { position: absolute; left: 10px; right: 10px; top: 0; visibility: hidden; pointer-events: none; }
 .phrase .croix { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 7px; border-radius: 50%; background: var(--papier); color: var(--rouge); vertical-align: -4px; }
 .phrase .croix svg { width: 15px; height: 15px; stroke-width: 3.6; }
 
 /* own pile and Confirm */
-.moi { display: grid; grid-template-columns: 52px 62px minmax(0, 1fr); gap: 6px; padding: 0 8px; align-items: center; }
-.moi .comptes { font-size: 13px; line-height: 16px; }
-.moi .comptes li:first-child:nth-last-child(3) { font-weight: 750; }
-.moi .perte { font-size: 12.5px; letter-spacing: -0.02em; }
+.moi { display: grid; grid-template: 35px 17px / 52px 62px minmax(0, 1fr); column-gap: 6px; padding: 0 8px; align-items: center; }
+.moi .tas, .moi .tas .vide { height: 35px; }
+.moi .tas .carte { --ch: 35px; --fs: 18px; --tb: 22px; }
+.moi .perte { letter-spacing: -0.02em; }
+/* All six scoring cards fit on one line under the pile and its counts. */
+.moi .points { grid-column: 1 / 3; grid-row: 2; align-self: end; flex-wrap: nowrap; gap: 2px; max-width: none; --p: 12px; height: 17px; }
+.moi .points .pastille { padding: 0 1.5px; letter-spacing: -0.03em; }
+.moi .actions { grid-column: 3; grid-row: 1 / 3; }
 .actions { display: flex; gap: 16px; min-width: 0; }
-.btn { flex: 1; min-width: 0; height: 50px; border-radius: 7px; background: var(--jaune); color: var(--encre); font: 750 17px/1.12 Hanken, sans-serif; text-align: center; padding: 0 6px; }
+.btn { flex: 1; min-width: 0; height: 50px; border-radius: 7px; background: var(--jaune); color: var(--encre); font: 750 calc(var(--t, 17px) * var(--k, 1))/1.12 Hanken, sans-serif; text-align: center; padding: 0 6px; }
 .btn.second { background: none; color: var(--papier); box-shadow: inset 0 0 0 2px var(--papier); }
 .btn.repos { background: none; box-shadow: inset 0 0 0 2px var(--trait); color: var(--doux); font-weight: 600; }
-.actions.n2 .btn { font-size: 15px; padding: 0 2px; }
-.actions.n3 .btn { font-size: 13px; line-height: 1.08; padding: 0 1px; letter-spacing: -0.02em; }
+.actions.n2 .btn { --t: 15px; padding: 0 2px; }
+.actions.n3 .btn { --t: 13px; line-height: 1.08; padding: 0 1px; letter-spacing: -0.02em; }
 .actions.n3 { gap: 16px; }
 
 /* the hand */
@@ -159,7 +172,6 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .main .carte.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
 .main .carte:not(.courte) .corps:has(.nom) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
 .main .carte .nom { margin: 0; align-self: center; font-size: 13px; }
-.main .carte:not(.courte) .nom ~ .plus { position: static; font-size: 12px; }
 .langu { position: absolute; left: 22%; right: 22%; top: -7px; height: 7px; display: flex; gap: 5px; pointer-events: none; }
 .langu i { flex: 1; background: var(--jaune); border: 1.5px solid var(--encre); border-bottom: 0; border-radius: 3px 3px 0 0; }
 
@@ -195,10 +207,15 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .regles p { font-size: 15px; line-height: 1.42; max-width: 62ch; }
 .exemple { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; background: var(--table); padding: 10px; border-radius: 8px; flex-wrap: wrap; }
 .exemple .carte { --cw: 42px; --ch: 56px; }
-.exemple .carte .nom, .exemple .carte .plus { display: none; }
+.exemple .carte .nom { display: none; }
+.exemple .carte .nom ~ svg { display: block; }
 .exemple i { font: 700 20px/1 Rowdies, sans-serif; font-style: normal; }
 .bloc { background: var(--papier); color: var(--encre); width: 48px; height: 56px; display: grid; place-items: center; border-radius: 6px; font: 700 30px/1 Rowdies, sans-serif; }
 .bloc.pris { box-shadow: inset 0 0 0 4px var(--encre); }
+.nombre.deux { grid-template-columns: 1fr 1fr; margin-bottom: 8px; }
+.nombre.deux button { font-size: 16px; }
+.reglage li { font-size: 14px; line-height: 1.4; padding: 2px 0; color: var(--doux); }
+.reglage li b { color: var(--papier); }
 .signes p { display: flex; align-items: center; gap: 14px; min-height: 40px; }
 .langu.fixe { position: relative; inset: auto; width: 38px; height: 9px; flex: none; }
 .signe { width: 26px; height: 32px; margin: 4px 6px; background: var(--papier); border-radius: 4px; flex: none; }
@@ -208,7 +225,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .toutes .carte { --cw: 52px; --ch: 34px; --fs: 22px; --tb: 34px; }
 
 /* ---------------------------------------------------------------- home and end */
-.accueil { height: 100dvh; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; padding: env(safe-area-inset-top) 12px calc(8px + env(safe-area-inset-bottom)); }
+.accueil { height: 100dvh; overflow-y: auto; overflow-x: hidden; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; padding: env(safe-area-inset-top) 12px calc(8px + env(safe-area-inset-bottom)); }
 .accueil > * { flex: none; }
 .barre { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
 .barre h1 { font-size: 28px; }
@@ -223,19 +240,24 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .fiche h2 { font-size: 20px; }
 .fiche p { font-size: 14px; line-height: 1.4; }
 .fiche .btn { margin-top: 8px; }
-.choix { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
+.choix { display: flex; gap: 3px; }
+.choix button { flex: 1 1 auto; min-width: 0; }
+/* The experimental level, next to Master but apart. */
+.choix .essaie { margin-left: 11px; position: relative; }
+.choix .essaie::before { content: ''; position: absolute; left: -8px; top: 6px; bottom: 6px; border-left: 2px dashed var(--trait); }
 .choix button { display: flex; flex-direction: column; align-items: center; border-radius: 7px; padding: 4px 0 5px; min-height: 44px; text-align: center; }
 .choix .visage { width: 50px; height: 50px; }
-.choix .n { font: 650 12px/1.25 Hanken, sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
+.choix .n { width: 100%; font: 650 calc(12px * var(--k, 1))/15px Hanken, sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
 .choix .b { font-size: 12px; line-height: 1.2; color: var(--doux); }
 .choix .on { background: var(--papier); color: var(--encre); }
 .choix .on .b { color: #5b3445; }
 .nombre { display: grid; grid-template-columns: 0.7fr 0.7fr 1.15fr 1fr; box-shadow: inset 0 0 0 2px #8d566a; border-radius: 7px; }
 .nombre button { min-height: 44px; text-align: center; font-weight: 650; font-size: 14px; line-height: 1.15; }
 .nombre button[aria-disabled='true'] { color: var(--doux); }
-.nombre small { display: block; font-size: 12px; font-weight: 500; }
+.nombre span { display: block; white-space: nowrap; font-size: calc(14px * var(--k, 1)); height: 18px; }
+.nombre small { display: block; white-space: nowrap; height: 16px; font-size: calc(12px * var(--k, 1)); font-weight: 500; }
 .nombre .on { background: var(--papier); color: var(--encre); border-radius: 7px; font-size: 17px; }
-.btn.grand { flex: none; width: 100%; height: 52px; font-size: 18px; }
+.btn.grand { flex: none; width: 100%; height: 52px; --t: 18px; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .duo button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 650; }
 .duo svg { width: 21px; height: 21px; }
@@ -282,15 +304,21 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .portrait b { font-size: 16px; line-height: 22px; }
   .large .infos { grid-template-rows: 54px 64px; }
   .large .bulle { font-size: 17px; padding: 8px 13px; }
-  .large .comptes { font-size: 15px; line-height: 18px; }
-  .large .points { font-size: 16px; max-width: 200px; }
+  .large .haut .comptes { flex: 0 0 64px; }
+.comptes .pastille { font-size: 1em; }
+.comptes li { font-size: calc(15px * var(--k, 1)); line-height: 18px; height: 18px; }
+  .large .points { --p: 16px; max-width: 200px; }
+  .large .haut .points { height: 64px; }
+  .large .haut .comptes { flex-basis: 84px; }
   .large .phrase { justify-content: center; }
   .large .phrase p { text-align: center; font-size: 26px; line-height: 29px; }
-  .large .phrase .essai p.petite { font-size: 20px; }
-  .large .moi { grid-template-columns: 52px 110px minmax(0, 480px); justify-content: center; gap: 14px; }
+  .large .phrase p.petite { font-size: 22px; line-height: 27px; }
+  .large .moi { grid-template: 37px 18px / 52px 110px minmax(0, 480px); justify-content: center; column-gap: 14px; }
+  .large .moi .points { max-width: none; --p: 13px; gap: 4px; }
+  .large .moi .points .pastille { padding: 0 3px; letter-spacing: 0; }
   .large .btn { height: 54px; }
-  .large .actions.n2 .btn { font-size: 17px; }
-  .large .actions.n3 .btn { font-size: 15px; }
+  .large .actions.n2 .btn { --t: 17px; }
+  .large .actions.n3 .btn { --t: 15px; }
   .large .montre .carte { --cw: 104px; --ch: 144px; }
   .large .construction .valeur b { font-size: 46px; }
   .large .construction .visage { width: 38px; height: 38px; left: -12px; top: -14px; }

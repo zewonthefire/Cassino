@@ -1,7 +1,7 @@
 // Every word of the second version, in French and English. One whole sentence per language: a sentence is
 // never glued together from translated pieces. Card names (9♦) are written plainly; the interface draws them.
 // Functions returning a list give the same sentence from longest to shortest: the screen keeps the longest that fits.
-import { RANK, cardName, orderBuildCards, takeoverFrom, type Build, type Move, type State } from '@kassino/engine';
+import { RANK, cardName, orderBuildCards, takeoverFrom, type Build, type Move, type Preset, type State } from '@kassino/engine';
 import type { Loss } from './jeu/partie.ts';
 import type { Refusal } from './jeu/tour.ts';
 
@@ -33,6 +33,7 @@ const rankName = (c: number) => (RANK[c] === 1 ? 'A' : String(RANK[c]));
 export const REFUSAL_WORDS = 15;
 export const wordCount = (x: string) => x.replace(/[«»+=:;,.!?…]/g, ' ').trim().split(/\s+/).length;
 const wordName = (c: number, lang: Lang) => (RANK[c] === 1 ? (lang === 'fr' ? 'as' : 'ace') : String(RANK[c]));
+const total = (a: readonly number[]) => a.reduce((n, x) => n + x, 0);
 /** English: a 7, an 8. */
 const an = (v: number) => `${v === 8 ? 'an' : 'a'} ${v}`;
 const nameOf = (c: number, how: Naming) => (how === 'cards' ? cardName(c) : rankName(c));
@@ -111,6 +112,8 @@ export interface Texts {
   spades: (n: number) => string;
   points: (n: number) => string;
   lastTaker: string;
+  /** Same, on the pile's own label. */
+  lastTakerShort: string;
   locked: string;
   you: string;
   seeCards: (n: number) => string;
@@ -130,7 +133,8 @@ export interface Texts {
   // the sentence
   yourTurn: string[];
   nothingToTake: string[];
-  buildTip: string[];
+  /** Said once per device, next to the first build: what it is for, and the risk. */
+  buildNote: (s: State, m: Move) => string;
   thinking: (name: string) => string[];
   standIn: (name: string) => string[];
   whichCard: (items: string) => string[];
@@ -144,8 +148,10 @@ export interface Texts {
   mine: (s: State, m: Move, names: Names) => string[];
   theirs: (s: State, m: Move, names: Names) => string[];
   bubble: (s: State, m: Move) => string;
+  /** What the move could take as well, or do first; empty when there is nothing to say. */
   also: (s: State, m: Move, bigger: Move) => string;
-  mustTake: (s: State, m: Move, names: Names) => string[];
+  /** The card touched was already in the move: a yes, never a refusal. */
+  yes: (s: State, m: Move, names: Names) => string[];
   refuse: (s: State, r: Refusal & { way: Move | null }, names: Names) => string[];
   yourTurnAfter: (name: string, loss: Loss) => string[];
   sweep: (name: string | null, n: number) => string[];
@@ -155,7 +161,7 @@ export interface Texts {
   verdict: (mine: number, theirs: number) => string;
   best: (sentence: string) => string;
   noBest: string;
-  rows: { cards: string; spades: string; mummy: string; spy: string; aces: string };
+  rows: { cards: string; spades: string; fiveSpades: string; mummy: string; spy: string; aces: string };
   again: (name: string) => string;
   against: (name: string) => string;
   // sheets
@@ -164,6 +170,8 @@ export interface Texts {
   off: string;
   quit: string;
   quitNote: string;
+  /** Before the person's first move there is nothing to come back to. */
+  quitNothing: string;
   counter: string;
   counterNote: string;
   won: string;
@@ -175,7 +183,9 @@ export interface Texts {
   tabs: { title: string; take: string; build: string; none: string; dotted: string; inTurn: string };
   emptyJournal: string;
   deal: (n: number) => string;
-  rulesList: { title: string; text: string }[];
+  /** One section per picture of Panneaux.tsx, for the rules in use. */
+  rulesList: (preset: Preset) => { title: string; text: string }[];
+  presets: { title: string; name: Record<Preset, string>; changes: string[] };
   suits: string[];
   ace: string;
 }
@@ -188,6 +198,8 @@ export interface Names {
 export const QUICK = ['wellPlayed', 'haibo', 'eish', 'hurry', 'ebanah'] as const;
 export type Quick = (typeof QUICK)[number];
 
+/** One thing taken: "takes their 10 with 10♦". Several: the card comes first, so that it is not lost at the end. */
+const captured = (build: string[], groups: string[]) => build.length + groups.length === 1 && !/[+]/.test(groups[0] ?? '');
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
 const fr: Texts = {
@@ -227,6 +239,7 @@ const fr: Texts = {
   spades: (n) => (n > 1 ? `${n} piques` : `${n} pique`),
   points: (n) => (n > 1 ? `${n} points` : `${n} point`),
   lastTaker: 'Dernière prise',
+  lastTakerShort: 'dernière',
   locked: 'bloquée',
   you: 'toi',
   seeCards: (n) => `Voir les ${n} cartes`,
@@ -243,7 +256,10 @@ const fr: Texts = {
   state: { inTurn: 'dans ton coup', possible: 'possible', canTake: 'peut prendre', canBuild: 'peut construire', onlyLay: 'à poser', chosen: 'choisie' },
   yourTurn: ['À toi. Touche une carte.'],
   nothingToTake: ['Rien à prendre ni à construire. Pose une carte.'],
-  buildTip: ['Construire : réserver des cartes, à prendre plus tard.'],
+  buildNote: (s, m) => {
+    const cards = parts(s, m, 'fr', 'cards').groups;
+    return `Tu réserves ${joinList(cards, 'fr')} pour ton ${m.value}. Attention, un autre ${m.value} peut le prendre.`;
+  },
   thinking: (n) => [`${n} réfléchit.`],
   standIn: (n) => [`Ce niveau n’a pas pu se charger. ${n} joue avec le cerveau de Redoutable.`, 'Niveau non chargé : Redoutable joue à la place.'],
   whichCard: (x) => [`${x} : avec quelle carte de ta main ?`, 'Avec quelle carte de ta main ?'],
@@ -263,7 +279,7 @@ const fr: Texts = {
     return p.own ? `ajouter au ${m.value}` : `construire ${m.value}`;
   },
   verbOf: (k) => ({ capture: 'prendre', build: 'construire', takeover: 'reprendre', discard: 'poser', rest: 'autres coups' })[k] ?? k,
-  button: (s, m) => fr.verb(s, m, { opp: '' }) + (m.type === 'discard' && !m.preValue ? ` ${cardName(m.card)}` : ''),
+  button: (s, m) => fr.verb(s, m, { opp: '' }) + (m.type === 'discard' ? ` ${cardName(m.card)}` : ''),
   mine: (s, m, { opp }) => {
     const say = (how: Naming): string => {
       const p = parts(s, m, 'fr', how);
@@ -306,7 +322,7 @@ const fr: Texts = {
         case 'discard':
           return `${opp} ${pre}pose ${c}.`;
         case 'capture':
-          return `${opp} ${pre}prend ${joinList([...build, ...p.groups], 'fr')}.`;
+          return captured(build, p.groups) ? `${opp} ${pre}prend ${joinList([...build, ...p.groups], 'fr')} avec ${c}.` : `Avec ${c}, ${opp} ${pre}prend ${joinList([...build, ...p.groups], 'fr')}.`;
         case 'build':
           if (p.own) return `${opp} ajoute ${joinList(p.groups, 'fr')} à son ${m.value}.`;
           if (!m.take.length && !m.steals.length) return `${opp} pose ${c} et construit ${m.value}.`;
@@ -318,7 +334,7 @@ const fr: Texts = {
     const hit = s.builds.find((b) => b.value === m.value && b.owner !== s.toMove);
     const n = 1 + m.take.length + m.steals.length;
     const short =
-      m.type === 'capture' ? (hit ? `${opp} prend ton ${m.value}.` : `${opp} prend ${n} cartes.`) : m.type === 'takeover' ? `${opp} monte ton ${takeoverFrom(m)} à ${m.value}.` : m.type === 'build' ? `${opp} construit ${m.value}.` : say('ranks');
+      m.type === 'capture' ? (hit ? `${opp} prend ton ${m.value} avec ${cardName(m.card)}.` : `${opp} prend ${n} cartes avec ${cardName(m.card)}.`) : m.type === 'takeover' ? `${opp} monte ton ${takeoverFrom(m)} à ${m.value}.` : m.type === 'build' ? `${opp} construit ${m.value}.` : say('ranks');
     return [say('cards'), say('ranks'), short];
   },
   bubble: (s, m) => {
@@ -333,33 +349,50 @@ const fr: Texts = {
     return `Je prends avec ${cardName(m.card)}.`;
   },
   also: (s, m, bigger) => {
-    if (bigger.preValue && !m.preValue) {
-      const sets = joinList(setsText(setsOf([...bigger.pre, ...bigger.preSteals], bigger.preValue, [], bigger.preSteals), bigger.preSteals, 'ranks', 'fr'), 'fr');
-      return s.builds.some((b) => b.owner === s.toMove) ? `Possible avant : ranger ${sets}.` : `Possible avant : construire ${bigger.preValue}.`;
-    }
     const extra = [...bigger.take, ...bigger.steals].filter((c) => !m.take.includes(c) && !m.steals.includes(c));
-    return `Possible aussi : ${joinList(setsText(setsOf(extra, m.value, [], bigger.steals), bigger.steals, 'ranks', 'fr'), 'fr')}.`;
+    const before = [...bigger.pre, ...bigger.preSteals].filter((c) => !m.pre.includes(c) && !m.preSteals.includes(c));
+    if (before.length) {
+      const sets = setsText(setsOf(before, bigger.preValue, [], bigger.preSteals), bigger.preSteals, 'ranks', 'fr');
+      return s.builds.some((b) => b.owner === s.toMove) || m.preValue ? `Possible avant : ranger ${joinList(sets, 'fr')} dans ton ${bigger.preValue}.` : `Possible avant : construire ${bigger.preValue} avec ${joinList(sets, 'fr')}.`;
+    }
+    if (!extra.length) return '';
+    const sets = setsText(setsOf(extra, m.value, [], bigger.steals), bigger.steals, 'ranks', 'fr');
+    return `Possible aussi : ${joinList(sets, 'fr')}.`;
   },
-  mustTake: (s, m, { opp }) => {
-    const p = parts(s, m, 'fr', 'cards');
-    const build = p.captured ? [p.captured.owner === p.me ? `ton ${m.value}` : `le ${m.value} de ${opp}`] : [];
-    return [`Ton ${wordName(m.card, 'fr')} doit prendre ${joinList([...build, ...p.groups], 'fr')}.`, `Ton ${wordName(m.card, 'fr')} doit prendre tout ce qu’il peut.`];
-  },
+  yes: (s, m, names) => fr.mine(s, m, names).map((x) => `Oui : ${x.replace(/^Tu /, 'tu ')}`),
   refuse: (s, r, { opp }) => {
-    if (r.why === 'noHand') return ['Aucune carte de ta main ne va avec tout ça.'];
+    if (r.why === 'noHand') return [r.count > 1 ? 'Aucune carte de ta main ne va avec tout ça.' : 'Aucune carte de ta main ne va avec celle-là.'];
     const c = wordName(r.card, 'fr');
-    const cause = {
-      keep: () => `Garde ton ${c} : il doit prendre ta construction.`,
-      noLay: () => `Tu as un ${(r as { value: number }).value} construit : à la première donne, on ne pose pas.`,
-      tooHigh: () => `${(r as { a: number }).a} + ${(r as { b: number }).b} = ${(r as { a: number }).a + (r as { b: number }).b}, trop haut.`,
-      needCard: () => `Construire ${(r as { a: number }).a + (r as { b: number }).b} demande un ${(r as { a: number }).a + (r as { b: number }).b} en main.`,
-      haveBuild: () => 'Une construction à la fois.',
-      valueTaken: () => `Il y a déjà un ${(r as { value: number }).value} construit.`,
-      ownBuild: () => `Ta construction reste à ${(r as { value: number }).value}.`,
-      locked: () => `Bloqué : seul un ${(r as { value: number }).value} prend ce ${(r as { value: number }).value}.`,
-      steal: () => 'On ne vole pas une carte seule.',
-      together: () => 'Ces cartes ne vont pas ensemble.',
-    }[r.why]();
+    const cause = ((): string => {
+      switch (r.why) {
+        case 'keep':
+          return `Garde ton ${c} : il doit prendre ta construction.`;
+        case 'noLay':
+          return `Tu as un ${r.value} construit : à la première donne, on ne pose pas.`;
+        case 'tooHigh':
+          return `${r.terms.join(' + ')} = ${total(r.terms)}, trop haut.`;
+        case 'needCard':
+          return `Construire ${r.value} demande un ${r.value} en main.`;
+        case 'haveBuild':
+          return 'Une construction à la fois.';
+        case 'valueTaken':
+          return `Il y a déjà un ${r.value} construit.`;
+        case 'ownBuild':
+          return `Ta construction reste à ${r.value}.`;
+        case 'locked':
+          return `Bloqué : seul un ${r.value} prend ce ${r.value}.`;
+        case 'steal':
+          return 'On ne vole pas une carte seule.';
+        case 'stealBase':
+          return `Pour voler avec ton ${c}, il faut déjà un ${c} sur la table.`;
+        case 'stealNew':
+          return 'Une carte volée ne commence pas une construction.';
+        case 'stealSum':
+          return `${r.terms.join(' + ')} = ${total(r.terms)}, pas ${r.value}.`;
+        case 'together':
+          return 'Ces cartes ne vont pas ensemble.';
+      }
+    })();
     const ways = r.way && r.way.preValue === 0 ? wayFr(s, r.way, opp) : [];
     return [...ways.map((w) => `${cause} ${w}`).filter((x) => wordCount(x) <= REFUSAL_WORDS), cause];
   },
@@ -373,7 +406,7 @@ const fr: Texts = {
   verdict: (a, b) => (a > b ? `Tu gagnes ${a} à ${b}` : a < b ? `Tu perds ${a} à ${b}` : `Égalité, ${a} partout`),
   best: (x) => `Ta belle prise : ${x}`,
   noBest: 'Aucune prise cette fois.',
-  rows: { cards: 'Plus de cartes', spades: 'Plus de piques', mummy: '10♦ « Mummy »', spy: '2♠ « Spy two »', aces: 'As' },
+  rows: { cards: 'Plus de cartes', spades: 'Plus de piques', fiveSpades: '5 piques ou plus', mummy: '10♦ « Mummy »', spy: '2♠ « Spy two »', aces: 'As' },
   again: (n) => `Rejouer contre ${n}`,
   against: (n) => `Jouer contre ${n}`,
   sound: 'Son',
@@ -381,6 +414,7 @@ const fr: Texts = {
   off: 'coupé',
   quit: 'Quitter la partie',
   quitNote: 'Elle t’attend sur l’accueil.',
+  quitNothing: 'Rien à garder pour l’instant.',
   counter: 'Compteur de cartes',
   counterNote: 'Cartes que tu n’as pas encore vues.',
   won: 'Cartes à points déjà prises',
@@ -389,17 +423,30 @@ const fr: Texts = {
   reply: { wellPlayed: 'Sharp sharp !', haibo: 'Haïbo toi-même !', eish: 'Eish, je sais.', hurry: 'Du calme, je compte.', ebanah: 'Ça brûle, hein ?' },
   cries: { haibo: 'Haïbo !', ebanah: 'Ebanaaah !' },
   announce: (v) => `Je construis ${v}.`,
-  tabs: { title: 'Les signes', take: 'Une languette : la carte peut prendre.', build: 'Deux languettes : elle peut construire ou reprendre.', none: 'Sans languette : elle se pose.', dotted: 'Pointillé jaune : tu peux l’ajouter.', inTurn: 'Coche : c’est dans ton coup.' },
+  tabs: { title: 'Les signes', take: 'Une languette : la carte peut prendre.', build: 'Deux languettes : elle peut construire ou reprendre.', none: 'Sans languette : elle ne peut rien prendre.', dotted: 'Pointillé jaune : tu peux l’ajouter.', inTurn: 'Coche : c’est dans ton coup.' },
   emptyJournal: 'Aucun coup pour l’instant.',
   deal: (n) => (n === 1 ? 'Première donne' : 'Deuxième donne'),
-  rulesList: [
-    { title: 'Prendre', text: 'Ta carte prend les cartes de même valeur, et les groupes qui font sa somme. Elle prend tout ce qu’elle peut.' },
-    { title: 'Construire', text: 'Pose une carte sur d’autres pour réserver une valeur. Garde en main la carte qui la prendra.' },
+  rulesList: (preset) => [
+    { title: 'Le jeu', text: '40 cartes, de l’as (1) au 10. Vous en recevez 10 chacun, deux fois ; la table reste en place entre les deux donnes. À ton tour, tu joues une seule carte.' },
+    { title: 'Prendre', text: 'Ta carte prend les cartes de même valeur, les groupes qui font sa somme et la construction de sa valeur. Elle prend tout ce qu’elle peut.' },
+    { title: 'Poser', text: 'Une carte qui ne peut rien prendre peut être posée sur la table. À la première donne, tu ne poses rien tant que tu as une construction.' },
+    { title: 'Construire', text: `Pose une carte sur d’autres pour réserver une somme, 10 au plus. Garde en main la carte qui la prendra. Une seule construction à la fois, et l’autre peut la prendre avant toi.${preset === 'khasino' ? ' Tu peux aussi annoncer une carte seule : pose un 9 et construis 9, si tu gardes un autre 9.' : ''}` },
     { title: 'Bloquer', text: 'Avec deux groupes de même valeur, la construction est bloquée : sa valeur ne change plus.' },
-    { title: 'Reprendre', text: 'Monte la construction simple de l’autre avec ta carte : elle devient la tienne, si tu as la nouvelle valeur en main.' },
-    { title: 'Voler', text: 'Le dessus du tas adverse peut servir à ta prise ou grossir ta construction. Jamais seul.' },
-    { title: 'Compter', text: 'Plus de cartes 2, plus de piques 2, 10♦ 2, 2♠ 1, chaque as 1 : 11 points. Le dernier à prendre ramasse la table.' },
+    { title: 'Reprendre', text: 'Monte la construction simple de l’autre avec ta carte : elle devient la tienne, si tu as la nouvelle valeur en main. La tienne, tu ne changes jamais sa valeur.' },
+    {
+      title: 'Voler',
+      text:
+        preset === 'khasino'
+          ? 'Seul le dessus du tas adverse se vole, et jamais seul. Pour l’ajouter à une prise, il faut déjà une carte ou une construction de ta valeur sur la table. Il peut aussi grossir ta construction, mais pas en commencer une. Volé avec une autre carte, il découvre la suivante, que tu peux voler aussi.'
+          : 'Ta carte peut prendre directement le dessus du tas adverse, seul ou dans un groupe. Il peut aussi grossir ta construction, mais pas en commencer une. Un seul vol par tour.',
+    },
+    { title: 'Compter', text: `Plus de cartes 2 (1 chacun si égalité). ${preset === 'khasino' ? 'Plus de piques 2 (1 chacun si égalité).' : '5 piques ou plus : 1.'} 10♦ 2, 2♠ 1, chaque as 1. À la fin, le dernier à prendre ramasse la table. Le score le plus haut gagne ; à égalité, personne.` },
   ],
+  presets: {
+    title: 'Réglage des règles',
+    name: { khasino: 'Sud-africaines', pagat: 'Pagat' },
+    changes: ['Le dessus du tas adverse se prend directement, même sans carte de ta valeur sur la table.', 'Un seul vol par tour, et pas de carte seule annoncée en construction.', '5 piques ou plus valent 1 point, au lieu de 2 pour le plus de piques.'],
+  },
   suits: ['pique', 'cœur', 'carreau', 'trèfle'],
   ace: 'as',
 };
@@ -458,6 +505,7 @@ const en: Texts = {
   spades: (n) => (n === 1 ? '1 spade' : `${n} spades`),
   points: (n) => (n === 1 ? '1 point' : `${n} points`),
   lastTaker: 'Last capture',
+  lastTakerShort: 'last',
   locked: 'locked',
   you: 'you',
   seeCards: (n) => `See the ${n} cards`,
@@ -474,7 +522,10 @@ const en: Texts = {
   state: { inTurn: 'in your move', possible: 'possible', canTake: 'can take', canBuild: 'can build', onlyLay: 'can be laid', chosen: 'chosen' },
   yourTurn: ['Your turn. Touch a card.'],
   nothingToTake: ['Nothing to take or build. Lay a card.'],
-  buildTip: ['Building: setting cards aside, to take later.'],
+  buildNote: (s, m) => {
+    const cards = parts(s, m, 'en', 'cards').groups;
+    return `You set ${joinList(cards, 'en')} aside for your ${m.value}. Careful: another ${m.value} can take it.`;
+  },
   thinking: (n) => [`${n} is thinking.`],
   standIn: (n) => [`This level could not load. ${n} plays with Sharp’s brain.`, 'Level not loaded: Sharp plays instead.'],
   whichCard: (x) => [`${x}: with which card from your hand?`, 'With which card from your hand?'],
@@ -494,7 +545,7 @@ const en: Texts = {
     return p.own ? `add to the ${m.value}` : `build ${m.value}`;
   },
   verbOf: (k) => ({ capture: 'take', build: 'build', takeover: 'take over', discard: 'lay', rest: 'other moves' })[k] ?? k,
-  button: (s, m) => en.verb(s, m, { opp: '' }) + (m.type === 'discard' && !m.preValue ? ` ${cardName(m.card)}` : ''),
+  button: (s, m) => en.verb(s, m, { opp: '' }) + (m.type === 'discard' ? ` ${cardName(m.card)}` : ''),
   mine: (s, m, { opp }) => {
     const say = (how: Naming): string => {
       const p = parts(s, m, 'en', how);
@@ -531,13 +582,13 @@ const en: Texts = {
     const say = (how: Naming): string => {
       const p = parts(s, m, 'en', how);
       const c = nameOf(m.card, how);
-      const build = p.captured ? [p.captured.owner === p.me ? `the ${m.value} they built` : `your ${m.value}`] : [];
+      const build = p.captured ? [p.captured.owner === p.me ? `their ${m.value}` : `your ${m.value}`] : [];
       const pre = m.preValue ? (p.preOwn ? `tucks ${joinList(p.pre, 'en')} into the ${m.preValue}, then ` : `builds ${m.preValue} with ${joinList(p.pre, 'en')}, then `) : '';
       switch (m.type) {
         case 'discard':
           return `${opp} ${pre}lays ${c}.`;
         case 'capture':
-          return `${opp} ${pre}takes ${joinList([...build, ...p.groups], 'en')}.`;
+          return captured(build, p.groups) ? `${opp} ${pre}takes ${joinList([...build, ...p.groups], 'en')} with ${c}.` : `With ${c}, ${opp} ${pre}takes ${joinList([...build, ...p.groups], 'en')}.`;
         case 'build':
           if (p.own) return `${opp} adds ${joinList(p.groups, 'en')} to the ${m.value}.`;
           if (!m.take.length && !m.steals.length) return `${opp} lays ${c} and builds ${m.value}.`;
@@ -548,7 +599,7 @@ const en: Texts = {
     };
     const hit = s.builds.find((b) => b.value === m.value && b.owner !== s.toMove);
     const n = 1 + m.take.length + m.steals.length;
-    const short = m.type === 'capture' ? (hit ? `${opp} takes your ${m.value}.` : `${opp} takes ${n} cards.`) : m.type === 'takeover' ? `${opp} raises your ${takeoverFrom(m)} to ${m.value}.` : m.type === 'build' ? `${opp} builds ${m.value}.` : say('ranks');
+    const short = m.type === 'capture' ? (hit ? `${opp} takes your ${m.value} with ${cardName(m.card)}.` : `${opp} takes ${n} cards with ${cardName(m.card)}.`) : m.type === 'takeover' ? `${opp} raises your ${takeoverFrom(m)} to ${m.value}.` : m.type === 'build' ? `${opp} builds ${m.value}.` : say('ranks');
     return [say('cards'), say('ranks'), short];
   },
   bubble: (s, m) => {
@@ -563,33 +614,50 @@ const en: Texts = {
     return `I take with ${cardName(m.card)}.`;
   },
   also: (s, m, bigger) => {
-    if (bigger.preValue && !m.preValue) {
-      const sets = joinList(setsText(setsOf([...bigger.pre, ...bigger.preSteals], bigger.preValue, [], bigger.preSteals), bigger.preSteals, 'ranks', 'en'), 'en');
-      return s.builds.some((b) => b.owner === s.toMove) ? `You could first tuck ${sets}.` : `You could first build ${bigger.preValue}.`;
-    }
     const extra = [...bigger.take, ...bigger.steals].filter((c) => !m.take.includes(c) && !m.steals.includes(c));
-    return `Also possible: ${joinList(setsText(setsOf(extra, m.value, [], bigger.steals), bigger.steals, 'ranks', 'en'), 'en')}.`;
+    const before = [...bigger.pre, ...bigger.preSteals].filter((c) => !m.pre.includes(c) && !m.preSteals.includes(c));
+    if (before.length) {
+      const sets = setsText(setsOf(before, bigger.preValue, [], bigger.preSteals), bigger.preSteals, 'ranks', 'en');
+      return s.builds.some((b) => b.owner === s.toMove) || m.preValue ? `You could first tuck ${joinList(sets, 'en')} into your ${bigger.preValue}.` : `You could first build ${bigger.preValue} with ${joinList(sets, 'en')}.`;
+    }
+    if (!extra.length) return '';
+    const sets = setsText(setsOf(extra, m.value, [], bigger.steals), bigger.steals, 'ranks', 'en');
+    return `Also possible: ${joinList(sets, 'en')}.`;
   },
-  mustTake: (s, m, { opp }) => {
-    const p = parts(s, m, 'en', 'cards');
-    const build = p.captured ? [p.captured.owner === p.me ? `your ${m.value}` : `${opp}’s ${m.value}`] : [];
-    return [`Your ${wordName(m.card, 'en')} must take ${joinList([...build, ...p.groups], 'en')}.`, `Your ${wordName(m.card, 'en')} must take all it can.`];
-  },
+  yes: (s, m, names) => en.mine(s, m, names).map((x) => `Yes: ${x.replace(/^You /, 'you ')}`),
   refuse: (s, r, { opp }) => {
-    if (r.why === 'noHand') return ['No card in your hand goes with all that.'];
+    if (r.why === 'noHand') return [r.count > 1 ? 'No card in your hand goes with all that.' : 'No card in your hand goes with that one.'];
     const c = wordName(r.card, 'en');
-    const cause = {
-      keep: () => `Keep your ${c}: it has to take your build.`,
-      noLay: () => `You have a build of ${(r as { value: number }).value}: no laying cards in the first deal.`,
-      tooHigh: () => `${(r as { a: number }).a} + ${(r as { b: number }).b} = ${(r as { a: number }).a + (r as { b: number }).b}, too high.`,
-      needCard: () => `Building ${(r as { a: number }).a + (r as { b: number }).b} needs ${an((r as { a: number }).a + (r as { b: number }).b)} in hand.`,
-      haveBuild: () => 'One build at a time.',
-      valueTaken: () => `There is already a build of ${(r as { value: number }).value}.`,
-      ownBuild: () => `Your build stays at ${(r as { value: number }).value}.`,
-      locked: () => `Locked: only ${an((r as { value: number }).value)} takes this ${(r as { value: number }).value}.`,
-      steal: () => 'A card can’t be stolen alone.',
-      together: () => 'These cards don’t go together.',
-    }[r.why]();
+    const cause = ((): string => {
+      switch (r.why) {
+        case 'keep':
+          return `Keep your ${c}: it has to take your build.`;
+        case 'noLay':
+          return `You have a build of ${r.value}: no laying cards in the first deal.`;
+        case 'tooHigh':
+          return `${r.terms.join(' + ')} = ${total(r.terms)}, too high.`;
+        case 'needCard':
+          return `Building ${r.value} needs ${an(r.value)} in hand.`;
+        case 'haveBuild':
+          return 'One build at a time.';
+        case 'valueTaken':
+          return `There is already a build of ${r.value}.`;
+        case 'ownBuild':
+          return `Your build stays at ${r.value}.`;
+        case 'locked':
+          return `Locked: only ${an(r.value)} takes this ${r.value}.`;
+        case 'steal':
+          return 'A card can’t be stolen alone.';
+        case 'stealBase':
+          return `To steal with your ${c}, the table must already have ${c === 'ace' ? 'an ace' : an(r.value)}.`;
+        case 'stealNew':
+          return 'A stolen card can’t start a build.';
+        case 'stealSum':
+          return `${r.terms.join(' + ')} = ${total(r.terms)}, not ${r.value}.`;
+        case 'together':
+          return 'These cards don’t go together.';
+      }
+    })();
     const ways = r.way && r.way.preValue === 0 ? wayEn(s, r.way, opp) : [];
     return [...ways.map((w) => `${cause} ${w}`).filter((x) => wordCount(x) <= REFUSAL_WORDS), cause];
   },
@@ -603,7 +671,7 @@ const en: Texts = {
   verdict: (a, b) => (a > b ? `You win ${a} to ${b}` : a < b ? `You lose ${a} to ${b}` : `A draw, ${a} each`),
   best: (x) => `Your best take: ${x}`,
   noBest: 'No captures this time.',
-  rows: { cards: 'Most cards', spades: 'Most spades', mummy: '10♦ “Mummy”', spy: '2♠ “Spy two”', aces: 'Aces' },
+  rows: { cards: 'Most cards', spades: 'Most spades', fiveSpades: '5 spades or more', mummy: '10♦ “Mummy”', spy: '2♠ “Spy two”', aces: 'Aces' },
   again: (n) => `Play ${n} again`,
   against: (n) => `Play against ${n}`,
   sound: 'Sound',
@@ -611,6 +679,7 @@ const en: Texts = {
   off: 'off',
   quit: 'Leave the game',
   quitNote: 'It waits for you on the home screen.',
+  quitNothing: 'Nothing to keep yet.',
   counter: 'Card counter',
   counterNote: 'Cards you have not seen yet.',
   won: 'Point cards already taken',
@@ -619,17 +688,30 @@ const en: Texts = {
   reply: { wellPlayed: 'Sharp sharp!', haibo: 'Haibo yourself!', eish: 'Eish, I know.', hurry: 'Easy, I’m counting.', ebanah: 'Burns, doesn’t it?' },
   cries: { haibo: 'Haibo!', ebanah: 'Ebanaaah!' },
   announce: (v) => `I’m building ${v}.`,
-  tabs: { title: 'The signs', take: 'One tab: the card can take.', build: 'Two tabs: it can build or take over.', none: 'No tab: it can be laid.', dotted: 'Yellow dots: you can add it.', inTurn: 'Tick: it is in your move.' },
+  tabs: { title: 'The signs', take: 'One tab: the card can take.', build: 'Two tabs: it can build or take over.', none: 'No tab: it can take nothing.', dotted: 'Yellow dots: you can add it.', inTurn: 'Tick: it is in your move.' },
   emptyJournal: 'No moves yet.',
   deal: (n) => (n === 1 ? 'First deal' : 'Second deal'),
-  rulesList: [
-    { title: 'Take', text: 'Your card takes cards of the same value, and groups that add up to it. It takes everything it can.' },
-    { title: 'Build', text: 'Play a card onto others to set a value aside. Keep the card that will take it.' },
+  rulesList: (preset) => [
+    { title: 'The game', text: '40 cards, from ace (1) to 10. You each get 10, twice; the table stays as it is between the two deals. On your turn you play exactly one card.' },
+    { title: 'Take', text: 'Your card takes cards of the same value, groups that add up to it, and the build of its value. It takes everything it can.' },
+    { title: 'Lay', text: 'A card that can take nothing can be laid on the table. In the first deal you lay nothing while you have a build.' },
+    { title: 'Build', text: `Play a card onto others to set a sum aside, 10 at most. Keep the card that will take it. One build at a time, and the other player can take it before you.${preset === 'khasino' ? ' You can also announce a card on its own: lay a 9 and build 9, if you keep another 9.' : ''}` },
     { title: 'Lock', text: 'With two groups of the same value the build is locked: its value never changes.' },
-    { title: 'Take over', text: 'Raise the other player’s single build with your card: it becomes yours, if you hold the new value.' },
-    { title: 'Steal', text: 'The top of the other pile can join your capture or grow your build. Never on its own.' },
-    { title: 'Score', text: 'Most cards 2, most spades 2, 10♦ 2, 2♠ 1, each ace 1: 11 points. The last to capture picks up the table.' },
+    { title: 'Take over', text: 'Raise the other player’s single build with your card: it becomes yours, if you hold the new value. You never change the value of your own.' },
+    {
+      title: 'Steal',
+      text:
+        preset === 'khasino'
+          ? 'Only the top of the other pile can be stolen, and never on its own. To add it to a capture, the table must already have a card or a build of your value. It can also grow your build, but not start one. Stolen with another card, it uncovers the next one, which you can steal too.'
+          : 'Your card can take the top of the other pile directly, alone or in a group. It can also grow your build, but not start one. One steal per turn.',
+    },
+    { title: 'Score', text: `Most cards 2 (1 each if level). ${preset === 'khasino' ? 'Most spades 2 (1 each if level).' : '5 spades or more: 1.'} 10♦ 2, 2♠ 1, each ace 1. At the end, the last to capture picks up the table. The higher score wins; if level, nobody does.` },
   ],
+  presets: {
+    title: 'Rules in use',
+    name: { khasino: 'South African', pagat: 'Pagat' },
+    changes: ['The top of the other pile can be taken directly, even with no card of your value on the table.', 'One steal per turn, and no lone card announced as a build.', '5 spades or more score 1 point, instead of 2 for most spades.'],
+  },
   suits: ['spades', 'hearts', 'diamonds', 'clubs'],
   ace: 'ace',
 };

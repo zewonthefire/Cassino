@@ -55,10 +55,17 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
       ghost.style.cssText += `;position:absolute;left:0;top:0;margin:0;width:${w}px;height:${h}px;--ch:${h}px;will-change:transform;`;
       layer.appendChild(ghost);
       el.classList.add('emportee');
+      scan();
+    };
+    /** The table may change under the finger, when the opponent plays: places are read again now and then. */
+    let scanned = 0;
+    const scan = () => {
+      scanned = performance.now();
       targets = [...root.querySelectorAll<HTMLElement>('[data-item]')].filter((t) => t !== el).map((t) => ({ key: t.dataset.item!, box: t.getBoundingClientRect(), el: t }));
       table = root.querySelector('.table')!.getBoundingClientRect();
     };
     const aim = () => {
+      if (performance.now() - scanned > 250) scan();
       const cx = x;
       const cy = above ? y - above - h / 2 : y;
       let best: { key: string; el: HTMLElement } | null = null;
@@ -101,7 +108,8 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
     const onUp = (u: PointerEvent) => {
       if (u.pointerId !== id) return;
       const was = ghost !== null;
-      const target = over;
+      if (was) scan();
+      const target = was ? aim() : null;
       const inside = table && x >= table.left && x <= table.right && (above ? y - above : y) <= table.bottom && y >= table.top;
       const home = distance(origin, x, y) === 0;
       end();

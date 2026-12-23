@@ -1,7 +1,9 @@
 // The turn composer against the engine: every legal move can be composed, and nothing else can be confirmed.
 import { describe, expect, it } from 'vitest';
-import { Rng, apply, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, type Move, type State } from '@kassino/engine';
+import { Rng, apply, cardName, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, parseCards, type Move, type State } from '@kassino/engine';
+import { buttonFaces, composing } from '../src/jeu/phrase.ts';
 import { EMPTY, buttonsFor, prepare, read, touchHand, touchItem, turnOf, type Position, type Turn } from '../src/jeu/tour.ts';
+import { TEXTS } from '../src/textes.ts';
 
 const GAMES = 260;
 
@@ -102,6 +104,95 @@ describe.each([['khasino', GAMES], ['pagat', 60]] as const)('turn composer, %s r
       }
       expect(JSON.stringify(s)).toBe(before);
     }
+  }, 60_000);
+});
+
+const card = (text: string) => parseCards(text)[0];
+/** A second-deal table with these cards; whatever else is needed lies in the opponent's hand. */
+function table(o: { hand: string; loose: string; mine?: [number, string]; theirs?: [number, string]; pile?: string }): State {
+  const s = clone(positions('khasino', 1, 5).next().value as State);
+  const all = (t = '') => (t ? parseCards(t) : []);
+  s.hands = [all(o.hand), []];
+  s.loose = all(o.loose);
+  s.builds = [o.mine && { value: o.mine[0], owner: 0, cards: all(o.mine[1]), sets: 1 }, o.theirs && { value: o.theirs[0], owner: 1, cards: all(o.theirs[1]), sets: 1 }].filter((b) => !!b);
+  s.piles = [[], all(o.pile)];
+  s.stock = [];
+  s.deal = 2;
+  s.toMove = 0;
+  const used = [...s.hands[0], ...s.loose, ...s.builds.flatMap((b) => b.cards), ...s.piles[1]];
+  s.hands[1] = fullDeck().filter((c) => !used.includes(c)).slice(0, 8);
+  return s;
+}
+/** The first answer that is a refusal, touching the cards in this order. */
+function refused(s: State, hand: string, keys: string[]) {
+  const p = prepare(s);
+  let a = touchHand(p, EMPTY, card(hand));
+  for (const k of keys) {
+    if (a.refusal) break;
+    a = touchItem(p, a.turn, k[0] === 'B' ? k : `${k[0]}:${card(k.slice(2))}`);
+  }
+  expect(a.refusal).toBeDefined();
+  return { why: a.refusal!.why, text: TEXTS.fr.refuse(s, a.refusal!, { opp: 'Virgule' }).at(-1) };
+}
+
+describe('the reason of a refusal is the rule that forbids it', () => {
+  it('a pile card with nothing else', () => {
+    expect(refused(table({ hand: '9D 2C', loose: '9S', pile: '4D 5H' }), '9D', ['P:5H'])).toEqual({ why: 'steal', text: 'On ne vole pas une carte seule.' });
+  });
+  it('a capture with no card of its value on the table', () => {
+    expect(refused(table({ hand: '9D 2C', loose: '4S 7C', pile: '4D 5H' }), '9D', ['L:4S', 'P:5H'])).toMatchObject({ why: expect.stringMatching(/stealBase|tooHigh/) });
+    expect(refused(table({ hand: '9D 2C', loose: '4S 7C', pile: '4D 5H' }), '9D', ['P:5H', 'L:4S'])).toMatchObject({ why: 'steal' });
+  });
+  it('a stolen card in a new build', () => {
+    expect(refused(table({ hand: '3D 9C', loose: 'AS 2C', pile: '4D 5H' }), '3D', ['L:AS', 'P:5H'])).toMatchObject({ why: 'stealNew', text: 'Une carte volée ne commence pas une construction.' });
+  });
+  it('the sum counts every card touched', () => {
+    expect(refused(table({ hand: '2D 7C', loose: 'AS 5C 4C' }), '2D', ['L:5C', 'L:AS']).text).toBe('Construire 8 demande un 8 en main.');
+  });
+  it('two builds never share a value, and a locked one never changes', () => {
+    const s = table({ hand: '3D 8C 7D', loose: '5C', theirs: [8, '6H 2H'] });
+    expect(refused(s, '3D', ['L:5C'])).toMatchObject({ why: 'valueTaken' });
+  });
+});
+
+describe('sentences and buttons', () => {
+  it('always say what else is lit, name a card that is laid, and keep yellow for the rest', () => {
+    const names = { opp: 'Virgule' };
+    let more = 0;
+    let lays = 0;
+    for (const s of positions('khasino', 40, 31)) {
+      const p = prepare(s);
+      for (const m of p.moves) {
+        const turn = turnOf(p, m);
+        const v = read(p, turn);
+        for (const lang of ['fr', 'en'] as const) {
+          const t = TEXTS[lang];
+          const said = composing(p, turn, v, t, names, { help: true });
+          for (const x of said) expect(x).not.toMatch(/: \.|undefined|NaN| {2}/);
+          if (v.bigger && v.options.length === 1 && v.possible.size) {
+            more++;
+            // What is lit only because of a step before is in every wording.
+            const pre = [...v.possible].filter((k) => !p.moves.some((x) => x.card === m.card && !x.preValue && p.items.get(x)!.has(k)));
+            if (pre.length && turn.touched.length) for (const x of said) expect(x).toMatch(/Possible|could first|Also/);
+          }
+          for (const f of buttonFaces(p, turn, v, t, true)) {
+            if (f.button.kind !== 'play') continue;
+            expect(f.label).not.toBe(t.confirm);
+            if (f.button.move.type !== 'discard') continue;
+            lays++;
+            expect(f.label).toContain(cardName(f.button.move.card));
+            expect(f.strong).toBe(false);
+          }
+          for (const f of buttonFaces(p, turn, v, t)) {
+            if (f.button.kind !== 'play' || f.button.move.type !== 'discard') continue;
+            expect(f.label).toContain(cardName(f.button.move.card));
+            expect(f.strong).toBe(p.moves.every((x) => x.card !== m.card || x.type === 'discard'));
+          }
+        }
+      }
+    }
+    expect(more).toBeGreaterThan(100);
+    expect(lays).toBeGreaterThan(100);
   }, 60_000);
 });
 

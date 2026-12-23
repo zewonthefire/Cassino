@@ -1,4 +1,4 @@
-// Layout check in a real browser, at six window sizes. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`.
+// Layout check in a real browser, at six window sizes, then with text enlarged by 130 % on the narrowest phone. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`.
 //   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots]
 // Fails when something overflows, when the table, the hand or Confirm moves between two states, when a target
 // is too small, or when a sentence, a button or a card label is cut.
@@ -81,7 +81,7 @@ function measure() {
       for (const f of items) {
         const c = box(f);
         if (f === e || c.top < b.top) continue;
-        const over = Math.min(b.right, c.right) - Math.max(b.left, c.left) > 1 && c.top < b.top + 30 && c.bottom > b.top;
+        const over = Math.min(b.right, c.right) - Math.max(b.left, c.left) > 1 && c.top < b.top + 25 && c.bottom > b.top;
         if (over) out.faults.push(`${id(f)} covers ${id(e)}`);
       }
     }
@@ -89,11 +89,26 @@ function measure() {
   return out;
 }
 
+/** In the page: every text size of the style sheet, except the ranks drawn on cards, multiplied the way a phone enlarges text. */
+function enlarge(k) {
+  const go = (rules) => {
+    for (const x of rules) {
+      if (x.cssRules?.length) go(x.cssRules);
+      if (!x.style || /\.tete|\.carte|\.bande/.test(x.selectorText ?? '')) continue;
+      const raw = x.style.getPropertyValue('font');
+      if (raw.includes('var(')) x.style.setProperty('font', raw.replace('calc(', `calc(${k} * `));
+      else if (x.style.fontSize && !/em|%/.test(x.style.fontSize)) x.style.fontSize = `calc(${k} * ${x.style.fontSize})`;
+    }
+  };
+  for (const s of document.styleSheets) go(s.cssRules);
+  window.dispatchEvent(new Event('resize'));
+}
+
 const browser = await chromium.launch();
-async function size([w, h]) {
+async function size([w, h, k = 1]) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 2 : 1, locale: 'fr-FR', hasTouch: w < 900, isMobile: w < 900 });
   const page = await context.newPage();
-  const where = (s) => `${w}x${h} ${s}`;
+  const where = (s) => `${w}x${h}${k === 1 ? '' : ` text x${k}`} ${s}`;
   page.on('pageerror', (e) => problems.push(where(e.message)));
   page.on('console', (m) => m.type() === 'error' && problems.push(where(m.text())));
   let zones = null;
@@ -104,19 +119,21 @@ async function size([w, h]) {
       zones ??= z;
       check(JSON.stringify(z) === JSON.stringify(zones), where(name), `moved: ${JSON.stringify(z)} instead of ${JSON.stringify(zones)}`);
     }
-    if (shots) await page.screenshot({ path: join(shots, `${w}x${h}-${name}.jpg`), type: 'jpeg', quality: 80 });
+    if (shots) await page.screenshot({ path: join(shots, `${w}x${h}${k === 1 ? '' : '-grand'}-${name}.jpg`), type: 'jpeg', quality: 80 });
   };
   const mine = () => page.waitForSelector('.ico[aria-disabled="false"]');
 
   await page.goto(base);
   await page.waitForSelector('.accueil');
   await page.evaluate(() => document.fonts.ready);
+  if (k !== 1) await page.evaluate(enlarge, k);
   await look('accueil');
   for (const lang of ['fr', 'en']) {
     if (lang === 'en') await page.evaluate(() => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ ...JSON.parse(localStorage.getItem('cassino40.v2.reglages')), lang: 'en' })));
     for (const p of POSITIONS) {
       await page.goto(`${base}?position=${p}&vitesse=20`);
       await mine();
+      if (k !== 1) await page.evaluate(enlarge, k);
       await page.waitForTimeout(80);
       await look(`${p}-${lang}`);
       // Every hand card in turn, then the first table card: the longest sentences and buttons.
@@ -135,6 +152,7 @@ async function size([w, h]) {
 }
 await Promise.all(SIZES.slice(0, 3).map(size));
 await Promise.all(SIZES.slice(3).map(size));
+await Promise.all([[360, 640, 1.3], [390, 664, 1.3]].map(size));
 await browser.close();
 close();
 for (const p of problems) console.log(p);

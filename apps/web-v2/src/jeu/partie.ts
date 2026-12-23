@@ -24,6 +24,8 @@ export interface Saved {
 export interface Shown {
   s: State;
   slots: (number | null)[];
+  /** The most places used at once since the deal: the table shrinks at most once, and not back before the next deal. */
+  most: number;
 }
 
 export interface Game {
@@ -73,7 +75,7 @@ export const botSeed = (g: Game) => mix(g.saved.seed, g.s.ply, 0xb07);
 
 // ---------------------------------------------------------------- what is drawn
 
-export const showFirst = (s: State): Shown => ({ s, slots: s.loose.slice() });
+export const showFirst = (s: State): Shown => ({ s, slots: s.loose.slice(), most: s.loose.length });
 
 export function showNext(prev: Shown, s: State): Shown {
   const slots = prev.slots.map((c) => (c !== null && s.loose.includes(c) ? c : null));
@@ -84,7 +86,7 @@ export function showNext(prev: Shown, s: State): Shown {
     else slots[free] = c;
   }
   while (slots.length && slots[slots.length - 1] === null) slots.pop();
-  return { s, slots };
+  return { s, slots, most: prev.s.deal === s.deal ? Math.max(prev.most, slots.length) : slots.length };
 }
 
 /** Where the next card laid will land. */

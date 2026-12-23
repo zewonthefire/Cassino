@@ -1,24 +1,24 @@
 // Games around the engine: saving, what is drawn, the table's layout, the prepared positions, the words.
 import { describe, expect, it } from 'vitest';
 import { Rng, exactMoveKey, legalMovesExhaustive, mix, type State } from '@kassino/engine';
-import { newGame, nextSlot, justAfter, places, playOn, restore, showNext, type Game } from '../src/jeu/partie.ts';
+import { newGame, nextSlot, justAfter, places, playOn, restore, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
 import { linesOf } from '../src/jeu/personnages.ts';
-import { planTable, type Box } from '../src/jeu/plan.ts';
+import { planTable, rowOf, type Box } from '../src/jeu/plan.ts';
 import { POSITION_NAMES, flaws, loadPosition } from '../src/jeu/positions.ts';
 import { EMPTY, prepare, touchHand, touchItem } from '../src/jeu/tour.ts';
 import { voices } from '../src/jeu/voix.ts';
 import { REFUSAL_WORDS, TEXTS, wordCount } from '../src/textes.ts';
 
-/** Whole games with random moves, builds and steals more often than chance. */
-function* games(n: number, seed: number): Generator<Game> {
+/** Whole games with random moves, builds and steals more often than chance. `crowd`: cards are laid whenever they can be. */
+function* games(n: number, seed: number, crowd = false): Generator<Game> {
   for (let i = 0; i < n; i++) {
     const rng = new Rng(mix(seed, i));
     let g = newGame({ level: 'regular', seed: mix(seed, i, 1), seat: i & 1 });
     yield g;
     while (!g.s.done) {
       const moves = legalMovesExhaustive(g.s);
-      const rich = moves.filter((m) => m.type === 'build' || m.type === 'takeover' || m.steals.length > 0);
-      g = playOn(g, rich.length && rng.float() < 0.6 ? rng.pick(rich) : rng.pick(moves));
+      const rich = moves.filter((m) => crowd ? m.type === 'discard' : m.type === 'build' || m.type === 'takeover' || m.steals.length > 0);
+      g = playOn(g, rich.length && rng.float() < (crowd ? 1 : 0.6) ? rng.pick(rich) : rng.pick(moves));
       yield g;
     }
   }
@@ -92,29 +92,77 @@ describe('what is drawn', () => {
 describe('the table layout', () => {
   const inside = (b: Box, W: number, H: number) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W + 0.01 && b.y + b.h <= H + 0.01;
   const covers = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.01 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.01;
-  // Table sizes of the six windows of essais/mise-en-page.mjs, and a narrower one.
-  it.each([[348, 200], [348, 280], [378, 250], [378, 304], [400, 555], [628, 440], [308, 200]])('%i x %i: everything is on the table and readable', (W, H) => {
-    for (let slots = 1; slots <= 14; slots++) {
-      const p = planTable(W, H, slots);
-      const loose = Array.from({ length: slots }, (_, i) => p.loose(i));
+  // Table sizes of the windows of essais/mise-en-page.mjs, and a narrower one.
+  const PHONES: [number, number][] = [[348, 200], [348, 280], [378, 250], [378, 304], [400, 555]];
+  it.each([...PHONES, [628, 250], [628, 440], [936, 276], [308, 200]])('%i x %i: everything is on the table and readable', (W, H) => {
+    for (let most = 0; most <= 20; most++) {
+      const p = planTable(W, H, most);
+      expect(p.room).toBeGreaterThanOrEqual(Math.max(most, 10));
+      const loose = Array.from({ length: p.room }, (_, i) => p.loose(i));
       for (const count of [1, 2, 3, 5, 6, 7, 23]) {
-        const builds = [p.build(0, count, false), p.build(1, count, false)];
+        const builds = [p.build(0, count), p.build(1, count)];
         expect(covers(builds[0], builds[1])).toBe(false);
         for (const b of builds) {
           expect(inside(b, W, H)).toBe(true);
           for (const l of loose) expect(covers(b, l)).toBe(false);
         }
-        expect(inside(p.build(0, count, true), W, H)).toBe(true);
       }
       loose.forEach((a, i) => {
         expect(inside(a, W, H)).toBe(true);
         expect(a.w).toBeGreaterThanOrEqual(44);
         // Rows may overlap, but the rank and suit at the top of a card always show.
         loose.forEach((b, j) => {
-          if (i !== j && covers(a, b)) expect(Math.abs(a.y - b.y)).toBeGreaterThanOrEqual(24);
+          if (i !== j && covers(a, b)) expect(Math.abs(a.y - b.y)).toBeGreaterThanOrEqual(p.room > 18 ? 20 : 26);
         });
       });
     }
+  });
+
+  const played = [...games(40, 21), ...games(40, 22, true)];
+  it('shrinks for the eleventh card, and not back before the next deal', () => {
+    const s = newGame({ level: 'regular', seed: 5, seat: 0 }).s;
+    const at = (loose: number[], deal: 1 | 2, prev: Shown) => showNext(prev, { ...s, loose, deal });
+    const cards = Array.from({ length: 11 }, (_, i) => i);
+    const ten = at(cards.slice(0, 10), 1, showFirst(s));
+    const eleven = at(cards, 1, ten);
+    const fewer = at([0], 1, eleven);
+    const room = (x: Shown) => planTable(348, 280, x.most).room;
+    expect([ten, eleven, fewer, at([0], 2, fewer)].map(room)).toEqual([10, 18, 18, 10]);
+  });
+
+  it.each(PHONES)('%i x %i: in whole games, no card changes place on screen during a deal, but for one shrinking', (W, H) => {
+    let kept = 0;
+    let last: Game | null = null;
+    let times = 0;
+    const at = (g: Game) => {
+      const p = planTable(W, H, g.shown.most);
+      const out = new Map<string, string>();
+      g.shown.slots.forEach((c, i) => c !== null && out.set(`card ${c}`, JSON.stringify(p.loose(i))));
+      // The left edge of a build, where its value is read; it may grow to the right.
+      for (const b of g.s.builds) {
+        const { x, y, h } = p.build(rowOf(b, 0), b.cards.length);
+        out.set(`build of ${b.owner}`, JSON.stringify([x, y, h]));
+      }
+      return out;
+    };
+    for (const g of played) {
+      const same = last && g.log.length === last.log.length + 1 && g.s.deal === last.s.deal;
+      if (!same) times = 0;
+      else {
+        const before = at(last!);
+        const now = at(g);
+        const moved = [...now].filter(([k, v]) => before.has(k) && before.get(k) !== v);
+        if (planTable(W, H, g.shown.most).room !== planTable(W, H, last!.shown.most).room) {
+          times++;
+          if (g.shown.most <= 18) expect(times).toBe(1);
+        } else {
+          expect(moved).toEqual([]);
+          kept += now.size;
+        }
+      }
+      last = g;
+    }
+    expect(kept).toBeGreaterThan(3000);
   });
 });
 

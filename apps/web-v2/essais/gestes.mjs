@@ -190,6 +190,9 @@ await Promise.all([
     await h.page.click('text=English');
     await h.page.click('text=Rules');
     await h.page.keyboard.press('Escape');
+    // Closing a sheet goes one step back in the history: let it end before going to another address.
+    await h.page.waitForFunction(() => history.state === null && !document.querySelector('.voile'));
+    await h.page.waitForTimeout(100);
     await h.open('?position=grandes-constructions');
     await h.mine();
     h.is(await h.say(), /^Your turn/, 'sentence');
@@ -199,6 +202,98 @@ await Promise.all([
       await h.page.keyboard.press('Escape');
       await h.page.waitForSelector('.voile', { state: 'detached' });
     }
+  }),
+  step('after a refusal, the button names the card it lays, in outline', async (h) => {
+    await h.open('?position=grandes-constructions');
+    await h.mine();
+    await h.page.tap(hand('7♣'));
+    await h.page.tap(loose('9♣'));
+    h.is(await h.page.locator('.phrase > p .croix').count(), 1, 'cross');
+    h.is(await h.buttons(), ['Valider : poser 7'], 'buttons');
+    h.is(await h.page.getAttribute('.actions .btn', 'class'), 'btn second', 'look');
+  }),
+  step('a card that is already in the move is a yes, never a cross', async (h) => {
+    for (const [query, card, other, want] of [['?position=repos', '8♣', '5♦', /^Oui : 8 de trèfle prend 5 de carreau/], ['?graine=12', '8♣', '8♠', /^Oui : 8 de trèfle prend/]]) {
+      await h.open('');
+      await h.page.evaluate(() => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ help: false })));
+      await h.open(query);
+      if (query.includes('graine')) await h.page.click('.btn.grand');
+      await h.page.waitForSelector(loose(other));
+      await h.page.waitForFunction(() => /^À toi/.test(document.querySelector('.lu').textContent));
+      await h.page.tap(hand(card));
+      await h.page.tap(loose(other));
+      h.is(await h.say(), want, 'sentence');
+      h.is(await h.page.locator('.phrase > p .croix').count(), 0, 'cross');
+      h.is(await h.page.locator('.points .pastille').count() > 0 || query.includes('graine'), true, 'scoring cards in sight without help');
+    }
+  }),
+  step('dragging a refused card prepares nothing, and the refusal stays', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const to = await h.middle(loose('9♠'));
+    await h.finger(await h.middle(hand('8♣')), { x: to.x, y: to.y + 45 });
+    await h.page.waitForTimeout(300);
+    h.is(await h.say(), /17/, 'sentence');
+    h.is(await h.page.locator('.dedans').count(), 0, 'cards in the turn');
+    h.is(await h.buttons(), ['Valider'], 'buttons');
+  }),
+  step('Escape closes any sheet and gives the focus back; the phone\u2019s back button closes the sheet, then the game', async (h) => {
+    await h.open('');
+    await h.page.click('.btn.grand');
+    await h.mine();
+    const menu = '.coin .ico[aria-label="Menu"]';
+    await h.page.click(menu);
+    await h.page.click('.ligne >> text=Règles');
+    await h.page.waitForSelector('.regles');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    h.is(await h.page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Menu', 'focus');
+    await h.page.click(menu);
+    await h.page.click('.ligne >> text=Compteur');
+    await h.page.waitForTimeout(150);
+    await h.page.evaluate(() => history.back());
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    h.is(await h.page.locator('.partie').count(), 1, 'still in the game');
+    await h.page.waitForTimeout(150);
+    await h.page.evaluate(() => history.back());
+    await h.page.waitForSelector('.accueil');
+    await h.page.waitForTimeout(100);
+    h.is(await h.page.evaluate(() => history.state), null, 'history level with the home screen');
+  }),
+  step('a history that refuses everything changes nothing', async (h) => {
+    await h.page.addInitScript(() => {
+      history.pushState = () => {
+        throw new DOMException('no', 'SecurityError');
+      };
+    });
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.click('.coin .ico[aria-label="Menu"]');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    await h.page.click('.coin .ico[aria-label="Accueil"]');
+    await h.page.waitForSelector('.accueil');
+  }),
+  step('what building is, said once per device, beside the sentence', async (h) => {
+    await h.open('?position=deux-coups');
+    await h.mine();
+    h.is(await h.page.locator('.explique').innerText(), /réserves[^]*Attention/, 'note');
+    h.is(await h.say(), /^10 de trèfle/, 'sentence');
+    await h.open('?position=deux-coups');
+    await h.mine();
+    h.is(await h.page.locator('.explique').count(), 0, 'second time');
+  }),
+  step('Pagat rules, chosen on the home screen', async (h) => {
+    await h.open('');
+    await h.page.click('text=Règles');
+    await h.page.click('[role="radio"] >> text=Pagat');
+    await h.page.keyboard.press('Escape');
+    await h.page.click('.btn.grand');
+    await h.mine();
+    await h.page.click('.coin .ico[aria-label="Menu"]');
+    await h.page.click('.ligne >> text=Règles');
+    h.is(await h.page.locator('.reglage').innerText(), /Pagat[^]*5 piques ou plus/, 'rules');
+    h.is(await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie')).preset), 'pagat', 'saved rules');
   }),
   step('the last card: sweep, score, next game', async (h) => {
     await h.open('?position=derniere-carte&vitesse=4');

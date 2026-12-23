@@ -13,7 +13,12 @@ export interface ButtonFace {
   strong: boolean;
 }
 
-export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts): ButtonFace[] {
+/**
+ * The words on Confirm. A button that lays a card always says so, and is yellow only when that card can do nothing
+ * else. `told`: a refusal was just shown, so the button names its move instead of a bare "Confirm".
+ */
+export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts, told = false): ButtonFace[] {
+  const layOnly = p.moves.every((m) => m.card !== turn.card || m.type === 'discard');
   const row = buttonsFor(view.options, turn.path);
   const faces = row.map((button): ButtonFace => {
     if (button.kind === 'ask') {
@@ -22,7 +27,8 @@ export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts): Butt
       return { button, label: t.ask(word), strong: false };
     }
     const word = t.button(p.s, button.move, view.options);
-    return { button, label: row.length === 1 && view.full ? t.confirm : t.confirmDo(word), strong: view.full };
+    const lays = button.move.type === 'discard';
+    return { button, label: row.length === 1 && view.full && !lays && !told ? t.confirm : t.confirmDo(word), strong: lays ? layOnly && !told : view.full || row.length > 1 };
   });
   // Same words for two moves: say how many cards each one uses.
   for (const f of faces) {
@@ -34,12 +40,11 @@ export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts): Butt
   return faces;
 }
 
-export function composing(p: Position, turn: Turn, view: View, t: Texts, names: Names, o: { help: boolean; tip: boolean }): string[] {
+export function composing(p: Position, turn: Turn, view: View, t: Texts, names: Names, o: { help: boolean }): string[] {
   const touched = turn.touched.map(itemName).join(' + ');
   if (turn.card === null) return t.whichCard(touched);
   const card = cardName(turn.card);
   const { options } = view;
-  if (o.tip && options.some((m) => m.type === 'build')) return t.buildTip;
   if (options.length > 1) {
     const verbs = [...new Set(options.map((m) => t.verb(p.s, m, names)))];
     const label = touched ? `${card} + ${touched}` : card;
@@ -49,7 +54,9 @@ export function composing(p: Position, turn: Turn, view: View, t: Texts, names: 
     const said = t.mine(p.s, options[0], names);
     if (o.help && view.bigger) {
       const more = t.also(p.s, options[0], view.bigger);
-      return [...said.map((x) => `${x} ${more}`), ...said];
+      const both = said.map((x) => `${x} ${more}`);
+      // A step to do before is lit on the table: the sentence always says it.
+      return more && view.bigger.preValue ? both : more ? [...both, ...said] : said;
     }
     return said;
   }
