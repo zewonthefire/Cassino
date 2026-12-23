@@ -264,8 +264,8 @@ test('three- and four-player networks: PyTorch outputs, and refusal of what does
 // ---------------------------------------------------------------- bot
 
 test('no leak with three and four players: re-dealing the hidden cards does not change the move', () => {
-  for (const players of MULTI) {
-    const bot = neural(players, ',worlds=4');
+  for (const players of MULTI) for (const look of [0, players]) {
+    const bot = neural(players, `,worlds=${look ? 2 : 4},look=${look}`);
     const rng = new Rng(mix(77, players));
     let differ = 0;
     let decisions = 0;
@@ -291,10 +291,18 @@ test('no leak with three and four players: re-dealing the hidden cards does not 
   }
 });
 
+test('looking ahead: whole rounds only with three and four players', () => {
+  for (const players of MULTI) {
+    assert.throws(() => neural(players, ',look=1'), /multiple/);
+    neural(players, `,look=${2 * players}`);
+  }
+  neural(2, ',look=1');
+});
+
 test('with three and four players the neural bot plays legal moves without touching the view', () => {
   for (const players of MULTI) {
     for (const rules of RULES) {
-      for (const opts of ['', ',worlds=2,top=99']) {
+      for (const opts of ['', ',worlds=2,top=99', `,worlds=2,look=${players}`]) {
         const bot = neural(players, opts);
         const rng = new Rng(4);
         const s = newGame(makeRules(rules), rng, players);

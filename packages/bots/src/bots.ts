@@ -67,6 +67,7 @@ export function makeBot(spec: BotSpec): Bot {
         top: Number(spec.opts.top ?? 4),
         depth: Number(spec.opts.depth ?? 4),
         nodes: Number(spec.opts.nodes ?? 400),
+        look: Number(spec.opts.look ?? 0),
       });
     default:
       throw new Error(`Bot inconnu : ${spec.name}`);
@@ -346,7 +347,17 @@ export interface NeuralOptions {
   depth: number;
   /** Second deal of two players: positions visited at most per decision. */
   nodes: number;
+  /**
+   * While something is hidden: moves imagined after the candidate, in turn order, before the network judges the
+   * position. With three or four players, a multiple of the number of players (the network only knows positions
+   * seen by the seat that has just moved). 0 = judge the candidate's own position.
+   */
+  look: number;
 }
+
+/** Looking ahead: candidates examined further, and moves weighed at each imagined turn. */
+const FINALISTS = 3;
+const REPLIES = 3;
 
 /**
  * Sharp with its playouts replaced by a value network. While something is hidden, each candidate is scored by the
@@ -354,6 +365,10 @@ export interface NeuralOptions {
  * empty, so the unseen cards are the opponent's hand; alpha-beta a few moves deep with the network at the leaves,
  * then sharp's exact search from 8 cards. With three or four players the split of the unseen cards stays unknown
  * until one other hand is left, and only then is the search exact.
+ *
+ * With `look`, the best candidates are examined further: in each sampled world the next players, then the bot, play
+ * the move the network likes best for them, and the network judges the position reached. Everything is played in
+ * the sampled worlds, so nothing hidden is read.
  */
 export class NeuralBot implements Bot {
   name = 'neural';
@@ -372,6 +387,7 @@ export class NeuralBot implements Bot {
     this.x = new Float32Array(this.e.ninputs);
     this.w = w;
     this.o = o;
+    if (net.players > 2 && o.look % net.players !== 0) throw new Error(`neural : look doit être un multiple de ${net.players} avec ${net.players} joueurs (pas ${o.look})`);
     this.regular = new RegularBot(w, false);
     this.exact = new SharpBot(w);
   }
@@ -396,18 +412,51 @@ export class NeuralBot implements Bot {
     if (exact) return exact;
     if (this.e.players === 2 && view.stock.length === 0) return this.lookahead(view, seat, cand);
 
+    const worlds: State[] = [];
+    for (let w = 0; w < this.o.worlds; w++) worlds.push(determinize(view, seat, rng));
     const totals = new Float64Array(cand.length);
-    for (let w = 0; w < this.o.worlds; w++) {
-      const world = determinize(view, seat, rng);
-      for (let k = 0; k < cand.length; k++) {
-        const s = clone(world);
-        apply(s, cand[k]);
-        totals[k] += this.value(s, seat);
+    const after = worlds.map((world) => cand.map((m, k) => {
+      const s = clone(world);
+      apply(s, m);
+      totals[k] += this.value(s, seat);
+      return s;
+    }));
+    const order = cand.map((_, k) => k).sort((a, b) => totals[b] - totals[a] || a - b);
+    if (!this.o.look) return cand[order[0]];
+
+    const finalists = order.slice(0, FINALISTS);
+    const deep = new Float64Array(cand.length);
+    for (const states of after) {
+      for (const k of finalists) {
+        const s = states[k];
+        for (let d = 0; d < this.o.look && !s.done; d++) this.imagine(s, rng);
+        deep[k] += this.value(s, seat);
       }
     }
-    let bk = 0;
-    for (let k = 1; k < cand.length; k++) if (totals[k] > totals[bk]) bk = k;
-    return cand[bk];
+    finalists.sort((a, b) => deep[b] - deep[a] || totals[b] - totals[a] || a - b);
+    return cand[finalists[0]];
+  }
+
+  /** Play the move that the network likes best for the seat to move, among the regular bot's first choices. */
+  private imagine(s: State, rng: Rng): void {
+    const seat = s.toMove;
+    const moves = legalMoves(s);
+    let best = moves[0];
+    if (moves.length > 1) {
+      const sc = this.regular.scoreMoves(s, moves, rng);
+      const idx = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]).slice(0, REPLIES);
+      let top = -Infinity;
+      for (const i of idx) {
+        const c = clone(s);
+        apply(c, moves[i]);
+        const v = this.value(c, seat);
+        if (v > top) {
+          top = v;
+          best = moves[i];
+        }
+      }
+    }
+    apply(s, best);
   }
 
   /** Exact endgame, as sharp does it; null when it is too large. */

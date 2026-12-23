@@ -29,6 +29,14 @@ export function masterNet(players: number, preset: string): MasterNet | undefine
   return MASTER_NETS.find((n) => n.players === players && n.preset === preset);
 }
 
-export function masterSpec(entry: MasterNet, net: Net, weights: number[]): BotSpec {
-  return { name: 'neural', opts: { worlds: String(entry.worlds), top: String(entry.top) }, weights, net };
+/** The experimental level: the same networks, looking a full round of moves ahead or more while cards are hidden. */
+const DEEP: Record<MasterNet['players'], Record<string, string>> = {
+  2: { worlds: '40', top: '8', look: '4', depth: '6', nodes: '1500' },
+  3: { worlds: '40', top: '8', look: '3' },
+  4: { worlds: '40', top: '8', look: '4' },
+};
+
+export function masterSpec(entry: MasterNet, net: Net, weights: number[], deep = false): BotSpec {
+  const opts = deep ? DEEP[entry.players] : { worlds: String(entry.worlds), top: String(entry.top) };
+  return { name: 'neural', opts, weights, net };
 }

@@ -144,12 +144,12 @@ test('a network that does not fit the code is refused', () => {
   assert.throws(() => checkNetRules(trainedOn({ ...rules, takeoverExtras: !rules.takeoverExtras }), 'khasino'), /takeoverExtras/);
 });
 
-test('the neural bot is the Master level, offered only where it has a network', () => {
-  assert.deepEqual(LEVELS, ['rookie', 'casual', 'regular', 'sharp', 'master']);
+test('the neural bot is the Master level and its experimental version, offered only where it has a network', () => {
+  assert.deepEqual(LEVELS, ['rookie', 'casual', 'regular', 'sharp', 'master', 'deep']);
   for (const players of [2, 3, 4]) for (const preset of ['khasino', 'pagat']) {
     const has = MASTER_NETS.some((n) => n.players === players && n.preset === preset);
     assert.deepEqual(levelsFor(players, preset), has ? LEVELS : LEVELS.slice(0, 4));
-    assert.equal(levelFor('master', players, preset), has ? 'master' : 'sharp');
+    for (const l of ['master', 'deep'] as const) assert.equal(levelFor(l, players, preset), has ? l : 'sharp');
     for (const l of LEVELS.slice(0, 4)) assert.equal(levelFor(l, players, preset), l);
   }
   assert.equal(levelFor('master', 5, 'khasino'), 'sharp');
@@ -167,8 +167,12 @@ test('each network of the game is the lab copy, and fits its players and the rul
     const bot = makeBot(spec) as NeuralBot;
     assert.deepEqual([bot.o.worlds, bot.o.top], [entry.worlds, entry.top]);
     const s = newGame(makeRules(entry.preset), new Rng(1), entry.players);
-    const m = bot.choose(determinize(s, 0, new Rng(2)), 0, new Rng(3));
-    assert.ok(legalMoves(s).some((k) => JSON.stringify(k) === JSON.stringify(m)));
+    const ahead = makeBot(masterSpec(entry, net, BEST_WEIGHTS, true)) as NeuralBot;
+    assert.ok(ahead.o.look >= entry.players && ahead.net.net.id === net.id);
+    for (const b of [bot, ahead]) {
+      const m = b.choose(determinize(s, 0, new Rng(2)), 0, new Rng(3));
+      assert.ok(legalMoves(s).some((k) => JSON.stringify(k) === JSON.stringify(m)));
+    }
   }
 });
 
@@ -182,8 +186,8 @@ function sameToSeat(s: State, seat: number, rng: Rng): State {
   return d;
 }
 
-test('no leak: the real hidden cards do not change the move', () => {
-  const bot = neural(',worlds=6');
+for (const [name, opts] of [['', ',worlds=6'], [', looking ahead', ',worlds=3,look=4']]) test(`no leak: the real hidden cards do not change the move${name}`, () => {
+  const bot = neural(opts);
   const rng = new Rng(77);
   const x = new Float32Array(NINPUTS), y = new Float32Array(NINPUTS);
   let changed = 0;
