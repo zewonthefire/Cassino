@@ -33,6 +33,8 @@ const rankName = (c: number) => (RANK[c] === 1 ? 'A' : String(RANK[c]));
 export const REFUSAL_WORDS = 15;
 export const wordCount = (x: string) => x.replace(/[«»+=:;,.!?…]/g, ' ').trim().split(/\s+/).length;
 const wordName = (c: number, lang: Lang) => (RANK[c] === 1 ? (lang === 'fr' ? 'as' : 'ace') : String(RANK[c]));
+/** French: de Virgule, d’Énigme. */
+const de = (name: string) => (/^[aeiouyéèêâîôû]/i.test(name) ? `d’${name}` : `de ${name}`);
 const total = (a: readonly number[]) => a.reduce((n, x) => n + x, 0);
 /** English: a 7, an 8. */
 const an = (v: number) => `${v === 8 ? 'an' : 'a'} ${v}`;
@@ -193,7 +195,7 @@ export interface Texts {
   deal: (n: number) => string;
   /** One section per picture of Panneaux.tsx, for the rules in use. */
   rulesList: (preset: Preset) => { title: string; text: string }[];
-  presets: { title: string; name: Record<Preset, string>; changes: string[] };
+  presets: { title: string; name: Record<Preset, string>; intro: string; changes: string[] };
   suits: string[];
   ace: string;
 }
@@ -245,7 +247,7 @@ const fr: Texts = {
   table: 'Table',
   yourHand: 'Ta main',
   yourPile: 'Ton tas',
-  theirPile: (n) => `Tas de ${n}`,
+  theirPile: (n) => `Tas ${de(n)}`,
   emptyPile: 'vide',
   inHand: (n) => `${n} en main`,
   cards: (n) => (n > 1 ? `${n} cartes` : `${n} carte`),
@@ -299,7 +301,7 @@ const fr: Texts = {
     const say = (how: Naming): string => {
       const p = parts(s, m, 'fr', how);
       const c = nameOf(m.card, how);
-      const build = p.captured ? [p.captured.owner === p.me ? `ton ${m.value}` : `le ${m.value} de ${names.of(p.captured.owner)}`] : [];
+      const build = p.captured ? [p.captured.owner === p.me ? `ton ${m.value}` : `le ${m.value} ${de(names.of(p.captured.owner))}`] : [];
       const pre = m.preValue ? (p.preOwn ? `${joinList(p.pre, 'fr')} dans ton ${m.preValue}, puis ` : `Tu construis ${m.preValue} avec ${joinList(p.pre, 'fr')}, puis `) : '';
       switch (m.type) {
         case 'discard':
@@ -311,7 +313,7 @@ const fr: Texts = {
           if (!m.take.length && !m.steals.length) return `${c} seul : tu construis ${m.value}.`;
           return `Tu construis ${m.value} : ${joinList(p.groups, 'fr')}.`;
         case 'takeover':
-          return `${pre}tu montes le ${takeoverFrom(m)} de ${names.of(p.raised!.owner)} à ${m.value} avec ${p.raise}${p.groups.length ? `, plus ${joinList(p.groups, 'fr')}` : ''}.`;
+          return `${pre}tu montes le ${takeoverFrom(m)} ${de(names.of(p.raised!.owner))} à ${m.value} avec ${p.raise}${p.groups.length ? `, plus ${joinList(p.groups, 'fr')}` : ''}.`;
       }
     };
     const n = m.take.length + m.steals.length + m.pre.length + m.preSteals.length;
@@ -434,7 +436,7 @@ const fr: Texts = {
       title: 'Voler',
       text:
         preset === 'khasino'
-          ? 'Seul le dessus du tas adverse se vole, et jamais seul. Pour l’ajouter à une prise, il faut déjà une carte ou une construction de ta valeur sur la table. Il peut aussi grossir ta construction, mais pas en commencer une. Volé avec une autre carte, il découvre la suivante, que tu peux voler aussi.'
+          ? 'Seul le dessus du tas adverse se vole, et jamais seul. Pour l’ajouter à une prise, il faut déjà une carte ou une construction de ta valeur sur la table. Il peut aussi grossir ta construction ou aider à reprendre celle de l’autre, mais pas en commencer une. Volé avec une autre carte, il découvre la suivante, que tu peux voler aussi.'
           : 'Ta carte peut prendre directement le dessus du tas adverse, seul ou dans un groupe. Il peut aussi grossir ta construction, mais pas en commencer une. Un seul vol par tour.',
     },
     { title: 'Compter', text: `Plus de cartes 2 (1 chacun si égalité). ${preset === 'khasino' ? 'Plus de piques 2 (1 chacun si égalité).' : '5 piques ou plus : 1.'} 10♦ 2, 2♠ 1, chaque as 1. À la fin, le dernier à prendre ramasse la table. Le score le plus haut gagne ; à égalité, personne.` },
@@ -442,6 +444,7 @@ const fr: Texts = {
   presets: {
     title: 'Réglage des règles',
     name: { khasino: 'Sud-africaines', pagat: 'Pagat' },
+    intro: 'Avec Pagat, trois choses changent :',
     changes: ['Le dessus du tas adverse se prend directement, même sans carte de ta valeur sur la table.', 'Un seul vol par tour, et pas de carte seule annoncée en construction.', '5 piques ou plus valent 1 point, au lieu de 2 pour le plus de piques.'],
   },
   suits: ['pique', 'cœur', 'carreau', 'trèfle'],
@@ -450,7 +453,7 @@ const fr: Texts = {
 
 function toldFr(s: State, m: Move, names: Names, past: boolean): string[] {
   const opp = names.of(s.toMove);
-  const yours = (owner: number, v: number) => (owner === names.me ? `ton ${v}` : `le ${v} de ${names.of(owner)}`);
+  const yours = (owner: number, v: number) => (owner === names.me ? `ton ${v}` : `le ${v} ${de(names.of(owner))}`);
   const v = past ? { ranger: 'a rangé', construire: 'a construit', poser: 'a posé', prendre: 'a pris', ajouter: 'a ajouté', monter: 'a monté' } : { ranger: 'range', construire: 'construit', poser: 'pose', prendre: 'prend', ajouter: 'ajoute', monter: 'monte' };
   const say = (how: Naming): string => {
     const p = parts(s, m, 'fr', how);
@@ -483,7 +486,7 @@ function wayFr(s: State, m: Move, names: Names): string[] {
   const c = wordName(m.card, 'fr');
   switch (m.type) {
     case 'capture': {
-      const all = [...(p.captured ? [p.captured.owner === p.me ? `ton ${m.value}` : `le ${m.value} de ${names.of(p.captured.owner)}`] : []), ...p.groups];
+      const all = [...(p.captured ? [p.captured.owner === p.me ? `ton ${m.value}` : `le ${m.value} ${de(names.of(p.captured.owner))}`] : []), ...p.groups];
       return [all, all.slice(0, 1)].map((x) => `Ton ${c} prend ${joinList(x, 'fr')}.`);
     }
     case 'build':
@@ -714,7 +717,7 @@ const en: Texts = {
       title: 'Steal',
       text:
         preset === 'khasino'
-          ? 'Only the top of the other pile can be stolen, and never on its own. To add it to a capture, the table must already have a card or a build of your value. It can also grow your build, but not start one. Stolen with another card, it uncovers the next one, which you can steal too.'
+          ? 'Only the top of the other pile can be stolen, and never on its own. To add it to a capture, the table must already have a card or a build of your value. It can also grow your build or help you take over the other one, but not start one. Stolen with another card, it uncovers the next one, which you can steal too.'
           : 'Your card can take the top of the other pile directly, alone or in a group. It can also grow your build, but not start one. One steal per turn.',
     },
     { title: 'Score', text: `Most cards 2 (1 each if level). ${preset === 'khasino' ? 'Most spades 2 (1 each if level).' : '5 spades or more: 1.'} 10♦ 2, 2♠ 1, each ace 1. At the end, the last to capture picks up the table. The higher score wins; if level, nobody does.` },
@@ -722,6 +725,7 @@ const en: Texts = {
   presets: {
     title: 'Rules in use',
     name: { khasino: 'South African', pagat: 'Pagat' },
+    intro: 'With Pagat, three things change:',
     changes: ['The top of the other pile can be taken directly, even with no card of your value on the table.', 'One steal per turn, and no lone card announced as a build.', '5 spades or more score 1 point, instead of 2 for most spades.'],
   },
   suits: ['spades', 'hearts', 'diamonds', 'clubs'],

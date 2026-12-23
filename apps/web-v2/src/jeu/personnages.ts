@@ -110,14 +110,14 @@ export function faceSvg(d: Drawing, mood: Mood, colour: string): string {
   ${line('M31 45q6-4 12-1', 3)}${line('M69 45q-6-4-12-1', 3)}<path d="M32 61l4 2M68 61l-4 2M50 56v8" stroke="#3C8F81" stroke-width="2.500" stroke-linecap="round" fill="none"/>
   ${line(mood === 'content' ? 'M42 72q8 5 16 0' : mood === 'aie' ? 'M43 75q7-4 14 0' : 'M44 73h12', 3)}`;
   if (d === 'enigme')
-    g = `<path d="M12 100q4-19 38-19t38 19z" fill="#4D5A22"/><path d="M41 76h18v11q-9 6-18 0z" fill="#B7A85F"/><path d="M36 83l14 8 14-8 3 6-17 9-17-9z" fill="#B8432A"/>
+    g = `<g transform="translate(0 5)"><path d="M12 100q4-19 38-19t38 19z" fill="#4D5A22"/><path d="M41 76h18v11q-9 6-18 0z" fill="#B7A85F"/><path d="M36 83l14 8 14-8 3 6-17 9-17-9z" fill="#B8432A"/>
   <circle cx="24" cy="56" r="6" fill="#B7A85F"/><circle cx="76" cy="56" r="6" fill="#B7A85F"/>
   <path d="M25 50q0-25 25-25t25 25v7q0 26-25 28-25-2-25-28z" fill="${colour}"/>
   <path d="M25 47q1-22 25-22t25 22q-25-10-50 0z" fill="#4D5A22"/><path d="M50 30q0-8 7-11 7-4 5-10-3-6-10-5-6 1-7 7" fill="none" stroke="#4D5A22" stroke-width="7" stroke-linecap="round"/>
   <circle cx="38" cy="56" r="6" fill="${PAPER}"/><circle cx="62" cy="55" r="10" fill="${PAPER}" stroke="${INK}" stroke-width="3"/><path d="M72 58q4 8 2 18" fill="none" stroke="${INK}" stroke-width="2"/>
   <circle cx="${mood === 'content' ? 40 : 38}" cy="${mood === 'aie' ? 58 : 56}" r="3.200" fill="${INK}"/><circle cx="${mood === 'content' ? 64 : 62}" cy="${mood === 'aie' ? 58 : 55}" r="4" fill="${INK}"/>
   ${mood === 'oh' ? line('M31 44q7-4 12 0', 3) : line('M31 47q7-3 13 1', 3)}
-  ${mood === 'oh' ? `<ellipse cx="49" cy="74" rx="4" ry="4.500" fill="${INK}"/>` : mood === 'aie' ? line('M42 76q7-5 14 0', 3) : mood === 'content' ? line('M40 71q9 9 18 0', 3) : line('M43 74q7 2 12-3', 3)}`;
+  ${mood === 'oh' ? `<ellipse cx="49" cy="74" rx="4" ry="4.500" fill="${INK}"/>` : mood === 'aie' ? line('M42 76q7-5 14 0', 3) : mood === 'content' ? line('M40 71q9 9 18 0', 3) : line('M43 74q7 2 12-3', 3)}</g>`;
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${g}</svg>`;
 }
 

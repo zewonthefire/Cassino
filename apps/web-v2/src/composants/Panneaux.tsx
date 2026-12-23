@@ -161,13 +161,14 @@ export function Rules({ t, help, preset, choose }: { t: Texts; help: boolean; pr
           </p>
         )}
         {(choose || preset === 'pagat') && (
-          <ul>
-            {t.presets.changes.map((x) => (
-              <li key={x}>
-                <b>Pagat.</b> {x}
-              </li>
-            ))}
-          </ul>
+          <>
+            <p>{t.presets.intro}</p>
+            <ul>
+              {t.presets.changes.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
       {t.rulesList(preset).map((r, i) => (
