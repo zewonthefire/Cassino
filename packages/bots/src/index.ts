@@ -10,6 +10,7 @@ export * from './features.ts';
 export * from './encoding.ts';
 export * from './net.ts';
 export * from './master.ts';
+export * from './orders.ts';
 
 /** The levels offered in the game, weakest first. `deep` is Master looking further ahead, on trial. */
 export type Level = 'rookie' | 'casual' | 'regular' | 'sharp' | 'master' | 'deep';

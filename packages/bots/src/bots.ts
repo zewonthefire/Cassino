@@ -8,11 +8,14 @@ import { encodingFor } from './encoding.ts';
 import type { Encoding } from './encoding.ts';
 import { NetEvaluator } from './net.ts';
 import type { Net } from './net.ts';
+import { careful, choice, obey, shortlist } from './orders.ts';
+import type { Said } from './orders.ts';
 import { Rng, mix } from '../../engine/src/rng.ts';
 
 export interface Bot {
   name: string;
-  choose(view: State, seat: number, rng: Rng): Move;
+  /** `said`: what a player asked of its partner aloud (four players). The partner follows, the opponents take it into account. */
+  choose(view: State, seat: number, rng: Rng, said?: Said): Move;
 }
 
 /** A bot specification: "name:key=val,key=val", or the same with inline weights. */
@@ -103,8 +106,8 @@ function cardValue(c: number): number {
 
 export class RookieBot implements Bot {
   name = 'rookie';
-  choose(view: State, _seat: number, rng: Rng): Move {
-    const moves = leavePartnerBuild(view, legalMoves(view));
+  choose(view: State, _seat: number, rng: Rng, said?: Said): Move {
+    const moves = leavePartnerBuild(view, careful(view, obey(view, legalMoves(view), said), said), said);
     const captures = moves.filter((m) => m.type === 'capture' && (m.pre.length === 0 && m.preSteals.length === 0));
     const noticed: Move[] = [];
     for (const m of captures) {
@@ -130,8 +133,8 @@ export class RookieBot implements Bot {
 
 export class CasualBot implements Bot {
   name = 'casual';
-  choose(view: State, _seat: number, rng: Rng): Move {
-    const moves = leavePartnerBuild(view, legalMoves(view));
+  choose(view: State, _seat: number, rng: Rng, said?: Said): Move {
+    const moves = leavePartnerBuild(view, careful(view, obey(view, legalMoves(view), said), said), said);
     let best: Move | undefined;
     let bestV = -1;
     for (const m of moves) {
@@ -161,12 +164,17 @@ export class CasualBot implements Bot {
 
 const FBUF = new Float64Array(NF);
 
+/** What "about as good" means when the partner asks to protect the points: on the linear score, and on `outcome`. */
+const SLACK_LINEAR = 1;
+const SLACK_OUTCOME = 0.1;
+
 /**
  * Four players: leave the partner's build alone when no opponent can capture it or take it over. The partner will
  * collect it, and my card of that value stays useful. Drops those captures, unless there is nothing else to play.
  */
-export function leavePartnerBuild(view: State, moves: Move[]): Move[] {
+export function leavePartnerBuild(view: State, moves: Move[], said?: Said): Move[] {
   const me = view.toMove;
+  if (said?.order === 'take' && teamOf(view, said.by) === teamOf(view, me)) return moves;
   const pb = view.builds.find((b) => b.owner !== me && teamOf(view, b.owner) === teamOf(view, me));
   if (!pb || (pb.sets < 2 && pb.value !== 10) || partnerBuildRisk(view, me, pb.owner, pb.value) > 0) return moves;
   const kept = moves.filter((m) => m.type !== 'capture' || m.value !== pb.value);
@@ -193,13 +201,11 @@ export class RegularBot implements Bot {
     return out;
   }
 
-  choose(view: State, _seat: number, rng: Rng): Move {
-    const moves = leavePartnerBuild(view, legalMoves(view));
+  choose(view: State, _seat: number, rng: Rng, said?: Said): Move {
+    const moves = leavePartnerBuild(view, obey(view, legalMoves(view), said), said);
     if (moves.length === 1) return moves[0];
     const sc = this.scoreMoves(view, moves, rng);
-    let bi = 0;
-    for (let i = 1; i < sc.length; i++) if (sc[i] > sc[bi]) bi = i;
-    return moves[bi];
+    return moves[choice(view, moves, sc, SLACK_LINEAR, said)];
   }
 }
 
@@ -215,10 +221,10 @@ export function outcome(s: State, seat: number): number {
   return Math.sign(d) + 0.05 * d;
 }
 
-/** Fast playout policy: lite regular argmax, with probability eps a random move. */
-function playout(s: State, w: Float64Array, rng: Rng, eps: number): void {
+/** Fast playout policy: lite regular argmax, with probability eps a random move. A partner given an order follows it. */
+function playout(s: State, w: Float64Array, rng: Rng, eps: number, said?: Said): void {
   while (!s.done) {
-    const moves = legalMoves(s);
+    const moves = obey(s, legalMoves(s), said);
     let m: Move;
     if (moves.length === 1) m = moves[0];
     else if (rng.float() < eps) m = moves[rng.int(moves.length)];
@@ -270,8 +276,8 @@ export class SharpBot implements Bot {
     this.top = top;
   }
 
-  choose(view: State, seat: number, rng: Rng): Move {
-    const moves = legalMoves(view);
+  choose(view: State, seat: number, rng: Rng, said?: Said): Move {
+    const moves = obey(view, legalMoves(view), said);
     if (moves.length === 1) return moves[0];
     const sc = this.regular.scoreMoves(view, moves, rng);
     const idx = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]);
@@ -297,8 +303,8 @@ export class SharpBot implements Bot {
       if (ok) return moves[best];
     }
 
-    const left = new Set(leavePartnerBuild(view, moves));
-    const cand = idx.filter((i) => left.has(moves[i])).slice(0, this.top);
+    const left = new Set(leavePartnerBuild(view, moves, said));
+    const cand = shortlist(view, idx.filter((i) => left.has(moves[i])), this.top, (i) => moves[i], said);
     const totals = new Float64Array(cand.length);
     for (let w = 0; w < this.worlds; w++) {
       const world = determinize(view, seat, rng);
@@ -306,13 +312,12 @@ export class SharpBot implements Bot {
       for (let k = 0; k < cand.length; k++) {
         const s = clone(world);
         apply(s, moves[cand[k]]);
-        playout(s, this.w, new Rng(mix(seed, w)), this.eps);
+        playout(s, this.w, new Rng(mix(seed, w)), this.eps, said);
         totals[k] += outcome(s, seat);
       }
     }
-    let bk = 0;
-    for (let k = 1; k < cand.length; k++) if (totals[k] > totals[bk]) bk = k;
-    return moves[cand[bk]];
+    const shown = cand.map((i) => moves[i]);
+    return shown[choice(view, shown, totals, SLACK_OUTCOME * this.worlds, said)];
   }
 
   /** Alpha-beta on the exact endgame, value from `seat`'s point of view. */
@@ -434,13 +439,13 @@ export class NeuralBot implements Bot {
     return this.net.forward(this.x);
   }
 
-  choose(view: State, seat: number, rng: Rng): Move {
+  choose(view: State, seat: number, rng: Rng, said?: Said): Move {
     if (view.hands.length !== this.e.players) throw new Error(`neural : réseau entraîné à ${this.e.players} joueurs, la partie en a ${view.hands.length}`);
-    const moves = legalMoves(view);
+    const moves = obey(view, legalMoves(view), said);
     if (moves.length === 1) return moves[0];
     const sc = this.regular.scoreMoves(view, moves, rng);
     const ranked = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]).map((i) => moves[i]);
-    const cand = leavePartnerBuild(view, ranked).slice(0, Math.max(1, this.o.top));
+    const cand = shortlist(view, leavePartnerBuild(view, ranked, said), Math.max(1, this.o.top), (m) => m, said);
 
     const exact = exactEndgame(view, seat) ? this.solve(view, seat, ranked) : null;
     if (exact) return exact;
@@ -455,26 +460,27 @@ export class NeuralBot implements Bot {
       totals[k] += this.value(s, seat);
       return s;
     }));
-    const order = cand.map((_, k) => k).sort((a, b) => totals[b] - totals[a] || a - b);
-    if (!this.o.look) return cand[order[0]];
+    const byValue = cand.map((_, k) => k).sort((a, b) => totals[b] - totals[a] || a - b);
+    if (!this.o.look) return cand[choice(view, cand, totals, SLACK_OUTCOME * worlds.length, said)];
 
-    const finalists = order.slice(0, FINALISTS);
+    const finalists = byValue.slice(0, FINALISTS);
     const deep = new Float64Array(cand.length);
     for (const states of after) {
       for (const k of finalists) {
         const s = states[k];
-        for (let d = 0; d < this.o.look && !s.done; d++) this.imagine(s, rng);
+        for (let d = 0; d < this.o.look && !s.done; d++) this.imagine(s, rng, said);
         deep[k] += this.value(s, seat);
       }
     }
     finalists.sort((a, b) => deep[b] - deep[a] || totals[b] - totals[a] || a - b);
-    return cand[finalists[0]];
+    const shown = finalists.map((k) => cand[k]);
+    return shown[choice(view, shown, finalists.map((k) => deep[k]), SLACK_OUTCOME * worlds.length, said)];
   }
 
   /** Play the move that the network likes best for the seat to move, among the regular bot's first choices. */
-  private imagine(s: State, rng: Rng): void {
+  private imagine(s: State, rng: Rng, said?: Said): void {
     const seat = s.toMove;
-    const moves = legalMoves(s);
+    const moves = obey(s, legalMoves(s), said);
     let best = moves[0];
     if (moves.length > 1) {
       const sc = this.regular.scoreMoves(s, moves, rng);

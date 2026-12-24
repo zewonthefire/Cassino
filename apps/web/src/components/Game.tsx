@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { RANK, SPADE, cardName, exactMoveKey, scoreDetail, teamOf, unseenCards, type Build, type Move, type State } from '@kassino/engine';
+import { ORDERS, type Order } from '@kassino/bots';
 import { useI18n } from '../i18n.ts';
 import { describeMove, explainMove, explainSelection, implicitItems, moveItems } from '../game/describe.ts';
 import { cry, play as sound } from '../game/sound.ts';
 import { QUICK, talkFor, talkText, type Quick } from '../game/talk.ts';
 import { askBot } from '../game/ai.ts';
-import { levelOf, useGame, type GameConfig } from '../game/useGame.ts';
+import { levelOf, orderFits, useGame, type GameConfig } from '../game/useGame.ts';
 import { useCardMotion } from '../game/motion.ts';
 import { narrate, sweptCount, type Who } from '../game/narrate.ts';
 import { Card } from './Card.tsx';
@@ -314,6 +315,23 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
     return () => clearTimeout(id);
   }, [bubble]);
 
+  // Four players: an order to the computer partner. It always gives the same answer, so its hand stays secret.
+  const mateSeat = n === 4 && cfg.mode === 'solo' ? others.find((x) => teamOf(s, x) === teamOf(s, me)) : undefined;
+  const command = (o: Order | null) => {
+    setShowTalk(false);
+    g.setOrder(o);
+    if (mateSeat === undefined) return;
+    const at = g.log.length;
+    const id = Date.now();
+    const text = o ? t.talk.order[o] : t.talk.orderOff;
+    setBubble({ seat: me, text, id });
+    setChats((c) => [...c, { at, seat: me, text }]);
+    setTimeout(() => {
+      setBubble({ seat: mateSeat, text: t.talk.understood, id: id + 1 });
+      setChats((c) => [...c, { at, seat: mateSeat, text: t.talk.understood }]);
+    }, 1100);
+  };
+
   // The person says a quick phrase; a computer answers a moment later. Bots never read it to choose a move.
   const say = (q: Quick) => {
     setShowTalk(false);
@@ -532,6 +550,11 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
               💬 {t.talk.button}
             </button>
           )}
+          {g.order && mateSeat !== undefined && (
+            <button type="button" className="chip order" onClick={() => command(null)} aria-label={t.talk.orderCancel(t.talk.order[g.order])}>
+              🤝 {t.talk.order[g.order]} <span aria-hidden="true">✕</span>
+            </button>
+          )}
         </div>
         {bubble?.seat === me && cfg.mode === 'solo' && (
           <span className="bubble mine" key={bubble.id} role="status">
@@ -607,6 +630,20 @@ export function Game({ cfg, setCfg, onExit, fourColours, setFourColours }: Props
       {showTalk && (
         <div className="overlay sheet-overlay" onClick={() => setShowTalk(false)}>
           <div className="sheet talk-sheet" role="dialog" aria-label={t.talk.title} onClick={(e) => e.stopPropagation()}>
+            {mateSeat !== undefined && !s.done && (
+              <>
+                <h2>{t.talk.toPartner}</h2>
+                <p className="pick-hint">{t.talk.allHear}</p>
+                <div className="talk-picks orders">
+                  {ORDERS.map((o) => (
+                    <button key={o} type="button" className={`pick ${g.order === o ? 'on' : ''}`} aria-pressed={g.order === o} disabled={!orderFits(o, s, me)} onClick={() => command(g.order === o ? null : o)}>
+                      {t.talk.order[o]}
+                      <small>{t.talk.orderHint[o]}</small>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <h2>{t.talk.title}</h2>
             <div className="talk-picks">
               {QUICK.filter((q) => q !== 'partner' || n === 4).map((q) => (
