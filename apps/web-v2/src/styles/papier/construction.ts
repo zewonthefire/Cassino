@@ -15,7 +15,7 @@ export function construction({ perso, camp, valeur, cartes, bloquee }: Bati, z: 
   const { w, h } = z, grand = h > 54, large = w > 150, n = cartes.length, pw = large ? 50 : grand ? 38 : 35, festons = camp === 'eux';
   // Whole cards, with the shape of a real one: they stand behind a low band, high enough to show the edge of the side.
   const bas = grand ? 11 : 7, y = 1, sm = (h - bas) / CH, x0 = pw + (festons ? 4 : 2), cw = CW * sm, place = w - x0 - cw - 7;
-  const resume = n > (large ? 6 : 3), pts = cartes.reduce((a, c) => a + pointsDe(c), 0), pas = Math.min(cw + 3, place / Math.max(1, n - 1)), couverte = pas < cw - 2, debut = x0 + Math.max(0, (place - pas * (n - 1)) / 2), montrees = resume ? [] : cartes;
+  const resume = n > (large ? 6 : 3), pts = cartes.reduce((a, c) => a + pointsDe(c), 0), pas = Math.min(cw + 3, place / Math.max(1, n - 1)), couverte = pas < cw - 8 * sm, debut = x0 + Math.max(0, (place - pas * (n - 1)) / 2), montrees = resume ? [] : cartes;
   // The back of the pocket, darker; the cards; then its front: the label on the left, a low band on the right.
   const m = festons ? 3 : 0.5, dos = bordure([[m, 7], [w - m, 6], [w - m, h - m], [m, h - m]], festons), vb = h - bas;
   const devant = bordure([[m, 3], [pw, 4], [pw + (festons ? 0 : 0.6), vb], [w - m, vb + 0.8, 5], [w - m - 0.4, h - m], [m + 0.5, h - m]], festons, 8);
