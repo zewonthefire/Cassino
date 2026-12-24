@@ -103,8 +103,8 @@ export function Table({ x, g, seats, t, stateOf, takeable, dim, onItem, onOpen, 
       )}
       {theft && <Vol g={g} limit={row ? row.x - 9 : print ? g.perdus.bloc.x : g.zone.x + g.zone.w - 10} hidden={theftEnd === null} theft={theft} seats={seats} t={t} onRoom={onTheft} />}
       {note && (
-        <p className="explique" style={size(g.grand || slots.length <= 5 ? { x: g.c - Math.min(150, g.zone.w / 2 - 14), y: g.blocs.moi.y, w: Math.min(300, g.zone.w - 28), h: g.blocs.moi.h } : mine)}>
-          <span data-ajuste>
+        <p className="explique" data-ajuste style={size(g.grand || slots.length <= 5 ? { x: g.c - Math.min(150, g.zone.w / 2 - 14), y: g.blocs.moi.y, w: Math.min(300, g.zone.w - 28), h: g.blocs.moi.h } : mine)}>
+          <span>
             <Rich text={note} t={t} />
           </span>
         </p>
