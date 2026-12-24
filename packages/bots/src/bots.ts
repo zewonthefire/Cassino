@@ -68,6 +68,10 @@ export function makeBot(spec: BotSpec): Bot {
         depth: Number(spec.opts.depth ?? 4),
         nodes: Number(spec.opts.nodes ?? 400),
         look: Number(spec.opts.look ?? 0),
+        finalists: Number(spec.opts.finalists ?? 3),
+        replies: Number(spec.opts.replies ?? 3),
+        tree: Number(spec.opts.tree ?? 0),
+        late: Number(spec.opts.late ?? 0),
       });
     default:
       throw new Error(`Bot inconnu : ${spec.name}`);
@@ -353,11 +357,33 @@ export interface NeuralOptions {
    * seen by the seat that has just moved). 0 = judge the candidate's own position.
    */
   look: number;
+  /** Looking ahead: candidates examined further. */
+  finalists: number;
+  /** Looking ahead: moves weighed at each imagined turn. */
+  replies: number;
+  /**
+   * Second deal of two players: with a number above 0, a search that keeps its tree from one depth to the next, with
+   * at most this many positions judged by the network per decision. It replaces `depth` and `nodes`.
+   */
+  tree: number;
+  /** While something is hidden: from this many cards left in all hands, imagine every candidate to the end of the game. */
+  late: number;
 }
 
-/** Looking ahead: candidates examined further, and moves weighed at each imagined turn. */
-const FINALISTS = 3;
-const REPLIES = 3;
+/** A position of the kept search tree. `v` is its value for the bot as of the last visit, exact or a bound. */
+interface TreeNode {
+  m: Move;
+  v: number;
+  /** Not judged yet: `v` means nothing. */
+  fresh: boolean;
+  done: boolean;
+  /** The network's own judgement of the position. */
+  leaf: number;
+  s: State | null;
+  kids: TreeNode[] | null;
+}
+
+const freshNode = (m: Move): TreeNode => ({ m, v: 0, leaf: 0, fresh: true, done: false, s: null, kids: null });
 
 /**
  * Sharp with its playouts replaced by a value network. While something is hidden, each candidate is scored by the
@@ -410,7 +436,7 @@ export class NeuralBot implements Bot {
 
     const exact = exactEndgame(view, seat) ? this.solve(view, seat, ranked) : null;
     if (exact) return exact;
-    if (this.e.players === 2 && view.stock.length === 0) return this.lookahead(view, seat, cand);
+    if (this.e.players === 2 && view.stock.length === 0) return this.o.tree ? this.grow(view, seat, ranked) : this.lookahead(view, seat, cand);
 
     const worlds: State[] = [];
     for (let w = 0; w < this.o.worlds; w++) worlds.push(determinize(view, seat, rng));
@@ -422,14 +448,17 @@ export class NeuralBot implements Bot {
       return s;
     }));
     const order = cand.map((_, k) => k).sort((a, b) => totals[b] - totals[a] || a - b);
-    if (!this.o.look) return cand[order[0]];
+    const left = view.stock.length + view.hands.reduce((n, h) => n + h.length, 0);
+    const late = left <= this.o.late;
+    if (!this.o.look && !late) return cand[order[0]];
 
-    const finalists = order.slice(0, FINALISTS);
+    const look = late ? left : this.o.look;
+    const finalists = late ? order : order.slice(0, this.o.finalists);
     const deep = new Float64Array(cand.length);
     for (const states of after) {
       for (const k of finalists) {
         const s = states[k];
-        for (let d = 0; d < this.o.look && !s.done; d++) this.imagine(s, rng);
+        for (let d = 0; d < look && !s.done; d++) this.imagine(s, rng);
         deep[k] += this.value(s, seat);
       }
     }
@@ -444,7 +473,7 @@ export class NeuralBot implements Bot {
     let best = moves[0];
     if (moves.length > 1) {
       const sc = this.regular.scoreMoves(s, moves, rng);
-      const idx = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]).slice(0, REPLIES);
+      const idx = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]).slice(0, this.o.replies);
       let top = -Infinity;
       for (const i of idx) {
         const c = clone(s);
@@ -497,6 +526,72 @@ export class NeuralBot implements Bot {
       }
       best = top;
     }
+    return best;
+  }
+
+  /**
+   * Same search as `lookahead`, one move deeper at each pass, but positions, their moves and the network's judgements
+   * are kept between passes, and each pass tries first the moves that looked best in the one before.
+   */
+  private grow(view: State, seat: number, ranked: Move[]): Move {
+    this.visited = 0;
+    const kids = ranked.map((m) => freshNode(m));
+    let best = kids[0];
+    const depthMax = view.hands[0].length + view.hands[1].length;
+    for (let d = 0; d < depthMax && this.visited <= this.o.tree; d++) {
+      let alpha = -Infinity;
+      let top = best;
+      for (const k of kids) {
+        const v = this.visit(view, k, seat, d, alpha, Infinity);
+        if (this.visited > this.o.tree) break; // the moves already compared at this depth still count
+        if (v > alpha) {
+          alpha = v;
+          top = k;
+        }
+      }
+      best = top;
+      kids.sort((a, b) => (a === best ? -1 : b === best ? 1 : b.v - a.v));
+    }
+    return best.m;
+  }
+
+  private visit(parent: State, n: TreeNode, seat: number, depth: number, alpha: number, beta: number): number {
+    if (n.done) return n.v;
+    if (n.fresh || (depth > 0 && !n.s)) {
+      const s = clone(parent);
+      apply(s, n.m);
+      if (n.fresh) {
+        this.visited++;
+        n.fresh = false;
+        n.done = s.done;
+        n.v = n.leaf = this.value(s, seat);
+        if (depth === 0 || n.done) return n.v;
+      }
+      n.s = s;
+    }
+    if (depth === 0) return n.leaf;
+    const s = n.s!;
+    const mine = s.toMove === seat;
+    if (!n.kids) {
+      n.kids = legalMoves(s).map((m) => {
+        features(s, m, null, FBUF);
+        const k = freshNode(m);
+        k.v = dot(this.w, FBUF);
+        return k;
+      });
+      n.kids.sort((a, b) => b.v - a.v);
+    }
+    let best = mine ? -Infinity : Infinity;
+    for (const k of n.kids) {
+      const v = this.visit(s, k, seat, depth - 1, alpha, beta);
+      if (this.visited > this.o.tree) return 0;
+      if (mine) alpha = Math.max(alpha, (best = Math.max(best, v)));
+      else beta = Math.min(beta, (best = Math.min(best, v)));
+      if (alpha >= beta) break;
+    }
+    // Moves skipped by the cut stay behind the ones just looked at.
+    n.kids.sort((a, b) => (a.fresh || b.fresh ? Number(a.fresh) - Number(b.fresh) : mine ? b.v - a.v : a.v - b.v));
+    n.v = best;
     return best;
   }
 
