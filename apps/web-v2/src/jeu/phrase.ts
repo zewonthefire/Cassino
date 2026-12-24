@@ -53,7 +53,7 @@ export function composing(p: Position, turn: Turn, view: View, t: Texts, names: 
   if (options.length === 1 && view.full) {
     const said = t.mine(p.s, options[0], names);
     if (o.help && view.bigger) {
-      const more = t.also(p.s, options[0], view.bigger);
+      const more = t.also(p.s, options[0], view.bigger, names);
       const both = said.map((x) => `${x} ${more}`);
       // A step to do before is lit on the table: the sentence always says it.
       return more && view.bigger.preValue ? both : more ? [...both, ...said] : said;

@@ -2,7 +2,7 @@ import { levelsFor, needsNet, type Level } from '@kassino/bots';
 import type { Preset } from '@kassino/engine';
 import { useRef, useState, type CSSProperties } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
-import { guestsAt, personAt, personGuest, seatAt, tableOf, type Guest, type Place, type Players } from '../jeu/convives.ts';
+import { guestsAt, personAt, personGuest, sameNames, seatAt, tableOf, type Guest, type Place, type Players } from '../jeu/convives.ts';
 import { canSave, cleanName, recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
 import { rivals, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
@@ -84,9 +84,13 @@ function People({ settings, setSettings, t }: { settings: Settings; setSettings:
           </label>
         );
       })}
+      {twins(settings) && <p className="memes" role="alert">{t.sameNames}</p>}
     </div>
   );
 }
+
+/** « Passe le téléphone à Ana »: to which of the two? */
+const twins = (x: Settings) => x.here && sameNames({ n: 1, name: x.people[0].trim() }, { n: 2, name: x.people[1].trim() });
 
 interface Props {
   settings: Settings;
@@ -199,7 +203,7 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
         </button>
       </div>
       <TablePicker look={settings.table} onPick={(table) => setSettings({ ...settings, table })} t={t} />
-      <button type="button" data-ajuste className={`btn grand${saved ? ' second' : ''}${waited ? ' charge' : ''}`} onClick={onPlay}>
+      <button type="button" data-ajuste className={`btn grand${saved ? ' second' : ''}${waited ? ' charge' : ''}`} onClick={() => (twins(settings) ? root.current!.querySelectorAll<HTMLInputElement>('.prenoms input')[1].focus() : onPlay())}>
         <span>{saved && here ? t.pair.newGame : saved ? t.newGameWith(players, [chosen.name[lang]]) : t.play}</span>
         {waited && <small aria-live="off">{load!.state === 'failed' ? t.notArrived(waited.name[lang]) : t.arriving(waited.name[lang], load!.pct)}</small>}
         {waited && load!.state === 'loading' && <i className={load!.pct === null ? 'sans' : ''} style={{ '--part': `${load!.pct ?? 30}%` } as CSSProperties} />}

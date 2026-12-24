@@ -181,6 +181,11 @@ const REPLIES: Record<Drawing, Record<Lang, Record<ReplyKind, [string, string]>>
     en: { hello: ['I was expecting you.', 'Hello. Or goodbye?'], wellPlayed: ['So you understood.', 'One detail among many.'], haibo: ['There’s a reason for it.', 'Strange, isn’t it?'], eish: ['Everything has an end.', 'Keep looking.'], ebanah: ['Who? Not me.', 'The mystery remains.'], hurry: ['The answer is near.', 'I’m looking further.'], hurryYou: ['The question is yours.', 'Your turn to answer.'] },
   },
 };
-export const repliesOf = (level: string, lang: Lang, kind: ReplyKind): [string, string] => REPLIES[personaOf(level).drawing][lang][kind];
+/** Whoever plays on the person's side never teases: the same kind words from any character. */
+const PARTNER: Record<Lang, Record<ReplyKind, [string, string]>> = {
+  fr: { hello: ['Salut, partenaire !', 'Salut ! À nous deux.'], wellPlayed: ['Merci, toi aussi !', 'On fait équipe !'], haibo: ['Eh oui !', 'Haïbo, comme tu dis.'], eish: ['Courage, on est deux.', 'On va se rattraper.'], ebanah: ['Rien n’est perdu.', 'On garde le cap.'], hurry: ['Je cherche pour nous deux.', 'Une seconde, j’y suis.'], hurryYou: ['À toi, prends ton temps.', 'C’est à toi. Je te suis.'] },
+  en: { hello: ['Hello, partner!', 'Hi! Let’s do this.'], wellPlayed: ['Thanks, you too!', 'We’re a team!'], haibo: ['I know!', 'Haibo indeed.'], eish: ['Chin up, there’s two of us.', 'We’ll make it up.'], ebanah: ['Nothing is lost yet.', 'We keep going.'], hurry: ['Thinking for us both.', 'One second, nearly there.'], hurryYou: ['Your turn, no rush.', 'Over to you, partner.'] },
+};
+export const repliesOf = (level: string, lang: Lang, kind: ReplyKind, partner = false): [string, string] => (partner ? PARTNER : REPLIES[personaOf(level).drawing])[lang][kind];
 
 export const linesOf = (level: string, lang: Lang, kind: LineKind): string[] => LINES[personaOf(level).drawing][lang][kind];

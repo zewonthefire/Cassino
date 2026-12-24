@@ -51,11 +51,15 @@ export interface Person {
   name: string;
 }
 const PEOPLE_COLOURS = { 1: SEAT_COLOURS.droite, 2: SEAT_COLOURS.gauche };
+/** The first letter as it is read: an emoji is one letter, even when it is made of several signs. */
+const initial = (name: string) => (typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter().segment(name)][0].segment : [...name][0]).toUpperCase();
 /** Drawn as a round token with their initial: `level` starts with "@" (see Face). */
 export function personGuest(p: Person): Guest {
   const name = { fr: p.name || `Joueur ${p.n}`, en: p.name || `Player ${p.n}` };
-  return { place: 'face', level: `@${p.name ? p.name[0].toUpperCase() : p.n}`, name, colour: PEOPLE_COLOURS[p.n] };
+  return { place: 'face', level: `@${p.name ? initial(p.name) : p.n}`, name, colour: PEOPLE_COLOURS[p.n] };
 }
+/** Two people nobody could tell apart: "Pass the phone to Ana" has to say to which one. */
+export const sameNames = (a: Person, b: Person) => (['fr', 'en'] as const).some((l) => personGuest(a).name[l].trim().toLowerCase() === personGuest(b).name[l].trim().toLowerCase());
 export const personAt = (g: Pick<Saved, 'people'>, seat: number): Guest => personGuest(g.people![seat]);
 
 export interface Table {

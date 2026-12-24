@@ -91,13 +91,15 @@ export interface HautProps {
   /** It is the person's turn: the hint can be asked. */
   mine: boolean;
   bubble: { seat: number; text: string } | null;
+  /** Whose move it is, with several others: their name stands out. */
+  acting: number | null;
   mood: (seat: number) => Mood;
   pile: (seat: number) => PileView;
   stateOf: (key: string) => ItemState;
   gain: { seat: number; n: number; id: number } | null;
   /** The seat that shows its card: it has one less in hand. */
   showing: number | null;
-  /** What was stolen from the partner since the person's last turn. */
+  /** What the partner lost since the person's last turn: two lines at most. */
   marks: ReactNode[];
   onItem: (key: string) => void;
   onHome: () => void;
@@ -134,6 +136,7 @@ export function Haut(p: HautProps) {
     const view = p.pile(seat);
     return <Pile seat={seat} view={view} name={guest.name[t.lang]} state={p.stateOf(`P:${view.top}`)} last={s.lastCapturer === seat} gain={p.gain?.seat === seat ? p.gain : null} onItem={p.onItem} t={t} />;
   };
+  const pagat = s.rules.preset === 'pagat';
   const inHand = (seat: number) => s.hands[seat].length - (p.showing === seat ? 1 : 0);
   const seatOf = (place: Guest['place']) => table.guests.findIndex((g) => g?.place === place);
 
@@ -153,7 +156,7 @@ export function Haut(p: HautProps) {
             <p className="niveau" data-ajuste>
               {g.level[0] !== '@' && `${personaOf(g.level).level[t.lang]} · `}
               {t.dealOf(s.deal)}
-              {s.rules.preset === 'pagat' && ' · Pagat'}
+              {pagat && ' · Pagat'}
             </p>
             <div className="dire">
               {p.bubble && (
@@ -181,20 +184,31 @@ export function Haut(p: HautProps) {
     );
   }
 
+  const bubble = (where: string, colour: string) => (
+    <p className={`bulle ${where}`} style={{ '--coul': colour } as React.CSSProperties} data-ajuste>
+      <span>
+        <Rich text={p.bubble!.text} t={t} />
+      </span>
+    </p>
+  );
+  // Four players: an opponent speaks along the bottom of their own side, so that the partner and the top of every pile stay in sight.
   const side = (place: 'gauche' | 'droite') => {
     const seat = seatOf(place);
     const g = table.guests[seat]!;
     return (
-      <div className={`cote ${place}`} style={{ '--coul': g.colour } as React.CSSProperties}>
+      <div className={`cote ${place}${p.acting === seat ? ' joue' : ''}`} style={{ '--coul': g.colour } as React.CSSProperties}>
         <div className="qui">
           <Face level={g.level} colour={g.colour} mood={p.mood(seat)} />
-          <p className="mains">
+          <p className={`mains${table.players === 3 && pagat ? ' serre' : ''}`}>
             <b>{inHand(seat)}</b> <span>{t.inHand(0).replace(/^0 /, '')}</span>
             {table.players === 3 && <span className="gagne">{t.points(sideOf(s, seat).points)}</span>}
+            {/* With Pagat, five spades score at this table too. */}
+            {table.players === 3 && pagat && <span className="gagne">{t.spades(sideOf(s, seat).spades)}</span>}
           </p>
           <b className="nomme" data-ajuste>{g.name[t.lang]}</b>
         </div>
         {pile(seat, g)}
+        {table.partner !== null && p.bubble?.seat === seat && bubble(`de-${place}`, g.colour)}
       </div>
     );
   };
@@ -205,25 +219,23 @@ export function Haut(p: HautProps) {
     <header className={`haut ronde a${table.players}`}>
       <div className="rang">
         {left}
-        <div className="centre">
+        <div className={`centre${friend && p.acting === table.partner ? ' joue' : ''}`}>
+          {pagat && !friend && <p className="niveau">Pagat</p>}
           {friend && (
             <>
               <Face level={friend.level} colour={friend.colour} mood={p.mood(table.partner!)} />
               {pile(table.partner!, friend)}
               <ul className="comptes">
-                <li data-ajuste><b>{friend.name[t.lang]}</b></li>
-                <li data-ajuste>{t.together}</li>
-                {p.marks.length ? p.marks.slice(0, 1).map((x, i) => <li className="perte" data-ajuste key={i}>{x}</li>) : <li data-ajuste>{t.inHand(inHand(table.partner!))}</li>}
+                <li data-ajuste><b className="nomme">{friend.name[t.lang]}</b></li>
+                {[pagat ? `${t.together} · Pagat` : t.together, t.inHand(inHand(table.partner!))].map((x, i) => {
+                  // From the bottom, so that one loss takes the count of cards in hand and leaves the rest.
+                  const mark = p.marks[1 - i];
+                  return <li className={mark ? 'perte' : undefined} data-ajuste key={i}>{mark ?? x}</li>;
+                })}
               </ul>
             </>
           )}
-          {speaker && (
-            <p className={`bulle de-${speaker.place}`} style={{ '--coul': speaker.place === 'face' ? 'var(--papier)' : speaker.colour } as React.CSSProperties} data-ajuste>
-              <span>
-                <Rich text={p.bubble!.text} t={t} />
-              </span>
-            </p>
-          )}
+          {speaker && (!friend || speaker.place === 'face') && bubble(`de-${speaker.place}`, speaker.place === 'face' ? 'var(--papier)' : speaker.colour)}
         </div>
         <div className="coin">
           {hint}

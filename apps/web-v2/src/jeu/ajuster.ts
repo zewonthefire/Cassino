@@ -29,6 +29,19 @@ function fitLabels(root: HTMLElement): void {
   }
 }
 
+/** The phone multiplies every text by this much; `--z` tells the style sheet, for what is drawn in a box that cannot grow. */
+export function watchTextSize(): void {
+  const probe = document.createElement('i');
+  probe.className = 'sonde';
+  probe.ariaHidden = 'true';
+  probe.textContent = 'M';
+  document.body.append(probe);
+  const read = () => document.documentElement.style.setProperty('--z', String(Math.max(1, probe.offsetHeight / 100)));
+  read();
+  // Before the labels below measure themselves again.
+  window.addEventListener('resize', read);
+}
+
 /** After every change on the page, and once the typeface is there. */
 export function useFit(root: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {

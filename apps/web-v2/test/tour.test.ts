@@ -289,12 +289,12 @@ describe('a refused steal gives a reason that is true under the rules in use', (
   });
 
   it('the Rules sheet follows the options of the engine', () => {
-    const steal = (rules: string) => TEXTS.fr.rulesList(factsOf(makeRules(rules))).find((x) => x.title === 'Voler')!.text;
+    const steal = (rules: string) => TEXTS.fr.rulesList(factsOf(makeRules(rules)), 2).find((x) => x.title === 'Voler')!.text;
     expect(steal('khasino')).toContain('jamais seul');
     expect(steal('pagat')).toContain('directement');
     expect(steal('khasino:stealOnCreate=1')).toContain('ou une nouvelle');
     expect(steal('khasino:stealChain=none')).toContain('Une seule carte volée par tas');
-    for (const preset of ['khasino', 'pagat'] as Preset[]) for (const lang of ['fr', 'en'] as const) for (const x of TEXTS[lang].rulesList(factsFor(preset))) expect(x.text + (x.lines ?? []).join('')).not.toMatch(/undefined|false|true/);
+    for (const preset of ['khasino', 'pagat'] as Preset[]) for (const lang of ['fr', 'en'] as const) for (const players of [2, 3, 4] as const) for (const x of TEXTS[lang].rulesList(factsFor(preset), players)) expect(x.text + (x.lines ?? []).join('')).not.toMatch(/undefined|false|true/);
     expect(TEXTS.fr.presets.changes(factsFor('pagat'))).toHaveLength(6);
   });
 });

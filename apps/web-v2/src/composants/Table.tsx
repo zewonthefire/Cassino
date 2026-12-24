@@ -2,7 +2,7 @@
 import { POINTS, SPADE, type Build } from '@kassino/engine';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { placeOf, type Table as Seats } from '../jeu/convives.ts';
-import type { Loss, Shown } from '../jeu/partie.ts';
+import { lostBy, type Loss, type Shown } from '../jeu/partie.ts';
 import { meets, planTable, type Box, type BuildPlan, type TablePlan } from '../jeu/plan.ts';
 import { useLayer } from '../jeu/retour.ts';
 import type { TableLook } from '../jeu/tables.ts';
@@ -41,7 +41,11 @@ export function Table({ x, look, seats, size, t, stateOf, onItem, onOpen, ghost,
   const place = (seat: number) => placeOf(seat, me, players);
   const nameOf = (seat: number) => (seat === me ? null : (seats.guests[seat]?.name[t.lang] ?? ''));
   const said = (k: string) => ({ done: t.state.inTurn, possible: t.state.possible, '': '' })[stateOf(k)];
-  const traces = losses.filter((l) => l.build !== undefined && !s.builds.some((b) => b.owner === l.from)).map((l) => ({ ...l, box: plan.build(place(l.from), 6) }));
+  // One frame per place: whoever lost two builds in a round finds both in it.
+  const traces = [...new Set(losses.map((l) => l.from))].flatMap((from) => {
+    const { builds } = lostBy(losses, from);
+    return builds.length && !s.builds.some((b) => b.owner === from) ? [{ from, builds, box: plan.build(place(from), 6) }] : [];
+  });
   // The glass and the ashtray give way to whatever lies there.
   const laid: Box[] = [
     ...s.builds.map((b) => plan.build(place(b.owner), b.cards.length)),
@@ -56,6 +60,7 @@ export function Table({ x, look, seats, size, t, stateOf, onItem, onOpen, ghost,
   return (
     <>
       <Tapis look={look} w={size.w} h={size.h} props={plan.props} free={{ glass: free(plan.props.glass), ashtray: free(plan.props.ashtray) }} />
+      {players > 2 && <Sens w={size.w} h={size.h} />}
       {s.builds
         .slice()
         // The person's own last, then in the order of the seats: the order of the arrows.
@@ -68,7 +73,7 @@ export function Table({ x, look, seats, size, t, stateOf, onItem, onOpen, ghost,
         })}
       {traces.map((l) => (
         <div className="trace" key={l.from} style={box(l.box)}>
-          {t.takenFromYou(l.build!, nameOf(l.by) ?? '', !!l.raised, nameOf(l.from))}
+          {l.builds.length > 1 ? t.lostBuilds(l.builds.map((x) => x.build!), nameOf(l.from)) : t.takenFromYou(l.builds[0].build!, nameOf(l.builds[0].by) ?? '', !!l.builds[0].raised, nameOf(l.from))}
         </div>
       ))}
       {note && (
@@ -106,6 +111,17 @@ export function Table({ x, look, seats, size, t, stateOf, onItem, onOpen, ghost,
         </span>
       )}
     </>
+  );
+}
+
+/** An arrow along each rim, where no card ever lies: up on your right, across the top, down on your left. */
+function Sens({ w, h }: { w: number; h: number }) {
+  const [middle, side] = [w / 2, Math.round(h * 0.42)];
+  const arrow = (x: number, y: number, turn: number) => <path key={turn} d="M0 17V-16M-2.8 -12.500L0 -16.500L2.8 -12.500" transform={`translate(${x} ${y}) rotate(${turn})`} />;
+  return (
+    <svg className="sens" viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true">
+      {[arrow(w - 4, side, 0), arrow(middle, 4, -90), arrow(4, side, 180)]}
+    </svg>
   );
 }
 

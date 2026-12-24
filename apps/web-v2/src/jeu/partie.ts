@@ -26,6 +26,8 @@ export interface Saved {
   people?: Person[];
   /** A level could not load and another one played for it: the game does not count. */
   standIn?: boolean;
+  /** The seat whose level could not load. */
+  absent?: number;
   preset: Preset;
   deck: number[];
   moves: Move[];
@@ -89,6 +91,10 @@ export function playOn(g: Game, move: Move): Game {
     log: [...g.log, { seat: g.s.toMove, before: g.s, move: legal }],
   };
 }
+
+/** Another tab saved `saved` (null: it saw the end): this game is an earlier moment, and must not be written over the other. */
+export const playedElsewhere = (saved: Saved | null, here: Game): boolean =>
+  !here.test && (saved ? saved.id !== here.saved.id || saved.moves.length > here.saved.moves.length : begun(here));
 
 /** Same deal, same moves so far: the computer always answers with the same move. */
 export const botSeed = (g: Game) => mix(g.saved.seed, g.s.ply, 0xb07);
@@ -172,6 +178,12 @@ export function lossesOf(e: Entry, me: number): Loss[] {
     if (loss.build !== undefined || loss.cards.length) out.push(loss);
   });
   return out;
+}
+
+/** What one player lost since the person's last turn, put together: one mark for the cards, one place for the builds. */
+export function lostBy(losses: readonly Loss[], from: number): { cards: number[]; builds: Loss[] } {
+  const own = losses.filter((l) => l.from === from);
+  return { cards: own.flatMap((l) => l.cards), builds: own.filter((l) => l.build !== undefined) };
 }
 
 /** The moves of the others since the person's last one, in this deal, oldest first. */

@@ -1,12 +1,13 @@
 // Games around the engine: saving, what is drawn, the table's layout, the prepared positions, the words.
 import { describe, expect, it } from 'vitest';
 import { Rng, exactMoveKey, legalMovesExhaustive, mix, score, teamOf, type State } from '@kassino/engine';
-import { newGame, nextSlot, justAfter, lossesOf, nextPeople, nextSeat, places, playOn, restore, rewind, resultOf, roundOf, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
-import { guestsAt, placeOf, placesOf, seatAt, tableOf, type Place, type Players } from '../src/jeu/convives.ts';
+import { newGame, nextSlot, justAfter, lossesOf, lostBy, nextPeople, nextSeat, places, playOn, playedElsewhere, restore, rewind, resultOf, roundOf, showFirst, showNext, type Game, type Result, type Shown } from '../src/jeu/partie.ts';
+import { guestsAt, personGuest, placeOf, placesOf, sameNames, seatAt, tableOf, type Place, type Players } from '../src/jeu/convives.ts';
 import { cleanName, recordKey } from '../src/jeu/memoire.ts';
-import { linesOf } from '../src/jeu/personnages.ts';
+import { linesOf, repliesOf, type ReplyKind } from '../src/jeu/personnages.ts';
 import { planTable, showAt, type Box } from '../src/jeu/plan.ts';
 import { POSITION_NAMES, flaws, loadPosition } from '../src/jeu/positions.ts';
+import { factsFor } from '../src/jeu/regles.ts';
 import { EMPTY, prepare, touchHand, touchItem, whyOf } from '../src/jeu/tour.ts';
 import { voices } from '../src/jeu/voix.ts';
 import { REFUSAL_WORDS, TEXTS, wordCount } from '../src/textes.ts';
@@ -402,5 +403,98 @@ describe('words', () => {
     }
     expect(n).toBe(60);
     expect(lines).toBeLessThanOrEqual(3 * n);
+  });
+});
+
+describe('what the reviewers of cycle 4 found', () => {
+  const NAMES = ['Virgule', 'Nuage bis', 'Malice', 'Gourmand'];
+  const result = (mine: number, a: number, b: number): Result => {
+    const best = Math.max(mine, a, b);
+    return { mine, theirs: Math.max(a, b), rank: 1 + [a, b].filter((x) => x > mine).length, tied: [a, b].includes(mine), won: mine > Math.max(a, b), first: [mine, a, b].flatMap((x, i) => (x === best ? [i] : [])) };
+  };
+
+  it('three players: two leaders level are both named, and a gap is never read as a score', () => {
+    const { fr, en } = TEXTS;
+    const both = ['Virgule bis', 'Virgule'];
+    expect(fr.verdict(result(0, 4, 4), 3, both)).toBe('Égalité en tête : Virgule bis et Virgule, 4 points');
+    expect(en.verdict(result(0, 4, 4), 3, ['Digit II', 'Digit'])).toBe('Level at the top: Digit II and Digit, 4 points');
+    expect(fr.rank(result(0, 4, 4), both)).toBe('Troisième : tu as 0 point, les premiers en ont 4.');
+    expect(fr.rank(result(0, 7, 0), ['Virgule'])).toBe('Deuxième à égalité : tu as 0 point, le premier en a 7.');
+    expect(en.rank(result(3, 4, 0), ['Digit'])).toBe('Second: you have 3 points, the winner has 4.');
+    expect(fr.verdict(result(3, 3, 1), 3, ['Virgule'])).toBe('Égalité en tête, 3 points');
+    expect(fr.rank(result(3, 3, 1), ['Virgule'])).toBe('Tu es à égalité avec Virgule.');
+    expect(fr.verdict(result(5, 1, 1), 3, [])).toBe('Tu gagnes avec 5 points');
+    expect(fr.verdict(result(4, 4, 4), 4, [])).toBe('Égalité, 4 partout');
+  });
+
+  it('with three or four players, every wording of a steal says who is robbed', () => {
+    let seen = 0;
+    for (const g of [...games(25, 21, false, 3), ...games(25, 21, false, 4)]) {
+      const e = g.log[g.log.length - 1];
+      const taken = e ? [...e.move.preSteals, ...e.move.steals] : [];
+      if (!taken.length) continue;
+      seen++;
+      const { seat, before, move } = e;
+      const robbed = [...new Set(taken.map((c) => before.piles.findIndex((x) => x.includes(c))))];
+      for (const lang of ['fr', 'en'] as const) {
+        const t = TEXTS[lang];
+        for (let me = 0; me < g.saved.players; me++) {
+          const names = { me, of: (x: number) => NAMES[x] };
+          const said = me === seat ? t.mine(before, move, names) : [...t.theirs(before, move, names), ...t.yourTurnAfter(before, move, names, lossesOf(e, me), false).slice(0, 3)];
+          for (const line of said) for (const x of robbed) expect(line).toMatch(x === me ? /de ton tas|t’a volé|te vole|your pile|from you\b/ : new RegExp(NAMES[x]));
+          for (const line of said) expect(line).not.toMatch(/ à (?:Virgule|Nuage bis|Malice|Gourmand) à (?:son|ton) |Tu vole /);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(150);
+  });
+
+  it('the shortest sentence of a build that grows never says that one begins', () => {
+    for (const g of games(25, 22, false, 4)) {
+      const e = g.log[g.log.length - 1];
+      if (!e || (e.move.type !== 'build' && e.move.type !== 'takeover')) continue;
+      const joined = e.before.builds.find((b) => b.value === e.move.value);
+      if (!joined) continue;
+      const names = { me: e.seat, of: (x: number) => NAMES[x] };
+      expect(TEXTS.en.theirs(e.before, e.move, { ...names, me: (e.seat + 1) % 4 }).at(-1)).not.toMatch(/ builds |their \d+ now/);
+      const mine = TEXTS.fr.mine(e.before, e.move, names).at(-1)!;
+      expect(mine).not.toMatch(/Tu construis|c’est ton/);
+      if (joined.owner !== e.seat) expect(mine).toContain(`le ${joined.value} de ${NAMES[joined.owner]}`);
+    }
+  });
+
+  it('what one player lost in a round is put together, build after build and card after card', () => {
+    const lost = lostBy([{ by: 1, from: 2, build: 4, raised: true, cards: [5] }, { by: 3, from: 2, build: 8, cards: [15] }, { by: 3, from: 0, cards: [7] }], 2);
+    expect(lost.cards).toEqual([5, 15]);
+    expect(TEXTS.fr.lostBuilds(lost.builds.map((x) => x.build!), 'Virgule bis')).toBe('Le 4, puis le 8 de Virgule bis, perdus');
+    expect(TEXTS.en.lostBuilds([4, 8], null)).toBe('Your 4, then your 8, lost');
+  });
+
+  it('two people: an emoji is one letter, and the same name twice is noticed', () => {
+    expect(personGuest({ n: 1, name: '🦁 Leo' }).level).toBe('@🦁');
+    expect(personGuest({ n: 1, name: 'élodie' }).level).toBe('@É');
+    expect(sameNames({ n: 1, name: 'Ana' }, { n: 2, name: 'ana' })).toBe(true);
+    expect(sameNames({ n: 1, name: 'Joueur 2' }, { n: 2, name: '' })).toBe(true);
+    expect(sameNames({ n: 1, name: '' }, { n: 2, name: '' })).toBe(false);
+  });
+
+  it('a game played further in another tab is not written over', () => {
+    const [first, ...rest] = [...games(1, 23)];
+    const [one, two] = [rest[0], rest[2]];
+    expect(playedElsewhere(two.saved, one)).toBe(true);
+    expect(playedElsewhere(one.saved, two)).toBe(false);
+    expect(playedElsewhere(null, two)).toBe(true);
+    expect(playedElsewhere(null, first)).toBe(false);
+  });
+
+  it('a partner never teases, and the rules begin with the game in progress', () => {
+    const kinds: ReplyKind[] = ['hello', 'wellPlayed', 'haibo', 'eish', 'ebanah', 'hurry', 'hurryYou'];
+    for (const lang of ['fr', 'en'] as const) for (const k of kinds) expect(repliesOf('sharp', lang, k, true)).toEqual(repliesOf('rookie', lang, k, true));
+    expect(repliesOf('sharp', 'fr', 'eish', true)).not.toContain('Pauvre de toi.');
+    const facts = factsFor('khasino');
+    expect(TEXTS.fr.rulesList(facts, 3)[0].text).toContain('13 cartes chacun');
+    expect(TEXTS.fr.rulesList(facts, 3).flatMap((x) => x.lines ?? [])).not.toContain('Plus de cartes : 2 points.');
+    expect(TEXTS.fr.rulesList(facts, 4)[0].text).toContain('ton partenaire est en face');
+    expect(TEXTS.fr.rulesList(facts, 2)[0].text).toContain('deux fois');
   });
 });

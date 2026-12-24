@@ -2,6 +2,8 @@
 // language, sheets, reduced motion, speeding up. Build first: `npm run build -w @kassino/web-v2`.
 //   node apps/web-v2/essais/gestes.mjs [words of one step's name]
 import { createRequire } from 'node:module';
+import { legalMovesExhaustive, score } from '../../../packages/engine/src/index.ts';
+import { newGame, playOn } from '../src/jeu/partie.ts';
 import { serve } from './serveur.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -12,8 +14,14 @@ let failed = 0;
 /** Words on the command line: only the steps whose name contains them. */
 const only = process.argv.slice(2).join(' ');
 
+/** Several steps measure time: with too many pages at once, they would measure the computer that runs them. */
+let free = 12;
+const waiting = [];
+
 async function step(name, run, options = {}) {
   if (!name.includes(only)) return;
+  if (free > 0) free--;
+  else await new Promise((go) => waiting.push(go));
   const context = await browser.newContext({ viewport: { width: 390, height: 664 }, locale: 'fr-FR', hasTouch: true, isMobile: true, ...options });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
@@ -65,10 +73,30 @@ async function step(name, run, options = {}) {
   if (errors.length) failed++;
   console.log(`${errors.length ? 'FAIL' : 'ok  '} ${name}${errors.map((e) => `\n       ${e}`).join('')}`);
   await context.close();
+  const next = waiting.shift();
+  if (next) next();
+  else free++;
 }
 const card = (text) => '♠♥♦♣'.indexOf(text.slice(-1)) * 10 + (text[0] === 'A' ? 0 : Number(text.slice(0, -1)) - 1);
 const hand = (text) => `[data-hand="${card(text)}"]`;
 const loose = (text) => `[data-item="L:${card(text)}"]`;
+/** A game played to its end, any legal move, as the browser keeps it: the first seed that fits. */
+function ended(options, fits = () => true) {
+  for (let seed = 1; ; seed++) {
+    let g = newGame({ ...options, seed });
+    while (!g.s.done) {
+      const moves = legalMovesExhaustive(g.s);
+      g = playOn(g, moves[(seed * 7 + g.log.length) % moves.length]);
+    }
+    if (fits(g)) return g;
+  }
+}
+/** Opens the page with that game on the device: its result shows at once. */
+const openWith = async (h, g) => {
+  await h.page.addInitScript((x) => localStorage.setItem('cassino40.v2.partie', x), JSON.stringify(g.saved));
+  await h.open('');
+  await h.page.waitForSelector('.fin .verdict');
+};
 const MOUSE = { hasTouch: false, isMobile: false, viewport: { width: 1280, height: 800 } };
 
 await Promise.all([
@@ -738,6 +766,8 @@ await Promise.all([
     await h.page.keyboard.press('Enter');
     await h.page.waitForSelector('[role="dialog"]', { state: 'detached' });
     h.is(await at(), 'ouvrir', 'build closed');
+    // Closing a sheet takes one step back in the history: done before another page is asked for.
+    await h.page.waitForTimeout(250);
     await h.open('?position=derniere-carte&vitesse=8');
     await h.mine();
     await h.page.focus('[data-hand]');
@@ -787,6 +817,88 @@ await Promise.all([
     h.is(/\d/.test(await h.say()), false, 'a count read out at every step');
     await h.page.waitForFunction(() => /À toi/.test(document.querySelector('.phrase').innerText), null, { timeout: 20000 });
     h.is(await h.page.locator('[data-hand]').count(), 9, 'cards in hand');
+  }),
+  step('two people on one phone: nothing tells the other hand, the same name twice is refused, and a second tab is followed', async (h) => {
+    await h.open('?graine=9&vitesse=8');
+    await h.page.click('.nombre button:nth-child(4)');
+    await h.page.fill('.prenoms input >> nth=0', 'Ana');
+    await h.page.fill('.prenoms input >> nth=1', 'ana');
+    await h.page.waitForSelector('.memes');
+    await h.page.click('.btn.grand');
+    h.is(await h.page.evaluate(() => document.activeElement.tagName), 'INPUT', 'a name to change');
+    await h.page.fill('.prenoms input >> nth=1', '🦁 Leo');
+    h.is(await h.page.locator('.prenoms svg text').nth(1).textContent(), '🦁', 'an emoji is one letter');
+    await h.page.click('.btn.grand');
+    const itsMe = async (page) => {
+      await page.waitForSelector('.passage');
+      await page.waitForTimeout(150);
+      await page.click('text=C’est moi');
+      await page.waitForSelector('.ico[aria-disabled="false"]');
+    };
+    await itsMe(h.page);
+    await h.page.click('.ico[aria-label="Menu"]');
+    h.is(await h.page.locator('.ligne', { hasText: 'Compteur' }).count(), 0, 'a card counter');
+    await h.page.click('.feuille .ico');
+    await h.page.click('.ico[aria-disabled="false"]');
+    await h.page.waitForFunction(() => /Indice/.test(document.querySelector('.phrase').innerText));
+    h.is(/isque/.test(await h.say()), false, 'a risk read in the other hand');
+    await h.page.waitForTimeout(320);
+    await h.page.click('.actions .btn');
+    await h.page.waitForSelector('.passage');
+    const other = await h.context.newPage();
+    await other.goto(h.page.url().split('?')[0] + '?vitesse=8');
+    await other.click('text=Reprendre');
+    await itsMe(other);
+    await other.click('.ico[aria-disabled="false"]');
+    await other.waitForSelector('.actions .btn:not(.repos)');
+    await other.waitForTimeout(320);
+    await other.click('.actions .btn');
+    await h.page.waitForSelector('text=Reprendre');
+  }),
+  step('two people on one phone: the log of a finished game names them both', async (h) => {
+    await openWith(h, ended({ level: '', seat: 0, people: [{ n: 1, name: 'Naledi' }, { n: 2, name: '' }] }));
+    await h.page.click('.ico[aria-label="Journal"]');
+    const lines = await h.page.$$eval('.journal li:not(.donne)', (x) => x.map((e) => e.innerText));
+    h.is(lines.length, 40, 'moves');
+    h.is(lines.filter((x) => /\b(Tu|ton|ta)\b/.test(x)).length, 0, 'lines that say “tu”');
+    h.is(['Naledi', 'Joueur 2'].every((n) => lines.some((x) => x.includes(n))), true, 'both names');
+  }),
+  step('three players: two winners level are both named, and nobody speaks as the winner', async (h) => {
+    await openWith(h, ended({ level: 'regular', players: 3, seat: 0 }, (g) => { const [a, b, c] = score(g.s); return b === c && a < b; }));
+    h.is(await h.page.locator('.verdict').innerText(), /^Égalité en tête : Virgule(?: bis)? et Virgule(?: bis)?, \d+ points/, 'the result');
+    h.is(await h.page.locator('.rang-final').innerText(), /tu as \d+ points?, les premiers en ont \d+/, 'the rank');
+    h.is(await h.page.locator('.scene .bulle').count(), 0, 'bubble');
+  }),
+  step('four players: whose move it is is marked, and no bubble stands before the partner', async (h) => {
+    await h.open('?graine=12&joueurs=4');
+    await h.page.click('.btn.grand');
+    await h.page.evaluate(() => {
+      window.seen = { acting: new Set(), over: [] };
+      const look = () => {
+        const name = document.querySelector('.joue .nomme')?.textContent;
+        if (name) window.seen.acting.add(name);
+        for (const e of document.querySelectorAll('.haut .bulle:not(.de-face)')) for (const f of document.querySelectorAll('.centre > *, .cote .tas .tete')) {
+          const [a, b] = [e.getBoundingClientRect(), f.getBoundingClientRect()];
+          if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) window.seen.over.push(`${e.innerText} over ${f.className}`);
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await h.mine();
+    await h.page.click('.parler');
+    await h.page.click('.phrases button:nth-child(4)');
+    await h.play();
+    await h.page.waitForTimeout(400);
+    await h.mine();
+    h.is(await h.page.evaluate(() => window.seen.acting.size), 3, 'players marked in turn');
+    h.is(await h.page.evaluate(() => [...new Set(window.seen.over)]), [], 'bubbles');
+    h.is(await h.page.locator('.joue').count(), 0, 'nobody is marked in my turn');
+  }),
+  step('four players: advice about the partner is read aloud too', async (h) => {
+    await h.open('?position=quatre-joueurs');
+    await h.mine();
+    h.is(await h.say(), /est à votre équipe/, 'said');
   }),
 ]);
 await browser.close();

@@ -59,8 +59,23 @@ const sumText = (set: readonly number[], stolen: readonly number[], say: Say) =>
   // The stolen card is said last: "3 + 6 volé".
   [...set.filter((c) => !stolen.includes(c)), ...set.filter((c) => stolen.includes(c))].map(say).join(' + ');
 const setsText = (sets: number[][], stolen: readonly number[], say: Say) => sets.map((x) => sumText(x, stolen, say));
-/** Ranks alone, "6 volé" for a stolen card. */
-const plainly = (stolen: readonly number[], lang: Lang): Say => (c) => (stolen.includes(c) ? W[lang].stolen(rankName(c), null) : rankName(c));
+/** With two players there is only one pile to steal from: nobody is named. */
+const victimOf = (s: State, owner: number, names: Names): Victim => (s.hands.length === 2 || names === NOBODY ? null : owner === names.me ? { mine: true } : { name: names.of(owner) });
+/** Ranks alone, "6 volé à Gourmand" for a stolen card. */
+const plainly = (s: State, stolen: readonly number[], names: Names, lang: Lang): Say => (c) => (stolen.includes(c) ? W[lang].stolen(rankName(c), victimOf(s, s.piles.findIndex((p) => p.includes(c)), names)) : rankName(c));
+/** What a move steals, one entry per pile: the person's first. */
+function thefts(s: State, m: Move, names: Names): { from: number; cards: number[] }[] {
+  const taken = [...m.preSteals, ...m.steals];
+  return s.piles.map((p, from) => ({ from, cards: taken.filter((c) => p.includes(c)) })).filter((x) => x.cards.length).sort((a, b) => Number(b.from === names.me) - Number(a.from === names.me));
+}
+/** The shortest sentences sum the cards up: what was stolen, and from whom, is still said. */
+const theftsFr = (s: State, m: Move, names: Names, past: boolean): string[] =>
+  thefts(s, m, names).map(({ from, cards }) => {
+    const what = cards.length > 2 ? `${cards.length} cartes` : joinList(cards.map(cardName), 'fr');
+    return from === names.me ? `${past ? 't’a volé' : 'te vole'} ${what}` : `${past ? 'volé' : 'vole'} ${what} à ${names.of(from)}`;
+  });
+const theftsEn = (s: State, m: Move, names: Names, past: boolean): string[] =>
+  thefts(s, m, names).map(({ from, cards }) => `${past ? 'stole' : 'steals'} ${cards.length > 2 ? `${cards.length} cards` : joinList(cards.map(cardName), 'en')} from ${from === names.me ? 'you' : names.of(from)}`);
 
 /** The pieces of a move the sentences need. */
 function parts(s: State, m: Move, lang: Lang, how: Naming, names: Names = NOBODY) {
@@ -69,7 +84,7 @@ function parts(s: State, m: Move, lang: Lang, how: Naming, names: Names = NOBODY
   const say: Say = (c) => {
     if (!taken.includes(c)) return nameOf(c, how);
     const owner = s.piles.findIndex((p) => p.includes(c));
-    return W[lang].stolen(nameOf(c, how), s.hands.length === 2 || how === 'ranks' || names === NOBODY ? null : owner === names.me ? { mine: true } : { name: names.of(owner) });
+    return W[lang].stolen(nameOf(c, how), victimOf(s, owner, names));
   };
   const raiseSteal = m.type === 'takeover' && takeoverFrom(m) + RANK[m.card] < m.value ? m.steals.slice(0, 1) : [];
   const extra = m.type === 'takeover' ? [...m.take, ...m.steals.slice(raiseSteal.length)] : [...m.take, ...m.steals];
@@ -137,6 +152,8 @@ export interface Texts {
   /** Places around the table. */
   seats: Record<Place, string>;
   partner: string;
+  /** Two people gave the same name. */
+  sameNames: string;
   /** Under the partner's name. */
   together: string;
   us: string;
@@ -170,8 +187,15 @@ export interface Texts {
   buildName: (b: Build, owner: string | null) => string;
   takenFromYou: (value: number, by: string, raised: boolean, owner: string | null) => string;
   stolenTag: (card: string) => string;
-  /** Under the person's pile, after several cards were stolen. */
+  /** Next to the pile that lost it: one card, or how many. */
+  lostCard: (card: string) => string;
   stolenMany: (n: number) => string;
+  /** A build of the partner's, gone, whose place already holds another one. */
+  lostBuild: (value: number) => string;
+  /** Two builds or more lost by the same player in one round. */
+  lostBuilds: (values: number[], owner: string | null) => string;
+  /** The table, read aloud: which way the turn goes. */
+  tableRound: string;
   close: string;
   confirm: string;
   confirmDo: (what: string) => string;
@@ -209,7 +233,7 @@ export interface Texts {
   /** What a player says of their own move, to the person: whoever loses something is named. */
   bubble: (s: State, m: Move, names: Names) => string;
   /** What the move could take as well, or do first; empty when there is nothing to say. */
-  also: (s: State, m: Move, bigger: Move) => string;
+  also: (s: State, m: Move, bigger: Move, names: Names) => string;
   /** The card touched was already in the move: a yes, never a refusal. */
   yes: (s: State, m: Move, names: Names) => string[];
   /** The hint: what to play, why in four words, and the risk. */
@@ -223,9 +247,10 @@ export interface Texts {
   secondDeal: string[];
   // end
   over: string;
-  verdict: (r: Result, players: Players, first: string) => string;
-  /** Three players: the place, and how far from the next. */
-  rank: (r: Result) => string;
+  /** `first`: whoever has the most points, the person apart. */
+  verdict: (r: Result, players: Players, first: string[]) => string;
+  /** Three players: the place, with both scores in full: a gap alone reads like a score. */
+  rank: (r: Result, first: string[]) => string;
   best: (sentence: string) => string;
   noBest: string;
   rows: { cards: string; spades: string; fiveSpades: string; mummy: string; spy: string; aces: string };
@@ -255,7 +280,7 @@ export interface Texts {
   lastOne: string;
   deal: (n: number) => string;
   /** One section per picture of Panneaux.tsx, for the rules in use. */
-  rulesList: (rules: Facts) => { title: string; text: string; lines?: string[] }[];
+  rulesList: (rules: Facts, players: Players) => { title: string; text: string; lines?: string[] }[];
   presets: { title: string; name: Record<Preset, string>; intro: string; changes: (rules: Facts) => string[] };
   /** One letter each, on a computer. */
   keys: { confirm: string; hint: string; rules: string; menu: string };
@@ -280,6 +305,33 @@ export type Quick = (typeof QUICK)[number];
 /** One thing taken: "takes their 10 with 10♦". Several: the card comes first, so that it is not lost at the end. */
 const captured = (build: string[], groups: string[]) => build.length + groups.length === 1 && !/[+]/.test(groups[0] ?? '');
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
+/** The Rules sheet opens on the game in progress: how the cards are dealt, and who plays with whom. */
+const DEALS: Record<Lang, Record<Players, string>> = {
+  fr: {
+    2: 'À deux, vous recevez 10 cartes chacun, deux fois ; la table reste en place entre les deux donnes.',
+    3: 'À trois, chacun pour soi : 13 cartes chacun, une carte sur la table, une seule donne. On tourne vers la droite.',
+    4: 'À quatre, deux équipes : ton partenaire est en face, et vos prises s’additionnent. 10 cartes chacun, une seule donne. On tourne vers la droite. Tu peux grossir la construction de ton partenaire ou la prendre pour vous deux, jamais changer sa valeur.',
+  },
+  en: {
+    2: 'With two players you each get 10 cards, twice; the table stays as it is between the two deals.',
+    3: 'With three players, each alone: 13 cards each, one card on the table, one deal. Play goes to the right.',
+    4: 'With four players, two teams: your partner sits across, and your captures add up. 10 cards each, one deal. Play goes to the right. You can add to your partner’s build or take it for you both, never change its value.',
+  },
+};
+/** The last section: what changes at the other tables. */
+const OTHERS: Record<Lang, Record<Players, (rules: Facts) => string>> = {
+  fr: {
+    2: () => 'À deux : 10 cartes chacun, deux donnes. À la première, tu ne poses rien tant que tu as une construction.',
+    3: (r) => `À trois, chacun pour soi : 13 cartes chacun, une seule donne. Ni le nombre de cartes ni celui des piques ne ${r.fiveSpades ? 'donne 2 points, mais 5 piques ou plus valent 1 point' : 'compte : il y a 7 points à prendre'}.`,
+    4: () => 'À quatre, deux équipes : ton partenaire est en face, vos prises s’additionnent. 10 cartes chacun, une seule donne.',
+  },
+  en: {
+    2: () => 'Two players: 10 cards each, two deals. In the first one you lay nothing while you have a build.',
+    3: (r) => `Three players, each alone: 13 cards each, one deal. Neither most cards nor most spades ${r.fiveSpades ? 'score 2 points, but 5 spades or more score 1' : 'score: there are 7 points to win'}.`,
+    4: () => 'Four players, two teams: your partner sits across, and your captures add up. 10 cards each, one deal.',
+  },
+};
 
 const fr: Texts = {
   lang: 'fr',
@@ -320,6 +372,7 @@ const fr: Texts = {
   notCounted: (n) => `Un autre niveau a joué à la place ${de(n)} : partie non comptée.`,
   seats: { moi: 'Toi', droite: 'À ta droite', face: 'En face', gauche: 'À ta gauche' },
   partner: 'Ton partenaire',
+  sameNames: 'Vous avez le même prénom : change une lettre à l’un des deux.',
   together: 'avec toi',
   us: 'Nous',
   them: 'Eux',
@@ -349,7 +402,11 @@ const fr: Texts = {
   buildName: (b, o) => `Construction de ${b.value}, ${o ? `à ${o}` : 'à toi'}${b.sets > 1 ? ', bloquée' : ''}, ${b.cards.length} ${b.cards.length > 1 ? 'cartes' : 'carte'}`,
   takenFromYou: (v, n, raised, o) => `${o ? `Le ${v} ${de(o)}` : `Ton ${v}`}, ${raised ? 'repris' : 'pris'} par ${n}`,
   stolenTag: (c) => `${c} volé`,
+  lostCard: (c) => `${c} volé`,
   stolenMany: (n) => `${n} volées`,
+  lostBuild: (v) => `Son ${v} pris`,
+  lostBuilds: (v, o) => `${o ? `Le ${v[0]}` : `Ton ${v[0]}`}, puis ${v.slice(1).map((x) => `${o ? 'le' : 'ton'} ${x}`).join(' et ')}${o ? ` ${de(o)}` : ''}, perdus`,
+  tableRound: 'Table, on joue vers la droite',
   close: 'Fermer',
   confirm: 'Valider',
   confirmDo: (x) => `Valider : ${x}`,
@@ -396,14 +453,14 @@ const fr: Texts = {
       const p = parts(s, m, 'fr', how, names);
       const c = nameOf(m.card, how);
       const build = p.captured ? [whoseFr(s, p.captured, names)] : [];
-      const pre = m.preValue ? (p.preOwn ? `Tu ajoutes ${joinList(p.pre, 'fr')} à ton ${m.preValue}, puis ` : `Tu construis ${m.preValue} avec ${joinList(p.pre, 'fr')}, puis `) : '';
+      const pre = m.preValue ? (p.preOwn ? (m.preSteals.length ? `Tu agrandis ton ${m.preValue} avec ${joinList(p.pre, 'fr')}, puis ` : `Tu ajoutes ${joinList(p.pre, 'fr')} à ton ${m.preValue}, puis `) : `Tu construis ${m.preValue} avec ${joinList(p.pre, 'fr')}, puis `) : '';
       switch (m.type) {
         case 'discard':
           return `${pre}tu poses ${cardName(m.card)}.`;
         case 'capture':
           return `${pre}${c} prend ${joinList([...build, ...p.groups], 'fr')}.`;
         case 'build':
-          if (p.joined) return `Tu ajoutes ${joinList(p.groups, 'fr')} ${toWhoseFr(s, p.joined, names)}.`;
+          if (p.joined) return m.steals.length ? `Tu agrandis ${whoseFr(s, p.joined, names)} avec ${joinList(p.groups, 'fr')}.` : `Tu ajoutes ${joinList(p.groups, 'fr')} ${toWhoseFr(s, p.joined, names)}.`;
           if (!m.take.length && !m.steals.length) return `${c} seul : tu construis ${m.value}.`;
           return `Tu construis ${m.value} : ${joinList(p.groups, 'fr')}.`;
         case 'takeover':
@@ -413,16 +470,19 @@ const fr: Texts = {
       }
     };
     const n = m.take.length + m.steals.length + m.pre.length + m.preSteals.length;
+    const joined = m.type === 'build' || m.type === 'takeover' ? s.builds.find((b) => b.value === m.value) : undefined;
+    const theft = theftsFr(s, m, names, false);
+    const stolen = !theft.length ? '' : ` Tu voles ${joinList(s.hands.length === 2 ? [m.preSteals.length + m.steals.length > 2 ? `${m.preSteals.length + m.steals.length} cartes` : joinList([...m.preSteals, ...m.steals].map(cardName), 'fr')] : theft.map((x) => x.replace(/^vole /, '')), 'fr')}.`;
     const short =
-      m.type === 'capture'
+      (m.type === 'capture'
         ? `${nameOf(m.card, 'ranks')} prend ${cardsOf(s, m).length - 1} cartes.`
         : m.type === 'build'
-          ? `Tu construis ${m.value} avec ${n + 1} cartes.`
+          ? joined ? `Tu agrandis ${whoseFr(s, joined, names)} avec ${n + 1} cartes.` : `Tu construis ${m.value} avec ${n + 1} cartes.`
           : m.type === 'takeover'
-            ? `Tu reprends le ${takeoverFrom(m)} : c’est ton ${m.value}.`
+            ? `Tu reprends le ${takeoverFrom(m)} : ${joined ? `il rejoint ${whoseFr(s, joined, names)}` : `c’est ton ${m.value}`}.`
             : m.preValue
               ? `${s.builds.some((b) => b.owner === s.toMove) ? 'Tu complètes ton' : 'Tu construis'} ${m.preValue}, puis tu poses ${cardName(m.card)}.`
-              : say('ranks');
+              : say('ranks')) + stolen;
     return [cap(say('cards')), cap(say('ranks')), short];
   },
   theirs: (s, m, names) => toldFr(s, m, names, false),
@@ -441,15 +501,15 @@ const fr: Texts = {
     if (p.captured) return `Mon ${m.value} est à l’abri.`;
     return `Mon ${cardName(m.card)} prend ${m.take.length === 1 ? cardName(m.take[0]) : `${m.take.length} cartes`}.`;
   },
-  also: (s, m, bigger) => {
+  also: (s, m, bigger, names) => {
     const extra = [...bigger.take, ...bigger.steals].filter((c) => !m.take.includes(c) && !m.steals.includes(c));
     const before = [...bigger.pre, ...bigger.preSteals].filter((c) => !m.pre.includes(c) && !m.preSteals.includes(c));
     if (before.length) {
-      const sets = setsText(setsOf(before, bigger.preValue, [], bigger.preSteals), bigger.preSteals, plainly(bigger.preSteals, 'fr'));
+      const sets = setsText(setsOf(before, bigger.preValue, [], bigger.preSteals), bigger.preSteals, plainly(s, bigger.preSteals, names, 'fr'));
       return s.builds.some((b) => b.owner === s.toMove) || m.preValue ? `Possible avant : ajouter ${joinList(sets, 'fr')} à ton ${bigger.preValue}.` : `Possible avant : construire ${bigger.preValue} avec ${joinList(sets, 'fr')}.`;
     }
     if (!extra.length) return '';
-    const sets = setsText(setsOf(extra, m.value, [], bigger.steals), bigger.steals, plainly(bigger.steals, 'fr'));
+    const sets = setsText(setsOf(extra, m.value, [], bigger.steals), bigger.steals, plainly(s, bigger.steals, names, 'fr'));
     return `Possible aussi : ${joinList(sets, 'fr')}.`;
   },
   advice: (s, m, names, { reason: r, risk }) => {
@@ -517,7 +577,7 @@ const fr: Texts = {
     const hit = what.filter((x, i) => x && i % 2 === 0) as string[];
     const stolen = what.filter((x, i) => x && i % 2 === 1) as string[];
     const all = hit.length ? [`${joinList(hit, 'fr')} avec ${cardName(m.card)}`, ...stolen] : stolen.length ? [`${joinList(stolen, 'fr')} avec ${cardName(m.card)}`] : [];
-    return endings([past[0], past[1], all.length ? `${names.of(s.toMove)} a ${joinList(all, 'fr')}.` : past[2]], idle ? ['Rien à prendre : pose une carte.', 'Pose une carte.', 'À toi.'] : ['À toi.']);
+    return endings([past[0], past[1], all.length && s.hands.length === 2 ? `${names.of(s.toMove)} a ${joinList(all, 'fr')}.` : past[2]], idle ? ['Rien à prendre : pose une carte.', 'Pose une carte.', 'À toi.'] : ['À toi.']);
   },
   round: (x) => ['À toi.', ...x].join(' '),
   sweep: (n, k) => [n ? `${n} a pris en dernier et ramasse ${k > 1 ? `les ${k} cartes` : 'la carte'} de la table.` : `Tu as pris en dernier : ${k > 1 ? `les ${k} cartes` : 'la carte'} de la table ${k > 1 ? 'sont' : 'est'} à toi.`],
@@ -525,14 +585,13 @@ const fr: Texts = {
   over: 'Partie terminée',
   verdict: ({ mine: a, theirs: b, won, rank }, players, first) =>
     players === 3
-      ? won ? `Tu gagnes avec ${fr.points(a)}` : rank === 1 ? `Égalité en tête, ${fr.points(a)}` : `${first} gagne avec ${fr.points(b)}`
+      ? won ? `Tu gagnes avec ${fr.points(a)}` : rank === 1 ? `Égalité en tête, ${fr.points(a)}` : first.length > 1 ? `Égalité en tête : ${joinList(first, 'fr')}, ${fr.points(b)}` : `${first[0]} gagne avec ${fr.points(b)}`
       : players === 4
         ? a > b ? `Vous gagnez ${a} à ${b}` : a < b ? `Vous perdez ${a} à ${b}` : `Égalité, ${a} partout`
         : a > b ? `Tu gagnes ${a} à ${b}` : a < b ? `Tu perds ${a} à ${b}` : `Égalité, ${a} partout`,
-  rank: ({ mine, theirs, rank, tied }) => {
-    const gap = `${fr.points(Math.abs(mine - theirs))}`;
-    if (rank === 1) return tied ? 'En tête, à égalité.' : `En tête, ${gap} d’avance.`;
-    return `${rank === 2 ? 'Deuxième' : 'Troisième'}${tied ? ' à égalité' : ' sur trois'}, à ${gap}.`;
+  rank: ({ mine, theirs, rank, tied }, first) => {
+    if (rank === 1) return tied ? `Tu es à égalité avec ${joinList(first, 'fr')}.` : `Le deuxième en a ${theirs}.`;
+    return `${rank === 2 ? `Deuxième${tied ? ' à égalité' : ''}` : 'Troisième'} : tu as ${fr.points(mine)}, ${first.length > 1 ? 'les premiers en ont' : 'le premier en a'} ${theirs}.`;
   },
   best: (x) => `Ta plus belle prise : ${x}`,
   noBest: 'Aucune prise cette fois.',
@@ -560,10 +619,10 @@ const fr: Texts = {
   emptyJournal: 'Aucun coup pour l’instant.',
   lastOne: 'Dernier coup',
   deal: (n) => (n === 1 ? 'Première donne' : 'Deuxième donne'),
-  rulesList: (rules) => [
-    { title: 'Le jeu', text: '40 cartes, de l’as (1) au 10. Vous en recevez 10 chacun, deux fois ; la table reste en place entre les deux donnes. À ton tour, tu joues une seule carte.' },
+  rulesList: (rules, players) => [
+    { title: 'Le jeu', text: `40 cartes, de l’as (1) au 10. À ton tour, tu joues une seule carte. ${DEALS.fr[players]}` },
     { title: 'Prendre', text: 'Ta carte prend les cartes de même valeur, les groupes qui font sa somme et la construction de sa valeur. Elle prend tout ce qu’elle peut. ' + (rules.cardOnTop ? 'Elle finit sur ton tas, dessus : c’est elle qu’on pourra te voler.' : 'La plus petite carte prise finit sur le dessus de ton tas : c’est elle qu’on pourra te voler.') },
-    { title: 'Poser', text: 'Une carte qui ne peut rien prendre peut être posée sur la table. À la première donne, tu ne poses rien tant que tu as une construction.' },
+    { title: 'Poser', text: 'Une carte qui ne peut rien prendre peut être posée sur la table. ' + (players === 2 ? 'À la première donne, tu ne poses rien tant que tu as une construction.' : 'Tu peux poser même si tu as une construction.') },
     { title: 'Construire', text: `Pose une carte sur d’autres pour réserver une somme, 10 au plus. Garde en main la carte qui la prendra. Une seule construction à la fois, et un adversaire peut la prendre avant toi.${rules.announce ? ' Tu peux aussi annoncer une carte seule : pose un 9 et construis 9, si tu gardes un autre 9.' : ''}` },
     { title: 'Bloquer', text: 'Avec deux groupes de même valeur, la construction est bloquée : sa valeur ne change plus.' },
     { title: 'Reprendre', text: 'Monte la construction non bloquée d’un adversaire avec ta carte : elle devient la tienne, si tu as la nouvelle valeur en main. ' + (rules.raiseMore ? 'Les cartes de la table qui font la nouvelle valeur peuvent s’y joindre. ' : 'Rien d’autre ne s’y joint. ') + 'La tienne, tu ne changes jamais sa valeur.' },
@@ -579,21 +638,19 @@ const fr: Texts = {
             ? ' Il peut aussi grossir ta construction ou aider à reprendre celle d’un adversaire, mais pas en commencer une.'
             : ' Il peut aussi grossir ta construction, mais ni en commencer une, ni aider à reprendre celle d’un adversaire.') +
         (rules.stealNext ? ' Si tu le combines avec une autre carte, la suivante se découvre : tu peux la voler aussi.' : ' Une seule carte volée par tas et par tour.') +
-        (rules.stealPair ? ' Deux cartes volées peuvent aussi faire un groupe à elles seules.' : ''),
+        (rules.stealPair ? ' Deux cartes volées peuvent aussi faire un groupe à elles seules.' : '') +
+        (players > 2 && rules.stealMany ? ' Tu peux voler dans plusieurs tas adverses au même tour.' : '') +
+        (players === 4 ? ' On ne vole jamais son partenaire.' : ''),
     },
     {
       title: 'Compter',
-      lines: ['Plus de cartes : 2 points.', rules.fiveSpades ? '5 piques ou plus : 1 point.' : 'Plus de piques : 2 points.', '10♦ « Mummy » : 2 points.', '2♠ « Spy two » : 1 point.', 'Chaque as : 1 point.'],
-      text: `${rules.fiveSpades ? 'Égalité de cartes' : 'Égalité de cartes ou de piques'} : 1 point chacun. À la fin, le dernier à prendre ramasse la table. Le plus haut score gagne ; à égalité, personne.`,
+      lines: [...(players === 3 ? [] : ['Plus de cartes : 2 points.']), ...(rules.fiveSpades ? ['5 piques ou plus : 1 point.'] : players === 3 ? [] : ['Plus de piques : 2 points.']), '10♦ « Mummy » : 2 points.', '2♠ « Spy two » : 1 point.', 'Chaque as : 1 point.'],
+      text: `${players === 3 ? `Ni le nombre de cartes ni celui des piques ne ${rules.fiveSpades ? 'donne 2 points à trois' : 'compte à trois : il y a 7 points à prendre'}.` : `${rules.fiveSpades ? 'Égalité de cartes' : 'Égalité de cartes ou de piques'} : 1 point ${players === 4 ? 'par équipe' : 'chacun'}.`} À la fin, le dernier à prendre ramasse la table. Le plus haut score gagne ; à égalité, personne.`,
     },
     {
-      title: 'À trois ou à quatre',
-      lines: [
-        `À trois, chacun pour soi : 13 cartes chacun, une carte sur la table, une seule donne. Ni le nombre de cartes ni celui des piques ne ${rules.fiveSpades ? 'donne 2 points, mais 5 piques ou plus valent 1 point' : 'compte : il y a 7 points à prendre'}.`,
-        'À quatre, deux équipes : ton partenaire est en face, vos prises s’additionnent. 10 cartes chacun, une seule donne.',
-        'Tu peux grossir la construction de ton partenaire ou la prendre pour vous deux, jamais changer sa valeur, ni voler son tas.',
-      ],
-      text: `On tourne vers la droite. Tu peux poser une carte même si tu as une construction${rules.stealMany ? ', et voler dans plusieurs tas adverses au même tour' : ''}.`,
+      title: 'Avec d’autres joueurs',
+      lines: ([2, 3, 4] as const).filter((n) => n !== players).map((n) => OTHERS.fr[n](rules)),
+      text: 'Le reste ne change pas.',
     },
   ],
   presets: {
@@ -641,11 +698,11 @@ function endings(said: string[], ends: string[]): string[] {
 
 function toldFr(s: State, m: Move, names: Names, past: boolean): string[] {
   const opp = names.of(s.toMove);
-  const v = past ? { construire: 'a construit', poser: 'a posé', prendre: 'a pris', ajouter: 'a ajouté', reprendre: 'a repris' } : { construire: 'construit', poser: 'pose', prendre: 'prend', ajouter: 'ajoute', reprendre: 'reprend' };
+  const v = past ? { construire: 'a construit', poser: 'a posé', prendre: 'a pris', ajouter: 'a ajouté', reprendre: 'a repris', agrandir: 'a agrandi' } : { construire: 'construit', poser: 'pose', prendre: 'prend', ajouter: 'ajoute', reprendre: 'reprend', agrandir: 'agrandit' };
   const say = (how: Naming): string => {
     const p = parts(s, m, 'fr', how, names);
     const c = nameOf(m.card, how);
-    const pre = m.preValue ? (p.preOwn ? `${v.ajouter} ${joinList(p.pre, 'fr')} à son ${m.preValue}, puis ` : `${v.construire} ${m.preValue} avec ${joinList(p.pre, 'fr')}, puis `) : '';
+    const pre = m.preValue ? (p.preOwn ? (m.preSteals.length ? `${v.agrandir} son ${m.preValue} avec ${joinList(p.pre, 'fr')}, puis ` : `${v.ajouter} ${joinList(p.pre, 'fr')} à son ${m.preValue}, puis `) : `${v.construire} ${m.preValue} avec ${joinList(p.pre, 'fr')}, puis `) : '';
     switch (m.type) {
       case 'discard':
         return `${opp} ${pre}${v.poser} ${cardName(m.card)}.`;
@@ -657,7 +714,8 @@ function toldFr(s: State, m: Move, names: Names, past: boolean): string[] {
         return pre || captured(build, p.groups) ? `${opp} ${pre}${v.prendre} ${all} avec ${c}${both}.` : `Avec ${c}, ${opp} ${v.prendre} ${all}${both}.`;
       }
       case 'build':
-        if (p.joined) return `${opp} ${v.ajouter} ${joinList(p.groups, 'fr')} ${toWhoseFr(s, p.joined, names)}.`;
+        // The robbed player and the owner of the build are kept apart in the sentence.
+        if (p.joined) return m.steals.length ? `${opp} ${v.agrandir} ${whoseFr(s, p.joined, names)} avec ${joinList(p.groups, 'fr')}.` : `${opp} ${v.ajouter} ${joinList(p.groups, 'fr')} ${toWhoseFr(s, p.joined, names)}.`;
         if (!m.take.length && !m.steals.length) return `${opp} ${v.poser} ${cardName(m.card)} et ${v.construire} ${m.value}.`;
         return `${opp} ${v.construire} ${m.value} : ${joinList(p.groups, 'fr')}.`;
       case 'takeover':
@@ -666,8 +724,16 @@ function toldFr(s: State, m: Move, names: Names, past: boolean): string[] {
   };
   const { captured: hit, raised, joined } = parts(s, m, 'fr', 'ranks');
   const n = cardsOf(s, m).length - 1;
+  const stolen = theftsFr(s, m, names, past);
+  const also = stolen.length ? ` et ${stolen.join(' et ')}` : '';
   const short =
-    m.type === 'capture' ? (hit && hit.owner !== s.toMove ? `${opp} ${v.prendre} ${whoseFr(s, hit, names)} avec ${cardName(m.card)}.` : `${opp} ${v.prendre} ${n} cartes avec ${cardName(m.card)}.`) : m.type === 'takeover' ? `${opp} ${v.reprendre} ${whoseFr(s, raised!, names)} : ${joined ? `il rejoint ${whoseFr(s, joined, names)}` : `c’est son ${m.value}`}.` : m.type === 'build' ? `${opp} ${v.construire} ${m.value}.` : say('ranks');
+    m.type === 'capture'
+      ? `${opp} ${v.prendre} ${hit && hit.owner !== s.toMove ? whoseFr(s, hit, names) : `${n} cartes`} avec ${cardName(m.card)}${also}.`
+      : m.type === 'takeover'
+        ? `${opp} ${v.reprendre} ${whoseFr(s, raised!, names)}${also || ` : ${joined ? `il rejoint ${whoseFr(s, joined, names)}` : `c’est son ${m.value}`}`}.`
+        : m.type === 'build'
+          ? `${opp} ${joined ? `${v.agrandir} ${whoseFr(s, joined, names)}` : `${v.construire} ${m.value}`}${also}.`
+          : also ? `${opp} ${v.poser} ${cardName(m.card)}${also}.` : say('ranks');
   return [say('cards'), say('ranks'), short];
 }
 
@@ -727,6 +793,7 @@ const en: Texts = {
   notCounted: (n) => `Another level played for ${n}: this game is not counted.`,
   seats: { moi: 'You', droite: 'On your right', face: 'Across', gauche: 'On your left' },
   partner: 'Your partner',
+  sameNames: 'You have the same name: change a letter in one of them.',
   together: 'with you',
   us: 'Us',
   them: 'Them',
@@ -756,7 +823,11 @@ const en: Texts = {
   buildName: (b, o) => `Build of ${b.value}, ${o ? `${o}’s` : 'yours'}${b.sets > 1 ? ', locked' : ''}, ${b.cards.length} ${b.cards.length > 1 ? 'cards' : 'card'}`,
   takenFromYou: (v, n, raised, o) => `${o ? `${o}’s` : 'Your'} ${v}, ${raised ? 'taken over' : 'taken'} by ${n}`,
   stolenTag: (c) => `${c} stolen`,
+  lostCard: (c) => `${c} lost`,
   stolenMany: (n) => `${n} lost`,
+  lostBuild: (v) => `Lost their ${v}`,
+  lostBuilds: (v, o) => `${o ? `${o}’s ${v[0]}` : `Your ${v[0]}`}, then ${v.slice(1).map((x) => `${o ? 'their' : 'your'} ${x}`).join(' and ')}, lost`,
+  tableRound: 'Table, play goes to the right',
   close: 'Close',
   confirm: 'Confirm',
   confirmDo: (x) => `Confirm: ${x}`,
@@ -803,14 +874,14 @@ const en: Texts = {
       const p = parts(s, m, 'en', how, names);
       const c = nameOf(m.card, how);
       const build = p.captured ? [whoseEn(s, p.captured, names)] : [];
-      const pre = m.preValue ? (p.preOwn ? `You add ${joinList(p.pre, 'en')} to your ${m.preValue}, then ` : `You build ${m.preValue} with ${joinList(p.pre, 'en')}, then `) : '';
+      const pre = m.preValue ? (p.preOwn ? (m.preSteals.length ? `You grow your ${m.preValue} with ${joinList(p.pre, 'en')}, then ` : `You add ${joinList(p.pre, 'en')} to your ${m.preValue}, then `) : `You build ${m.preValue} with ${joinList(p.pre, 'en')}, then `) : '';
       switch (m.type) {
         case 'discard':
           return `${pre}${pre ? 'you' : 'You'} lay ${cardName(m.card)}.`;
         case 'capture':
           return `${pre}${c} takes ${joinList([...build, ...p.groups], 'en')}.`;
         case 'build':
-          if (p.joined) return `You add ${joinList(p.groups, 'en')} to ${whoseEn(s, p.joined, names)}.`;
+          if (p.joined) return m.steals.length ? `You grow ${whoseEn(s, p.joined, names)} with ${joinList(p.groups, 'en')}.` : `You add ${joinList(p.groups, 'en')} to ${whoseEn(s, p.joined, names)}.`;
           if (!m.take.length && !m.steals.length) return `${c} alone: you build ${m.value}.`;
           return `You build ${m.value}: ${joinList(p.groups, 'en')}.`;
         case 'takeover':
@@ -819,16 +890,19 @@ const en: Texts = {
       }
     };
     const n = m.take.length + m.steals.length + m.pre.length + m.preSteals.length;
+    const joined = m.type === 'build' || m.type === 'takeover' ? s.builds.find((b) => b.value === m.value) : undefined;
+    const taken = [...m.preSteals, ...m.steals];
+    const stolen = !taken.length ? '' : ` You steal ${s.hands.length === 2 ? (taken.length > 2 ? `${taken.length} cards` : joinList(taken.map(cardName), 'en')) : joinList(theftsEn(s, m, names, false).map((x) => x.replace(/^steals /, '')), 'en')}.`;
     const short =
-      m.type === 'capture'
+      (m.type === 'capture'
         ? `${nameOf(m.card, 'ranks')} takes ${cardsOf(s, m).length - 1} cards.`
         : m.type === 'build'
-          ? `You build ${m.value} with ${n + 1} cards.`
+          ? joined ? `You grow ${whoseEn(s, joined, names)} with ${n + 1} cards.` : `You build ${m.value} with ${n + 1} cards.`
           : m.type === 'takeover'
-            ? `You take over the ${takeoverFrom(m)}: your ${m.value} now.`
+            ? `You take over the ${takeoverFrom(m)}: ${joined ? `it joins ${whoseEn(s, joined, names)}` : `your ${m.value} now`}.`
             : m.preValue
               ? `You ${s.builds.some((b) => b.owner === s.toMove) ? 'add to your' : 'build'} ${m.preValue}, then lay ${cardName(m.card)}.`
-              : say('ranks');
+              : say('ranks')) + stolen;
     return [cap(say('cards')), cap(say('ranks')), short];
   },
   theirs: (s, m, names) => toldEn(s, m, names, false),
@@ -846,15 +920,15 @@ const en: Texts = {
     if (p.captured) return `My ${m.value} is safe.`;
     return `My ${cardName(m.card)} takes ${m.take.length === 1 ? cardName(m.take[0]) : `${m.take.length} cards`}.`;
   },
-  also: (s, m, bigger) => {
+  also: (s, m, bigger, names) => {
     const extra = [...bigger.take, ...bigger.steals].filter((c) => !m.take.includes(c) && !m.steals.includes(c));
     const before = [...bigger.pre, ...bigger.preSteals].filter((c) => !m.pre.includes(c) && !m.preSteals.includes(c));
     if (before.length) {
-      const sets = setsText(setsOf(before, bigger.preValue, [], bigger.preSteals), bigger.preSteals, plainly(bigger.preSteals, 'en'));
+      const sets = setsText(setsOf(before, bigger.preValue, [], bigger.preSteals), bigger.preSteals, plainly(s, bigger.preSteals, names, 'en'));
       return s.builds.some((b) => b.owner === s.toMove) || m.preValue ? `You could first add ${joinList(sets, 'en')} to your ${bigger.preValue}.` : `You could first build ${bigger.preValue} with ${joinList(sets, 'en')}.`;
     }
     if (!extra.length) return '';
-    const sets = setsText(setsOf(extra, m.value, [], bigger.steals), bigger.steals, plainly(bigger.steals, 'en'));
+    const sets = setsText(setsOf(extra, m.value, [], bigger.steals), bigger.steals, plainly(s, bigger.steals, names, 'en'));
     return `Also possible: ${joinList(sets, 'en')}.`;
   },
   advice: (s, m, names, { reason: r, risk }) => {
@@ -920,7 +994,7 @@ const en: Texts = {
     const hit = what.filter((x, i) => x && i % 2 === 0) as string[];
     const stolen = what.filter((x, i) => x && i % 2 === 1) as string[];
     const all = hit.length ? [`${joinList(hit, 'en')} with ${cardName(m.card)}`, ...stolen] : stolen.length ? [`${joinList(stolen, 'en')} with ${cardName(m.card)}`] : [];
-    return endings([past[0], past[1], all.length ? `${names.of(s.toMove)} ${joinList(all, 'en')}.` : past[2]], idle ? ['Nothing to capture: lay a card.', 'Lay a card.', 'Your turn.'] : ['Your turn.']);
+    return endings([past[0], past[1], all.length && s.hands.length === 2 ? `${names.of(s.toMove)} ${joinList(all, 'en')}.` : past[2]], idle ? ['Nothing to capture: lay a card.', 'Lay a card.', 'Your turn.'] : ['Your turn.']);
   },
   round: (x) => ['Your turn.', ...x].join(' '),
   sweep: (n, k) => [n ? `${n} made the last capture and picks up ${k > 1 ? `the ${k} cards` : 'the card'} left on the table.` : `You made the last capture: ${k > 1 ? `the ${k} cards` : 'the card'} left on the table ${k > 1 ? 'are' : 'is'} yours.`],
@@ -928,14 +1002,13 @@ const en: Texts = {
   over: 'Game over',
   verdict: ({ mine: a, theirs: b, won, rank }, players, first) =>
     players === 3
-      ? won ? `You win with ${en.points(a)}` : rank === 1 ? `Level at the top, ${en.points(a)}` : `${first} wins with ${en.points(b)}`
+      ? won ? `You win with ${en.points(a)}` : rank === 1 ? `Level at the top, ${en.points(a)}` : first.length > 1 ? `Level at the top: ${joinList(first, 'en')}, ${en.points(b)}` : `${first[0]} wins with ${en.points(b)}`
       : players === 4
         ? a > b ? `Your team wins ${a} to ${b}` : a < b ? `Your team loses ${a} to ${b}` : `A draw, ${a} each`
         : a > b ? `You win ${a} to ${b}` : a < b ? `You lose ${a} to ${b}` : `A draw, ${a} each`,
-  rank: ({ mine, theirs, rank, tied }) => {
-    const gap = en.points(Math.abs(mine - theirs));
-    if (rank === 1) return tied ? 'First, level with another player.' : `First, ${gap} ahead.`;
-    return `${tied ? 'Level in' : rank === 2 ? 'Second of three' : 'Third of three'}${tied ? ' second place' : ''}, ${gap} behind.`;
+  rank: ({ mine, theirs, rank, tied }, first) => {
+    if (rank === 1) return tied ? `You are level with ${joinList(first, 'en')}.` : `Second place has ${theirs}.`;
+    return `${rank === 2 ? (tied ? 'Level in second place' : 'Second') : 'Third'}: you have ${en.points(mine)}, ${first.length > 1 ? 'the leaders have' : 'the winner has'} ${theirs}.`;
   },
   best: (x) => `Your best capture: ${x}`,
   noBest: 'No captures this time.',
@@ -963,10 +1036,10 @@ const en: Texts = {
   emptyJournal: 'No moves yet.',
   lastOne: 'Last move',
   deal: (n) => (n === 1 ? 'First deal' : 'Second deal'),
-  rulesList: (rules) => [
-    { title: 'The game', text: '40 cards, from ace (1) to 10. You each get 10, twice; the table stays as it is between the two deals. On your turn you play exactly one card.' },
+  rulesList: (rules, players) => [
+    { title: 'The game', text: `40 cards, from ace (1) to 10. On your turn you play exactly one card. ${DEALS.en[players]}` },
     { title: 'Capture', text: 'Your card captures cards of the same value, groups that add up to it, and the build of its value. It captures everything it can. ' + (rules.cardOnTop ? 'It ends on top of your pile: that is the card others can steal.' : 'The smallest card captured ends on top of your pile: that is the one others can steal.') },
-    { title: 'Lay', text: 'A card that can capture nothing can be laid on the table. In the first deal you lay nothing while you have a build.' },
+    { title: 'Lay', text: 'A card that can capture nothing can be laid on the table. ' + (players === 2 ? 'In the first deal you lay nothing while you have a build.' : 'You can lay a card even when you have a build.') },
     { title: 'Build', text: `Play a card onto others to set a sum aside, 10 at most. Keep the card that will take it. One build at a time, and an opponent can take it before you.${rules.announce ? ' You can also announce a card on its own: lay a 9 and build 9, if you keep another 9.' : ''}` },
     { title: 'Lock', text: 'With two groups of the same value the build is locked: its value never changes.' },
     { title: 'Take over', text: 'Raise an opponent’s unlocked build with your card: it becomes yours, if you hold the new value. ' + (rules.raiseMore ? 'Table cards that make the new value can join it. ' : 'Nothing else joins it. ') + 'You never change the value of your own.' },
@@ -982,21 +1055,19 @@ const en: Texts = {
             ? ' It can also grow your build or help you take over an opponent’s, but not start one.'
             : ' It can also grow your build, but neither start one nor help you take over an opponent’s.') +
         (rules.stealNext ? ' If you combine it with another card, the next one is uncovered: you can steal it too.' : ' Only one stolen card per pile and per turn.') +
-        (rules.stealPair ? ' Two stolen cards can also make a group by themselves.' : ''),
+        (rules.stealPair ? ' Two stolen cards can also make a group by themselves.' : '') +
+        (players > 2 && rules.stealMany ? ' You can steal from several opponents’ piles in one turn.' : '') +
+        (players === 4 ? ' You never steal from your partner.' : ''),
     },
     {
       title: 'Score',
-      lines: ['Most cards: 2 points.', rules.fiveSpades ? '5 spades or more: 1 point.' : 'Most spades: 2 points.', '10♦ “Mummy”: 2 points.', '2♠ “Spy two”: 1 point.', 'Each ace: 1 point.'],
-      text: `${rules.fiveSpades ? 'Level on cards' : 'Level on cards or spades'}: 1 point each. At the end, the last to capture picks up the table. The higher score wins; if level, nobody does.`,
+      lines: [...(players === 3 ? [] : ['Most cards: 2 points.']), ...(rules.fiveSpades ? ['5 spades or more: 1 point.'] : players === 3 ? [] : ['Most spades: 2 points.']), '10♦ “Mummy”: 2 points.', '2♠ “Spy two”: 1 point.', 'Each ace: 1 point.'],
+      text: `${players === 3 ? `With three players, neither most cards nor most spades ${rules.fiveSpades ? 'score 2 points' : 'score: there are 7 points to win'}.` : `${rules.fiveSpades ? 'Level on cards' : 'Level on cards or spades'}: 1 point ${players === 4 ? 'per team' : 'each'}.`} At the end, the last to capture picks up the table. The higher score wins; if level, nobody does.`,
     },
     {
-      title: 'Three or four players',
-      lines: [
-        `Three players, each alone: 13 cards each, one card on the table, one deal. Neither most cards nor most spades ${rules.fiveSpades ? 'score 2 points, but 5 spades or more score 1' : 'score: there are 7 points to win'}.`,
-        'Four players, two teams: your partner sits across, and your captures add up. 10 cards each, one deal.',
-        'You can add to your partner’s build or take it for you both, never change its value, nor steal from their pile.',
-      ],
-      text: `Play goes to the right. You can lay a card even when you have a build${rules.stealMany ? ', and steal from several opponents’ piles in one turn' : ''}.`,
+      title: 'With other players',
+      lines: ([2, 3, 4] as const).filter((n) => n !== players).map((n) => OTHERS.en[n](rules)),
+      text: 'The rest stays the same.',
     },
   ],
   presets: {
@@ -1038,11 +1109,11 @@ const whoseEn = (s: State, b: Pick<Build, 'owner' | 'value'>, names: Names) => (
 
 function toldEn(s: State, m: Move, names: Names, past: boolean): string[] {
   const opp = names.of(s.toMove);
-  const v = past ? { build: 'built', lay: 'laid', take: 'took', add: 'added', raise: 'took over' } : { build: 'builds', lay: 'lays', take: 'takes', add: 'adds', raise: 'takes over' };
+  const v = past ? { build: 'built', lay: 'laid', take: 'took', add: 'added', raise: 'took over', grow: 'grew' } : { build: 'builds', lay: 'lays', take: 'takes', add: 'adds', raise: 'takes over', grow: 'grows' };
   const say = (how: Naming): string => {
     const p = parts(s, m, 'en', how, names);
     const c = nameOf(m.card, how);
-    const pre = m.preValue ? (p.preOwn ? `${v.add} ${joinList(p.pre, 'en')} to their own ${m.preValue}, then ` : `${v.build} ${m.preValue} with ${joinList(p.pre, 'en')}, then `) : '';
+    const pre = m.preValue ? (p.preOwn ? (m.preSteals.length ? `${v.grow} their own ${m.preValue} with ${joinList(p.pre, 'en')}, then ` : `${v.add} ${joinList(p.pre, 'en')} to their own ${m.preValue}, then `) : `${v.build} ${m.preValue} with ${joinList(p.pre, 'en')}, then `) : '';
     switch (m.type) {
       case 'discard':
         return `${opp} ${pre}${v.lay} ${cardName(m.card)}.`;
@@ -1054,7 +1125,7 @@ function toldEn(s: State, m: Move, names: Names, past: boolean): string[] {
         return pre || captured(build, p.groups) ? `${opp} ${pre}${v.take} ${all} with ${c}${both}.` : `With ${c}, ${opp} ${v.take} ${all}${both}.`;
       }
       case 'build':
-        if (p.joined) return `${opp} ${v.add} ${joinList(p.groups, 'en')} to ${whoseEn(s, p.joined, names)}.`;
+        if (p.joined) return m.steals.length ? `${opp} ${v.grow} ${whoseEn(s, p.joined, names)} with ${joinList(p.groups, 'en')}.` : `${opp} ${v.add} ${joinList(p.groups, 'en')} to ${whoseEn(s, p.joined, names)}.`;
         if (!m.take.length && !m.steals.length) return `${opp} ${v.lay} ${cardName(m.card)} and ${v.build} ${m.value}.`;
         return `${opp} ${v.build} ${m.value}: ${joinList(p.groups, 'en')}.`;
       case 'takeover':
@@ -1063,7 +1134,16 @@ function toldEn(s: State, m: Move, names: Names, past: boolean): string[] {
   };
   const { captured: hit, raised, joined } = parts(s, m, 'en', 'ranks');
   const n = cardsOf(s, m).length - 1;
-  const short = m.type === 'capture' ? (hit && hit.owner !== s.toMove ? `${opp} ${v.take} ${whoseEn(s, hit, names)} with ${cardName(m.card)}.` : `${opp} ${v.take} ${n} cards with ${cardName(m.card)}.`) : m.type === 'takeover' ? `${opp} ${v.raise} ${whoseEn(s, raised!, names)}${joined ? `: it joins ${whoseEn(s, joined, names)}` : `: their ${m.value} now`}.` : m.type === 'build' ? `${opp} ${v.build} ${m.value}.` : say('ranks');
+  const stolen = theftsEn(s, m, names, past);
+  const also = stolen.length ? ` and ${stolen.join(' and ')}` : '';
+  const short =
+    m.type === 'capture'
+      ? `${opp} ${v.take} ${hit && hit.owner !== s.toMove ? whoseEn(s, hit, names) : `${n} cards`} with ${cardName(m.card)}${also}.`
+      : m.type === 'takeover'
+        ? `${opp} ${v.raise} ${whoseEn(s, raised!, names)}${also || `: ${joined ? `it joins ${whoseEn(s, joined, names)}` : `their ${m.value} now`}`}.`
+        : m.type === 'build'
+          ? `${opp} ${joined ? `${v.grow} ${whoseEn(s, joined, names)}` : `${v.build} ${m.value}`}${also}.`
+          : also ? `${opp} ${v.lay} ${cardName(m.card)}${also}.` : say('ranks');
   return [say('cards'), say('ranks'), short];
 }
 

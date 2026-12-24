@@ -128,12 +128,13 @@ function measure() {
   return out;
 }
 
-/** In the page: every text size of the style sheet, except the ranks drawn on cards, multiplied the way a phone enlarges text. */
+/** In the page: every text size of the style sheet, the ranks of the cards too, and the line heights in pixels, multiplied the way a phone enlarges text. */
 function enlarge(k) {
   const go = (rules) => {
     for (const x of rules) {
       if (x.cssRules?.length) go(x.cssRules);
-      if (!x.style || /\.tete|\.carte|\.bande/.test(x.selectorText ?? '')) continue;
+      if (!x.style) continue;
+      if (/px/.test(x.style.lineHeight)) x.style.lineHeight = `calc(${k} * ${x.style.lineHeight})`;
       const raw = x.style.getPropertyValue('font');
       if (raw.includes('var(')) x.style.setProperty('font', raw.replace('calc(', `calc(${k} * `));
       else if (x.style.fontSize && !/em|%/.test(x.style.fontSize)) x.style.fontSize = `calc(${k} * ${x.style.fontSize})`;

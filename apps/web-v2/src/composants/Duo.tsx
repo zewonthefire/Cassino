@@ -2,8 +2,8 @@
 // phone, and the next hand is only drawn once its owner has said "It's me". Then the last move is told again.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { personAt } from '../jeu/convives.ts';
-import type { Settings } from '../jeu/memoire.ts';
-import type { Game } from '../jeu/partie.ts';
+import { onOtherTab, type Settings } from '../jeu/memoire.ts';
+import { playedElsewhere, type Game } from '../jeu/partie.ts';
 import { useLayer } from '../jeu/retour.ts';
 import { TEXTS, type Texts } from '../textes.ts';
 import { Face, Icon } from './dessins.tsx';
@@ -37,6 +37,8 @@ export function Duo({ game, fresh, speed, settings, setSettings, onHome, onEnd }
     document.addEventListener('visibilitychange', away);
     return () => document.removeEventListener('visibilitychange', away);
   }, [onEnd]);
+  // Played further in another tab, even while this one waits between two turns: it goes home, where the game is.
+  useEffect(() => onOtherTab((g) => playedElsewhere(g, truth.current) && onHome()), [onHome]);
   const seat = at.g.s.toMove;
   if (!at.open) return <Pass key={at.turn} g={at.g} seat={seat} t={TEXTS[settings.lang]} speed={speed} onHome={onHome} onMe={() => setAt({ ...at, open: true })} />;
   return (

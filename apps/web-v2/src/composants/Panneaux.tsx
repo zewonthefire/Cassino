@@ -2,6 +2,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { POINTS, RANK, parseCards, unseenCards, type Preset, type State } from '@kassino/engine';
 import { canSave, type Settings } from '../jeu/memoire.ts';
+import type { Players } from '../jeu/convives.ts';
 import type { Game } from '../jeu/partie.ts';
 import { isWide } from '../jeu/plan.ts';
 import { factsFor } from '../jeu/regles.ts';
@@ -39,7 +40,7 @@ export function Sheet({ title, t, onClose, children }: { title: string; t: Texts
 
 type Open = 'journal' | 'rules' | 'counter';
 
-export function Menu({ t, settings, setSettings, onOpen, onQuit, kept, preset }: { t: Texts; preset: Preset; settings: Settings; setSettings: (s: Settings) => void; onOpen: (p: Open) => void; onQuit: () => void; kept: boolean }) {
+export function Menu({ t, settings, setSettings, onOpen, onQuit, kept, preset, counter }: { t: Texts; preset: Preset; /** Not with two people on one phone: in the second deal, what one has not seen is the other's hand. */ counter: boolean; settings: Settings; setSettings: (s: Settings) => void; onOpen: (p: Open) => void; onQuit: () => void; kept: boolean }) {
   const toggle = (label: string, on: boolean, set: () => void) => (
     <button type="button" className="ligne" role="switch" aria-checked={on} onClick={set}>
       <span>{label}</span>
@@ -60,7 +61,7 @@ export function Menu({ t, settings, setSettings, onOpen, onQuit, kept, preset }:
         <span>{t.rules}</span>
         {preset === 'pagat' && <b>Pagat</b>}
       </button>
-      {settings.help && (
+      {settings.help && counter && (
         <button type="button" className="ligne" onClick={() => onOpen('counter')}>
           <span>{t.counter}</span>
         </button>
@@ -73,7 +74,7 @@ export function Menu({ t, settings, setSettings, onOpen, onQuit, kept, preset }:
   );
 }
 
-/** Every move in one plain sentence, the latest first. */
+/** Every move in one plain sentence, the latest first. `me` -1: two people read it together, both are named. */
 export function Journal({ g, me, t, names }: { g: Game; me: number; t: Texts; names: Names }) {
   if (!g.log.length) return <p className="rien">{t.emptyJournal}</p>;
   const rows: ReactNode[] = [];
@@ -131,7 +132,7 @@ export function Counter({ s, me, t, names }: { s: State; me: number; t: Texts; n
 }
 
 /** The rules drawn: one small picture and a few sentences for each thing a turn can do. On the home screen, `choose` picks the table's rules. */
-export function Rules({ t, help, preset, choose }: { t: Texts; help: boolean; preset: Preset; choose?: (p: Preset) => void }) {
+export function Rules({ t, help, preset, players, choose }: { t: Texts; help: boolean; preset: Preset; /** The game in progress, or chosen: its rules come first. */ players: Players; choose?: (p: Preset) => void }) {
   const pic = (text: string) =>
     text.split(' ').map((x, i) => {
       if (/^[A\d]+[SHDC]$/.test(x)) return <Card key={i} c={parseCards(x)[0]} t={t} />;
@@ -168,7 +169,7 @@ export function Rules({ t, help, preset, choose }: { t: Texts; help: boolean; pr
           </>
         )}
       </section>
-      {t.rulesList(factsFor(preset)).map((r, i) => (
+      {t.rulesList(factsFor(preset), players).map((r, i) => (
         <section key={r.title}>
           <h3>{r.title}</h3>
           {pictures[i] && (

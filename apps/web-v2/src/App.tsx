@@ -139,7 +139,7 @@ export function App() {
       )}
       {rules && (
         <Sheet title={t.rules} t={t} onClose={() => setRules(false)}>
-          <Rules t={t} help={settings.help} preset={settings.preset} choose={(preset) => setSettings({ ...settings, preset })} />
+          <Rules t={t} help={settings.help} preset={settings.preset} players={settings.here ? 2 : settings.players} choose={(preset) => setSettings({ ...settings, preset })} />
         </Sheet>
       )}
       <div className="tourne">
