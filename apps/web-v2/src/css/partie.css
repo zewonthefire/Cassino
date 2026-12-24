@@ -18,6 +18,8 @@
   .fond { z-index: 0; }
   .plateau { z-index: 3; }
   /* The light: a round spot in a small picture, enlarged. Nothing is drawn again when it slides. */
+  /* The glass of the old table jumps from its foot, when somebody slaps a card. */
+  [data-objet] { transform-box: fill-box; transform-origin: 50% 100%; }
   .lumiere { position: absolute; left: 0; top: 0; width: 200px; height: 200px; transform-origin: 0 0; pointer-events: none; }
   .lueur { z-index: 1; transition: transform var(--d-lumiere) var(--glisse); }
   .foyer { z-index: 2; opacity: 0; transition: opacity var(--d-nom) linear; }
@@ -36,11 +38,19 @@
   .actions { display: contents; }
   .valider, .option { position: absolute; z-index: 10; }
   .valider > span { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; border-radius: var(--rayon-bouton); font-size: calc(21px * var(--k, 1)); line-height: 1; }
-  .valider > .allume { opacity: 0; transition: opacity var(--d-touche) linear; }
+  .valider > .allume { padding-inline: 5px; opacity: 0; transition: opacity var(--d-touche) linear; }
   .valider > .allume.active { opacity: 1; }
-  .valider .dit { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+  .valider .dit { display: flex; align-items: center; justify-content: center; gap: calc(8px * var(--k, 1)); }
+  .actions .valider > .mots { font-size: calc(18px * var(--k, 1)); }
   .option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; }
   .option:not(.premiere) { padding: 0 2px; }
+  /* On a low computer screen the whole game is drawn smaller, down to 0.8: words stay 14 px high and targets 48 px on the glass. */
+  &.grand :is(.mini b, .nom .grande-etiquette) { font-size: 17.6px; }
+  &.grand :is(.rond, .valider, .option, .bloc .detail)::after { content: ''; position: absolute; inset: -2px; }
+  &.grand .bloc .detail::after { inset: -6px; }
+  .actions .option.longue { gap: 0; padding: 0 1px; line-height: 1.05; letter-spacing: -.55px; word-spacing: -2.5px; }
+  .actions .option.longue .mini { transform: none; margin: 0; }
+  .actions .option.longue .puce { font-size: 1.2em; padding: 1px 5px 0; line-height: 1; }
   .option.premiere { flex-direction: row; gap: 8px; border-radius: var(--rayon-bouton); }
 
   /* The big cry, over the board. */

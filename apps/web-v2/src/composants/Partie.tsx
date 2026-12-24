@@ -12,7 +12,7 @@ import { attachDrag } from '../jeu/glisser.ts';
 import { PACES, addResult, modeOf, onOtherTab, recordKey, saveGame, type Settings } from '../jeu/memoire.ts';
 import { begun, botSeed, givenOf, harm, justAfter, lossesOf, nextSlot, places, playOn, playedElsewhere, resultOf, rewind, roundOf, saidTo, showNext, sideOf, sinceMine, type Entry, type Game, type Loss, type Shown } from '../jeu/partie.ts';
 import { linesOf, repliesOf, type Mood, type ReplyKind } from '../jeu/personnages.ts';
-import { buttonFaces, composing } from '../jeu/phrase.ts';
+import { buttonFaces, composing, inShort } from '../jeu/phrase.ts';
 import { cadre, forme, geometrie, placesPour, type Cadre, type Geometrie } from '../jeu/plan.ts';
 import { scripted } from '../jeu/positions.ts';
 import { arrived, useLoad } from '../jeu/reseau.ts';
@@ -154,10 +154,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   // ---------------------------------------------------------------- the story, move by move
 
-  /** The township slap on the old table: the glass jumps and rings, if it is there to be seen. */
+  /** The township slap on the old table: the glass jumps and rings. */
   const jump = () => {
-    const glass = root.current!.querySelector<HTMLElement>('[data-objet="verre"]');
-    if (!glass || Number(glass.style.opacity) === 0) return;
+    const glass = root.current!.querySelector<SVGGElement>('[data-objet="verre"]');
+    if (!glass) return;
     if (!stage.current!.still) glass.animate([{ translate: '0 0' }, { translate: '0 -3px', rotate: '-2deg', offset: 0.3 }, { translate: '0 0', offset: 0.6 }, { translate: '0 -1px', offset: 0.8 }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' });
     clink();
   };
@@ -917,15 +917,15 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
             <div className={`actions n${Math.max(1, faces.length)}`}>
               {faces.length > 1 ? (
                 faces.map((f, i) => (
-                  <button type="button" key={f.button.key} className={`btn option${i ? '' : ' premiere'}`} style={{ transform: forme(spots[i]), width: spots[i].w, height: spots[i].h }} data-rove="valider" data-ajuste aria-label={f.label} onClick={() => void confirm(f)}>
-                    <Pieces pieces={f.drawn} seats={seats} t={t} />
+                  <button type="button" key={f.button.key} className={`btn option${i ? '' : ' premiere'}${i && inShort(f.drawn).long ? ' longue' : ''}`} style={{ transform: forme(spots[i]), width: spots[i].w, height: spots[i].h }} data-rove="valider" data-ajuste aria-label={f.label} onClick={() => void confirm(f)}>
+                    <Pieces pieces={i ? inShort(f.drawn).pieces : f.drawn} seats={seats} t={t} />
                   </button>
                 ))
               ) : (
                 <button type="button" className={`btn valider${faces.length ? '' : ' repos'}`} style={{ transform: forme(g.valider), width: g.valider.w, height: g.valider.h }} data-rove="valider" aria-label={faces[0]?.label ?? t.confirm} aria-disabled={!faces.length} onClick={() => faces[0] && void confirm(faces[0])}>
                   <span className="eteint" aria-hidden={!!faces.length}>{t.confirm}</span>
                   {/* The sentence says what will be played; the button says it too when the card could do something else. */}
-                  <span className={`allume${faces.length ? ' active' : ''}`} aria-hidden={!faces.length} data-ajuste>
+                  <span className={`allume${faces.length ? ' active' : ''}${faces[0] && !faces[0].strong ? ' mots' : ''}`} aria-hidden={!faces.length} data-ajuste>
                     {faces[0] && !faces[0].strong ? <span className="dit"><Pieces pieces={faces[0].drawn} seats={seats} t={t} /></span> : t.confirm}
                   </span>
                 </button>

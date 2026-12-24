@@ -8,7 +8,9 @@
   .main .pose { transition: transform var(--d-leve) var(--arrive); transform-origin: 50% 80%; }
   /* The next card covers the right edge: the tick goes to the left, under the rank. */
   .main .pose > .choix { inset: -4px; }
-  .main .choix > i { right: auto; left: -17px; top: 48px; }
+  /* The tick hides neither the star under the rank nor, on a small card, the one at its foot. */
+  .main .choix > i { right: auto; left: -17px; top: 64px; }
+  .main .menue .choix > i { left: auto; right: -30px; }
   /* A tight fan: the next card covers the right edge, the star goes under the rank. */
   .serree > .pose .coin .points { position: absolute; left: 0; top: 39px; margin: 0; flex-direction: row; }
   .serree > .pose .coin { z-index: 1; }

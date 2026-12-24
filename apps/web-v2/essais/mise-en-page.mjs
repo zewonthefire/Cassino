@@ -7,6 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { serve } from './serveur.mjs';
+import { inShort } from '../src/jeu/phrase.ts';
 import { rowsOfButtons } from './boutons.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -20,9 +21,9 @@ const { base, close } = await serve();
 
 const problems = [];
 let checks = 0;
-const check = (ok, where, text) => {
+const check = (ok, where, ...faults) => {
   checks++;
-  if (!ok) problems.push(`${where}: ${text}`);
+  if (!ok) for (const x of faults) problems.push([where, x]);
 };
 
 /** Runs in the page: boxes of the fixed zones, and everything that is too small, cut, covered or outside. */
@@ -44,11 +45,17 @@ function measure(least) {
   const shown = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('.calque, .essai');
   const all = (sel) => [...document.querySelectorAll(sel)].filter(shown);
   const meet = (a, b, air = 1) => a.left < b.right - air && b.left < a.right - air && a.top < b.bottom - air && b.top < a.bottom - air;
-  /** The letters themselves, without the box around them. */
+  /** The letters themselves, without the empty space a typeface keeps above and below them. */
+  const pen = document.createElement('canvas').getContext('2d');
   const letters = (e) => {
     const r = document.createRange();
     r.selectNodeContents(e);
-    return r.getBoundingClientRect();
+    const { left, right, top, bottom, width, height } = r.getBoundingClientRect();
+    const f = getComputedStyle(e);
+    pen.font = `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`;
+    const m = pen.measureText(e.textContent);
+    const z = document.querySelector('.jeu').getBoundingClientRect().width / document.querySelector('.jeu').offsetWidth;
+    return { left, right, width, height, top: top + (m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) * z, bottom: bottom - (m.fontBoundingBoxDescent - m.actualBoundingBoxDescent) * z };
   };
   const d = document.documentElement;
   if (d.scrollWidth > W || d.scrollHeight > H) fault(`page ${d.scrollWidth}x${d.scrollHeight} in ${W}x${H}`);
@@ -61,9 +68,14 @@ function measure(least) {
     if (e) out.zones[name] = ['left', 'top', 'width', 'height'].map((k) => Math.round(box(e)[k] * 10) / 10);
   }
 
+  // Under 360 px wide the page itself is enlarged (300 px is 390 at 130 %): 37 of its pixels are 48 on the glass.
+  const finger = W < 360 ? 36 : 47;
+
   // On the screen, whole.
   for (const e of all('.jeu button, .phrase p, .bulle, .trace, .nom span, .nom-lampe, .jeton .qui, .gain, .plus, .etui, .table, [data-hand]')) {
     const b = box(e);
+    // The lamp hangs from the edge. Chosen in the upper row, a card pushes those that covered it down: 48 px of them stay.
+    if (e.matches('.lampe') || (e.matches('.devant') && b.top + finger <= H && b.left > -0.5 && b.right < W + 0.5)) continue;
     if (b.width && !e.closest('.siege') && (b.left < -0.5 || b.right > W + 0.5 || b.top < -0.5 || b.bottom > H + 0.5)) fault(`outside the window: ${id(e)}`);
   }
   // Letters inside their own frame, up to a pixel.
@@ -84,14 +96,15 @@ function measure(least) {
   }
 
   // Words stay clear of each other, of the cases and of the rank that shows above a case. A bubble covers no face.
-  const words = all('.nom.vif .allumee, .nom:not(.vif) > :first-child, .nom-lampe, .jeton, .trace, .bulle, .phrase p');
+  const ink = (e) => (e.matches('.chiffre, .phrase p') ? letters(e) : box(e));
+  const words = all('.nom.vif .allumee, .nom:not(.vif) > :first-child, .nom-lampe, .jeton .chiffre, .jeton .qui, .trace, .bulle, .phrase p');
   const gone = all('.gain, .plus');
   const cases = all('.etui');
   // The rank and the suit of the top card, seen above the front of its case.
   const ranks = [...document.querySelectorAll('.pile[data-tas] .coin')].filter(shown);
   words.forEach((a, i) => {
-    for (const b of words.slice(i + 1)) if (meet(box(a), box(b))) fault(`${id(a)} over ${id(b)}`);
-    for (const b of [...cases, ...ranks]) if (meet(box(a), box(b), 2)) fault(`${id(a)} over ${b.matches('.coin') ? 'the top card of' : ''} ${id(b)}`);
+    for (const b of words.slice(i + 1)) if (meet(ink(a), ink(b))) fault(`${id(a)} over ${id(b)}`);
+    for (const b of [...cases, ...ranks]) if (meet(ink(a), box(b), 2)) fault(`${id(a)} over ${b.matches('.coin') ? 'the top card of' : ''} ${id(b)}`);
   });
   for (const a of gone) for (const b of all('.nom.vif .allumee, .nom:not(.vif) > :first-child, .nom-lampe, .jeton .qui, .trace, .bulle')) if (meet(box(a), box(b), 2)) fault(`${id(a)} jumps over ${id(b)}`);
   for (const a of all('.bulle')) for (const e of document.querySelectorAll('.siege')) {
@@ -120,7 +133,7 @@ function measure(least) {
   }
 
   // What a finger finds: from the middle of each target, how far it goes on being the one touched.
-  const reach = (e) => {
+  const reach = (e, need) => {
     const b = box(e);
     const mine = (x, y) => {
       const at = x > 0 && x < W && y > 0 && y < H ? document.elementFromPoint(x, y) : null;
@@ -131,22 +144,23 @@ function measure(least) {
     for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.25], [0.25, 0.5], [0.5, 0.25], [0.3, 0.15]]) {
       const [x, y] = [b.left + b.width * fx, b.top + b.height * fy];
       if (!mine(x, y)) continue;
+      // Four pixels at a time, then one by one where it stops.
       const go = (dx, dy) => {
         let n = 0;
+        while (n < 120 && mine(x + dx * (n + 4), y + dy * (n + 4))) n += 4;
         while (n < 120 && mine(x + dx * (n + 1), y + dy * (n + 1))) n++;
         return n;
       };
       const at = [go(-1, 0) + go(1, 0) + 1, go(0, -1) + go(0, 1) + 1];
       if (Math.min(...at) > Math.min(...best)) best = at;
+      if (Math.min(...best) >= need) break;
     }
     return best;
   };
-  // Under 360 px wide the page itself is enlarged (300 px is 390 at 130 %): 37 of its pixels are 48 on the glass.
-  const finger = W < 360 ? 36 : 47;
   for (const e of document.querySelector('[inert]') ? [] : all('.libre, .bloc .prendre, .bloc .detail, button.etui, .valider, .option, .rond, .lampe, .prise, [data-hand]')) {
-    const [w, h] = reach(e);
     // A card of the hand: 44 px in sight at least.
     const need = e.dataset.hand !== undefined ? (W < 360 ? 33.8 : 43) : e.matches('.prise') ? 16 : finger;
+    const [w, h] = reach(e, need);
     // Over the value of a build is the button that opens it: both are measured, the rest of the build across.
     if (w < need || h < Math.min(need, e.matches('.detail') ? 40 : need)) fault(`target ${w}x${h}: ${id(e)}`);
   }
@@ -155,9 +169,11 @@ function measure(least) {
     const b = box(e);
     const card = e.closest('[data-hand]');
     const tab = card.querySelector('.languette.active');
-    if (tab && meet(b, box(tab))) fault(`${id(card)}: its star hides the tab`);
-    const next = card.nextElementSibling;
-    if (next?.matches('[data-hand]') && meet(b, box(next), 6)) fault(`${id(card)}: its star is under the next card`);
+    // What shows of a tab is above the card.
+    if (tab && meet(b, { ...box(tab).toJSON(), bottom: box(card).top }, 0)) fault(`${id(card)}: its star hides the tab`);
+    // Cards lean: what counts is what one sees in the middle of its last star.
+    const at = document.elementFromPoint(b.right - 0.2 * Math.min(b.width, b.height), (b.top + b.height / 2));
+    if (at && !card.contains(at)) fault(`${id(card)}: its star is under the next card`);
   }
   for (const e of all('.objet')) if (getComputedStyle(e).pointerEvents !== 'none') fault('the glass or the ashtray can be touched');
   if (!document.querySelector('.parler') && !document.querySelector('.option')) fault('no button to talk');
@@ -190,13 +206,13 @@ async function size([w, h, k = 1]) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 2 : 1, locale: 'fr-FR', hasTouch: w < 900, isMobile: w < 900 });
   const page = await context.newPage();
   const where = (s) => `${w}x${h}${k === 1 ? '' : ` text x${k}`} ${s}`;
-  page.on('pageerror', (e) => problems.push(where(e.message)));
-  page.on('console', (m) => m.type() === 'error' && problems.push(where(m.text())));
+  page.on('pageerror', (e) => problems.push([where('page'), e.message]));
+  page.on('console', (m) => m.type() === 'error' && problems.push([where('page'), m.text()]));
   /** One set of places for each number of players. */
   const known = {};
   const look = async (name) => {
     const { zones: z, faults } = await page.evaluate(measure, w < 360 ? 10.7 : 13.95);
-    check(!faults.length, where(name), faults.join('; '));
+    check(!faults.length, where(name), ...faults);
     if (z.table) {
       const zones = (known[z.mode] ??= z);
       // The bubble gives its place to the answers.
@@ -234,29 +250,46 @@ async function size([w, h, k = 1]) {
       }
     }
   }
-  // Every row of buttons the moves of whole games can ask for, measured in the real frames.
+  // Every row of buttons the moves of whole games can ask for, in the real frames, with the real way of shrinking to fit.
   if (k === 1) {
-    await page.goto(`${base}?position=trois-coups&vitesse=20&style=${style}`);
-    await page.waitForSelector('.option:nth-child(3)');
-    const cut = await page.evaluate((rows) => {
-      const zone = document.querySelector('.actions');
-      const frames = [...zone.children];
-      const z = document.querySelector('.jeu').getBoundingClientRect().width / document.querySelector('.jeu').offsetWidth;
-      const out = [];
-      const letters = document.createRange();
-      const thing = (x) => (typeof x === 'string' ? `<span>${x}</span>` : 'card' in x ? `<span class="puce noire">10<svg viewBox="0 0 40 40"></svg></span>` : `<span class="mini"><b>${x.build}</b></span>`);
-      for (const row of rows) for (const [i, pieces] of row.entries()) {
-        const b = frames[row.length === 1 ? 0 : i];
-        b.innerHTML = pieces.map(thing).join('');
-        letters.selectNodeContents(b);
-        const s = letters.getBoundingClientRect();
-        const f = b.getBoundingClientRect();
-        const px = Math.min(...[b, ...b.children].map((x) => parseFloat(getComputedStyle(x).fontSize))) * z;
-        if (px < (innerWidth < 360 ? 10.7 : 13.95) || s.width > f.width - 2 || s.height > f.height) out.push(`« ${b.textContent} » ${Math.round(s.width)}x${Math.round(s.height)} in ${Math.round(f.width)}x${Math.round(f.height)} at ${px.toFixed(1)} px`);
-      }
-      return [...new Set(out)];
-    }, buttons);
-    check(!cut.length, where('buttons'), cut.join('; '));
+    for (const [position, count] of [['vol', 1], ['deux-coups', 2], ['trois-coups', 3]]) {
+      await page.goto(`${base}?position=${position}&vitesse=20&style=${style}`);
+      await page.waitForSelector(count === 1 ? '.allume.active' : `.option:nth-child(${count})`);
+      await page.evaluate(() => document.fonts.ready);
+      const cut = await page.evaluate((rows) => {
+        const z = document.querySelector('.jeu').getBoundingClientRect().width / document.querySelector('.jeu').offsetWidth;
+        const out = [];
+        const range = document.createRange();
+        /** Each line of words, and each chip: a block of words is as wide as its frame, its letters are not. */
+        const parts = (e) => [...e.childNodes].flatMap((x) => {
+          if (x.nodeType !== 3) return x.matches('.puce, .mini') ? [x.getBoundingClientRect()] : parts(x);
+          range.selectNodeContents(x);
+          return [...range.getClientRects()];
+        });
+        const chip = '<span class="puce noire">10<svg viewBox="0 0 40 40"></svg></span>';
+        const thing = (x) => (typeof x === 'string' ? `<span>${x}</span>` : 'card' in x ? chip : `<span class="mini"><b>${x.build}</b></span>`);
+        const frames = [...document.querySelectorAll('.option, .allume')];
+        for (const row of rows) {
+          frames.forEach((b, i) => {
+            const words = row[i].pieces.map(thing).join('');
+            b.classList.toggle('longue', !!i && row[i].long);
+            if (b.matches('.allume')) b.classList.add('mots');
+            b.innerHTML = b.matches('.allume') ? `<span class="dit">${words}</span>` : words;
+          });
+          window.dispatchEvent(new Event('resize'));
+          for (const b of frames) {
+            const inner = b.querySelector('.dit') ?? b;
+            const all = parts(inner);
+            const s = { left: Math.min(...all.map((x) => x.left)), right: Math.max(...all.map((x) => x.right)), top: Math.min(...all.map((x) => x.top)), bottom: Math.max(...all.map((x) => x.bottom)) };
+            const f = b.getBoundingClientRect();
+            const px = Math.min(...[inner, ...inner.children].map((x) => parseFloat(getComputedStyle(x).fontSize))) * z;
+            if (px < (innerWidth < 360 ? 10.7 : 13.95) || s.left < f.left + 1 || s.right > f.right - 1 || s.top < f.top - 1 || s.bottom > f.bottom + 1) out.push(`« ${inner.textContent} » ${Math.round(s.right - s.left)}x${Math.round(s.bottom - s.top)} in ${Math.round(f.width)}x${Math.round(f.height)} at ${px.toFixed(1)} px`);
+          }
+        }
+        return [...new Set(out)];
+      }, buttons.filter((x) => x.length === count).map((row) => row.map((pieces, i) => (i ? inShort(pieces) : { pieces, long: false }))));
+      check(!cut.length, where(`${count} buttons`), ...cut);
+    }
   }
   await context.close();
 }
@@ -267,6 +300,9 @@ await Promise.all([0, 1, 2, 3].map(async () => {
 }));
 await browser.close();
 close();
-for (const p of problems) console.log(p);
+// The same fault in many states is told once.
+const told = new Map();
+for (const [where, fault] of problems) told.set(`${where.split(' ')[0]} ${fault}`, [...(told.get(`${where.split(' ')[0]} ${fault}`) ?? []), where]);
+for (const [fault, places] of told) console.log(`${fault}  (${places[0].split(' ').slice(1).join(' ')}${places.length > 1 ? ` and ${places.length - 1} more` : ''})`);
 console.log(problems.length ? `${problems.length} problems in ${checks} checks` : `${checks} checks, no problem`);
 process.exit(problems.length ? 1 : 0);

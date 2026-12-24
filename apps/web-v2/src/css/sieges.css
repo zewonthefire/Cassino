@@ -35,6 +35,8 @@
   .pile { position: absolute; z-index: 7; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
   .tranche { position: absolute; left: 0; top: 0; width: 84px; height: 100px; }
   .etui { position: absolute; z-index: 8; left: 0; top: 0; display: block; }
+  /* The card on top of it can be carried away. */
+  .etui[data-item] { touch-action: none; }
   .etui > .dessin > svg { position: absolute; left: 0; top: 0; }
   .nombre { position: absolute; left: 0; right: 0; bottom: 3px; display: flex; align-items: center; justify-content: center; gap: 4px; line-height: 1; }
   .nombre svg { width: 14px; height: 14px; }
@@ -57,9 +59,10 @@
   /* What they say, next to them. */
   .bulle { position: absolute; z-index: 11; left: 0; top: 0; width: max-content; pointer-events: none; animation: parle calc(110ms * var(--rythme)) var(--rebond); }
   .bulle::after { content: ''; position: absolute; border: 7px solid transparent; }
+  .assis .bulle.entre, .partie .bulle.entre { padding-inline: 8px; }
 
   /* The scores: a token each, or one per side, with its star and its name. */
-  .jeton { position: absolute; z-index: 10; left: 0; top: 0; width: 48px; }
+  .jeton { position: absolute; z-index: 10; pointer-events: none; left: 0; top: 0; width: 48px; }
   .jeton > .dessin > svg { margin: 0 auto; }
   .jeton .chiffre { position: absolute; left: 0; right: 0; top: 0; height: 36px; display: grid; place-items: center; }
   .jeton .points { position: absolute; right: 0; top: 22px; }
@@ -72,6 +75,7 @@
   /* The lamp gives the hint, and says so. */
   .lampe { position: absolute; z-index: 10; left: 0; top: 0; transform-origin: 50% -70px; transition: transform var(--d-lumiere) var(--glisse); }
   .lampe svg { width: 100%; overflow: visible; }
+  .lampe::after { content: ''; position: absolute; inset: 0 0 -10px; } /* its top is out of the screen: the finger has its label too */
   .lampe::before { content: ''; position: absolute; left: -45%; right: -45%; top: 20%; height: 150%; pointer-events: none; }
   .nom-lampe { position: absolute; z-index: 10; left: 0; top: 0; white-space: nowrap; pointer-events: none; }
   .lampe[aria-disabled='true'] { cursor: default; }

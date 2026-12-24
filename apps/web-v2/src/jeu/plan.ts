@@ -222,9 +222,10 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
     const deux = n > 7 && !grand, par = deux ? Math.ceil(n / 2) : n, dispo = grand ? 900 : W - 2 * L(8, 10);
     if (deux) {
       const y = g.mainY + L(1, 4), A = bas - L(2, 4) - y, w = Math.min(68, (dispo - (par - 1) * 3) / par, ((A / 1.66) * CW) / CH, ((A - 45) * CW) / CH), s = w / CW, h = CH * s, o = Math.min(h + 4, A - h), pas = Math.min(w + 16, (dispo - w) / (par - 1)), y0 = y + (A - h - o) / 2;
+      // One card fewer below: each upper card shows its foot between two lower ones, and is touched there; beside a lower card, only further down.
       // Chosen in the upper row, a card shows whole: it rises a little (`leve`), the lower cards that covered it go down (`pousse`); their rank stays in sight.
       const couvert = o < h, leve = couvert ? 3 : 0, pousse = couvert ? h - o - 2 : 0;
-      return Array.from({ length: n }, (_, i) => { const dessous = i >= par, r = dessous ? i - par : i, nb = dessous ? n - par : par; return { x: c - w / 2 + (r - (nb - 1) / 2) * pas, y: y0 + (dessous ? o : 0), r: 0, s, t: (pas - w) / 2 / s, u: dessous ? 0 : 4 / s, rang: dessous ? 'bas' : 'haut', couvert: couvert && !dessous, devant: couvert && dessous, leve, pousse, serre: false } satisfies PoseMain; });
+      return Array.from({ length: n }, (_, i) => { const dessous = i >= par, r = dessous ? i - par : i, nb = dessous ? n - par : par; return { x: c - w / 2 + (r - (nb - 1) / 2) * pas, y: y0 + (dessous ? o : 0), r: 0, s, t: (pas - w) / 2 / s, u: !dessous ? 4 / s : couvert && nb < par ? (o - h) / s : 0, rang: dessous ? 'bas' : 'haut', couvert: couvert && !dessous, devant: couvert && dessous, leve, pousse, serre: false } satisfies PoseMain; });
     }
     // Seven cards on a phone: the fan goes almost to the edges and its cards tighten; each one shows 48 px.
     const plein = !grand && par === 7, place = plein ? W - 10 : dispo, w = Math.min(grand ? 100 : trois ? L(70, 94) : seul ? L(69, 86) : L(68, 81), plein ? place - 6 * 48.5 : 1e3), s = w / CW, pas = Math.min(w + 3, (place - w) / Math.max(1, par - 1)), arc = (n > 7 ? 1.8 : 1) * L(3.5, 5, 3);
@@ -233,7 +234,7 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
   g.valider = { x: c + ew / 2 + L(12, 14, 20), y: moiY + eh - L(54, 54, 64), w: 0, h: L(52, 52, 56) }; g.valider.w = grand ? 200 : W - g.valider.x - L(10, 14);
   g.message = { x: grand ? zx : L(0, 6), y: moiY + eh - L(51, 51, 60) };
   // Several possible moves: the first one stands where Confirm does, the others in place of the bubble and your name. Your case stays in sight.
-  const lo = (g.etuis.moi.x - 6 - L(3, 6, 0) - 7 - (grand ? zx + 60 : 0)) / 2; g.choix = [0, 1].map((i) => ({ x: (grand ? zx + 60 : L(3, 6)) + i * (lo + 7), y: moiY + eh - L(64, 66, 68), w: lo, h: L(62, 64, 66) }));
+  const lo = (g.etuis.moi.x - 6 - L(3, 6, 0) - 8 - (grand ? zx + 60 : 0)) / 2; g.choix = [0, 1].map((i) => ({ x: (grand ? zx + 60 : L(3, 6)) + i * (lo + 8), y: moiY + eh - L(64, 66, 74), w: lo, h: L(62, 64, 72) }));
   g.feuille = { x: grand ? zx : 0, y: g.phrase.y - L(6, 10), w: grand ? zw : W, h: H - g.phrase.y + L(6, 10) };
   g.menu = { x: grand ? gx0 : L(0, 8), y: haut + L(2, 10) };
   g.indice = { x: grand ? W - gx0 - 92 : W - L(seul ? 64 : 74, 72), y: haut + L(-6, -2), w: L(72, 72, 88), h: L(48, 52, 64) };
