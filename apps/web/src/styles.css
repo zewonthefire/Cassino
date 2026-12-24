@@ -260,7 +260,15 @@ select {
 }
 
 .pile .stack {
+  --room: 200px;
   display: flex;
+}
+/* Stolen cards fan out from the pile (--n cards shown) and overlap once they would leave the seat. */
+.pile .stack .card + .card {
+  margin-left: min(6px, calc((var(--room) - var(--card-w)) / (var(--n) - 1) - var(--card-w)));
+}
+.seat.opponent.side .pile .stack {
+  --room: 76px;
 }
 
 .table {
