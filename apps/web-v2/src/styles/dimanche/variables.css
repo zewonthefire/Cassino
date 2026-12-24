@@ -27,7 +27,7 @@
   /* To act, to count */
   --action: #FFD45E; --action-haut: #FFDE80; --action-bas: #FFCF4D; --action-tranche: #B87F1F; /* only for: possible, chosen, confirm, can take */
   --points: #FFFCF5; --points-fond: #2C5D86; /* the star: what is worth a point, white on blue */
-  --points-bande: #D5E6EE; --points-bande-eteinte: #C3CED4; --points-rouge: #8A1A10; /* the band behind the rank of a card worth a point, and the red on it */
+  --points-bande: #D5E6EE; --points-bande-eteinte: #CBD6DC; --points-rouge: #8A1A10; /* the band behind the rank of a card worth a point, and the red on it */
   --eteint: #4E1826; --eteint-texte: #F0D2CF; /* a button with nothing to do yet */
   --etiquette: #FFFCF5; --sur-etiquette: #33222B; /* behind names and traces: a paper label */
   --doux: #F0D2CF; /* quiet text on the table */
