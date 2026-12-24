@@ -2,7 +2,7 @@
 // phone, and the next hand is only drawn once its owner has said "It's me". Then the last move is told again.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { personAt } from '../jeu/convives.ts';
-import { onOtherTab, type Settings } from '../jeu/memoire.ts';
+import { modeOf, onOtherTab, type Settings } from '../jeu/memoire.ts';
 import { playedElsewhere, type Game } from '../jeu/partie.ts';
 import { useLayer } from '../jeu/retour.ts';
 import { TEXTS, type Texts } from '../textes.ts';
@@ -38,7 +38,7 @@ export function Duo({ game, fresh, speed, settings, setSettings, onHome, onEnd }
     return () => document.removeEventListener('visibilitychange', away);
   }, [onEnd]);
   // Played further in another tab, even while this one waits between two turns: it goes home, where the game is.
-  useEffect(() => onOtherTab((g) => playedElsewhere(g, truth.current) && onHome()), [onHome]);
+  useEffect(() => onOtherTab(modeOf(truth.current.saved), (g) => playedElsewhere(g, truth.current) && onHome()), [onHome]);
   const seat = at.g.s.toMove;
   if (!at.open) return <Pass key={at.turn} g={at.g} seat={seat} t={TEXTS[settings.lang]} speed={speed} onHome={onHome} onMe={() => setAt({ ...at, open: true })} />;
   return (
@@ -68,10 +68,11 @@ function Pass({ g, seat, t, speed, onHome, onMe }: { g: Game; seat: number; t: T
         <Face level={person.level} colour={person.colour} />
         <h1 tabIndex={-1} ref={title}>{t.passTo(person.name[t.lang])}</h1>
         <p>{g.log.length ? t.passAfter(other.name[t.lang]) : t.passFirst}</p>
+        {/* In the middle, never at the bottom: whoever hands the phone over holds it there. */}
+        <button type="button" className="btn grand" onClick={() => performance.now() - since.current > GUARD / speed && onMe()}>
+          {t.itsMe}
+        </button>
       </div>
-      <button type="button" className="btn grand" onClick={() => performance.now() - since.current > GUARD / speed && onMe()}>
-        {t.itsMe}
-      </button>
     </main>
   );
 }

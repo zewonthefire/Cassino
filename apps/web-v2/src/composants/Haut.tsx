@@ -34,7 +34,7 @@ function Pile({ seat, view: { top, stolen }, name, state, last, gain, onItem, t 
   return (
     <div className="tas" data-tas={seat}>
       {top !== undefined ? (
-        <button type="button" className={cardClasses(top, `dessus${state === 'possible' ? ' cible' : ''}`)} data-item={`P:${top}`} data-rove="table" onClick={() => onItem(`P:${top}`)} aria-label={`${t.theirPile(name)} : ${cardLabel(top, t, state === 'possible' ? t.state.possible : undefined)}`}>
+        <button type="button" className={cardClasses(top, `dessus${state === 'possible' ? ' cible' : ''}`)} data-item={`P:${top}`} data-rove="tas" onClick={() => onItem(`P:${top}`)} aria-label={`${t.theirPile(name)} : ${cardLabel(top, t, state === 'possible' ? t.state.possible : undefined)}`}>
           <CardFace c={top} body={false} />
           {last && <span className="derniere" data-ajuste>{t.lastTakerShort}</span>}
         </button>
@@ -45,7 +45,7 @@ function Pile({ seat, view: { top, stolen }, name, state, last, gain, onItem, t 
       {stolen.length > 0 && (
         <span className="volees" style={{ '--n': stolen.length } as React.CSSProperties}>
           {stolen.map((c, i) => (
-            <button type="button" key={c} style={{ '--i': i } as React.CSSProperties} className={cardClasses(c, 'dedans')} data-item={`P:${c}`} data-rove="table" onClick={() => onItem(`P:${c}`)} aria-label={cardLabel(c, t, t.state.inTurn)}>
+            <button type="button" key={c} style={{ '--i': i } as React.CSSProperties} className={cardClasses(c, 'dedans')} data-item={`P:${c}`} data-rove="tas" onClick={() => onItem(`P:${c}`)} aria-label={cardLabel(c, t, t.state.inTurn)}>
               <CardFace c={c} body={false} />
               <span className="vole">{t.stolenTag('').trim()}</span>
               <Tick />

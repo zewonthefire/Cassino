@@ -158,6 +158,8 @@ export type Refusal =
   | { why: 'locked'; value: number; card: number }
   /** Four players: the partner's build never changes value, and their pile is not stolen from. */
   | { why: 'partnerBuild'; value: number; card: number; owner: number }
+  /** Added up to the partner's build, without the card that would take it. */
+  | { why: 'partnerNeeds'; value: number; card: number }
   | { why: 'partnerPile' }
   /** The stolen card does not make the value by itself, and has nothing to go with. */
   | { why: 'steal'; top: number; value: number; card: number }
@@ -299,14 +301,16 @@ function explain(p: Position, card: number, t: Turn, key: Item): Refusal {
   if (key[0] === 'B') {
     const b = s.builds.find((y) => y.value === n)!;
     if (b.owner === me) return { why: 'ownBuild', value: n, card };
-    if (teamOf(s, b.owner) === teamOf(s, me)) return { why: 'partnerBuild', value: n, card, owner: b.owner };
+    if (teamOf(s, b.owner) === teamOf(s, me)) return total([x, ...open.map(rank)]) === n && !holds(n) ? { why: 'partnerNeeds', value: n, card } : { why: 'partnerBuild', value: n, card, owner: b.owner };
     if (b.sets > 1) return { why: 'locked', value: n, card };
   }
   const terms = [x, ...open.map(rank), rank(key)];
   const sum = total(terms);
   if (sum > 10) return { why: 'tooHigh', terms, card };
   if (mine) return { why: 'haveBuild', value: mine.value, card };
-  if (s.builds.some((y) => y.value === sum)) return { why: 'valueTaken', value: sum, card };
+  const there = s.builds.find((y) => y.value === sum);
+  if (there && teamOf(s, there.owner) === teamOf(s, me) && !holds(sum)) return { why: 'partnerNeeds', value: sum, card };
+  if (there) return { why: 'valueTaken', value: sum, card };
   if (!holds(sum)) return { why: 'needCard', value: sum, card };
   return { why: 'together', card };
 }

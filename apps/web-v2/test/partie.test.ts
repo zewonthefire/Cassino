@@ -202,10 +202,12 @@ describe('the table with three and four players', () => {
         builds.forEach((a, i) => {
           expect(inside(a, W, H)).toBe(true);
           expect(covers(a, p.corner)).toBe(false);
-          // Whatever it holds, whatever lies on the table: same place, same size.
+          // Whatever it holds, whatever lies on the table: same place, same size; on a wide table the band ends with its cards.
           const { x, y, w, h } = first.build(PLACES[i], 1);
-          expect([a.x, a.y, a.w, a.h]).toEqual([x, y, w, h]);
-          expect(a.band > 0).toBe(count <= 4);
+          expect([a.x, a.y, a.h]).toEqual([x, y, h]);
+          if (W < 560) expect(a.w).toBe(w);
+          else expect(a.w).toBeGreaterThanOrEqual(w);
+          expect(a.band > 0).toBe(count <= (W < 560 ? 4 : 5));
           for (const l of loose) expect(covers(a, l)).toBe(false);
           builds.forEach((b, j) => i !== j && expect(covers(a, b)).toBe(false));
         });

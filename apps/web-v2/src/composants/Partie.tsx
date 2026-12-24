@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { Level, Order } from '@kassino/bots';
-import { RANK, cardName, takeoverFrom, type Build, type Move, type State } from '@kassino/engine';
+import { RANK, exactMoveKey, takeoverFrom, type Build, type Move, type State } from '@kassino/engine';
 import { askBot, type BotMove } from '../../../web/src/game/ai.ts';
 import { orderFits } from '../../../web/src/game/useGame.ts';
 import { useFit } from '../jeu/ajuster.ts';
 import { placeOf, seatAt, tableOf } from '../jeu/convives.ts';
 import { attachDrag } from '../jeu/glisser.ts';
-import { PACES, addResult, onOtherTab, recordKey, saveGame, type Settings } from '../jeu/memoire.ts';
+import { PACES, addResult, modeOf, onOtherTab, recordKey, saveGame, type Settings } from '../jeu/memoire.ts';
 import { begun, botSeed, givenOf, harm, justAfter, lossesOf, lostBy, nextSlot, places, playOn, playedElsewhere, resultOf, rewind, roundOf, saidTo, showNext, type Entry, type Game, type Loss, type Shown } from '../jeu/partie.ts';
 import { linesOf, repliesOf, type Mood, type ReplyKind } from '../jeu/personnages.ts';
 import { buttonFaces, composing } from '../jeu/phrase.ts';
@@ -453,12 +453,15 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     if (stage.current) stage.current.speed = pace;
   }, [pace]);
   // The same game played further in another tab: this one goes home, where the game waits.
-  useEffect(() => onOtherTab((g) => playedElsewhere(g, truth.current) && onHome()), [game, onHome]);
+  useEffect(() => onOtherTab(modeOf(game.saved), (g) => playedElsewhere(g, truth.current) && onHome()), [game, onHome]);
 
   // ---------------------------------------------------------------- composing
 
+  /** The hint's move: its button comes first when the same cards allow several. */
+  const [advised, setAdvised] = useState<Move | null>(null);
   const take = (a: Answer, state: State = s) => {
     asked.current = false;
+    setAdvised(null);
     const { t: x, names: who } = now.current;
     setTurn(a.turn);
     setReply(a.refusal ? { lines: x.refuse(state, a.refusal, who), no: true } : a.yes ? { lines: x.yes(state, a.yes, who), no: false } : null);
@@ -482,12 +485,17 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     take(a);
     if (a.refusal) shake(`H:${card}`);
   };
+  /** The pile just stolen from: the second half of a double tap must not take the card that comes out beneath. */
+  const robbed = useRef({ seat: -1, at: 0 });
   const onItem = (key: string) => {
     if (!position) {
       stage.current?.hurry();
       return;
     }
+    const pile = key[0] === 'P' ? s.piles.findIndex((x) => x.includes(Number(key.slice(2)))) : -1;
+    if (pile >= 0 && pile === robbed.current.seat && performance.now() - robbed.current.at < 300 / speed) return;
     const a = touchItem(position, turn, key);
+    if (pile >= 0 && !a.refusal && a.turn.touched.length > turn.touched.length) robbed.current = { seat: pile, at: performance.now() };
     take(a);
     if (a.refusal) shake(key);
   };
@@ -563,6 +571,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   const refused = !!reply?.no && mine;
   const faces = position && view ? buttonFaces(position, turn, view, t, refused, names) : [];
+  if (advised) {
+    const holds = (f: (typeof faces)[number]) => (f.button.kind === 'play' ? f.button.move === advised : f.button.moves.includes(advised));
+    faces.sort((a, b) => Number(holds(b)) - Number(holds(a)));
+  }
   // A button whose words just changed ignores presses for 300 ms: a double tap must not play another move.
   const signature = faces.map((f) => f.label + f.button.key + turn.card + turn.touched.join()).join('|');
   const changedAt = useRef(0);
@@ -637,6 +649,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     const { move } = await askBot(s, 'regular', botSeed(truth.current));
     if (now.current.phase !== 'mine' || truth.current.s !== s) return;
     take({ turn: turnOf(position, move) });
+    setAdvised(position.moves.find((m) => exactMoveKey(m) === exactMoveKey(move)) ?? null);
     // Two people on one phone: whether another 9 is out would tell what the other one holds.
     const why = whyOf(position, move);
     setReply({ lines: now.current.t.advice(s, move, now.current.names, pass ? { ...why, risk: null } : why), no: false });
@@ -665,7 +678,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const onFocus = (e: React.FocusEvent) => {
     const at = (e.target as HTMLElement).closest<HTMLElement>('[data-rove]');
     if (!at || !['table', 'main', 'dire'].includes(at.dataset.rove!)) return;
-    for (const x of root.current!.querySelectorAll<HTMLElement>(`[data-rove="${at.dataset.rove}"]`)) x.tabIndex = x === at || x.closest('.tas') ? 0 : -1;
+    for (const x of root.current!.querySelectorAll<HTMLElement>(`[data-rove="${at.dataset.rove}"]`)) x.tabIndex = x === at ? 0 : -1;
   };
   // Shortcuts of a real keyboard, on a computer only: they are listed in the Rules.
   const shortcut = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -700,10 +713,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     for (const group of ['table', 'main', 'dire']) {
       const all = [...root.current!.querySelectorAll<HTMLElement>(`[data-rove="${group}"]`)];
       const on = all.find((x) => x === document.activeElement) ??
-        // The table opens on the first card that can be added, else on a card, never on the pile above it.
-        (group === 'table' ? all.find((x) => x.closest('.table .cible')) ?? all.find((x) => x.closest('.table')) : all.find((x) => x.tabIndex === 0)) ??
+        // The table opens on the first card that can be added. The piles are apart: each has its own Tab stop.
+        (group === 'table' ? all.find((x) => x.classList.contains('cible')) : all.find((x) => x.tabIndex === 0)) ??
         all[0];
-      for (const x of all) x.tabIndex = x === on || x.closest('.tas') ? 0 : -1;
+      for (const x of all) x.tabIndex = x === on ? 0 : -1;
     }
   });
 
@@ -718,19 +731,15 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   // Everything taken from the person's side since their last turn, one mark for each.
   const since = mine ? roundOf(screen.g.log, me, s.deal) : [];
   const losses: Loss[] = since.flatMap((e) => (round ? [...lossesOf(e, me), ...givenOf(e, me)] : lossesOf(e, me)));
-  // With several others, every loss is written with whoever took it: on the table where the build of that side would
+  // Every loss is written with whoever took it: on the table where the build of that side would
   // lie, or next to the pile when another build already stands there.
   const lossesSaid = (l: Loss): string[] => t.lost(l, names.of(l.by), l.from !== me);
   const marksOf = (seat: number): ReactNode[] => {
-    if (round) {
-      if (!s.builds.some((b) => b.owner === seat)) return [];
-      const all = losses.filter((l) => l.from === seat).flatMap(lossesSaid);
-      const { builds, cards } = lostBy(losses, seat);
-      const said = all.length > 1 ? t.lostShort(builds.map((l) => l.build!), cards) : all[0];
-      return said ? [<Rich key="pertes" text={said} t={t} />] : [];
-    }
-    const { cards } = lostBy(losses, seat);
-    return cards.length ? [<Rich key="cartes" text={cards.length > 1 ? t.stolenMany(cards.length) : t.lostCard(cardName(cards[0]))} t={t} />] : [];
+    if (!s.builds.some((b) => b.owner === seat)) return [];
+    const all = losses.filter((l) => l.from === seat).flatMap(lossesSaid);
+    const { builds, cards } = lostBy(losses, seat);
+    const said = all.length > 1 || players === 2 ? all.length && t.lostShort(builds.map((l) => l.build!), cards) : all[0];
+    return said ? [<Rich key="pertes" text={said} t={t} />] : [];
   };
   // Read aloud: with one opponent, the sentence. With several, nothing while they play, then the whole round at once.
   const resting = mine && !reply && !composed;
@@ -853,7 +862,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
         <section className="table" ref={table} aria-label={round ? t.tableRound : t.table} onClick={() => phase === 'moving' && stage.current?.hurry()}>
           {sizes.table.w > 0 && (
-            <Table x={screen.x} look={settings.table} seats={seats} size={sizes.table} t={t} stateOf={stateOf} onItem={onItem} onOpen={(build) => setPanel({ build })} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} note={newBuild ? t.buildNote(s, newBuild) : tipOnTable ? tip!.at(-1)! : null} losses={losses} saidLoss={lossesSaid} />
+            <Table x={screen.x} look={settings.table} seats={seats} size={sizes.table} t={t} stateOf={stateOf} onItem={onItem} onOpen={(build) => setPanel({ build })} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} note={newBuild ? t.buildNote(s, newBuild, !pass && whyOf(position!, newBuild).risk?.kind !== 'card') : tipOnTable ? tip!.at(-1)! : null} losses={losses} saidLoss={lossesSaid} />
           )}
           {shownCard !== null && (
             <span className="montre" style={{ left: shownCard.at.x, top: shownCard.at.y, '--cw': `${shownCard.at.w}px`, '--ch': `${shownCard.at.h}px` } as React.CSSProperties}>
@@ -889,9 +898,9 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
               <li className="perte plein" data-ajuste>{stolenMarks[0]}</li>
             ) : (
               counts.map((x, i) => {
-                // What was stolen stands in for a count, the last one first, until the person plays.
-                const mark = stolenMarks[counts.length - 1 - i];
-                return <li className={mark ? 'perte' : undefined} data-ajuste key={i}>{mark ?? x}</li>;
+                // With one opponent, what was stolen stands in for the count of cards, never of spades, until the person plays.
+                const mark = i === 0 && stolenMarks[0];
+                return <li className={mark ? 'perte' : undefined} data-ajuste key={i}>{mark || x}</li>;
               })
             )}
           </ul>

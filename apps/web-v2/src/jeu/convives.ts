@@ -61,14 +61,16 @@ export function guestsAt(players: Players, levelAt: (p: Place) => string): Guest
 export interface Person {
   n: 1 | 2;
   name: string;
+  /** The character whose face they borrow, if they chose one. */
+  head?: string;
 }
 const PEOPLE_COLOURS = { 1: SEAT_COLOURS.droite, 2: SEAT_COLOURS.gauche };
 /** The first letter as it is read: an emoji is one letter, even when it is made of several signs. */
 const initial = (name: string) => (typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter().segment(name)][0].segment : [...name][0]).toUpperCase();
-/** Drawn as a round token with their initial: `level` starts with "@" (see Face). */
+/** Drawn as a round token with their initial, or with the face they chose: `level` starts with "@", or "@=" (see Face). */
 export function personGuest(p: Person): Guest {
   const name = { fr: p.name || `Joueur ${p.n}`, en: p.name || `Player ${p.n}` };
-  return { place: 'face', level: `@${p.name ? initial(p.name) : p.n}`, name, colour: PEOPLE_COLOURS[p.n] };
+  return { place: 'face', level: p.head ? `@=${p.head}` : `@${p.name ? initial(p.name) : p.n}`, name, colour: PEOPLE_COLOURS[p.n] };
 }
 /** Two people nobody could tell apart: "Pass the phone to Ana" has to say to which one. */
 export const sameNames = (a: Person, b: Person) => (['fr', 'en'] as const).some((l) => personGuest(a).name[l].trim().toLowerCase() === personGuest(b).name[l].trim().toLowerCase());

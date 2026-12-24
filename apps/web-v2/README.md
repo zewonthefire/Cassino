@@ -74,7 +74,7 @@ Positions:
 | `src/textes.ts` | Every word, French and English. A sentence is a list, longest first: the first that fits is shown. |
 | `src/composants/` | React components |
 
-Settings, the game in progress and the results are kept in the browser under `cassino40.v2.`, apart from the first
+Settings, one game in progress for each way of playing (`partie.2`, `.3`, `.4`, `.ici`) and the results are kept in the browser under `cassino40.v2.`, apart from the first
 version's. The page makes no request to another site.
 
 `tour.ts` and the texts reuse `apps/web/src/game/describe.ts`, `talk.ts` and `ai.ts`: a change there reaches both versions.

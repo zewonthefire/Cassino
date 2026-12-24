@@ -1,4 +1,4 @@
-import { levelsFor, needsNet, type Level } from '@kassino/bots';
+import { LEVELS, levelsFor, needsNet, type Level } from '@kassino/bots';
 import type { Preset } from '@kassino/engine';
 import { useRef, useState, type CSSProperties } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
@@ -76,13 +76,18 @@ function People({ settings, setSettings, t }: { settings: Settings; setSettings:
     <div className="prenoms" role="group" aria-labelledby="prenoms">
       <p className="titre" id="prenoms">{t.pair.title}</p>
       {([1, 2] as const).map((n) => {
-        const g = personGuest({ n, name: settings.people[n - 1] });
+        const g = personGuest({ n, name: settings.people[n - 1], head: settings.heads[n - 1] });
+        // One face after the other, back to the plain token; never the one the other person has.
+        const heads = ['', ...LEVELS].filter((x) => !x || x !== settings.heads[2 - n]);
+        const next = heads[(heads.indexOf(settings.heads[n - 1]) + 1) % heads.length];
         const set = (name: string) => setSettings({ ...settings, people: settings.people.map((x, i) => (i === n - 1 ? name : x)) as [string, string] });
         return (
-          <label key={n}>
-            <Face level={g.level} colour={g.colour} />
+          <div className="personne" key={n}>
+            <button type="button" onClick={() => setSettings({ ...settings, heads: settings.heads.map((x, i) => (i === n - 1 ? next : x)) as [string, string] })} aria-label={t.pair.head(g.name[t.lang], settings.heads[n - 1] ? personaOf(settings.heads[n - 1]).name[t.lang] : null)}>
+              <Face level={g.level} colour={g.colour} />
+            </button>
             <input type="text" value={settings.people[n - 1]} placeholder={t.pair.name(n)} aria-label={t.pair.name(n)} maxLength={12} autoComplete="off" autoCapitalize="words" spellCheck={false} enterKeyHint="done" onChange={(e) => set(cleanName(e.target.value))} onBlur={(e) => set(cleanName(e.target.value).trim())} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-          </label>
+          </div>
         );
       })}
       {twins(settings) && <p className="memes" role="alert">{t.sameNames}</p>}
@@ -147,9 +152,12 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
           {t.otherLanguage}
         </button>
       </div>
-      <p className="but">
-        <b>{t.subtitle}.</b> {canSave() ? t.goal : t.notKept}
-      </p>
+      {/* Whoever comes back to a game knows what this is: the room goes to that game. */}
+      {(!saved || !canSave()) && (
+        <p className="but">
+          <b>{t.subtitle}.</b> {canSave() ? t.goal : t.notKept}
+        </p>
+      )}
       {here ? (
         <People settings={settings} setSettings={setSettings} t={t} />
       ) : round ? (

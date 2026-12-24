@@ -143,10 +143,18 @@ export function Rules({ t, help, preset, players, choose }: { t: Texts; help: bo
   const pic = (text: string) =>
     text.split(' ').map((x, i) => {
       if (/^[A\d]+[SHDC]$/.test(x)) return <Card key={i} c={parseCards(x)[0]} t={t} />;
+      // A stolen card says so.
+      if (/^[A\d]+[SHDC]\*$/.test(x))
+        return (
+          <span className="volee" key={i}>
+            <Card c={parseCards(x.slice(0, -1))[0]} t={t} />
+            <b>{t.stolenTag('').trim()}</b>
+          </span>
+        );
       if (x[0] === '[') return <span key={i} className={`bloc${x.includes('!') ? ' pris' : ''}`}>{x.replace(/[[\]!]/g, '')}</span>;
       return <i key={i}>{x}</i>;
     });
-  const pictures = ['', '9D → 9S , 5H + 4C', '', '3S + 5D → [8]', '[8] + 8H → [8!]', '[7] + 2D → [9]', '9C → 9H , 3H + 6S', '10D 2S AS'];
+  const pictures = ['', '9D → 9S , 5H + 4C', '', '3S + 5D → [8]', '[8] + 8H → [8!]', '[7] + 2D → [9]', '9C → 9H , 3H + 6S*', '10D 2S AS'];
   const names: Preset[] = ['khasino', 'pagat'];
   return (
     <div className="regles">

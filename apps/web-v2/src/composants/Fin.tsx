@@ -2,8 +2,8 @@ import { POINTS, scoreDetail, teamOf } from '@kassino/engine';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
 import { personAt, seatAt, tableOf } from '../jeu/convives.ts';
-import { recordKey, saveGame, type Record2 } from '../jeu/memoire.ts';
-import { justAfter, resultOf, rivals, type Game } from '../jeu/partie.ts';
+import { forgetGame, modeOf, recordKey, type Record2 } from '../jeu/memoire.ts';
+import { justAfter, resultOf, rivals, roundOf, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
 import { useLayer } from '../jeu/retour.ts';
 import { cardsOf } from '../jeu/tour.ts';
@@ -42,7 +42,7 @@ export function Fin({ g: ended, t, record, onAgain, onHome }: Props) {
   const [level, setLevel] = useState(across);
   const [journal, setJournal] = useState(false);
   // Seen now: the finished game does not have to wait on the device any more.
-  useEffect(() => saveGame(null), []);
+  useEffect(() => forgetGame(modeOf(ended.saved)), [ended]);
   // Whoever listens hears the result at once, and goes on from there.
   const title = useRef<HTMLHeadingElement>(null);
   const [heard, setHeard] = useState('');
@@ -96,12 +96,14 @@ export function Fin({ g: ended, t, record, onAgain, onHome }: Props) {
     </span>
   );
   const verdict = face ? t.verdictPair(r.won ? face.name[t.lang] : names.of(against[0]), Math.max(r.mine, r.theirs), Math.min(r.mine, r.theirs)) : t.verdict(r, players, leaders);
-  // Read aloud: who picked the table up at the very end, then the result.
+  // Read aloud: with several others, their last moves, which no turn of the person's came to tell; who picked the
+  // table up at the very end; then the result.
   const last = g.log[g.log.length - 1];
   const left = last ? justAfter(last.before, last.move) : null;
   const swept = left?.loose.length && left.lastCapturer >= 0 ? t.sweep(face ? personAt(g.saved, left.lastCapturer).name[t.lang] : left.lastCapturer === me ? null : names.of(left.lastCapturer), left.loose.length)[0] : '';
   const result = useRef<string[]>([]);
-  result.current = [swept, `${verdict}.`, ...(players === 3 ? [t.rank(r, leaders)] : [])].filter(Boolean);
+  const lately = duel ? [] : roundOf(g.log, me, g.s.deal).map((e) => `${names.of(e.seat)} ${t.did(e.before, e.move, names)[0]}`);
+  result.current = [...lately, swept, `${verdict}.`, ...(players === 3 ? [t.rank(r, leaders)] : [])].filter(Boolean);
   return (
     <>
       <main ref={root} className="accueil fin" inert={journal} style={{ '--coul': guest.colour } as CSSProperties}>

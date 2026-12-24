@@ -126,11 +126,13 @@ export interface Rhythm {
   gather: number;
   hold: number;
   away: number;
+  /** Between two stolen cards. */
+  next: number;
 }
 /** One opponent: laying 0.7 s, taking 1.6 s. */
-export const DUEL: Rhythm = { lay: 350, hit: 500, fall: 250, strike: 150, gather: 250, hold: 400, away: 300 };
+export const DUEL: Rhythm = { lay: 350, hit: 500, fall: 250, strike: 150, gather: 250, hold: 400, away: 300, next: 180 };
 /** Two or three others in a row: laying 0.6 s, taking 1.2 s, stealing 1.5 s; and never less than READ between two of them. */
-export const ROUND: Rhythm = { lay: 300, hit: 370, fall: 200, strike: 150, gather: 200, hold: 230, away: 250 };
+export const ROUND: Rhythm = { lay: 300, hit: 370, fall: 200, strike: 150, gather: 200, hold: 230, away: 250, next: 120 };
 
 /** With several others: how long a move is the last one written, at least, before the next one is. */
 export const READ = 1300;
@@ -164,12 +166,14 @@ export interface MoveScene {
 const q = (root: HTMLElement, sel: string) => root.querySelector<HTMLElement>(sel);
 const pileOf = (root: HTMLElement, seat: number) => q(root, `[data-tas="${seat}"]`)!.getBoundingClientRect();
 
+/** The card that hits; each stolen card then has its own slide. */
 export function cueOf(m: Move): Cue {
-  if (m.steals.length || m.preSteals.length) return 'vol';
   if (m.type === 'takeover') return 'reprise';
   return m.type === 'capture' ? 'prise' : m.type === 'build' ? 'construction' : 'pose';
 }
 
+/** Stolen cards told one after the other. */
+const STEPS = 5;
 /** The rank and suit at the top of a card: what must stay in sight of a card taken. */
 const TOP = 34;
 
@@ -201,9 +205,12 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
     const own = m.type === 'capture' && m.value === m.preValue ? null : o.buildAt();
     const at = own ?? { x: 0, y: 0 };
     const pre = [...m.pre.map((c) => loose(c)).filter((e): e is HTMLElement => !!e).map((e) => stage.copy(e))];
-    for (const c of m.preSteals) {
+    for (const [i, c] of m.preSteals.entries()) {
       const x = await steal(c);
-      if (x) pre.push(x);
+      if (!x) continue;
+      pre.push(x);
+      if (i < STEPS) sound('vol', false, i);
+      if (i < Math.min(STEPS, m.preSteals.length - 1)) await stage.wait(r.next);
     }
     await Promise.all(pre.map((x, i) => stage.fly(x, at.x + 60 + i * 22, at.y + 6, 260, { scale: 0.8 })));
   }
@@ -237,9 +244,15 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
   o.onStrike();
 
   // 5. The rest gathers around it, stolen cards last: above the card that takes, side by side, or in front of it on a build.
-  for (const c of m.steals) {
+  // One at a time, each with its own sound, so that a long theft is seen and heard for what it is; past five, together.
+  for (const [i, c] of m.steals.entries()) {
     const x = await steal(c);
-    if (x) lift.push(x);
+    if (!x) continue;
+    lift.push(x);
+    if (i < STEPS) {
+      sound('vol', false, i);
+      if (i < m.steals.length - 1) await stage.wait(r.next);
+    }
   }
   if (lift.length) await stage.wait(o.against && !build ? 200 : 100);
   const around = [...taken.filter((x) => x !== first), ...lift];

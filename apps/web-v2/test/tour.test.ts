@@ -161,6 +161,14 @@ describe('the reason of a refusal is the rule that forbids it', () => {
     const s = table({ hand: '3D 8C 7D', loose: '5C', theirs: [8, '6H 2H'] });
     expect(refused(s, '3D', ['L:5C'])).toMatchObject({ why: 'valueTaken' });
   });
+  it('the partner’s build, added up to without the card that takes it', () => {
+    // 3♦, 4♠ and an ace make the 8 of Virgule bis, and there is no 8 in the hand.
+    for (const keys of [['L:4S', 'L:AH', 'B:8'], ['L:AH', 'L:4S', 'B:8']]) {
+      const { s } = loadPosition('quatre-constructions')!;
+      const r = refused(s, '3D', keys);
+      expect(r).toMatchObject({ why: 'partnerNeeds', text: 'Il te faut un 8 en main.' });
+    }
+  });
 });
 
 /** The same, from a test position, with everything that is said. */
@@ -317,8 +325,8 @@ describe('a refused steal gives a reason that is true under the rules in use', (
 
   it('the Rules sheet follows the options of the engine', () => {
     const steal = (rules: string) => TEXTS.fr.rulesList(factsOf(makeRules(rules)), 2).find((x) => x.title === 'Voler')!.text;
-    expect(steal('khasino')).toContain('seule ou avec la table');
-    expect(TEXTS.fr.rulesList(factsFor('khasino'), 3).find((x) => x.title === 'Voler')!.text).toContain('d’un autre adversaire');
+    expect(steal('khasino')).toContain('seul ou avec la table');
+    expect(TEXTS.fr.rulesList(factsFor('khasino'), 3).find((x) => x.title === 'Voler')!.text).toContain('d’un autre tas adverse');
     expect(steal('khasino:stealFromView=0')).toContain('Un vol combiné');
     expect(steal('pagat')).toContain('directement');
     expect(steal('khasino:stealOnCreate=1')).toContain('en commencer une');
