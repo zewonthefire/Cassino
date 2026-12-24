@@ -28,6 +28,22 @@
   /* In the hand the next card covers the right edge: the star is always under the rank, in sight. */
   .main .coin { z-index: 1; }
   .main .coin .points { position: absolute; left: 0; top: 39px; margin: 0; flex-direction: row; }
+  /* The small card of the board (class `menue`, `--rang`: the size of its figure, 16 px high on the screen): the same shape,
+     whole, one big suit cut out under the rank. */
+  .recto.menue { box-shadow: inset 0 0 0 2px var(--papier-bord), inset -1.5px -5px 0 var(--papier-tranche); }
+  .recto.menue.eteinte { box-shadow: inset 0 0 0 2px #80626A, inset -1.5px -5px 0 #A98F8A; }
+  .recto.menue .coin { left: 5px; top: 5px; gap: 1px; font-size: calc(var(--rang, 54px) * .97); line-height: 44px; letter-spacing: -1px; }
+  .recto.menue .coin b { font-size: inherit; }
+  .recto.menue .coin .dix { letter-spacing: -.13em; margin: 0 calc(var(--rang, 54px) * -.03) 0 -3px; transform: scaleX(.9); transform-origin: 0 0; }
+  .recto.menue .coin .as { letter-spacing: -.05em; margin-right: calc(var(--rang, 54px) * -.06); transform: scaleX(.9); transform-origin: 0 0; }
+  .recto.menue .coin > svg { width: 28px; height: 28px; margin-top: 3px; }
+  .recto.menue .coin .dix + svg { width: 25px; height: 25px; }
+  .recto.menue .grande { top: 55px; width: 56px; height: 56px; margin-left: -28px; }
+  .recto.menue .coin .points { position: absolute; left: 0; top: 72px; flex-direction: column; margin: 0; padding: 3px; border-radius: 16px; }
+  .recto.menue .coin .points svg { width: 26px; height: 26px; margin: 0; }
+  .recto.menue .coin .points:has(svg + svg) { top: 54px; padding: 2px; gap: 0; }
+  .recto.menue .coin .points svg + svg { margin-top: -2px; }
+  .recto.menue .coin:has(.points) ~ .grande { left: auto; right: 4px; top: 58px; width: 47px; height: 50px; margin: 0; }
   .puce { padding: 0 5px 1px; border-radius: 4px; font-family: var(--police-titre); font-weight: 400; letter-spacing: -.3px; line-height: 1.16; }
   /* A stolen card keeps the colour of whoever it belonged to. */
   .carte.cerclee .recto { box-shadow: 0 0 0 5px var(--c), 0 0 0 7.5px var(--cb); }
@@ -40,10 +56,18 @@
   .choix > i { background: var(--encre); color: var(--action); border: 3px solid var(--action); }
   .main .pose > .choix { border-radius: 13px; border-width: 5px; box-shadow: 0 0 0 1.5px var(--encre); }
   .bloc > .cible, .bloc > .choix { border-radius: 14px; border-width: 3.5px; }
+  .bloc > .choix { z-index: 2; } /* the tick passes before the star */
+  .bloc.de-moi .choix > i { top: 4px; } /* on your own build it stays under the frame of the loose cards */
+  /* On the small card the same marks, as much larger. */
+  .menue > .pose > :is(.cible, .choix) { inset: -11px; border-width: 8px; border-radius: 18px; }
+  .menue > .pose > .cible { box-shadow: 0 0 0 3px rgba(42, 7, 22, .55), inset 0 0 0 3px rgba(42, 7, 22, .4); }
+  .menue > .pose > .choix { box-shadow: 0 0 0 3px rgba(42, 7, 22, .6); }
+  .menue .choix > i { border-width: 5px; }
   .etui > .cible, .etui > .choix { border-radius: 12px; border-width: 4px; }
   .bloc .choix > i, .etui .choix > i { border-width: 2px; }
   .languette { border-radius: 5px; background: var(--action); box-shadow: inset 0 0 0 1.5px var(--encre); }
   .etui .languette { border-radius: 4px; }
+  .menue .languette { border-radius: 7px; box-shadow: inset 0 0 0 3px var(--encre); }
   .visee > .pose > .cible, .visee > .cible { opacity: 1; border-style: solid; }
 
   /* The large sheets: one colour, a gradient hardly seen, the grain of the paper. */
@@ -68,14 +92,21 @@
     .fermee i:nth-child(2) { right: 2.5px; top: 2.5px; }
     .fermee i:nth-child(3) { left: 2.5px; bottom: 2.5px; }
     .fermee i:nth-child(4) { right: 2.5px; bottom: 2.5px; }
-    .petite .coin { left: 6px; top: 1px; font-size: 38px; }
-    .petite .coin :is(.dix, .as) { font-size: 37px; margin-left: 0; }
-    .petite .coin svg { width: 23px; height: 23px; margin-top: -4px; }
-    .paquet { border-radius: 4px; background: var(--grain), var(--papier); box-shadow: inset 0 0 0 1px var(--papier-bord), 2.5px -1px 0 #F6E6D3, 2.5px -1px 0 1px var(--papier-bord), 5px -2px 0 #F6E6D3, 5px -2px 0 1px var(--papier-bord); color: var(--encre); }
+    /* A card of a build: whole, a large rank in the middle, its suit under it. When the next one covers it (three cards and more), the rank goes to the left. */
+    .petite .coin { left: 0; top: 0; justify-content: center; width: 84px; height: 112px; font-size: 62px; line-height: 50px; letter-spacing: -2px; }
+    .petite .coin b { font-size: inherit; }
+    .petite .coin .dix { margin: 0; padding-right: .1em; letter-spacing: -.12em; transform: scaleX(.92); }
+    .petite .coin .as { transform: scaleX(.92); }
+    .petite .coin svg { width: 36px; height: 36px; margin-top: 2px; }
+    .petite.couverte .coin { left: 4px; width: 38px; font-size: 46px; }
+    .petite.couverte .coin svg { width: 28px; height: 28px; }
+    .petite.couverte .coin .dix { align-self: flex-start; padding: 0; letter-spacing: -.16em; transform: scaleX(.74); transform-origin: 0 50%; }
+    .paquet { flex-direction: column; gap: 1px; border-radius: 4px; background: var(--grain), var(--papier); box-shadow: inset 0 0 0 1px var(--papier-bord), 2.5px -1px 0 #F6E6D3, 2.5px -1px 0 1px var(--papier-bord), 5px -2px 0 #F6E6D3, 5px -2px 0 1px var(--papier-bord); color: var(--encre); }
     .paquet svg { width: 14px; height: 14px; }
     .paquet b { font: 400 20px/1 var(--police-titre); letter-spacing: -.8px; padding-bottom: .06em; }
     .points.au-coin { z-index: 1; box-shadow: 0 0 0 1.5px var(--papier); }
     .medaille { border: 2px solid var(--papier); background: var(--cb); box-shadow: .5px 1.5px 0 #C9A894, 1px 3px 4px var(--ombre); }
+    .medaille.toi.basse { top: 1px; } /* the frame of a chosen loose card passes just above */
     .medaille.toi { padding: 0 6px; border: 0; border-radius: 5px; background: var(--moi-fonce); color: var(--papier); font: 400 var(--petit)/18px var(--police-titre); }
 
     /* Cases: a paper box, the pile slipped in */
@@ -103,9 +134,9 @@
     /* People. Whoever plays has a round of cream paper behind them, cut sharp; you, the pool of the spotlight under your hand. */
     .siege .ombre { background: radial-gradient(closest-side, rgba(42, 7, 22, .5), rgba(42, 7, 22, .3) 60%, rgba(42, 7, 22, 0)); }
     .penombre { background: radial-gradient(closest-side, var(--penombre) 72%, var(--penombre-bord)); }
-    .lueur { filter: opacity(.55); }
+    .lueur { opacity: .55; }
     .foyer { clip-path: circle(37px at 50% 50%); background: #FFF6E8; }
-    .foyer-moi { clip-path: circle(37px at 50% 50%); filter: opacity(.3); }
+    .foyer-moi.vif { opacity: .16; }
     .nom { color: var(--sur-etiquette); font-family: var(--police-titre); font-weight: 400; letter-spacing: -.4px; }
     .nom span { padding: 0 5px 1px; border-radius: 5px; background: var(--etiquette); }
     .nom .allumee { padding: 1px 7px 2px; border-radius: 6px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 2px var(--encre), 0 0 0 4px var(--action); }
