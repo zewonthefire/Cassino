@@ -5,27 +5,32 @@ import { Icon } from './composants/dessins.tsx';
 import { Fin } from './composants/Fin.tsx';
 import { Rules, Sheet } from './composants/Panneaux.tsx';
 import { Partie } from './composants/Partie.tsx';
+import { placeOf, placesOf, type Place, type Players } from './jeu/convives.ts';
 import { loadGame, loadRecord, loadSettings, onOtherTab, saveGame, saveSettings, type Settings } from './jeu/memoire.ts';
 import { begun, newGame, nextSeat, restore, type Game } from './jeu/partie.ts';
 import { loadPosition } from './jeu/positions.ts';
+import { warmUp } from './jeu/reseau.ts';
 import { setSound } from './jeu/son.ts';
 import { knownTable } from './jeu/tables.ts';
 import { TEXTS } from './textes.ts';
 
-type Screen = { at: 'home' } | { at: 'game'; key: number; game: Game; fresh: boolean; touches?: string[]; answer?: Move } | { at: 'end'; game: Game };
+type Screen = { at: 'home' } | { at: 'game'; key: number; game: Game; fresh: boolean; touches?: string[]; answers?: ((m: Move) => boolean)[] } | { at: 'end'; game: Game };
 
-/** Test helpers in the address (README.md): ?position=vol  ?vitesse=4  ?graine=123  ?table=vert */
+/** Test helpers in the address (README.md): ?position=vol  ?vitesse=4  ?graine=123  ?table=vert  ?joueurs=3 */
 const query = new URLSearchParams(location.search);
 const speed = Math.min(20, Math.max(0.25, Number(query.get('vitesse')) || 1));
 const seedText = query.get('graine');
 const seed = seedText !== null && Number.isFinite(Number(seedText)) ? Number(seedText) >>> 0 : undefined;
 
+const playersAsked = ([2, 3, 4] as Players[]).find((n) => String(n) === query.get('joueurs'));
+
 function firstScreen(settings: Settings): Screen {
   const p = loadPosition(query.get('position') ?? '');
   // Closed between the last card and the score: the score comes first.
   if (!p) return home();
-  const level = settings.level === 'rookie' ? 'regular' : settings.level;
-  return { at: 'game', key: 0, game: restore({ v: 1, players: 2, teams: [0, 1], seed: seed ?? 1, seat: 0, level, preset: 'khasino', deck: [], moves: [] }, p.s), fresh: false, touches: p.touches, answer: p.answer };
+  const levels = p.levels ?? ['', settings.level === 'rookie' ? 'regular' : settings.level];
+  const players = levels.length as Players;
+  return { at: 'game', key: 0, game: restore({ v: 1, players, teams: p.s.teams ?? [0, 1], seed: seed ?? 1, seat: 0, levels, preset: 'khasino', deck: [], moves: [] }, p.s), fresh: false, touches: p.touches, answers: p.answers };
 }
 
 /** The saved game, if it still replays: a rule change may have made one of its moves illegal. */
@@ -48,7 +53,7 @@ function home(): Screen {
 }
 
 export function App() {
-  const [settings, setSettings] = useState(() => (query.has('table') ? { ...loadSettings(), table: knownTable(query.get('table')) } : loadSettings()));
+  const [settings, setSettings] = useState(() => ({ ...loadSettings(), ...(query.has('table') && { table: knownTable(query.get('table')) }), ...(playersAsked && { players: playersAsked }) }));
   const [screen, setScreen] = useState<Screen>(() => firstScreen(settings));
   const [rules, setRules] = useState(false);
   const t = TEXTS[settings.lang];
@@ -68,17 +73,27 @@ export function App() {
   const goHome = useCallback(() => setScreen(home()), []);
   // Another tab played on: the home screen shows the game as it is now.
   useEffect(() => onOtherTab(() => setScreen((x) => (x.at === 'home' ? home() : x))), []);
-  const play = (level: string, seat?: number) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level, preset: settings.preset, seed, seat }), fresh: true });
+  const levelAt = (p: Place) => (settings.players === 2 ? settings.level : (settings.others[p] ?? settings.level));
+  const play = (level: string | ((p: Place) => string), players: Players, seat?: number) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level, players, preset: settings.preset, seed, seat }), fresh: true });
+  // A network takes seconds to load on a slow line: it starts as soon as the character sits down.
+  const waiting = saved ? [...new Set(saved.saved.levels)].join() : '';
+  const chosen = [...new Set(placesOf(settings.players).slice(1).map(levelAt))].join();
+  useEffect(() => {
+    if (screen.at !== 'home') return;
+    if (saved) for (const l of waiting.split(',').filter(Boolean)) warmUp(l, saved.saved.players, saved.saved.preset);
+    for (const l of chosen.split(',')) warmUp(l, settings.players, settings.preset);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen.at, waiting, chosen, settings.players, settings.preset]);
 
   return (
     <>
       {screen.at === 'home' && (
         <div inert={rules}>
-          <Accueil settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => play(settings.level)} onResume={() => saved && setScreen({ at: 'game', key: Date.now(), game: saved, fresh: false })} onRules={() => setRules(true)} />
+          <Accueil settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => play(levelAt, settings.players)} onResume={() => saved && setScreen({ at: 'game', key: Date.now(), game: saved, fresh: false })} onRules={() => setRules(true)} />
         </div>
       )}
       {screen.at === 'game' && (
-        <Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answer={screen.answer} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={(game) => setScreen({ at: 'end', game })} />
+        <Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answers={screen.answers} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={(game) => setScreen({ at: 'end', game })} />
       )}
       {screen.at === 'end' && (
         <Fin
@@ -87,8 +102,10 @@ export function App() {
           record={loadRecord()}
           onHome={() => setScreen({ at: 'home' })}
           onAgain={(level) => {
-            setSettings({ ...settings, level });
-            play(level, nextSeat(screen.game));
+            const { players, seat, levels } = screen.game.saved;
+            if (level) setSettings({ ...settings, level });
+            // The same people keep their places around the person, whoever leads.
+            play(level ?? ((p) => levels.find((_, x) => x !== seat && placeOf(x, seat, players) === p) ?? ''), players, nextSeat(screen.game));
           }}
         />
       )}

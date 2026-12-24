@@ -1,0 +1,66 @@
+// Who sits where. A game knows a level per seat; the screen speaks of places around the table: you at the
+// bottom, the next player on your right, your partner (or your only opponent) across, the last one on your left.
+import { teamOf } from '@kassino/engine';
+import type { Lang } from '../textes.ts';
+import type { Saved } from './partie.ts';
+import { personaOf } from './personnages.ts';
+
+export type Players = 2 | 3 | 4;
+export type Place = 'moi' | 'droite' | 'face' | 'gauche';
+
+/** In the order they play, starting with you. */
+const PLACES: Record<Players, Place[]> = { 2: ['moi', 'face'], 3: ['moi', 'droite', 'gauche'], 4: ['moi', 'droite', 'face', 'gauche'] };
+export const placesOf = (players: Players): Place[] => PLACES[players];
+export const placeOf = (seat: number, me: number, players: number): Place => PLACES[players as Players][(seat - me + players) % players];
+export const seatAt = (place: Place, me: number, players: number): number => (me + PLACES[players as Players].indexOf(place)) % players;
+
+export interface Guest {
+  place: Place;
+  level: string;
+  name: Record<Lang, string>;
+  colour: string;
+}
+
+/** Colours of the seats, for a character already sitting at the table; then what is left, if that one is taken too. */
+const SEAT_COLOURS: Record<Place, string> = { moi: '#FFFDF8', droite: '#FF7D66', gauche: '#7CCBEA', face: '#F0A35E' };
+export const SPARE_COLOURS = [SEAT_COLOURS.droite, SEAT_COLOURS.gauche, SEAT_COLOURS.face, '#6FD0BF', '#F7A8D0'];
+const AGAIN: Record<Lang, string[]> = { fr: ['', ' bis', ' ter'], en: ['', ' II', ' III'] };
+
+/**
+ * The computers around the table, from the levels chosen for their places. The same character may sit twice:
+ * the second one takes the colour of its seat and says so in its name.
+ */
+export function guestsAt(players: Players, levelAt: (p: Place) => string): Guest[] {
+  const out: Guest[] = [];
+  const list = PLACES[players].slice(1).map((place) => ({ place, level: levelAt(place) }));
+  // First the characters in their own colour, so that nobody else takes it.
+  const own = new Set(list.map((x) => personaOf(x.level).colour));
+  for (const { place, level } of list) {
+    const p = personaOf(level);
+    const n = out.filter((g) => g.level === level).length;
+    const taken = (c: string) => own.has(c) || out.some((g) => g.colour === c);
+    const colour = n === 0 ? p.colour : [SEAT_COLOURS[place], ...SPARE_COLOURS].find((c) => !taken(c)) ?? SEAT_COLOURS[place];
+    out.push({ place, level, name: { fr: p.name.fr + AGAIN.fr[n], en: p.name.en + AGAIN.en[n] }, colour });
+  }
+  return out;
+}
+
+export interface Table {
+  players: Players;
+  me: number;
+  /** By seat; the person's own is null. */
+  guests: (Guest | null)[];
+  /** The seat across, on your side: four players only. */
+  partner: number | null;
+}
+
+export function tableOf(g: Pick<Saved, 'players' | 'seat' | 'levels' | 'teams'>): Table {
+  const { players, seat: me } = g;
+  const around = guestsAt(players, (p) => g.levels[seatAt(p, me, players)]);
+  const guests = g.levels.map((_, seat) => around.find((x) => x.place === placeOf(seat, me, players)) ?? null);
+  const partner = g.teams.findIndex((team, seat) => seat !== me && team === g.teams[me]);
+  return { players, me, guests, partner: partner < 0 ? null : partner };
+}
+
+/** Same side of the table. */
+export const together = (s: { teams?: number[] }, a: number, b: number) => teamOf(s, a) === teamOf(s, b);

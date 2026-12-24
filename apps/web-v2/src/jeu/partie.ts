@@ -1,6 +1,7 @@
 // One game: its deal, its moves, what is saved, and what is shown on the table. Pure logic, no React.
-import { Rng, apply, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, opponentsOf, score, takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
+import { POINTS, Rng, apply, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, opponentsOf, score, takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
 import type { Preset } from '@kassino/engine';
+import { placeOf, type Place, type Players } from './convives.ts';
 
 export interface Entry {
   seat: number;
@@ -14,13 +15,15 @@ export interface Saved {
   seed: number;
   /** Tells one game from another when two tabs are open. */
   id?: string;
-  /** Two today. Kept with the game, so that today's games still open once there are more. */
-  players: 2 | 3 | 4;
+  players: Players;
   /** The side of each seat. */
   teams: number[];
   /** The person's seat; seat 0 leads. */
   seat: number;
-  level: string;
+  /** The level of each seat; empty for the person's. */
+  levels: string[];
+  /** A level could not load and another one played for it: the game does not count. */
+  standIn?: boolean;
   preset: Preset;
   deck: number[];
   moves: Move[];
@@ -46,9 +49,15 @@ export interface Game {
 
 export const freshSeed = () => (Math.random() * 2 ** 32) >>> 0;
 
-export function newGame(o: { level: string; preset?: Preset; seed?: number; seat?: number }): Game {
+const TEAMS: Record<Players, number[]> = { 2: [0, 1], 3: [0, 1, 2], 4: [0, 1, 0, 1] };
+
+/** `level`: one for everybody, or one for each place around the table. */
+export function newGame(o: { level: string | ((p: Place) => string); players?: Players; preset?: Preset; seed?: number; seat?: number }): Game {
   const seed = o.seed ?? freshSeed();
-  const saved: Saved = { v: 1, id: `${Date.now().toString(36)}${freshSeed().toString(36)}`, players: 2, teams: [0, 1], seed, seat: o.seat ?? (seed & 1 ? 0 : 1), level: o.level, preset: o.preset ?? 'khasino', deck: new Rng(seed).shuffle(fullDeck()), moves: [] };
+  const players = o.players ?? 2;
+  const seat = o.seat ?? (players === 2 ? (seed & 1 ? 0 : 1) : seed % players);
+  const levels = TEAMS[players].map((_, x) => (x === seat ? '' : typeof o.level === 'string' ? o.level : o.level(placeOf(x, seat, players))));
+  const saved: Saved = { v: 1, id: `${Date.now().toString(36)}${freshSeed().toString(36)}`, players, teams: TEAMS[players], seed, seat, levels, preset: o.preset ?? 'khasino', deck: new Rng(seed).shuffle(fullDeck()), moves: [] };
   return restore(saved);
 }
 
@@ -135,6 +144,9 @@ export function places(g: Game, s: State, row: readonly number[] = []): (number 
 // ---------------------------------------------------------------- reading a move
 
 export interface Loss {
+  /** Who took it, and whose it was: you, or your partner. */
+  by: number;
+  from: number;
   build?: number;
   /** The build was taken over with a higher value, not captured. */
   raised?: boolean;
@@ -142,36 +154,66 @@ export interface Loss {
   cards: number[];
 }
 
-/** What the opponent's move took from the person: their build, or cards of their pile. */
-export function lossOf(e: Entry, me: number): Loss | null {
-  if (teamOf(e.before, e.seat) === teamOf(e.before, me)) return null;
-  const { before: s, move: m } = e;
-  const pile = s.piles[me];
-  const out: Loss = { cards: [...m.preSteals, ...m.steals].filter((c) => pile.includes(c)).sort((a, b) => pile.indexOf(b) - pile.indexOf(a)) };
-  if (m.type === 'capture' && s.builds.some((b) => b.owner === me && b.value === m.value)) out.build = m.value;
-  if (m.type === 'takeover') {
-    out.build = takeoverFrom(m);
-    out.raised = true;
-  }
-  return out.build !== undefined || out.cards.length ? out : null;
+/** What a move took from your side: builds and cards of the piles, one entry per owner. */
+export function lossesOf(e: Entry, me: number): Loss[] {
+  const { before: s, move: m, seat: by } = e;
+  if (teamOf(s, by) === teamOf(s, me)) return [];
+  const stolen = [...m.preSteals, ...m.steals];
+  const hit = m.type === 'capture' ? m.value : m.type === 'takeover' ? takeoverFrom(m) : 0;
+  const out: Loss[] = [];
+  s.piles.forEach((pile, from) => {
+    if (teamOf(s, from) !== teamOf(s, me)) return;
+    const loss: Loss = { by, from, cards: stolen.filter((c) => pile.includes(c)).sort((a, b) => pile.indexOf(b) - pile.indexOf(a)) };
+    if (s.builds.some((b) => b.owner === from && b.value === hit)) {
+      loss.build = hit;
+      if (m.type === 'takeover') loss.raised = true;
+    }
+    if (loss.build !== undefined || loss.cards.length) out.push(loss);
+  });
+  return out;
 }
 
-/** The seats that play against the person: one today. */
+/** The moves of the others since the person's last one, in this deal, oldest first. */
+export function roundOf(log: readonly Entry[], me: number, deal: number): Entry[] {
+  const from = log.map((e) => e.seat === me).lastIndexOf(true) + 1;
+  return log.slice(from).filter((e) => e.before.deal === deal);
+}
+
+const worth = (cards: readonly number[]) => cards.length + 3 * cards.reduce((n, c) => n + POINTS[c], 0);
+/** How much a move cost the person's side: cards lost, those that score above all. */
+export function harm(e: Entry, me: number): number {
+  return lossesOf(e, me).reduce((n, l) => n + worth(l.cards) + (l.build === undefined ? 0 : worth(e.before.builds.find((b) => b.owner === l.from && b.value === l.build)!.cards)), 0);
+}
+
+/** The seats that play against the person. */
 export const rivals = (g: Game): number[] => opponentsOf(g.s, g.saved.seat);
 /** The person made at least one move: before that there is nothing to come back to. */
 export const begun = (g: Game): boolean => g.log.some((e) => e.seat === g.saved.seat);
 
 export interface Result {
   mine: number;
+  /** The best of the others. */
   theirs: number;
+  /** 1: nobody has more. */
+  rank: number;
+  /** Somebody else has as many points. */
+  tied: boolean;
+  won: boolean;
+  /** The seats with the most points. */
+  first: number[];
 }
 export function resultOf(g: Game): Result {
   const points = score(g.s);
-  return { mine: points[g.saved.seat], theirs: Math.max(...rivals(g).map((seat) => points[seat])) };
+  const others = rivals(g).map((seat) => points[seat]);
+  const mine = points[g.saved.seat];
+  const theirs = Math.max(...others);
+  return { mine, theirs, rank: 1 + others.filter((x) => x > mine).length, tied: others.includes(mine), won: mine > theirs, first: points.flatMap((x, seat) => (x === Math.max(mine, theirs) ? [seat] : [])) };
 }
 
-/** Winner deals, so the loser leads the next game; after a draw the same side leads again. */
+/** The winner deals, so the player on their right leads the next game; after a draw the same seat leads again. */
 export function nextSeat(g: Game): number {
-  const r = resultOf(g);
-  return r.mine > r.theirs ? 1 : r.mine < r.theirs ? 0 : g.saved.seat;
+  const { seat: me, players: n } = g.saved;
+  const { won, first } = resultOf(g);
+  if (!won && first.includes(me)) return me;
+  return (me - ((won ? me : first[0]) + 1) + 2 * n) % n;
 }

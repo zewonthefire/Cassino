@@ -1,8 +1,9 @@
 // Sheets opened on demand, over the game: menu, journal, rules, card counter. They never push anything.
 import { useEffect, useRef, type ReactNode } from 'react';
-import { POINTS, RANK, opponentsOf, parseCards, unseenCards, type Preset, type State } from '@kassino/engine';
+import { POINTS, RANK, parseCards, unseenCards, type Preset, type State } from '@kassino/engine';
 import { canSave, type Settings } from '../jeu/memoire.ts';
 import type { Game } from '../jeu/partie.ts';
+import { factsFor } from '../jeu/regles.ts';
 import { useLayer } from '../jeu/retour.ts';
 import type { Names, Texts } from '../textes.ts';
 import { Card, Chip, Icon, Rich } from './dessins.tsx';
@@ -37,7 +38,7 @@ export function Sheet({ title, t, onClose, children }: { title: string; t: Texts
 
 type Open = 'journal' | 'rules' | 'counter';
 
-export function Menu({ t, settings, setSettings, onOpen, onQuit, kept }: { t: Texts; settings: Settings; setSettings: (s: Settings) => void; onOpen: (p: Open) => void; onQuit: () => void; kept: boolean }) {
+export function Menu({ t, settings, setSettings, onOpen, onQuit, kept, preset }: { t: Texts; preset: Preset; settings: Settings; setSettings: (s: Settings) => void; onOpen: (p: Open) => void; onQuit: () => void; kept: boolean }) {
   const toggle = (label: string, on: boolean, set: () => void) => (
     <button type="button" className="ligne" role="switch" aria-checked={on} onClick={set}>
       <span>{label}</span>
@@ -56,6 +57,7 @@ export function Menu({ t, settings, setSettings, onOpen, onQuit, kept }: { t: Te
       </button>
       <button type="button" className="ligne" onClick={() => onOpen('rules')}>
         <span>{t.rules}</span>
+        {preset === 'pagat' && <b>Pagat</b>}
       </button>
       {settings.help && (
         <button type="button" className="ligne" onClick={() => onOpen('counter')}>
@@ -76,7 +78,7 @@ export function Journal({ g, me, t, names }: { g: Game; me: number; t: Texts; na
   const rows: ReactNode[] = [];
   let deal = 0;
   g.log.forEach((e, i) => {
-    if (e.before.deal !== deal) {
+    if (e.before.deal !== deal && g.saved.players === 2) {
       deal = e.before.deal;
       rows.push(
         <li key={`d${deal}`} className="donne">
@@ -114,7 +116,7 @@ export function Counter({ s, me, t, names }: { s: State; me: number; t: Texts; n
         ))}
       </div>
       <h3>{t.won}</h3>
-      {[me, ...opponentsOf(s, me)].map((seat) => (
+      {s.piles.map((_, i) => (me + i) % s.piles.length).map((seat) => (
         <p className="gagnees" key={seat}>
           <b>{seat === me ? t.yourPile : names.of(seat)}</b>
           {won(seat).map((c) => (
@@ -158,20 +160,29 @@ export function Rules({ t, help, preset, choose }: { t: Texts; help: boolean; pr
           <>
             <p>{t.presets.intro}</p>
             <ul>
-              {t.presets.changes.map((x) => (
+              {t.presets.changes(factsFor('pagat')).map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
           </>
         )}
       </section>
-      {t.rulesList(preset).map((r, i) => (
+      {t.rulesList(factsFor(preset)).map((r, i) => (
         <section key={r.title}>
           <h3>{r.title}</h3>
           {pictures[i] && (
             <div className="exemple" aria-hidden="true">
               {pic(pictures[i])}
             </div>
+          )}
+          {r.lines && (
+            <ul>
+              {r.lines.map((x) => (
+                <li key={x}>
+                  <Rich text={x} t={t} />
+                </li>
+              ))}
+            </ul>
           )}
           <p>
             <Rich text={r.text} t={t} />
@@ -181,9 +192,8 @@ export function Rules({ t, help, preset, choose }: { t: Texts; help: boolean; pr
       {help && (
         <section className="signes">
           <h3>{t.tabs.title}</h3>
-          <p><span className="langu fixe"><i /></span>{t.tabs.take}</p>
-          <p><span className="langu fixe"><i className="vide" /></span>{t.tabs.build}</p>
-          <p><span className="langu fixe" />{t.tabs.none}</p>
+          <p><span className="signe"><span className="langu" /></span>{t.tabs.take}</p>
+          <p><span className="signe" />{t.tabs.none}</p>
           <p><span className="signe cible" />{t.tabs.dotted}</p>
           <p><span className="signe dedans" />{t.tabs.inTurn}</p>
         </section>

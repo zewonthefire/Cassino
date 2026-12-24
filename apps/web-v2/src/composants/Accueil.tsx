@@ -1,18 +1,21 @@
 import { levelsFor } from '@kassino/bots';
 import type { Preset } from '@kassino/engine';
-import { useRef, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
+import { guestsAt, seatAt, tableOf, type Guest, type Place, type Players } from '../jeu/convives.ts';
 import { canSave, recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
 import { rivals, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
+import { sideOf } from './Haut.tsx';
 import { TEXTS, type Names, type Texts } from '../textes.ts';
 import { Face, Icon, Rich } from './dessins.tsx';
 import { TablePicker } from './Tapis.tsx';
 
-/** The opponents, one per level of the bots' package. The experimental level stands apart. */
-export function Picker({ preset, level, onPick, record, t }: { preset: Preset; level: string; onPick: (l: string) => void; record: Record2; t: Texts }) {
-  const levels: string[] = levelsFor(2, preset);
-  const any = levels.some((l) => record[recordKey(l)]);
+/** The characters, one per level of the bots' package. The experimental level stands apart. The record is shown with one opponent only. */
+export function Picker({ preset, players, level, onPick, record, t }: { preset: Preset; players: Players; level: string; onPick: (l: string) => void; record: Record2; t: Texts }) {
+  const levels: string[] = levelsFor(players, preset);
+  const scoreOf = (l: string) => (players === 2 ? record[recordKey(2, () => l)] : undefined);
+  const any = levels.some((l) => scoreOf(l));
   const move = (e: React.KeyboardEvent, i: number) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (!step) return;
@@ -25,15 +28,42 @@ export function Picker({ preset, level, onPick, record, t }: { preset: Preset; l
     <div className="choix" role="radiogroup" aria-label={t.opponent}>
       {levels.map((l, i) => {
         const p = personaOf(l);
-        const r = record[recordKey(l)];
+        const r = scoreOf(l);
         return (
-          <button type="button" key={l} role="radio" aria-checked={l === level} tabIndex={l === level ? 0 : -1} className={`${l === level ? 'on' : ''}${l === 'deep' ? ' essaie' : ''}`} onClick={() => onPick(l)} onKeyDown={(e) => move(e, i)} aria-label={`${p.name[t.lang]}, ${p.level[t.lang]}, ${r ? t.record(r.won, r.played) : t.never}`}>
+          <button type="button" key={l} role="radio" aria-checked={l === level} tabIndex={l === level ? 0 : -1} className={`${l === level ? 'on' : ''}${l === 'deep' ? ' essaie' : ''}`} onClick={() => onPick(l)} onKeyDown={(e) => move(e, i)} aria-label={`${p.name[t.lang]}, ${p.level[t.lang]}${players > 2 ? '' : `, ${r ? t.record(r.won, r.played) : t.never}`}`}>
             <Face level={l} />
-            <span className="n" data-ajuste="niveaux">{p.level[t.lang]}</span>
+            <span className="n" data-ajuste="niveaux">{(p.short ?? p.level)[t.lang]}</span>
             {any && <span className="b">{r ? `${r.won}/${r.played}` : '–'}</span>}
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** The table seen from above: touch a place, then choose who sits there. */
+function Around({ players, guests, at, onPick, t }: { players: Players; guests: Guest[]; at: Place; onPick: (p: Place) => void; t: Texts }) {
+  const move = (e: React.KeyboardEvent, i: number) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const j = (i + step + guests.length) % guests.length;
+    onPick(guests[j].place);
+    (e.currentTarget.parentElement!.querySelectorAll('button')[j] as HTMLElement).focus();
+  };
+  return (
+    <div className={`tablee a${players}`} role="radiogroup" aria-label={t.players}>
+      <span className="plateau" />
+      {guests.map((g, i) => {
+        const where = g.place === 'face' ? t.partner : t.seats[g.place];
+        return (
+          <button type="button" key={g.place} role="radio" aria-checked={g.place === at} tabIndex={g.place === at ? 0 : -1} className={`siege ${g.place}`} onClick={() => onPick(g.place)} onKeyDown={(e) => move(e, i)} aria-label={`${where} : ${g.name[t.lang]}, ${personaOf(g.level).level[t.lang]}`}>
+            <Face level={g.level} colour={g.colour} />
+            <span data-ajuste>{g.name[t.lang]}</span>
+          </button>
+        );
+      })}
+      <span className="siege moi">{t.seats.moi}</span>
     </div>
   );
 }
@@ -53,15 +83,32 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
   useFit(root);
   const t = TEXTS[settings.lang];
   const lang = settings.lang;
-  const p = personaOf(settings.level);
-  const facing = saved ? personaOf(saved.saved.level) : null;
-  const theirLast = saved?.log.filter((e) => e.seat !== saved.saved.seat).at(-1);
-  const face = saved ? saved.saved.level : settings.level;
+  const { players } = settings;
+  const round = players > 2;
+  // The place whose character is being chosen, with three or four players.
+  const [spot, setSpot] = useState<Place>('droite');
+  const at: Place = round ? (players === 3 && spot === 'face' ? 'droite' : spot) : 'face';
+  const levelAt = (p: Place) => (round ? (settings.others[p] ?? settings.level) : settings.level);
+  const guests = guestsAt(players, levelAt);
+  const chosen = guests.find((g) => g.place === at)!;
+  const p = personaOf(chosen.level);
+  const kept = saved ? tableOf(saved.saved) : null;
   const seat = saved?.saved.seat ?? 0;
-  const them = saved ? rivals(saved)[0] : 1;
-  const names: Names = { me: seat, of: () => (facing ? facing.name[lang] : '') };
+  const names: Names = { me: seat, of: (x) => kept?.guests[x]?.name[lang] ?? '' };
+  const theirLast = saved?.log.filter((e) => e.seat !== seat).at(-1);
+  const them = saved ? rivals(saved) : [];
+  const speaker = theirLast ? kept!.guests[theirLast.seat]! : saved ? kept!.guests[them[0]]! : chosen;
+  const score = record[recordKey(players, levelAt)];
+  const pick = (level: string) => setSettings(round ? { ...settings, others: { ...settings.others, [at]: level } } : { ...settings, level });
+  const about = () => {
+    if (!saved) return '';
+    const { s } = saved;
+    if (kept!.players === 2) return t.resumeAt(s.deal, s.piles[seat].length, s.piles[them[0]].length);
+    if (kept!.players === 4) return t.resumeFour(sideOf(s, seat).cards, sideOf(s, them[0]).cards);
+    return t.resumeThree([seat, seatAt('gauche', seat, 3), seatAt('droite', seat, 3)].map((x) => [x === seat ? null : names.of(x), sideOf(s, x).points]));
+  };
   return (
-    <main ref={root} className={`accueil${saved ? ' reprise' : ''}`} style={{ '--coul': personaOf(face).colour } as CSSProperties}>
+    <main ref={root} className={`accueil${saved ? ' reprise' : ''}`} style={{ '--coul': speaker.colour } as CSSProperties}>
       <div className="barre">
         <h1>Cassino 40</h1>
         <button type="button" className="langue" onClick={() => setSettings({ ...settings, lang: lang === 'fr' ? 'en' : 'fr' })} aria-label={t.language} lang={lang === 'fr' ? 'en' : 'fr'}>
@@ -72,48 +119,56 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
       <p className="but">
         <b>{t.subtitle}.</b> {canSave() ? t.goal : t.notKept}
       </p>
-      <div className="scene">
-        <span className="bord" />
-        <Face level={face} />
-        {!saved && <p className="bulle"><Rich text={linesOf(settings.level, lang, 'start')[(record[recordKey(settings.level)]?.played ?? 0) % 3]} t={t} /></p>}
-        {saved && theirLast && <p className="bulle"><Rich text={t.bubble(theirLast.before, theirLast.move)} t={t} /></p>}
-      </div>
-      {saved && facing ? (
+      {round ? (
+        <Around players={players} guests={guests} at={at} onPick={setSpot} t={t} />
+      ) : (
+        <div className="scene">
+          <span className="bord" />
+          <Face level={speaker.level} colour={speaker.colour} />
+          {!saved && <p className="bulle"><Rich text={linesOf(settings.level, lang, 'start')[(record[recordKey(2, () => settings.level)]?.played ?? 0) % 3]} t={t} /></p>}
+          {saved && theirLast && <p className="bulle"><Rich text={t.bubble(theirLast.before, theirLast.move, names)} t={t} /></p>}
+        </div>
+      )}
+      {saved && kept ? (
         <div className="fiche">
-          <h2>{t.facing(facing.name[lang])}</h2>
-          <p>{t.resumeAt(saved.s.deal, saved.s.piles[seat].length, saved.s.piles[them].length)}</p>
-          {theirLast && (
+          <h2>{t.facing(kept.players, them.map(names.of), kept.partner === null ? null : names.of(kept.partner))}</h2>
+          <p>{about()}</p>
+          {theirLast && !round && (
             <p>
               <Rich text={t.lastMove(t.theirs(theirLast.before, theirLast.move, names)[1])} t={t} />
             </p>
           )}
           <button type="button" className="btn grand" data-ajuste onClick={onResume}>
-            {t.resume}
+            {canSave() ? t.resume : t.resumeOld}
           </button>
         </div>
       ) : (
         <div className="fiche">
           <h2>
-            {p.name[lang]}, {p.level[lang].toLowerCase()}
+            {chosen.name[lang]}, {p.level[lang].toLowerCase()}
           </h2>
-          <p>{p.about[lang]}</p>
+          <p>
+            {round && <b>{at === 'face' ? t.partner : t.seats[at]}. </b>}
+            {p.about[lang]}
+          </p>
+          {round && score && <p className="bilan">{t.recordAgainst(guests.filter((g) => g.place !== 'face').map((g) => g.name[lang]), players === 4 ? guests.find((g) => g.place === 'face')!.name[lang] : null, score.won, score.played)}</p>}
         </div>
       )}
-      <Picker preset={settings.preset} level={settings.level} onPick={(level) => setSettings({ ...settings, level })} record={record} t={t} />
+      <Picker preset={settings.preset} players={players} level={chosen.level} onPick={pick} record={record} t={t} />
       <div className="nombre" role="radiogroup" aria-label={t.players}>
-        <button type="button" role="radio" aria-checked="true" className="on">
-          {t.modes.two}
-        </button>
-        {[t.modes.three, t.modes.four, t.modes.here].map((x) => (
-          <button type="button" key={x} role="radio" aria-checked="false" aria-disabled="true">
-            <span data-ajuste="joueurs">{x}</span>
-            <small data-ajuste>{t.soon}</small>
+        {([2, 3, 4] as const).map((n) => (
+          <button type="button" key={n} role="radio" aria-checked={n === players} className={n === players ? 'on' : ''} onClick={() => setSettings({ ...settings, players: n })}>
+            <span data-ajuste="joueurs">{n === 2 ? t.modes.two : n === 3 ? t.modes.three : t.modes.four}</span>
           </button>
         ))}
+        <button type="button" role="radio" aria-checked="false" aria-disabled="true">
+          <span data-ajuste="joueurs">{t.modes.here}</span>
+          <small data-ajuste>{t.soon}</small>
+        </button>
       </div>
       <TablePicker look={settings.table} onPick={(table) => setSettings({ ...settings, table })} t={t} />
       <button type="button" data-ajuste className={`btn grand${saved ? ' second' : ''}`} onClick={onPlay}>
-        {saved ? t.newGameWith(p.name[lang]) : t.play}
+        {saved ? t.newGameWith(players, [chosen.name[lang]]) : t.play}
       </button>
       <div className="duo">
         <button type="button" onClick={onRules}>

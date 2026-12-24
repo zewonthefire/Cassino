@@ -1,5 +1,5 @@
 // Six sounds, one per kind of move, made with Web Audio at the moment the card hits: laying, building, taking,
-// stealing, taking over, sweeping. Loudness stays within 10 dB and a limiter guards the output.
+// stealing, taking over, sweeping. Loudness stays within 6 dB, the slap is a little louder, and a limiter guards the output.
 import type { Lang } from '../textes.ts';
 
 export type Cue = 'pose' | 'construction' | 'prise' | 'vol' | 'reprise' | 'balayage';
@@ -78,7 +78,7 @@ export function play(cue: Cue, hard = false): void {
   const t = a.currentTime;
   switch (cue) {
     case 'pose':
-      hit(a, t, 0.7, 1300);
+      hit(a, t, 1.5, 1300);
       break;
     case 'construction': // two knocks, wood on wood
       hit(a, t, 0.6, 1000);
@@ -96,17 +96,29 @@ export function play(cue: Cue, hard = false): void {
       note(a, t, 520, 1180, 0.16, 0.2, 'sine');
       break;
     case 'reprise': // a knock, then a note that climbs
-      hit(a, t, 0.9, 800);
-      note(a, t + 0.02, 220, 440, 0.26, 0.26);
+      hit(a, t, 1.1, 1000);
+      note(a, t + 0.02, 330, 660, 0.26, 0.26);
       break;
     case 'balayage': // the table brushed clean
-      for (let i = 0; i < 5; i++) hit(a, t + i * 0.055, 0.35 + i * 0.05, 2400 - i * 300, 0.09, 0.6);
+      for (let i = 0; i < 5; i++) hit(a, t + i * 0.055, 0.25 + i * 0.03, 2400 - i * 300, 0.09, 0.6);
       break;
   }
   if (hard) {
     note(a, t, 150, 45, 0.22, 0.8, 'sine');
-    hit(a, t, 0.9, 900, 0.1);
+    hit(a, t, 2.6, 1100, 0.1, 0.6);
+    hit(a, t + 0.012, 2.2, 2600, 0.07, 0.6);
   }
+}
+
+/** The beer glass of the old table, when a hand slaps it: two thin, high notes that die away. */
+export function clink(): void {
+  if (!enabled) return;
+  const a = audio();
+  if (!a || a.state !== 'running') return;
+  const t = a.currentTime + 0.05;
+  note(a, t, 2350, 2340, 0.5, 0.1, 'sine');
+  note(a, t, 3720, 3700, 0.32, 0.06, 'sine');
+  note(a, t + 0.09, 2350, 2340, 0.3, 0.045, 'sine');
 }
 
 /** The cries use the browser's own voice, a South African one when the device has it, until real recordings exist. */

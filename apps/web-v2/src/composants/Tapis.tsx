@@ -70,19 +70,11 @@ const Glass = () => (
 );
 const Ashtray = () => (
   <svg viewBox="0 0 54 40">
-    <g className="fumee" fill="none" stroke="#E3D3BD" strokeWidth="2.2" strokeLinecap="round">
-      <path d="M44 12q-6-7 0-13t-1-13" />
-      <path d="M48 11q5-6 0-11t2-11" />
-    </g>
     <path d="M1 23v6q0 9 25 9t25-9v-6z" fill="#46706A" />
     <ellipse cx="26" cy="23" rx="25" ry="10" fill="#7FAAA0" />
     <ellipse cx="26" cy="23.5" rx="19" ry="6.8" fill="#2B4642" />
-    <path d="M12 25q7-6 14-3 8-2 12 2-5 5-13 5t-13-4z" fill="#A9A39A" />
-    <path d="M15 22l7 3" stroke="#D9803F" strokeWidth="4.5" strokeLinecap="round" />
-    <path d="M22 25l3 1" stroke="#FFF6E3" strokeWidth="4.5" />
-    <path d="M22 22l22-8" stroke="#FFF6E3" strokeWidth="4.8" />
-    <path d="M20 22.7l7-2.5" stroke="#D9803F" strokeWidth="4.8" />
-    <path d="M43 14.3l2.5-.9" stroke="#E2502F" strokeWidth="4.8" />
+    <path d="M9 22q6-4 17-4M20 28.500q8 1 15-1" fill="none" stroke="#46706A" strokeWidth="1.6" strokeLinecap="round" />
+    <path d="M24 13.500h5v4h-5zM2 21.500l5-1 1 3.500-5 1.500zM45 20.500l5 1-1.500 4-5-1.500z" fill="#5C8A80" />
   </svg>
 );
 

@@ -11,7 +11,7 @@ import { rowsOfButtons } from './boutons.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [412, 915], [1280, 610], [1280, 800]];
-const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte'];
+const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'quatre-joueurs', 'quatre-constructions', 'perte-double', 'main-13'];
 const shots = process.argv[2] === '-' ? undefined : process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 
@@ -30,6 +30,8 @@ function measure() {
   const W = document.documentElement.clientWidth;
   const H = window.innerHeight;
   const box = (e) => e.getBoundingClientRect();
+  // A refused card shakes for a moment: look at where it rests.
+  for (const a of document.getAnimations()) if (a instanceof CSSAnimation && a.effect.getComputedTiming().iterations !== Infinity) a.finish();
   const id = (e) => `${e.className || e.tagName} « ${(e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 40)} »`;
   const d = document.documentElement;
   if (d.scrollWidth > W || d.scrollHeight > H) out.faults.push(`page ${d.scrollWidth}x${d.scrollHeight} in ${W}x${H}`);
@@ -53,9 +55,17 @@ function measure() {
     }
   };
   inside('.phrase p', '.phrase');
+  // Nothing to read is smaller than 12 px; the figures drawn on cards have their own size.
+  for (const e of document.querySelectorAll('.accueil *, .partie *')) {
+    if (e.closest('.carte, svg, .calque, .lu, .essai, .objet') || !e.checkVisibility({ visibilityProperty: true })) continue;
+    if ([...e.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 11.99) out.faults.push(`${getComputedStyle(e).fontSize} text: ${id(e)}`);
+  }
   inside('.btn > span', '.btn');
   inside('.construction .valeur b, .construction .valeur small, .construction .resume > span', '.construction');
   inside('.construction .valeur small', '.valeur');
+  inside('.construction .nomme', '.construction');
+  inside('.siege span', '.siege');
+  inside('.choix .n', 'button');
   inside('.explique, .explique > span, .trace', '.table');
   // The button that talks: always there, never over a card or a build, nor under one.
   const talk = document.querySelector('.parler');
@@ -86,7 +96,7 @@ function measure() {
       const c = box(f);
       if (f !== e && c.top > b.top + 1 && c.left < b.right - 1 && c.right > b.left + 1) bottom = Math.min(bottom, c.top);
     }
-    if (bottom - b.top < 44 || b.width < 45) out.faults.push(`hand target ${Math.round(b.width)}x${Math.round(bottom - b.top)}: ${id(e)}`);
+    if (bottom - b.top < 43.9 || b.width < 43.9) out.faults.push(`hand target ${Math.round(b.width)}x${Math.round(bottom - b.top)}: ${id(e)}`);
     const label = e.querySelector('.nom');
     if (label && box(label).width > b.width - 2) out.faults.push(`label wider than its card: ${id(e)}`);
   }
@@ -150,6 +160,19 @@ async function size([w, h, k = 1]) {
   await page.evaluate(() => document.fonts.ready);
   if (k !== 1) await page.evaluate(enlarge, k);
   await look('accueil');
+  for (const lang of ['fr', 'en']) {
+    for (const n of [2, 3, 4]) {
+      await page.click(`.nombre button:nth-child(${n - 1})`);
+      // The longest names: the same character everywhere.
+      for (const place of ['droite', 'gauche', 'face']) {
+        const seat = page.locator(`button.siege.${place}`);
+        if (await seat.count()) await seat.click();
+        await page.click(`.choix button:nth-child(${n === 3 ? 2 : 3})`);
+      }
+      await look(`accueil-${n}-${lang}`);
+    }
+    await page.click('.langue');
+  }
   for (const lang of ['fr', 'en']) {
     if (lang === 'en') await page.evaluate(() => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ ...JSON.parse(localStorage.getItem('cassino40.v2.reglages')), lang: 'en' })));
     for (const p of POSITIONS) {

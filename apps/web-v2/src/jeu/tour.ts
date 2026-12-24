@@ -2,10 +2,11 @@
 // Pure logic, no React. The engine's exhaustive list of legal moves is the only source of truth:
 // a step is accepted when at least one legal move still holds every touched item, and only moves of
 // that list ever reach a Confirm button.
-import { POINTS, RANK, exactMoveKey, legalMovesExhaustive, ownBuild, type Move, type State } from '@kassino/engine';
+import { POINTS, RANK, exactMoveKey, legalMovesExhaustive, ownBuild, teamOf, type Move, type State } from '@kassino/engine';
 import { implicitItems, moveItems } from '../../../web/src/game/describe.ts';
+import { factsOf } from './regles.ts';
 
-/** Table items: L:<card> a loose card, B:<value> a build, P:<card> a card of the opponent's pile. */
+/** Table items: L:<card> a loose card, B:<value> a build, P:<card> a card of somebody else's pile. */
 export type Item = string;
 
 export interface Turn {
@@ -105,7 +106,7 @@ export function read(p: Position, t: Turn): View {
   const possible = new Set<Item>();
   if (t.card !== null || touched.size) {
     const main = pool.filter((m) => !m.preValue);
-    for (const m of [...(main.length ? main : pool), ...(bigger ? [bigger] : [])]) for (const k of p.items.get(m)!) if (!done.has(k)) possible.add(k);
+    for (const m of [...(main.length ? main : pool), ...(bigger && full ? [bigger] : [])]) for (const k of p.items.get(m)!) if (!done.has(k)) possible.add(k);
   }
   return { pool, done, completed, possible, hand, options: sortOptions(p.s, options), full, bigger };
 }
@@ -151,8 +152,17 @@ export type Refusal =
   | { why: 'valueTaken'; value: number; card: number }
   | { why: 'ownBuild'; value: number; card: number }
   | { why: 'locked'; value: number; card: number }
+  /** Four players: the partner's build never changes value, and their pile is not stolen from. */
+  | { why: 'partnerBuild'; value: number; card: number; owner: number }
+  | { why: 'partnerPile' }
   /** The stolen card has nothing to go with. */
   | { why: 'steal'; card: number }
+  /** The rules allow it alone, but it is not of the card's value. */
+  | { why: 'stealValue'; top: number; card: number }
+  /** One card per pile and per turn. */
+  | { why: 'stealOnce'; card: number }
+  /** A take-over is raised with the played card alone. */
+  | { why: 'stealRaise'; card: number }
   /** A capture with stolen cards needs a card or a build of its value already on the table. */
   | { why: 'stealBase'; value: number; card: number }
   /** A stolen card never goes into a new build. */
@@ -192,6 +202,7 @@ export function touchItem(p: Position, t: Turn, key: Item): Answer {
     if (next.card !== null && read(p, next).completed.has(key)) return { turn: next, pulse: key, yes: only(p, next) };
     return { turn: next };
   }
+  if (partnerPile(p.s, key)) return { turn: t, refusal: { why: 'partnerPile', way: null } };
   const before = read(p, t);
   const next: Turn = { card: t.card, touched: [...t.touched, key], path: [] };
   if (!poolOf(p, t.card, next.touched).length) {
@@ -200,6 +211,13 @@ export function touchItem(p: Position, t: Turn, key: Item): Answer {
   }
   if (before.completed.has(key)) return { turn: next, pulse: key, yes: only(p, next) };
   return { turn: next };
+}
+
+/** A card of the partner's pile: never part of any move. */
+function partnerPile(s: State, key: Item): boolean {
+  if (key[0] !== 'P') return false;
+  const owner = s.piles.findIndex((pile) => pile.includes(Number(key.slice(2))));
+  return owner >= 0 && owner !== s.toMove && teamOf(s, owner) === teamOf(s, s.toMove);
 }
 
 /** The turn that shows a given legal move, for the hint. */
@@ -255,7 +273,7 @@ function explain(p: Position, card: number, t: Turn, key: Item): Refusal {
   const holds = (v: number) => s.hands[me].some((c) => c !== card && RANK[c] === v);
   const n = Number(key.slice(2));
   const rank = (k: Item) => (k[0] === 'B' ? Number(k.slice(2)) : RANK[Number(k.slice(2))]);
-  if (key[0] === 'P') return explainSteal(s, card, others.filter((k) => k[0] !== 'B').map(rank), RANK[n]);
+  if (key[0] === 'P') return explainSteal(s, card, others, n);
   if (others.length && poolOf(p, card, [key]).length) {
     // Each goes with the card, but not both: say the sum when there is one, else that they do not go together.
     if (key[0] === 'B' || others.some((k) => k[0] !== 'L')) return { why: 'together', card };
@@ -263,13 +281,13 @@ function explain(p: Position, card: number, t: Turn, key: Item): Refusal {
   if (key[0] === 'B') {
     const b = s.builds.find((y) => y.value === n)!;
     if (b.owner === me) return { why: 'ownBuild', value: n, card };
+    if (teamOf(s, b.owner) === teamOf(s, me)) return { why: 'partnerBuild', value: n, card, owner: b.owner };
     if (b.sets > 1) return { why: 'locked', value: n, card };
   }
   // Loose cards already chosen count in the sum, unless they are a finished group the card takes.
   const loose = [...read(p, t).done].filter((k) => k[0] === 'L').map(rank);
   const chosen = t.touched.filter((k) => k[0] === 'L').map(rank);
-  const total = (a: number[]) => a.reduce((q, r) => q + r, 0);
-  const terms = total(loose) % x === 0 ? [x, rank(key)] : [x, ...chosen, rank(key)];
+  const terms = [x, ...(unfinished(loose, x).length ? unfinished(chosen, x) : []), rank(key)];
   const sum = total(terms);
   if (sum > 10) return { why: 'tooHigh', terms, card };
   if (mine) return { why: 'haveBuild', value: mine.value, card };
@@ -278,19 +296,44 @@ function explain(p: Position, card: number, t: Turn, key: Item): Refusal {
   return { why: 'together', card };
 }
 
-/** A pile card was refused. `chosen`: ranks of the loose cards already in the turn; `top`: rank of the pile card. */
-function explainSteal(s: State, card: number, chosen: number[], top: number): Refusal {
+const total = (a: readonly number[]) => a.reduce((q, r) => q + r, 0);
+
+/** The ranks left once every complete group of `value` is set aside, as few as possible. */
+export function unfinished(ranks: readonly number[], value: number): number[] {
+  let best = [...ranks];
+  const drop = (left: number[]) => {
+    if (left.length < best.length) best = left;
+    // Every group that holds the first card, then the groups without it.
+    const from = (i: number, sum: number, kept: number[]): void => {
+      if (sum === value) return drop([...kept, ...left.slice(i)]);
+      if (i === left.length || sum > value) return;
+      from(i + 1, sum + left[i], kept);
+      from(i + 1, sum, [...kept, left[i]]);
+    };
+    if (left.length) from(0, 0, []);
+  };
+  drop([...ranks]);
+  return best;
+}
+
+/** A pile card was refused. `others`: what is already in the turn; `top`: the pile card. The rules in use decide the reason. */
+function explainSteal(s: State, card: number, others: readonly Item[], top: number): Refusal {
+  const rules = factsOf(s.rules);
   const x = RANK[card];
   const me = s.toMove;
+  const pile = s.piles.find((p) => p.includes(top)) ?? [];
+  if (!rules.stealNext && others.some((k) => k[0] === 'P' && pile.includes(Number(k.slice(2))))) return { why: 'stealOnce', card };
+  const theirs = others.find((k) => k[0] === 'B' && Number(k.slice(2)) !== x && s.builds.some((b) => b.value === Number(k.slice(2)) && teamOf(s, b.owner) !== teamOf(s, me)));
+  if (theirs && !rules.stealRaise) return { why: 'stealRaise', card };
   const base = s.loose.some((c) => RANK[c] === x) || s.builds.some((b) => b.value === x);
-  const sum = chosen.reduce((n, r) => n + r, top);
-  const mine = ownBuild(s, me);
-  if (!chosen.length && !(base && top === x)) return { why: 'steal', card };
-  // The cards make the capturing value, or cannot be the start of a build: a capture was meant.
+  // Groups the card takes anyway do not count in the sum.
+  const chosen = unfinished(others.filter((k) => k[0] !== 'B').map((k) => RANK[Number(k.slice(2))]), x);
+  const sum = total(chosen) + RANK[top];
   const target = sum + x;
-  if (sum !== x && !mine && target <= 10 && s.hands[me].some((c) => c !== card && RANK[c] === target)) return { why: 'stealNew', card };
-  if (!base) return { why: 'stealBase', value: x, card };
-  return sum === x ? { why: 'together', card } : { why: 'stealSum', terms: [...chosen, top], value: x, card };
+  if (chosen.length && !rules.stealNew && sum !== x && !ownBuild(s, me) && target <= 10 && s.hands[me].some((c) => c !== card && RANK[c] === target)) return { why: 'stealNew', card };
+  if (rules.stealBase && !base && (chosen.length || RANK[top] === x)) return { why: 'stealBase', value: x, card };
+  if (!chosen.length && RANK[top] !== x) return rules.stealAlone ? { why: 'stealValue', top, card } : { why: 'steal', card };
+  return sum === x ? { why: 'together', card } : { why: 'stealSum', terms: [...chosen, RANK[top]], value: x, card };
 }
 
 // ---------------------------------------------------------------- buttons

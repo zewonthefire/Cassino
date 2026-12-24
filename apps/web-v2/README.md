@@ -1,7 +1,8 @@
 # Cassino 40, v2 interface
 
 A new interface for the same game: the rules (`packages/engine`) and the computer players (`packages/bots`) are
-shared with `apps/web`, which stays as it is. This version plays with two players, you against the computer.
+shared with `apps/web`, which stays as it is. This version plays with two, three or four players,
+you against the computers, with a computer partner across the table at four.
 
 ```
 npm install                              # once, at the root
@@ -23,6 +24,7 @@ Add these to the address. They can be combined.
 | `?position=<name>` | Opens the game on a prepared table. Nothing is saved or counted. |
 | `?vitesse=4` | Plays every animation and wait 4 times faster (0.25 to 20). |
 | `?graine=123` | Deals the same cards at every new game, and the computer answers the same way. |
+| `?joueurs=3` | Sets the number of players: 2, 3 or 4. Works with `?graine`. |
 | `?table=vert` | Opens on that table: `grenadine`, `vert` or `ancienne`. It is kept, like a choice made on the home screen. |
 
 Positions:
@@ -37,6 +39,12 @@ Positions:
 | `reprise-subie` | The computer takes your build of 9 and steals from your pile |
 | `grandes-constructions` | A build of eleven cards and one of seven, summed up |
 | `derniere-carte` | One card each: last capture, the table picked up, the score |
+| `reprise-montee` | The computer takes over your build of 7 |
+| `trois-joueurs` | Three players: a build on each side against you |
+| `quatre-joueurs` | Four players: your partner's build and a locked one against you |
+| `quatre-constructions` | Four players: every place taken, two builds summed up |
+| `perte-double` | Four players: a card is stolen from you, then your build is taken, in the same round |
+| `main-13` | Three players: a full hand of 13 cards |
 
 ## Layout of the code
 
@@ -44,6 +52,8 @@ Positions:
 | --- | --- |
 | `src/jeu/tour.ts` | The turn being composed. The engine's list of legal moves is the only source of truth. |
 | `src/jeu/partie.ts` | One game: deal, moves, saving, what is drawn where |
+| `src/jeu/convives.ts` | Who sits where: places, names and colours around the table, the partner |
+| `src/jeu/regles.ts` | What the rules in use allow, asked to the engine: the refusals and the Rules sheet read it |
 | `src/jeu/plan.ts` | Places of cards and builds on the table |
 | `src/jeu/scene.ts` | Moves told beat by beat; one clock for every wait and animation |
 | `src/jeu/retour.ts` | What Escape and the phone's back button close |

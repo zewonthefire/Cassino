@@ -4,7 +4,7 @@ import { CORNER, type Box } from '../jeu/plan.ts';
 import { useLayer } from '../jeu/retour.ts';
 import { QUICK, type Quick, type Texts } from '../textes.ts';
 
-export function Dire({ corner, words, onSay, t }: { corner: Box; words: Quick | null; onSay: (q: Quick) => void; t: Texts }) {
+export function Dire({ corner, onSay, t }: { corner: Box; onSay: (q: Quick) => void; t: Texts }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const close = () => {
@@ -19,7 +19,6 @@ export function Dire({ corner, words, onSay, t }: { corner: Box; words: Quick | 
           <path d="M14 18.5v.1M22 18.5v.1M30 18.5v.1" stroke="var(--encre)" strokeWidth="5" strokeLinecap="round" />
         </svg>
       </button>
-      {words && <p className="bulle mienne">{t.quick[words]}</p>}
       {open && (
         <Phrases
           t={t}

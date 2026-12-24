@@ -26,6 +26,10 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
   let stop: (() => void) | null = null;
   /** The browser may still send a click for a gesture already dealt with: it must not count twice. */
   let swallow = 0;
+  /** When a finger last let a card go. For a moment after a quick drag, Chrome drops the click of the next tap. */
+  let released = -Infinity;
+  let tapped: { el: HTMLElement; id: number; x: number; y: number } | null = null;
+  let clicks = 0;
 
   const onDown = (e: PointerEvent) => {
     if (e.button > 0 || stop) return;
@@ -124,6 +128,7 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
       // Still on its card: the browser's own click follows.
       if (!was && !slipped) return;
       swallow = performance.now() + 400;
+      if (was && e.pointerType === 'touch') released = performance.now();
       if (!was) return Math.hypot(x - x0, y - y0) < START.touch ? ev.tap(key) : undefined;
       if (home && !target) ev.tap(key);
       else if (target) ev.drop(key, target.key);
@@ -140,16 +145,37 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
   };
+  /** A tap soon after a drag acts by itself when its click does not come. */
+  const onPress = (e: PointerEvent) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('button, [data-hand], [data-item]');
+    tapped = el && e.isPrimary && e.pointerType === 'touch' && performance.now() - released < 1500 ? { el, id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+  };
+  const onRelease = (e: PointerEvent) => {
+    const t = tapped;
+    tapped = null;
+    if (!t || t.id !== e.pointerId || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 3) return;
+    const before = clicks;
+    setTimeout(() => {
+      if (clicks !== before || !t.el.isConnected) return;
+      t.el.click();
+      swallow = performance.now() + 400;
+    }, 60);
+  };
   const onClick = (e: MouseEvent) => {
+    clicks++;
     if (performance.now() < swallow) {
       e.stopPropagation();
       e.preventDefault();
     }
   };
+  root.addEventListener('pointerdown', onPress, true);
+  root.addEventListener('pointerup', onRelease, true);
   root.addEventListener('pointerdown', onDown);
   root.addEventListener('click', onClick, true);
   return () => {
     stop?.();
+    root.removeEventListener('pointerdown', onPress, true);
+    root.removeEventListener('pointerup', onRelease, true);
     root.removeEventListener('pointerdown', onDown);
     root.removeEventListener('click', onClick, true);
   };

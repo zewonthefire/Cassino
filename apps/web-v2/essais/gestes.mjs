@@ -60,7 +60,7 @@ async function step(name, run, options = {}) {
   try {
     await run(h);
   } catch (e) {
-    errors.push(e.message.split('\n')[0]);
+    errors.push(e.message.split('\n').slice(0, 3).join(' '));
   }
   if (errors.length) failed++;
   console.log(`${errors.length ? 'FAIL' : 'ok  '} ${name}${errors.map((e) => `\n       ${e}`).join('')}`);
@@ -97,6 +97,15 @@ await Promise.all([
     h.is(await h.say(), /6 de cœur/, 'sentence');
     h.is(await h.page.locator('.volees .carte').count(), 1, 'stolen cards shown');
   }, MOUSE),
+  step('a tap right after a quick drag is not lost', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const to = await h.middle(loose('9♠'));
+    const yes = await h.middle('.actions .btn');
+    await h.finger(await h.middle(hand('9♦')), { x: to.x, y: to.y + 45 });
+    await h.finger(yes, yes);
+    await h.page.waitForFunction((sel) => !document.querySelector(sel), hand('9♦'), { timeout: 3000 });
+  }),
   step('steal by dragging the top of the computer\u2019s pile with a finger', async (h) => {
     await h.open('?position=repos');
     await h.mine();
@@ -377,6 +386,39 @@ await Promise.all([
     await h.open('');
     await h.page.waitForSelector('.fin .verdict');
   }),
+  step('four players: seats, characters, a few moves, then back to the same game', async (h) => {
+    await h.open('?graine=12&vitesse=6');
+    await h.page.click('.nombre button:nth-child(3)');
+    h.is(await h.page.locator('button.siege').count(), 3, 'seats');
+    await h.page.click('.siege.face');
+    await h.page.click('.choix button:nth-child(4)');
+    h.is(await h.page.locator('.siege.face').getAttribute('aria-label'), /Ton partenaire : Malice, Redoutable/, 'partner');
+    h.is(await h.page.locator('.siege.gauche').getAttribute('aria-label'), /Nuage bis/, 'same character twice');
+    await h.page.click('.btn.grand');
+    for (let i = 0; i < 3; i++) await h.play();
+    await h.mine();
+    const at = () => h.page.$$eval('[data-hand], [data-item], .comptes li, .nomme', (x) => x.map((e) => e.getAttribute('aria-label') ?? e.textContent).sort());
+    const before = await at();
+    await h.page.click('.ico[aria-label="Accueil"]');
+    h.is(await h.page.locator('.fiche h2').innerText(), /Malice/, 'the saved table is named');
+    await h.page.click('text=Reprendre');
+    await h.mine();
+    h.is(await at(), before, 'the table after resuming');
+  }),
+  step('the partner’s pile is not stolen from, the opponents’ piles are', async (h) => {
+    await h.open('?position=quatre-joueurs');
+    await h.mine();
+    await h.page.locator('[data-hand]').first().click();
+    await h.page.locator('.centre [data-item^="P:"]').click();
+    h.is(await h.say(), /On ne vole pas son partenaire/, 'reason');
+  }),
+  step('four players: everything lost since the last turn is said at once, and marked', async (h) => {
+    await h.open('?position=perte-double&vitesse=3');
+    await h.mine();
+    h.is(await h.say(), /^À toi\..*Malice.*Gourmand|^À toi\..*Gourmand.*Malice/, 'voice');
+    h.is(await h.page.locator('.trace').count(), 1, 'the build taken');
+    h.is(await h.page.locator('.moi .perte').count(), 1, 'the card stolen');
+  }),
   step('one touch on the button that talks, one on the words: said, then answered with a face', async (h) => {
     await h.open('?position=repos');
     await h.mine();
@@ -387,7 +429,7 @@ await Promise.all([
     await h.page.tap('text=Haïbo !');
     h.is(await h.page.locator('.phrases').count(), 0, 'closed');
     h.is(await h.page.locator('.mienne').innerText(), /Haïbo/, 'own words');
-    await h.page.waitForFunction(() => /rien fait/.test(document.querySelector('.lui .bulle')?.textContent));
+    await h.page.waitForFunction(() => /dans les règles/.test(document.querySelector('.lui .bulle')?.textContent));
     h.is(await h.page.locator('.mienne').count(), 0, 'own words gone');
     h.is((await h.page.locator('.portrait .visage').innerHTML()) !== before, true, 'the face changes');
   }),
@@ -419,8 +461,13 @@ await Promise.all([
       await h.mine();
       return Date.now() - t;
     };
-    const quiet = await time(false);
-    const talking = await time(true);
+    // The shortest of a few tries on each side: a busy machine only ever makes one longer.
+    let quiet = Infinity;
+    let talking = Infinity;
+    for (let i = 0; i < 4 && !(talking <= quiet + 400 && i); i++) {
+      quiet = Math.min(quiet, await time(false));
+      talking = Math.min(talking, await time(true));
+    }
     if (talking > quiet + 400) throw new Error(`${talking} ms instead of ${quiet} ms`);
     h.is(await h.say(), /a pris ton 9/, 'sentence');
   }),

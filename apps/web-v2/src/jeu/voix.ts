@@ -6,55 +6,62 @@ import type { Entry } from './partie.ts';
 import type { LineKind } from './personnages.ts';
 
 export interface Voice {
-  /** A cry, shown large. */
-  cry?: 'haibo' | 'ebanah';
-  /** A line of character: kind, and which of its two lines. */
-  line?: { kind: LineKind; pick: number };
+  /** A cry, shown large, and the seat it comes from. */
+  cry?: { kind: 'haibo' | 'ebanah'; seat: number };
+  /** A line of character: whose, which kind, and which of its two lines. */
+  line?: { seat: number; kind: LineKind; pick: number };
   /** The township slap: a computer's big move against you. */
   slap?: boolean;
   announce?: number;
 }
 
-/** Lines of character per game, besides the first and the last. */
+/** Lines of character per game for the whole table, besides the first and the last. */
 export const MAX_LINES = 3;
-/** Moves between two lines, so that they stay rare. */
-const PAUSE = 4;
+/** Moves of the person between two lines, so that they stay rare. */
+const PAUSE = 2;
 
-export function voices(log: readonly Entry[], me: number, level: string): Voice[] {
+/** `levels`: by seat, empty for a person. With two people on one phone nobody speaks. */
+export function voices(log: readonly Entry[], me: number, levels: readonly string[]): Voice[] {
+  const bots = levels.flatMap((l, seat) => (l ? [seat] : []));
+  const people = levels.flatMap((l, seat) => (l ? [] : [seat]));
   const said = new Set<string>();
+  const pause = PAUSE * levels.length;
   let lines = 0;
-  let lastLine = -PAUSE;
+  let lastLine = -pause;
   let burned = false;
-  const out: Voice[] = [];
-  log.forEach((e, i) => {
+  return log.map((e, i): Voice => {
     const v: Voice = {};
     const { before, seat, move } = e;
-    const ev = talkFor(before, seat, move, [me]);
+    if (!bots.length) return v;
+    const foe = (x: number) => teamOf(before, x) !== teamOf(before, me);
+    const ev = talkFor(before, seat, move, people);
     if (ev?.kind === 'slap') v.slap = true;
-    if (ev?.kind === 'haibo') v.cry = 'haibo';
+    if (ev?.kind === 'haibo') v.cry = { kind: 'haibo', seat: ev.speaker };
     if (ev?.kind === 'announce') v.announce = ev.value;
-    const say = (kind: LineKind) => {
-      if (lines >= MAX_LINES || i - lastLine < PAUSE) return;
-      const pick = [move.card % 2, 1 - (move.card % 2)].find((k) => !said.has(`${kind}${k}`));
+    const say = (kind: LineKind, who: number) => {
+      // Your partner never teases.
+      if (!foe(who) || lines >= MAX_LINES || i - lastLine < pause) return;
+      const pick = [move.card % 2, 1 - (move.card % 2)].find((k) => !said.has(`${levels[who]}${kind}${k}`));
       if (pick === undefined) return;
-      said.add(`${kind}${pick}`);
+      said.add(`${levels[who]}${kind}${pick}`);
       lines++;
       lastLine = i;
-      v.line = { kind, pick };
+      v.line = { seat: who, kind, pick };
     };
     const victim = victimBuild(before, seat, move);
-    const robbed = seat === me && move.steals.length + move.preSteals.length > 0;
-    if (seat === me && victim && teamOf(before, victim.owner) !== teamOf(before, me)) {
+    const stolen = move.steals.length + move.preSteals.length;
+    if (seat === me && victim && foe(victim.owner)) {
       if (!burned) {
         burned = true;
-        v.cry = 'ebanah';
-      } else say('burned');
-    } else if (!v.cry && robbed && (level === 'rookie' || level === 'casual')) say('burned');
-    else if (!v.cry && seat !== me) {
-      if (move.steals.length + move.preSteals.length) say('steal');
-      else if (cardsWon(before, move) >= 5) say('capture');
+        v.cry = { kind: 'ebanah', seat: victim.owner };
+      } else say('burned', victim.owner);
+    } else if (!v.cry && seat === me && stolen) {
+      const robbed = before.piles.findIndex((p) => p.includes([...move.preSteals, ...move.steals][0]));
+      if (levels[robbed] === 'rookie' || levels[robbed] === 'casual') say('burned', robbed);
+    } else if (!v.cry && seat !== me) {
+      if (stolen) say('steal', seat);
+      else if (cardsWon(before, move) >= 5) say('capture', seat);
     }
-    out.push(v);
+    return v;
   });
-  return out;
 }

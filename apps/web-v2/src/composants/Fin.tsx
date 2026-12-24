@@ -1,6 +1,7 @@
 import { POINTS, scoreDetail, teamOf } from '@kassino/engine';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
+import { seatAt, tableOf } from '../jeu/convives.ts';
 import { recordKey, saveGame, type Record2 } from '../jeu/memoire.ts';
 import { resultOf, rivals, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
@@ -15,52 +16,71 @@ interface Props {
   g: Game;
   t: Texts;
   record: Record2;
-  onAgain: (level: string) => void;
+  /** `level`: another opponent, with two players only. */
+  onAgain: (level?: string) => void;
   onHome: () => void;
+}
+
+/** One line of the count: its name, then for each side the number that decides and the points it brings. */
+interface Row {
+  label: string;
+  sides: { text: string; points: number }[];
 }
 
 export function Fin({ g, t, record, onAgain, onHome }: Props) {
   useLayer(onHome, false);
   const root = useRef<HTMLElement>(null);
   useFit(root);
-  const [level, setLevel] = useState(g.saved.level);
+  const { players, seat: me } = g.saved;
+  const { guests, partner } = tableOf(g.saved);
+  const duel = players === 2;
+  const across = g.saved.levels[seatAt('face', me, players)] ?? '';
+  const [level, setLevel] = useState(across);
   const [journal, setJournal] = useState(false);
-  const me = g.saved.seat;
-  const p = personaOf(g.saved.level);
   // Seen now: the finished game does not have to wait on the device any more.
   useEffect(() => saveGame(null), []);
-  const rival = rivals(g)[0];
-  const names: Names = { me, of: () => p.name[t.lang] };
-  const name = names.of(rival);
-  const { mine, theirs } = resultOf(g);
+  const names: Names = { me, of: (seat) => guests[seat]?.name[t.lang] ?? '' };
+  const r = resultOf(g);
   const d = scoreDetail(g.s);
   const five = g.s.rules.spadesFivePlus;
-  // Counted by side: a seat, or a team.
-  const us = teamOf(g.s, me);
-  const them = teamOf(g.s, rival);
-  const share = (list: number[]) => (list[us] > list[them] ? [2, 0] : list[us] < list[them] ? [0, 2] : [1, 1]);
-  const one = (side: number, points: number) => (side === us ? [points, 0] : side === them ? [0, points] : [0, 0]);
-  const rows: { label: string; a: string; b: string; pts: number[] }[] = [
-    { label: t.rows.cards, a: String(d.cards[us]), b: String(d.cards[them]), pts: share(d.cards) },
-    { label: five ? t.rows.fiveSpades : t.rows.spades, a: String(d.spades[us]), b: String(d.spades[them]), pts: five ? [d.spades[us] >= 5 ? 1 : 0, d.spades[them] >= 5 ? 1 : 0] : share(d.spades) },
-    { label: t.rows.mummy, a: '', b: '', pts: one(d.tenDiamonds, 2) },
-    { label: t.rows.spy, a: '', b: '', pts: one(d.twoSpades, 1) },
-    { label: t.rows.aces, a: String(d.aces[us]), b: String(d.aces[them]), pts: [d.aces[us], d.aces[them]] },
+  // Whoever won speaks, else the next opponent; your partner never does.
+  const against = rivals(g);
+  const speaker = r.won ? against[0] : (r.first.find((x) => against.includes(x)) ?? against[0]);
+  const guest = guests[speaker]!;
+  // Counted by side: a seat, or a team. Yours first, then around the table, left to right.
+  const seats = players === 3 ? [me, seatAt('gauche', me, 3), seatAt('droite', me, 3)] : [me, against[0]];
+  const sides = seats.map((x) => teamOf(g.s, x));
+  const heads = seats.map((x) => (players === 4 ? (x === me ? t.us : t.them) : x === me ? t.seats.moi : names.of(x)));
+  const most = (list: number[]) => {
+    const best = Math.max(...sides.map((x) => list[x]));
+    const level = sides.filter((x) => list[x] === best).length;
+    return sides.map((x) => (list[x] === best ? (level === 1 ? 2 : 1) : 0));
+  };
+  const count = (label: string, list: number[], points: number[]): Row => ({ label, sides: sides.map((x, i) => ({ text: String(list[x]), points: points[i] })) });
+  const one = (label: string, side: number, points: number): Row => ({ label, sides: sides.map((x) => ({ text: '', points: x === side ? points : 0 })) });
+  const rows: Row[] = [
+    ...(players === 3 ? [] : [count(t.rows.cards, d.cards, most(d.cards))]),
+    ...(five ? [count(t.rows.fiveSpades, d.spades, sides.map((x) => (d.spades[x] >= 5 ? 1 : 0)))] : players === 3 ? [] : [count(t.rows.spades, d.spades, most(d.spades))]),
+    one(t.rows.mummy, d.tenDiamonds, 2),
+    one(t.rows.spy, d.twoSpades, 1),
+    count(t.rows.aces, d.aces, sides.map((x) => d.aces[x])),
   ];
   const worth = (cards: number[]) => cards.length + 3 * cards.reduce((n, c) => n + POINTS[c], 0);
   const best = g.log.filter((e) => e.seat === me && e.move.type === 'capture').sort((a, b) => worth(cardsOf(b.before, b.move)) - worth(cardsOf(a.before, a.move)))[0];
-  const line = linesOf(g.saved.level, t.lang, theirs > mine ? 'won' : 'lost')[g.saved.seed % 2];
-  const r = record[recordKey(g.saved.level)];
-  const dots = (n: number, side: string) => n > 0 && (
-    <span className={`pt ${side}`} role="img" aria-label={t.points(n)}>
-      {Array.from({ length: n }, (_, i) => (
-        <i key={i} />
+  const line = linesOf(guest.level, t.lang, r.won ? 'lost' : 'won')[g.saved.seed % 2];
+  const score = record[recordKey(players, (p) => g.saved.levels[seatAt(p, me, players)])];
+  const rivalNames = seats.length === 3 ? [names.of(seats[1]), names.of(seats[2])] : [names.of(against[0])];
+  const mate = partner === null ? null : names.of(partner);
+  const dots = (n: number, i: number) => n > 0 && (
+    <span className={`pt ${i === 0 ? 'moi' : 'lui'}`} style={players === 3 ? ({ '--coul': guests[seats[i]]?.colour } as CSSProperties) : undefined} role="img" aria-label={t.points(n)}>
+      {Array.from({ length: n }, (_, j) => (
+        <i key={j} />
       ))}
     </span>
   );
   return (
     <>
-      <main ref={root} className="accueil fin" inert={journal} style={{ '--coul': p.colour } as CSSProperties}>
+      <main ref={root} className="accueil fin" inert={journal} style={{ '--coul': guest.colour } as CSSProperties}>
         <div className="barre">
           <button type="button" className="ico" onClick={onHome} aria-label={t.back}>
             <Icon name="back" />
@@ -72,50 +92,58 @@ export function Fin({ g, t, record, onAgain, onHome }: Props) {
         </div>
         <div className="scene">
           <span className="bord" />
-          <Face level={g.saved.level} mood={theirs > mine ? 'content' : mine > theirs ? 'aie' : ''} />
+          <Face level={guest.level} colour={guest.colour} mood={r.won ? 'aie' : r.first.includes(speaker) && !r.first.includes(me) ? 'content' : ''} />
           <p className="bulle">
             <Rich text={line} t={t} />
           </p>
         </div>
-        <h1 className="verdict">{t.verdict(mine, theirs)}</h1>
+        <h1 className="verdict">{t.verdict(r, players, names.of(r.first[0]))}</h1>
+        {players === 3 && <p className="rang-final">{t.rank(r)}</p>}
+        {score?.beatenBy && score.beatenBy === g.saved.id && <p className="nouveau">{t.newBest(rivalNames, mate, r.mine)}</p>}
         <p className="belle">
           <Rich text={best ? t.best(t.mine(best.before, best.move, names)[0]) : t.noBest} t={t} />
         </p>
-        <table className="decompte">
+        <table className={`decompte${players === 3 ? ' trois' : ''}`}>
           <thead>
             <tr>
-              <th scope="col">{t.lang === 'fr' ? 'Toi' : 'You'}</th>
-              <td />
-              <th scope="col">{name}</th>
+              {players === 3 && <td />}
+              <th scope="col" data-ajuste>{heads[0]}</th>
+              {players !== 3 && <td />}
+              {heads.slice(1).map((x) => (
+                <th scope="col" data-ajuste key={x}>{x}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((x) => (
-              <tr key={x.label}>
-                <td>
+            {rows.map((x) => {
+              const cell = (i: number) => (
+                <td key={i}>
                   <div>
-                    <span>{x.a}</span>
-                    {dots(x.pts[0], 'moi')}
+                    {i === 0 || players === 3 ? <span>{x.sides[i].text}</span> : null}
+                    {dots(x.sides[i].points, i)}
+                    {i > 0 && players !== 3 ? <span>{x.sides[i].text}</span> : null}
                   </div>
                 </td>
-                <th scope="row">
+              );
+              const label = (
+                <th scope="row" key="label">
                   <Rich text={x.label} t={t} />
                 </th>
-                <td>
-                  <div>
-                    {dots(x.pts[1], 'lui')}
-                    <span>{x.b}</span>
-                  </div>
-                </td>
-              </tr>
-            ))}
+              );
+              return <tr key={x.label}>{players === 3 ? [label, cell(0), cell(1), cell(2)] : [cell(0), label, cell(1)]}</tr>;
+            })}
           </tbody>
         </table>
-        {r && <p className="bilan">{t.recordAgainst(name, r.won, r.played)}</p>}
-        <Picker preset={g.saved.preset} level={level} onPick={setLevel} record={record} t={t} />
-        <button type="button" className="btn grand" data-ajuste onClick={() => onAgain(level)}>
-          {level === g.saved.level ? t.again(name) : t.against(personaOf(level).name[t.lang])}
+        {g.saved.standIn ? <p className="bilan">{t.notCounted(names.of(g.saved.levels.findIndex((x) => x === 'master' || x === 'deep')))}</p> : score && <p className="bilan">{t.recordAgainst(rivalNames, mate, score.won, score.played)}</p>}
+        {duel && <Picker preset={g.saved.preset} players={2} level={level} onPick={setLevel} record={record} t={t} />}
+        <button type="button" className="btn grand" data-ajuste onClick={() => onAgain(duel ? level : undefined)}>
+          {!duel ? t.againTable : level === across ? t.again(names.of(against[0])) : t.against(personaOf(level).name[t.lang])}
         </button>
+        {!duel && (
+          <button type="button" className="btn grand second" data-ajuste onClick={onHome}>
+            {t.changeTable}
+          </button>
+        )}
       </main>
       {journal && (
         <Sheet title={t.journal} t={t} onClose={() => setJournal(false)}>

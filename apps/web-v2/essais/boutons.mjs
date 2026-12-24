@@ -1,11 +1,11 @@
-// Every different row of buttons met in thirty simulated games, whatever the person touches first. Node runs the
+// Every different row of buttons met in simulated games with two, three and four players, whatever the person touches first. Node runs the
 // TypeScript sources as they are.
-import { Rng, apply, clone, dealFromDeck, fullDeck, legalMovesExhaustive, makeRules } from '../../../packages/engine/src/index.ts';
+import { Rng, apply, clone, dealFromDeck, fullDeck, legalMovesExhaustive, makeRules, opponentsOf } from '../../../packages/engine/src/index.ts';
 import { buttonFaces } from '../src/jeu/phrase.ts';
 import { EMPTY, prepare, read, touchHand, touchItem } from '../src/jeu/tour.ts';
 import { TEXTS } from '../src/textes.ts';
 
-export function rowsOfButtons(games = 30) {
+export function rowsOfButtons(games = 36) {
   const rows = new Set();
   const see = (p, turn) => {
     for (const lang of ['fr', 'en']) {
@@ -19,10 +19,11 @@ export function rowsOfButtons(games = 30) {
   };
   for (let g = 0; g < games; g++) {
     const rng = new Rng(100 + g);
-    let s = dealFromDeck(makeRules('khasino'), rng.shuffle(fullDeck()), 2);
+    const players = [2, 2, 3, 4][g % 4];
+    let s = dealFromDeck(makeRules('khasino'), rng.shuffle(fullDeck()), players);
     while (!s.done) {
       const p = prepare(s);
-      const items = [...s.loose.map((c) => `L:${c}`), ...s.builds.map((b) => `B:${b.value}`), ...s.piles[1 - s.toMove].slice(-1).map((c) => `P:${c}`)];
+      const items = [...s.loose.map((c) => `L:${c}`), ...s.builds.map((b) => `B:${b.value}`), ...opponentsOf(s, s.toMove).flatMap((x) => s.piles[x].slice(-1)).map((c) => `P:${c}`)];
       for (const c of s.hands[s.toMove]) {
         const a = touchHand(p, EMPTY, c);
         if (a.refusal) continue;

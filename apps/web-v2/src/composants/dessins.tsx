@@ -101,8 +101,9 @@ export function Card({ c, t, className, style, body, ref }: { c: number; t: Text
   );
 }
 
-export function Face({ level, mood = '', className = '' }: { level: string; mood?: Mood; className?: string }) {
+/** `colour`: another skin, for a character who sits twice at the same table. */
+export function Face({ level, mood = '', colour, className = '' }: { level: string; mood?: Mood; colour?: string; className?: string }) {
   const p = personaOf(level);
   // Drawings from personnages.ts, never text from outside.
-  return <span className={`visage ${className}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: faceSvg(p.drawing, mood, p.colour) }} />;
+  return <span className={`visage ${className}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: faceSvg(p.drawing, mood, colour ?? p.colour) }} />;
 }

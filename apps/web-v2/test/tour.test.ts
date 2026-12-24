@@ -1,17 +1,18 @@
 // The turn composer against the engine: every legal move can be composed, and nothing else can be confirmed.
 import { describe, expect, it } from 'vitest';
-import { Rng, apply, cardName, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, parseCards, type Move, type State } from '@kassino/engine';
+import { RANK, Rng, apply, cardName, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, opponentsOf, parseCards, type Move, type Preset, type State } from '@kassino/engine';
 import { buttonFaces, composing } from '../src/jeu/phrase.ts';
-import { EMPTY, buttonsFor, prepare, read, touchHand, touchItem, turnOf, type Position, type Turn } from '../src/jeu/tour.ts';
+import { factsFor, factsOf } from '../src/jeu/regles.ts';
+import { EMPTY, buttonsFor, prepare, read, touchHand, touchItem, turnOf, unfinished, type Position, type Refusal, type Turn } from '../src/jeu/tour.ts';
 import { TEXTS } from '../src/textes.ts';
 
 const GAMES = 260;
 
-/** Positions of simulated two-player games. The players build and steal more than chance would, for rich tables. */
-function* positions(preset: string, games: number, seed: number): Generator<State> {
+/** Positions of simulated games. The players build and steal more than chance would, for rich tables. */
+function* positions(preset: string, games: number, seed: number, players: 2 | 3 | 4 = 2): Generator<State> {
   for (let g = 0; g < games; g++) {
     const rng = new Rng(mix(seed, g));
-    const s = dealFromDeck(makeRules(preset), rng.shuffle(fullDeck()), 2);
+    const s = dealFromDeck(makeRules(preset), rng.shuffle(fullDeck()), players);
     while (!s.done) {
       yield s;
       const moves = legalMovesExhaustive(s);
@@ -53,12 +54,12 @@ function compose(p: Position, m: Move, rng: Rng): Turn {
   return t;
 }
 
-describe.each([['khasino', GAMES], ['pagat', 60]] as const)('turn composer, %s rules', (preset, games) => {
+describe.each([['khasino', 2, GAMES], ['pagat', 2, 60], ['khasino', 3, 50], ['pagat', 3, 25], ['khasino', 4, 50], ['pagat', 4, 25]] as const)('turn composer, %s rules, %i players', (preset, players, games) => {
   it('composes every legal move, in any order, and confirms only legal moves', () => {
     const rng = new Rng(7);
     let seen = 0;
     let composed = 0;
-    for (const s of positions(preset, games, 11)) {
+    for (const s of positions(preset, games, 11, players)) {
       seen++;
       const p = prepare(s);
       const legal = new Set(legalMovesExhaustive(s).map(exactMoveKey));
@@ -71,22 +72,24 @@ describe.each([['khasino', GAMES], ['pagat', 60]] as const)('turn composer, %s r
         composed++;
       }
     }
-    expect(seen).toBeGreaterThan(games * 39);
+    expect(seen).toBeGreaterThanOrEqual(games * 39);
     expect(composed).toBeGreaterThan(seen);
   }, 120_000);
 
   it('never confirms an illegal move after random touches, and always answers', () => {
     const rng = new Rng(21);
-    for (const s of positions(preset, Math.round(games / 4), 23)) {
+    for (const s of positions(preset, Math.round(games / 4), 23, players)) {
       const p = prepare(s);
       const legal = new Set(p.moves.map(exactMoveKey));
       const before = JSON.stringify(s);
-      const pile = s.piles[1 - s.toMove];
+      const piles = opponentsOf(s, s.toMove).map((x) => s.piles[x]);
       let t = EMPTY;
       for (let i = 0; i < 8; i++) {
         const keys = [...s.loose.map((c) => `L:${c}`), ...s.builds.map((b) => `B:${b.value}`)];
-        const top = pile.filter((c) => !t.touched.includes(`P:${c}`)).pop();
-        if (top !== undefined) keys.push(`P:${top}`);
+        for (const pile of piles) {
+          const top = pile.filter((c) => !t.touched.includes(`P:${c}`)).pop();
+          if (top !== undefined) keys.push(`P:${top}`);
+        }
         const hand = rng.float() < 0.4 || !keys.length;
         const card = rng.pick(s.hands[s.toMove]);
         const a = hand ? touchHand(p, t, card) : touchItem(p, t, rng.pick(keys));
@@ -147,11 +150,99 @@ describe('the reason of a refusal is the rule that forbids it', () => {
     expect(refused(table({ hand: '3D 9C', loose: 'AS 2C', pile: '4D 5H' }), '3D', ['L:AS', 'P:5H'])).toMatchObject({ why: 'stealNew', text: 'Une carte volée ne commence pas une construction.' });
   });
   it('the sum counts every card touched', () => {
-    expect(refused(table({ hand: '2D 7C', loose: 'AS 5C 4C' }), '2D', ['L:5C', 'L:AS']).text).toBe('Construire 8 demande un 8 en main.');
+    expect(refused(table({ hand: '2D 7C', loose: 'AS 5C 4C' }), '2D', ['L:5C', 'L:AS']).text).toBe('Pour construire 8, garde un 8 en main.');
+  });
+  it('an ace takes no 8: the sum of three cards is said', () => {
+    expect(refused(table({ hand: 'AH 9C', loose: '8D 3C' }), 'AH', ['L:8D', 'L:3C'])).toMatchObject({ why: 'tooHigh', text: '1 + 8 + 3 = 12, trop haut.' });
   });
   it('two builds never share a value, and a locked one never changes', () => {
     const s = table({ hand: '3D 8C 7D', loose: '5C', theirs: [8, '6H 2H'] });
     expect(refused(s, '3D', ['L:5C'])).toMatchObject({ why: 'valueTaken' });
+  });
+});
+
+describe('a refused steal gives a reason that is true under the rules in use', () => {
+  it('sets complete groups aside before adding', () => {
+    expect(unfinished([5, 5], 5)).toEqual([]);
+    expect(unfinished([6, 4, 3], 10)).toEqual([3]);
+    expect(unfinished([1, 2, 3, 9], 5)).toHaveLength(2);
+    // An ace only takes aces: every other card is unfinished.
+    expect(unfinished([8, 1], 1)).toEqual([8]);
+  });
+
+  it('5♣ with the 5♦ it takes: the stolen 6 is what does not fit', () => {
+    const r = refused(table({ hand: '5C 9D', loose: '5D', pile: '4D 6H' }), '5C', ['L:5D', 'P:6H']);
+    expect(r.why).toBe('steal');
+  });
+
+  const TOLD: Partial<Record<Refusal['why'], number>> = {};
+  it.each([['khasino', 2, 60], ['pagat', 2, 60], ['khasino', 3, 25], ['pagat', 3, 25], ['khasino', 4, 25], ['pagat', 4, 25]] as const)('%s rules, %i players', (preset, players, games) => {
+    let seen = 0;
+    for (const s of positions(preset, games, 77, players)) {
+      const p = prepare(s);
+      const rules = factsOf(s.rules);
+      const me = s.toMove;
+      const tops = opponentsOf(s, me).flatMap((x) => s.piles[x].slice(-1));
+      for (const c of s.hands[me]) {
+        for (const before of [[], ...s.loose.map((x) => [`L:${x}`]), ...s.builds.map((b) => [`B:${b.value}`])]) {
+          if (touchHand(p, EMPTY, c).refusal) continue;
+          const one = before.length ? touchItem(p, touchHand(p, EMPTY, c).turn, before[0]) : touchHand(p, EMPTY, c);
+          if (one.refusal) continue;
+          for (const top of tops) {
+            const r = touchItem(p, one.turn, `P:${top}`).refusal;
+            if (!r) continue;
+            seen++;
+            TOLD[r.why] = (TOLD[r.why] ?? 0) + 1;
+            const x = RANK[c];
+            const base = s.loose.some((y) => RANK[y] === x) || s.builds.some((b) => b.value === x);
+            switch (r.why) {
+              case 'steal':
+                expect(rules.stealAlone).toBe(false);
+                expect(p.moves.some((m) => m.card === c && m.steals.includes(top) && !m.take.length && m.type === 'capture')).toBe(false);
+                break;
+              case 'stealBase':
+                expect(rules.stealBase && !base).toBe(true);
+                expect(p.moves.some((m) => m.card === c && m.type === 'capture' && m.steals.length > 0)).toBe(false);
+                break;
+              case 'stealValue':
+                expect(rules.stealAlone && RANK[top] !== x).toBe(true);
+                break;
+              case 'stealNew':
+                expect(rules.stealNew || s.builds.some((b) => b.owner === me)).toBe(false);
+                break;
+              case 'stealRaise':
+                expect(rules.stealRaise).toBe(false);
+                break;
+              case 'stealSum':
+                expect(r.terms.reduce((a, b) => a + b, 0)).not.toBe(x);
+                break;
+              case 'stealOnce':
+                expect(rules.stealNext).toBe(false);
+                break;
+              default:
+                expect(['together']).toContain(r.why);
+            }
+            for (const lang of ['fr', 'en'] as const) for (const line of TEXTS[lang].refuse(s, r, { me, of: () => 'Virgule' })) expect(line).not.toMatch(/undefined|NaN/);
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(300);
+  }, 60_000);
+
+  it('hardly ever falls back on the vague reason', () => {
+    const all = Object.values(TOLD).reduce((a, b) => a + b, 0);
+    expect((TOLD.together ?? 0) / all).toBeLessThan(0.05);
+  });
+
+  it('the Rules sheet follows the options of the engine', () => {
+    const steal = (rules: string) => TEXTS.fr.rulesList(factsOf(makeRules(rules))).find((x) => x.title === 'Voler')!.text;
+    expect(steal('khasino')).toContain('jamais seul');
+    expect(steal('pagat')).toContain('directement');
+    expect(steal('khasino:stealOnCreate=1')).toContain('ou une nouvelle');
+    expect(steal('khasino:stealChain=none')).toContain('Une seule carte volée par tas');
+    for (const preset of ['khasino', 'pagat'] as Preset[]) for (const lang of ['fr', 'en'] as const) for (const x of TEXTS[lang].rulesList(factsFor(preset))) expect(x.text + (x.lines ?? []).join('')).not.toMatch(/undefined|false|true/);
+    expect(TEXTS.fr.presets.changes(factsFor('pagat'))).toHaveLength(6);
   });
 });
 

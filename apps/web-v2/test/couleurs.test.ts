@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { LEVELS } from '@kassino/bots';
 import { describe, expect, it } from 'vitest';
+import { SPARE_COLOURS } from '../src/jeu/convives.ts';
 import { personaOf } from '../src/jeu/personnages.ts';
 import { TABLES, knownTable } from '../src/jeu/tables.ts';
 
@@ -29,6 +30,7 @@ describe.each(TABLES)('table %s', (name) => {
   at(3, 'the tick inside its ring', c.jaune, [c.encre]);
   at(3, 'your side: cards, builds, the button that talks', c.papier, [...tops, c.piece]);
   for (const level of LEVELS) at(3, `their side: ${personaOf(level).name.en}`, personaOf(level).colour.toLowerCase(), tops);
+  for (const colour of SPARE_COLOURS) at(3, `their side, a character already seated: ${colour}`, colour.toLowerCase(), tops);
   at(3, 'empty places: piles and hand', c.trait, [c.piece, c.creux]);
   at(3, 'the place of a build just taken', c.doux, tops);
   at(4.5, 'the sentence, and text on the table', c.papier, [c.piece, ...tops]);

@@ -5,8 +5,15 @@ export interface TestPosition {
   s: State;
   /** Cards already touched when the position opens: hand card first, then items. */
   touches: string[];
-  /** The computer's first move, instead of the one it would choose. */
-  answer?: Move;
+  /** The computers' first moves, instead of the ones they would choose. */
+  answers: ((m: Move) => boolean)[];
+  /** By seat, with three or four players; empty for the person. */
+  levels?: string[];
+}
+
+/** The move a prepared position asks of a computer: the biggest one that fits. */
+export function scripted(s: State, fits: (m: Move) => boolean): Move | undefined {
+  return legalMovesExhaustive(s).filter(fits).sort((a, b) => b.take.length + b.steals.length - a.take.length - a.steals.length || (exactMoveKey(a) < exactMoveKey(b) ? -1 : 1))[0];
 }
 
 interface Setup {
@@ -52,9 +59,48 @@ function make(o: Setup): State {
   return s;
 }
 
+/** Three or four players, seat 0 the person. Cards not named fill the hands, then lie at the bottom of the others' piles. */
+interface Around {
+  hands: string[];
+  /** Cards in each hand. */
+  size: number[];
+  loose?: string;
+  builds?: { value: number; seat: number; cards: string; sets?: number }[];
+  piles: string[];
+  toMove?: number;
+  last: number;
+  levels: string[];
+}
+function makeRound(o: Around): State {
+  const cards = (t = '') => (t.trim() ? parseCards(t) : []);
+  const s: State = {
+    rules: makeRules('khasino'),
+    hands: o.hands.map((x) => cards(x)),
+    stock: [],
+    loose: cards(o.loose),
+    builds: (o.builds ?? []).map((b) => ({ value: b.value, owner: b.seat, cards: cards(b.cards), sets: b.sets ?? 1 })),
+    piles: o.piles.map((x) => cards(x)),
+    teams: o.hands.length === 3 ? [0, 1, 2] : [0, 1, 0, 1],
+    deal: 1,
+    toMove: o.toMove ?? 0,
+    lastCapturer: o.last,
+    done: false,
+    ply: 0,
+  };
+  const used = new Set([...s.hands.flat(), ...s.loose, ...s.builds.flatMap((b) => b.cards), ...s.piles.flat()]);
+  const rest: number[] = [];
+  for (let i = 0; i < 40; i++) if (!used.has((i * 7 + 3) % 40)) rest.push((i * 7 + 3) % 40);
+  s.hands.forEach((h, seat) => {
+    while (h.length < o.size[seat] && rest.length) h.push(rest.shift()!);
+  });
+  rest.forEach((c, i) => s.piles[1 + (i % (s.hands.length - 1))].unshift(c));
+  s.ply = 40 - s.hands.flat().length;
+  return s;
+}
+
 const REST: Setup = { me: 'AS 2D 3S 4C 5C 7H 8C 9D 10C 10D', opp: '7S', loose: '5D 9S 3H', builds: [{ value: 7, cards: '4H 3C' }], mine: '6S 8S 2H 6D 8D 4D AH AD 7C', theirs: '4S 5S 2S 10H 6C 2C 6H', oppCards: 9, deal: 2, last: 1 };
 
-const SETUPS: Record<string, { setup: Setup; touches?: string[]; answer?: (m: Move) => boolean }> = {
+const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answers?: ((m: Move) => boolean)[] }> = {
   /** Screen 2 of the mock-up: a build of 7 against you, three loose cards, ten cards in hand. */
   repos: { setup: REST },
   /** 9♦ on 9♠ is ready, and 3♥ with the stolen 6♥ could join. */
@@ -68,7 +114,7 @@ const SETUPS: Record<string, { setup: Setup; touches?: string[]; answer?: (m: Mo
   /** The computer is about to capture your build of 9 and steal the top of your pile. */
   'reprise-subie': {
     setup: { me: 'AS 2D 4C 5C 8C 9D 10C', opp: '9C 7S', loose: '3H 2H', builds: [{ value: 9, mine: true, cards: '5D 4D' }], mine: '6S 8S 6D 8D 4H AH 7D 3S 7C 6H', theirs: '4S 5S 2S 10H 6C 2C', oppCards: 8, deal: 2, toMove: 1, last: 0 },
-    answer: (m) => m.type === 'capture' && m.value === 9 && m.steals.length > 0,
+    answers: [(m) => m.type === 'capture' && m.value === 9 && m.steals.length > 0],
   },
   /** Two big builds: eleven cards of yours, seven of the computer's. */
   'grandes-constructions': {
@@ -78,6 +124,32 @@ const SETUPS: Record<string, { setup: Setup; touches?: string[]; answer?: (m: Mo
   'derniere-carte': {
     setup: { me: '6D', opp: '4C', loose: '4H 2D 9H', mine: '3S 6S 8S 10S 10D AH AD 2C 5D 7C 7D 8D 9C 3H 5H 10H 6H', theirs: '4S 5S 2S 7S 9S AS AC 3C 5C 6C 8C 10C 2H 7H 8H 3D 4D 9D', oppCards: 1, deal: 2, last: 0 },
   },
+  /** The computer is about to take your build of 7 over, with 3♣: it becomes its 10. */
+  'reprise-montee': {
+    setup: { me: 'AS 2D 4C 5C 7H 9D', opp: '3C 10S', loose: '9S 3H 2C', builds: [{ value: 7, mine: true, cards: '5D 2H' }], mine: '6S 8S', theirs: '4S 5S 2S', oppCards: 7, deal: 2, toMove: 1, last: 0 },
+    answers: [(m) => m.type === 'takeover' && m.value === 10 && !m.steals.length && !m.pre.length],
+  },
+  /** Three players, in the middle of the game: a build on each side, two piles to steal from. */
+  'trois-joueurs': {
+    setup: { hands: ['AS 3D 4C 6H 8C 9D 10C 7S', '8D', '6C'], size: [8, 8, 8], loose: '9S 3H 4D 2C', builds: [{ value: 8, seat: 1, cards: '5D 3S' }, { value: 6, seat: 2, cards: '4H 2H' }], piles: ['10D 10S 2D', '7C AH 5H', '9H 3C'], last: 2, levels: ['', 'sharp', 'rookie'] },
+  },
+  /** Four players: your partner has a build of 7, one opponent a locked build of 9. */
+  'quatre-joueurs': {
+    setup: { hands: ['AS 2D 4C 7H 9D 10C', '9S', '7S', '5C'], size: [6, 6, 6, 6], loose: '3H 5H 8D', builds: [{ value: 7, seat: 2, cards: '4H 3C' }, { value: 9, seat: 1, cards: '5D 4D 9C', sets: 2 }], piles: ['6S 6H', '10S 10H', 'AH 8H', '2S 2C'], last: 0, levels: ['', 'casual', 'regular', 'sharp'] },
+  },
+  /** Every seat has a build, two of them big; the same character sits three times. */
+  'quatre-constructions': {
+    setup: { hands: ['5S 9D 3D 10C', '10D', '8S', '6H'], size: [4, 4, 4, 4], loose: 'AH 4S', builds: [{ value: 5, seat: 0, cards: '3C 2C' }, { value: 10, seat: 1, cards: '6S 4D 7C 3H 9C AS', sets: 3 }, { value: 8, seat: 2, cards: '5C 3S 8H 7H AC', sets: 3 }, { value: 6, seat: 3, cards: '4H 2H' }], piles: ['2D 7D', '9S 9H', '10S', '5D 5H'], last: 1, levels: ['', 'regular', 'regular', 'regular'] },
+  },
+  /** One after the other, two opponents take from you: your build of 9, then the top of your pile. */
+  'perte-double': {
+    setup: { hands: ['AS 9D 2D 5C 8C', '9C', '8D', '10C'], size: [5, 6, 6, 6], loose: '10S 3H 2H', builds: [{ value: 9, seat: 0, cards: '5D 4D' }], piles: ['6S 8S 6D 5H', '4S 2S', 'AH', '7D 7S'], toMove: 1, last: 0, levels: ['', 'sharp', 'rookie', 'casual'] },
+    answers: [(m) => m.type === 'capture' && m.value === 9 && !m.steals.length, (m) => m.type === 'discard' && RANK[m.card] === 8 && !m.preValue, (m) => m.type === 'capture' && m.value === 10 && m.steals.length === 1 && m.take.length > 1],
+  },
+  /** Three players, the very start: thirteen cards in hand, one on the table. */
+  'main-13': {
+    setup: { hands: ['AS AH 2S 3D 4C 5H 6S 7D 7C 8H 9S 10D 10H', '', ''], size: [13, 13, 13], loose: '9H', piles: ['', '', ''], last: -1, levels: ['', 'casual', 'master'] },
+  },
 };
 
 export const POSITION_NAMES = Object.keys(SETUPS);
@@ -85,10 +157,10 @@ export const POSITION_NAMES = Object.keys(SETUPS);
 export function loadPosition(name: string): TestPosition | null {
   const x = SETUPS[name];
   if (!x) return null;
-  const s = make(x.setup);
+  const around = 'hands' in x.setup;
+  const s = around ? makeRound(x.setup as Around) : make(x.setup as Setup);
   const touches = (x.touches ?? []).map((k) => `${k[0]}:${parseCards(k.slice(2))[0]}`);
-  const answer = x.answer ? legalMovesExhaustive(s).filter(x.answer).sort((a, b) => b.take.length + b.steals.length - a.take.length - a.steals.length || (exactMoveKey(a) < exactMoveKey(b) ? -1 : 1))[0] : undefined;
-  return { s, touches, answer };
+  return { s, touches, answers: x.answers ?? [], levels: around ? (x.setup as Around).levels : undefined };
 }
 
 /** Problems of a test position, for the tests: 40 different cards, builds that add up, a value card for each owner. */

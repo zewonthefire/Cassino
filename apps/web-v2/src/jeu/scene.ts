@@ -114,15 +114,35 @@ export class Stage {
 
 // ---------------------------------------------------------------- one move
 
+/** Milliseconds of each beat of somebody else's move. */
+export interface Rhythm {
+  /** Shown before a card is laid, before it takes something. */
+  lay: number;
+  hit: number;
+  /** The fall of a card laid; then of a card that takes. */
+  fall: number;
+  strike: number;
+  /** What is taken gathers, stays to be read, flies away. */
+  gather: number;
+  hold: number;
+  away: number;
+}
+/** One opponent: laying 0.7 s, taking 1.6 s. */
+export const DUEL: Rhythm = { lay: 350, hit: 500, fall: 250, strike: 150, gather: 250, hold: 400, away: 300 };
+/** Two or three others in a row: laying 0.6 s, taking 1.2 s, stealing 1.5 s. */
+export const ROUND: Rhythm = { lay: 300, hit: 370, fall: 200, strike: 150, gather: 200, hold: 230, away: 250 };
+
 export interface MoveScene {
   root: HTMLElement;
   move: Move;
+  seat: number;
   /** The person's own move is shorter: they already know it. */
   mine: boolean;
-  /** Opponent: shows the played card large, and returns its element. */
+  rhythm: Rhythm;
+  /** Somebody else: shows the played card large, and returns its element. */
   reveal: (card: number) => HTMLElement;
-  /** Takes the top card off a pile on screen, so that the one beneath shows. */
-  peel: (owner: 'moi' | 'lui') => void;
+  /** Takes a card off the top of a pile on screen, so that the one beneath shows. */
+  peel: (card: number) => void;
   /** Where a card or a new build will lie. */
   slot: () => { x: number; y: number; w: number };
   buildAt: () => { x: number; y: number };
@@ -135,6 +155,7 @@ export interface MoveScene {
 }
 
 const q = (root: HTMLElement, sel: string) => root.querySelector<HTMLElement>(sel);
+const pileOf = (root: HTMLElement, seat: number) => q(root, `[data-tas="${seat}"]`)!.getBoundingClientRect();
 
 export function cueOf(m: Move): Cue {
   if (m.steals.length || m.preSteals.length) return 'vol';
@@ -142,18 +163,21 @@ export function cueOf(m: Move): Cue {
   return m.type === 'capture' ? 'prise' : m.type === 'build' ? 'construction' : 'pose';
 }
 
-export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
-  const { root, move: m, mine } = o;
-  // Pile cards: data-item on the opponent's pile (it can be touched), data-pris on the person's own.
-  const item = (k: string) => q(root, `[data-item="${k}"], [data-pris="${k}"]`);
-  const pileBox = (who: 'moi' | 'lui') => q(root, `[data-tas="${who}"]`)!.getBoundingClientRect();
+/** The rank and suit at the top of a card: what must stay in sight of a card taken. */
+const TOP = 34;
 
-  // 1. The card: from the person's hand, or shown large by the opponent.
+export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
+  const { root, move: m, mine, rhythm: r } = o;
+  // Pile cards: data-item on somebody else's pile (it can be touched), data-pris on the person's own.
+  const item = (k: string) => q(root, `[data-item="${k}"], [data-pris="${k}"]`);
+  const table = q(root, '.table')!.getBoundingClientRect();
+
+  // 1. The card: from the person's hand, or shown large by whoever plays.
   const start = mine ? q(root, `[data-hand="${m.card}"]`)! : o.reveal(m.card);
   const card = stage.copy(start);
   card.el.style.zIndex = '5';
   const plainLay = m.type === 'discard' && !m.preValue;
-  if (!mine) await stage.wait(plainLay ? 350 : 500);
+  if (!mine) await stage.wait(plainLay ? r.lay : r.hit);
 
   // 2. Table sets that go into a build before the card is played.
   const loose = (c: number) => item(`L:${c}`);
@@ -162,7 +186,7 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
     const el = item(`P:${c}`);
     if (!el) return null;
     const x = stage.copy(el, mine);
-    if (!mine) o.peel('moi');
+    if (!mine) o.peel(c);
     void stage.fly(x, x.box.left, x.box.top - 10, 120);
     return x;
   };
@@ -181,50 +205,54 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
   const buildKey = m.type === 'takeover' ? `B:${takeoverFrom(m)}` : m.type === 'capture' || m.type === 'build' ? `B:${m.value}` : '';
   const buildEl = buildKey ? item(buildKey) : null;
   const build = buildEl ? stage.copy(buildEl) : null;
-  const table = m.take.map((c) => loose(c)).filter((e): e is HTMLElement => !!e).map((e) => stage.copy(e));
+  const taken = m.take.map((c) => loose(c)).filter((e): e is HTMLElement => !!e).map((e) => stage.copy(e));
   if (o.against && build) await stage.fly(build, build.box.left, build.box.top - 12, 200);
 
   // 4. The strike.
   const w = card.box.width;
-  const strikeMs = plainLay ? 250 : 150;
-  if (plainLay || (m.type === 'build' && !build && !table.length)) {
+  if (plainLay || (m.type === 'build' && !build && !taken.length)) {
     const at = m.type === 'build' ? o.buildAt() : o.slot();
-    await stage.fly(card, at.x, at.y, mine ? 200 : strikeMs, { easing: STRIKE, scale: m.type === 'build' ? 1 : (o.slot().w / w) });
+    await stage.fly(card, at.x, at.y, mine ? 200 : r.fall, { easing: STRIKE, scale: m.type === 'build' ? 1 : o.slot().w / w });
     sound(cueOf(m), o.hard);
     o.onStrike();
     await stage.wait(100);
     return;
   }
-  const first = build ?? table[0] ?? null;
-  const target = first ? first.box : pileBox(mine ? 'lui' : 'moi');
+  const first = build ?? taken[0] ?? null;
+  const robbed = first ? null : (item(`P:${m.steals[0]}`)?.getBoundingClientRect() ?? table);
+  const target = first ? first.box : robbed!;
   const big = 0.92;
-  const hx = target.left + (build ? Math.min(60, target.width * 0.3) : target.width * 0.18);
-  const hy = target.top + (build ? 2 : target.height * 0.22) - (o.against && build ? 12 : 0);
-  await stage.fly(card, hx, hy, mine ? 200 : strikeMs, { easing: STRIKE, scale: big });
+  // On loose cards: lower than they are, so that the rank of each one stays in sight, but never over the sentence.
+  const hx = build ? target.left + Math.min(60, target.width * 0.3) : Math.min(target.left + target.width * 0.18, table.right - w * big);
+  const hy = build ? target.top + 2 - (o.against ? 12 : 0) : first ? Math.min(target.top + TOP, table.bottom - card.box.height * big - 2) : target.top + target.height * 0.3;
+  await stage.fly(card, hx, hy, mine ? 200 : r.strike, { easing: STRIKE, scale: big });
   sound(cueOf(m), o.hard);
   o.onStrike();
 
-  // 5. The rest gathers around it, stolen cards last.
+  // 5. The rest gathers around it, stolen cards last: above the card that takes, side by side, or in front of it on a build.
   for (const c of m.steals) {
     const x = await steal(c);
     if (x) lift.push(x);
   }
-  if (lift.length) await stage.wait(o.against && !build ? 200 : 120);
-  const around = [...table.filter((x) => x !== first), ...lift];
-  // Fanned to the right of the card, tighter when there are many; stolen cards on top, so that they are seen.
-  const x0 = hx + (build ? 70 : w * 0.45);
-  const right = root.getBoundingClientRect().right - 14 - w * 0.8;
-  const gap = Math.min(30, Math.max(8, (right - x0) / Math.max(1, around.length - 1)));
-  for (const x of lift) x.el.style.zIndex = '6';
-  await Promise.all(around.map((x, i) => stage.fly(x, x0 + i * gap, hy - 10 + (i % 2) * 16, 250)));
-  if (!around.length) await stage.wait(mine ? 60 : 250);
-  await stage.wait(mine ? 220 : 400);
+  if (lift.length) await stage.wait(o.against && !build ? 200 : 100);
+  const around = [...taken.filter((x) => x !== first), ...lift];
+  const widest = Math.max(0, ...around.map((x) => x.box.width));
+  const y = build ? hy + TOP : hy - TOP;
+  const x0 = build ? hx + 14 : target.left;
+  const count = around.length + (build || !first ? 0 : 1);
+  const step = Math.min(32, (table.width - 12 - widest) / Math.max(1, count - 1));
+  const from = Math.max(table.left + 4, Math.min(x0, table.right - 4 - widest - (count - 1) * step));
+  const row = build || !first ? around : [first, ...around];
+  row.forEach((x, i) => (x.el.style.zIndex = build ? String(6 + i) : lift.includes(x) ? '4' : '3'));
+  if (around.length || (first && !build && first.box.top !== y)) await Promise.all(row.map((x, i) => stage.fly(x, from + i * step, y, r.gather)));
+  else await stage.wait(mine ? 60 : r.gather);
+  await stage.wait(mine ? 220 : r.hold);
 
   // 6. A capture flies to its pile; a build settles where it will stay.
-  const all = [...(build ? [build] : []), ...table, ...lift, card];
+  const all = [...(build ? [build] : []), ...taken, ...lift, card];
   if (m.type === 'capture') {
-    const to = pileBox(mine ? 'moi' : 'lui');
-    await Promise.all(all.map((x, i) => stage.fly(x, to.left, to.top, 300 - Math.min(all.length - 1, 5) * 20, { scale: Math.min(1, to.width / x.box.width), delay: Math.min(i, 5) * 20, fade: x === build })));
+    const to = pileOf(root, o.seat);
+    await Promise.all(all.map((x, i) => stage.fly(x, to.left, to.top, r.away - Math.min(all.length - 1, 5) * 20, { scale: Math.min(1, to.width / x.box.width), delay: Math.min(i, 5) * 20, fade: x === build })));
   } else {
     const to = o.buildAt();
     await Promise.all(all.filter((x) => x !== build).map((x, i) => stage.fly(x, to.x + 58 + i * 18, to.y + 6, 200, { scale: Math.min(0.9, 58 / x.box.width) })));
@@ -232,12 +260,12 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
 }
 
 /** The last capturer picks up what is left on the table. */
-export async function tellSweep(stage: Stage, root: HTMLElement, who: 'moi' | 'lui'): Promise<void> {
+export async function tellSweep(stage: Stage, root: HTMLElement, seat: number): Promise<void> {
   const cards = [...root.querySelectorAll<HTMLElement>('.table [data-item^="L:"]')].map((e) => stage.copy(e));
   if (!cards.length) return;
   await stage.wait(500);
   sound('balayage');
-  const to = q(root, `[data-tas="${who}"]`)!.getBoundingClientRect();
+  const to = pileOf(root, seat);
   await Promise.all(cards.map((x, i) => stage.fly(x, to.left, to.top, 380, { scale: Math.min(1, to.width / x.box.width), delay: i * 45 })));
 }
 

@@ -1,10 +1,10 @@
 // The table: builds lying on their side, loose cards at fixed places. Positions come from jeu/plan.ts.
 import { POINTS, SPADE, type Build } from '@kassino/engine';
 import type { CSSProperties } from 'react';
+import { placeOf, type Table as Seats } from '../jeu/convives.ts';
+import type { Loss, Shown } from '../jeu/partie.ts';
+import { meets, planTable, type Box, type BuildPlan, type TablePlan } from '../jeu/plan.ts';
 import { useLayer } from '../jeu/retour.ts';
-import type { Shown } from '../jeu/partie.ts';
-import { meets, planTable, rowOf, type Box, type BuildPlan, type TablePlan } from '../jeu/plan.ts';
-import { personaOf } from '../jeu/personnages.ts';
 import type { TableLook } from '../jeu/tables.ts';
 import type { Texts } from '../textes.ts';
 import { CardFace, Chip, Face, Rich, Tick, cardClasses, cardLabel, rankText } from './dessins.tsx';
@@ -15,18 +15,16 @@ export type ItemState = 'done' | 'possible' | '';
 interface Props {
   x: Shown;
   look: TableLook;
-  me: number;
+  seats: Seats;
   size: { w: number; h: number };
-  level: string;
-  name: string;
   t: Texts;
   stateOf: (key: string) => ItemState;
   onItem: (key: string) => void;
   onOpen: (b: Build) => void;
   /** The card about to be laid, drawn where it will lie. */
   ghost: { card: number; slot: number } | null;
-  /** Your build the opponent just took. */
-  trace: { value: number } | null;
+  /** Builds of the person's side taken since their last turn. */
+  losses: readonly Loss[];
   /** What building is, where the build will lie. Once per device. */
   note: string | null;
 }
@@ -34,18 +32,21 @@ interface Props {
 const box = (b: { x: number; y: number; w: number; h: number }): CSSProperties => ({ left: b.x, top: b.y, width: b.w, height: b.h });
 const pct = (n: number) => `${Math.round(n)}px`;
 
-export const tablePlan = (size: { w: number; h: number }, x: Shown): TablePlan => planTable(size.w, size.h, x.most);
+export const tablePlan = (size: { w: number; h: number }, x: Shown): TablePlan => planTable(size.w, size.h, x.most, x.s.hands.length);
 
-export function Table({ x, look, me, size, level, name, t, stateOf, onItem, onOpen, ghost, trace, note }: Props) {
+export function Table({ x, look, seats, size, t, stateOf, onItem, onOpen, ghost, losses, note }: Props) {
   const plan = tablePlan(size, x);
   const { s, slots } = x;
+  const { me, players } = seats;
+  const place = (seat: number) => placeOf(seat, me, players);
+  const nameOf = (seat: number) => (seat === me ? null : (seats.guests[seat]?.name[t.lang] ?? ''));
   const said = (k: string) => ({ done: t.state.inTurn, possible: t.state.possible, '': '' })[stateOf(k)];
-  const traceAt = trace && !s.builds.some((b) => b.owner === me) ? plan.build(1, 6) : null;
+  const traces = losses.filter((l) => l.build !== undefined && !s.builds.some((b) => b.owner === l.from)).map((l) => ({ ...l, box: plan.build(place(l.from), 6) }));
   // The glass and the ashtray give way to whatever lies there.
   const laid: Box[] = [
-    ...s.builds.map((b) => plan.build(rowOf(b, me), b.cards.length)),
+    ...s.builds.map((b) => plan.build(place(b.owner), b.cards.length)),
     ...slots.flatMap((c, i) => (c === null ? [] : [plan.loose(i)])),
-    ...(traceAt ? [traceAt] : []),
+    ...traces.map((l) => l.box),
     ...(note ? [plan.note] : []),
     ...(ghost ? [plan.loose(ghost.slot)] : []),
   ];
@@ -57,20 +58,19 @@ export function Table({ x, look, me, size, level, name, t, stateOf, onItem, onOp
       <Tapis look={look} w={size.w} h={size.h} props={plan.props} free={{ glass: free(plan.props.glass), ashtray: free(plan.props.ashtray) }} />
       {s.builds
         .slice()
-        .sort((a, b) => rowOf(a, me) - rowOf(b, me))
+        // The person's own last, then in the order of the seats: the order of the arrows.
+        .sort((a, b) => ((a.owner - me - 1 + players) % players) - ((b.owner - me - 1 + players) % players))
         .map((b) => {
-          const p = plan.build(rowOf(b, me), b.cards.length);
           const key = `B:${b.value}`;
-          const mine = b.owner === me;
           return (
-            <BuildView key={mine ? 'mine' : 'theirs'} b={b} p={p} mine={mine} level={level} t={t} state={stateOf(key)} label={`${t.buildName(b, mine ? null : name)}${said(key) ? `, ${said(key)}` : ''}`} onItem={() => onItem(key)} onOpen={() => onOpen(b)} />
+            <BuildView key={b.owner} b={b} p={plan.build(place(b.owner), b.cards.length)} seats={seats} t={t} state={stateOf(key)} label={`${t.buildName(b, nameOf(b.owner))}${said(key) ? `, ${said(key)}` : ''}`} onItem={() => onItem(key)} onOpen={() => onOpen(b)} />
           );
         })}
-      {traceAt && (
-        <div className="trace" style={box(traceAt)}>
-          {t.takenFromYou(trace!.value, name)}
+      {traces.map((l) => (
+        <div className="trace" key={l.from} style={box(l.box)}>
+          {t.takenFromYou(l.build!, nameOf(l.by) ?? '', !!l.raised, nameOf(l.from))}
         </div>
-      )}
+      ))}
       {note && (
         <p className="explique" style={box(plan.note)} data-ajuste>
           <span>
@@ -109,27 +109,43 @@ export function Table({ x, look, me, size, level, name, t, stateOf, onItem, onOp
   );
 }
 
-function BuildView({ b, p, mine, level, t, state, label, onItem, onOpen }: { b: Build; p: BuildPlan; mine: boolean; level: string; t: Texts; state: ItemState; label: string; onItem: () => void; onOpen: () => void }) {
+const Lock = () => (
+  <svg className="cadenas" viewBox="0 0 12 13" aria-hidden="true">
+    <path d="M3 6V4a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+    <rect x="1" y="5.500" width="10" height="7" rx="1.500" fill="currentColor" />
+  </svg>
+);
+
+/** Straight edges and paper: your side. Jagged edges and a face: against you. Never told apart by colour alone. */
+function BuildView({ b, p, seats, t, state, label, onItem, onOpen }: { b: Build; p: BuildPlan; seats: Seats; t: Texts; state: ItemState; label: string; onItem: () => void; onOpen: () => void }) {
+  const mine = b.owner === seats.me;
+  const guest = seats.guests[b.owner];
+  const against = !mine && b.owner !== seats.partner;
+  const round = p.title > 0;
   const locked = b.sets > 1;
   const summed = p.band === 0;
   const points = b.cards.filter((c) => POINTS[c] > 0);
   const spades = b.cards.reduce((n, c) => n + SPADE[c], 0);
+  const roomy = p.w > (round ? 220 : 200);
   return (
     <div
-      className={`construction${mine ? ' mienne' : ''}${locked ? ' bloquee' : ''}${state === 'done' ? ' dedans' : state === 'possible' ? ' cible' : ''}`}
+      className={`construction${mine ? ' mienne' : ''}${against ? ' adverse' : ''}${round ? ' ronde' : ''}${locked ? ' bloquee' : ''}${state === 'done' ? ' dedans' : state === 'possible' ? ' cible' : ''}`}
       data-item={`B:${b.value}`}
-      style={{ ...box(p), '--coul': mine ? 'var(--papier)' : personaOf(level).colour, '--tete': pct(p.head) } as CSSProperties}
+      style={{ ...box(p), '--coul': against ? guest!.colour : 'var(--papier)', '--tete': pct(p.head), '--titre': pct(p.title) } as CSSProperties}
     >
       <button type="button" className="prendre" data-rove="table" aria-label={label} aria-pressed={state === 'done'} onClick={onItem}>
         <span className="valeur">
           <b>{b.value}</b>
-          <small data-ajuste>{locked ? t.locked : mine ? t.you : ''}</small>
+          {round ? locked && <Lock /> : <small data-ajuste>{locked ? t.locked : mine ? t.you : ''}</small>}
         </span>
-        {!mine && <Face level={level} />}
+        {guest && <Face level={guest.level} colour={guest.colour} />}
+        {round && (
+          <span className="nomme" data-ajuste>{mine ? t.seats.moi : guest!.name[t.lang]}</span>
+        )}
         {!summed && (
           <span className="eventail" aria-hidden="true">
             {b.cards.map((c, i) => (
-              <span key={c} className={cardClasses(c, 'bande')} style={{ left: i * p.band, width: i === b.cards.length - 1 ? p.last : p.band + 4, '--cw': pct(p.card.w), '--ch': pct(p.card.h), '--rang': p.band >= 38 && p.h > 70 ? '26px' : p.band >= 30 ? '22px' : '19px', zIndex: i } as CSSProperties}>
+              <span key={c} className={cardClasses(c, `bande${p.card.h < 40 ? ' basse' : ''}`)} style={{ left: i * p.band, width: i === b.cards.length - 1 ? p.last : p.band + 4, '--cw': pct(p.card.w), '--ch': pct(p.card.h), '--rang': p.card.h < 40 ? '15px' : p.band >= 38 && p.h > 70 ? '26px' : p.band >= 30 ? '22px' : '19px', zIndex: i } as CSSProperties}>
                 <CardFace c={c} />
               </span>
             ))}
@@ -137,13 +153,13 @@ function BuildView({ b, p, mine, level, t, state, label, onItem, onOpen }: { b: 
         )}
         {summed && (
           <span className="resume" aria-hidden="true">
-            <span>{t.spades(spades)}</span>
+            {(!round || roomy) && <span>{t.spades(spades)}</span>}
             <span className="valeurs">
-              {points.slice(0, p.w > 200 ? 3 : 0).map((c) => (
+              {points.slice(0, roomy ? 3 : 0).map((c) => (
                 <Chip key={c} c={c} t={t} />
               ))}
-              {(p.w <= 200 || !points.length) && t.points(points.reduce((n, c) => n + POINTS[c], 0))}
-              {p.w > 200 && points.length > 3 && <span>+{points.length - 3}</span>}
+              {(!roomy || !points.length) && t.points(points.reduce((n, c) => n + POINTS[c], 0))}
+              {roomy && points.length > 3 && <span>+{points.length - 3}</span>}
             </span>
           </span>
         )}

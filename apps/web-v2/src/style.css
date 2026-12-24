@@ -56,7 +56,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .emportee > * { visibility: hidden; }
 .coche { position: absolute; right: -6px; top: -8px; width: 21px; height: 21px; border-radius: 50%; background: var(--encre); color: var(--jaune); box-shadow: 0 0 0 2px var(--jaune); display: grid; place-items: center; z-index: 5; }
 .coche svg { width: 13px; height: 13px; stroke-width: 3.4; }
-.pastille { display: inline-flex; align-items: center; gap: 1px; background: var(--papier); color: var(--encre); border-radius: 3px; padding: 0 3px; font: 700 0.92em/1.18 Rowdies, sans-serif; white-space: nowrap; vertical-align: baseline; }
+.pastille { display: inline-flex; align-items: center; gap: 1px; background: var(--papier); color: var(--encre); border-radius: 3px; padding: 0 3px; font: 700 max(12px, 0.92em)/1.18 Rowdies, sans-serif; white-space: nowrap; vertical-align: baseline; }
 .pastille svg { width: 0.7em; height: 0.7em; }
 .pastille.rouge { color: var(--rouge); }
 .pastille.pts { background: var(--encre); color: var(--papier); box-shadow: 0 0 0 1px var(--trait); }
@@ -77,10 +77,10 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .portrait .visage { width: 76px; height: 74px; }
 .portrait .visage svg { height: 78px; margin-top: -4px; }
 .portrait b { display: block; font-size: 14px; line-height: 20px; position: relative; background: var(--piece); }
-.infos { display: grid; grid-template-rows: 40px 54px; min-width: 0; }
+.infos { display: grid; grid-template-rows: 14px 30px 52px; min-width: 0; }
 .dire { display: flex; align-items: center; min-width: 0; }
-.dire .bulle { white-space: nowrap; max-width: 100%; }
-.niveau { color: var(--doux); font-size: 14px; }
+.dire .bulle { white-space: nowrap; max-width: 100%; padding: 5px 10px; }
+.niveau { color: var(--doux); font-size: calc(12px * var(--k, 1)); line-height: 14px; height: 14px; font-weight: 600; white-space: nowrap; }
 .avoir { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .tas { position: relative; width: 52px; height: 50px; flex: none; }
 .tas .carte { --cw: 52px; --ch: 50px; --fs: 21px; --tb: 25px; }
@@ -97,9 +97,49 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .comptes .pastille { font-size: 1em; }
 .comptes li { font-size: calc(13px * var(--k, 1)); height: 16px; }
 .points .pastille { font-size: calc(var(--p, 13px) * var(--k, 1)); }
-.haut .points { height: 54px; flex: 1; }
+.haut .points { height: 52px; flex: 1; }
 .points { display: flex; flex-wrap: wrap; gap: 3px; align-content: center; font-size: 13px; min-width: 0; max-width: 88px; }
-.explique { padding: 4px 8px; display: grid; align-items: center; border-left: 4px solid var(--papier); background: var(--piece); font-size: calc(14px * var(--k, 1)); line-height: 1.22; font-weight: 600; pointer-events: none; z-index: 8; }
+/* ---------------------------------------------------------------- three and four players: everybody at their side of the table */
+.haut.ronde { display: grid; grid-template: 44px 52px / minmax(0, 1fr); padding: 4px 2px 0; }
+.rang { display: flex; min-width: 0; }
+.ronde .coin { flex-direction: row; }
+.centre { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
+.centre > .visage { width: 40px; height: 42px; flex: none; }
+.centre .tas, .centre .tas .vide { width: 44px; height: 42px; }
+.centre .tas .carte { --cw: 44px; --ch: 42px; --fs: 18px; --tb: 22px; }
+.ronde .comptes li { font-size: calc(12px * var(--k, 1)); line-height: 14px; height: 14px; }
+.ronde .centre .comptes { flex: 0 1 84px; }
+.rang.bas { display: grid; grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr); padding: 0 4px; }
+.a3 .rang.bas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.cote { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 4px; align-items: center; min-width: 0; }
+.cote.droite { grid-template-columns: 48px minmax(0, 1fr); }
+.cote.droite .qui { order: 2; }
+.cote .tas, .cote .tas .vide { width: 48px; height: 48px; }
+.cote .tas .carte { --cw: 48px; --ch: 48px; --fs: 20px; --tb: 25px; }
+.qui { display: grid; grid-template: 36px 16px / 38px minmax(0, 1fr); column-gap: 3px; min-width: 0; }
+.qui .visage { width: 38px; height: 38px; }
+.mains { align-self: center; font-size: 12px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mains > b { font-size: 15px; }
+.a4 .mains span { display: block; }
+.mains .gagne { display: block; }
+.nomme { font-weight: 700; font-size: calc(12px * var(--k, 1)); line-height: 15px; white-space: nowrap; }
+.qui .nomme { grid-column: 1 / 3; height: 15px; }
+.eux { text-align: center; }
+.ronde .comptes.eux li { line-height: 13px; height: 13px; }
+.eux b, .moi.a4 .comptes b { font-weight: 800; }
+/* The turn's stolen cards lie over the face of whoever loses them, away from the other piles. */
+.ronde .tas:has(.volees) ~ * { visibility: visible; }
+.gauche .tas .volees { left: auto; right: 56px; flex-direction: row-reverse; }
+.ronde .tas .volees .carte { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
+.ronde .tas .volees .carte + .carte { margin: 0 -18px; }
+/* What is said in the round stands for a moment over the middle of the first line, on the side of whoever speaks. */
+.ronde .bulle { position: absolute; inset: 0 2px 4px; z-index: 12; display: grid; place-items: center; text-align: center; padding: 2px 6px; font-size: calc(14px * var(--k, 1)); line-height: 1.15; }
+.ronde .bulle::before { left: 14px; bottom: -12px; border: 7px solid transparent; border-top: 9px solid var(--coul); border-bottom: 0; }
+.ronde .bulle.de-droite::before { left: auto; right: 14px; }
+.ronde .bulle.de-face { left: 46px; }
+.ronde .bulle.de-face::before { left: -8px; bottom: 14px; border: 6px solid transparent; border-right: 9px solid var(--coul); border-left: 0; }
+
+.explique { padding: 2px 6px; display: grid; align-items: center; border-left: 4px solid var(--papier); background: var(--piece); font-size: calc(14px * var(--k, 1)); line-height: 1.2; font-weight: 600; pointer-events: none; z-index: 8; }
 .gain { position: absolute; left: 50%; bottom: 2px; padding: 3px 7px; border-radius: 4px; background: var(--papier); box-shadow: 0 0 0 2px var(--encre); color: var(--encre); font: 700 17px/1.1 Rowdies, sans-serif; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
 /* The count of what was just taken stands where the label is. */
 .tas:has(.gain) .derniere { visibility: hidden; }
@@ -112,28 +152,25 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .fond, .objet { left: 0; top: 0; pointer-events: none; }
 .objet { transition: opacity 0.2s; }
 .objet svg { width: 100%; height: 100%; overflow: visible; }
-.fumee path { opacity: 0.5; animation: fumee 5s ease-in-out infinite alternate; }
-.fumee path + path { opacity: 0.35; animation-delay: -2.5s; }
-@keyframes fumee { from { transform: translate(-1.5px, 2px); } to { transform: translate(1.5px, -2px); } }
 .libre, .construction .prendre { touch-action: none; }
 .libre { --fs: min(clamp(17px, calc(var(--cw) * 0.44), 34px), calc(var(--pas) * 0.68)); }
 .fantome { border: 2.5px dashed var(--papier); border-radius: 6px; display: grid; place-items: center; font: 700 calc(var(--cw) * 0.46)/1 Rowdies, sans-serif; pointer-events: none; }
 /* In a lower row it lies over a card: its own ground, so that its rank reads. */
 .fantome.dessous { background: var(--table); }
-.trace { border: 2px dashed var(--doux); border-radius: 8px; display: grid; place-items: center; text-align: center; font-weight: 650; font-size: 15px; padding: 0 10px; color: var(--papier); }
+.trace { border: 2px dashed var(--doux); border-radius: 8px; display: grid; place-items: center; text-align: center; font-weight: 650; font-size: 14px; line-height: 1.2; padding: 0 10px; color: var(--papier); }
 /* The button that talks, over the table's bottom left corner, and what the person says with it. */
 .causer { grid-area: 2 / 1; position: relative; margin: 0 6px; pointer-events: none; }
 .causer > * { position: absolute; pointer-events: auto; }
 .parler { z-index: 24; border-radius: 12px; }
 .parler svg { width: 100%; height: 100%; }
 .parler[aria-expanded='true'] svg { opacity: 0.55; }
-.bulle.mienne { left: 58px; bottom: 11px; background: var(--papier); z-index: 25; pointer-events: none; white-space: nowrap; box-shadow: 0 0 0 2px var(--encre); }
-.bulle.mienne::before { border-right-color: var(--papier); }
+/* Your words stand over your own pile: no card on the table and no value is ever covered. */
+.bulle.mienne { position: absolute; left: 8px; top: 3px; background: var(--papier); z-index: 25; pointer-events: none; white-space: nowrap; box-shadow: 0 0 0 2px var(--encre); }
+.bulle.mienne::before { left: 18px; bottom: auto; top: -9px; border: 7px solid transparent; border-bottom: 9px solid var(--papier); border-top: 0; }
 .ailleurs { position: fixed !important; inset: 0; z-index: 49; }
 .phrases { z-index: 50; left: 5px; bottom: var(--bas); display: grid; grid-template-columns: repeat(2, minmax(134px, auto)); gap: 6px; padding: 8px; background: var(--piece); border: 3px solid var(--papier); border-radius: 10px; }
 .phrases button { min-height: 44px; padding: 0 10px; border-radius: 6px; background: var(--papier); color: var(--encre); font-weight: 700; font-size: 15px; white-space: nowrap; text-align: center; }
-.montre { left: 50%; top: 10px; z-index: 20; transform: translateX(-50%); }
-.montre .carte { --cw: 84px; --ch: 116px; }
+.montre { z-index: 20; }
 .cri { inset: 0; display: grid; place-items: center; font: 700 52px/1 Rowdies, sans-serif; color: var(--jaune); -webkit-text-stroke: 8px var(--encre); paint-order: stroke fill; z-index: 30; pointer-events: none; animation: cri 0.9s both; }
 @keyframes cri { 0% { transform: scale(0.6) rotate(-5deg); opacity: 0; } 18% { transform: scale(1.08) rotate(-5deg); opacity: 1; } 30%, 80% { transform: scale(1) rotate(-5deg); opacity: 1; } 100% { transform: scale(1) rotate(-5deg); opacity: 0; } }
 
@@ -143,6 +180,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .construction .valeur { position: absolute; left: 0; top: 0; bottom: 0; width: var(--tete); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .construction .valeur b { font: 700 34px/1 Rowdies, sans-serif; letter-spacing: -0.03em; }
 .construction .valeur small { width: 100%; height: 14px; text-align: center; white-space: nowrap; font: 700 calc(12px * var(--k, 1))/13px Hanken, sans-serif; letter-spacing: -0.02em; }
+/* Against you: jagged above and below, whatever the colour. Your side: straight, on paper. */
+.construction.adverse { background: none; }
+.construction.adverse::before { content: ''; position: absolute; inset: -2px 0; background: var(--coul); -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 9px 51% repeat-x, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 9px 51% repeat-x; mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 9px 51% repeat-x, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 9px 51% repeat-x; }
 .construction .visage { position: absolute; left: -9px; top: -11px; width: 27px; height: 27px; }
 .construction .visage svg { filter: drop-shadow(0 0 0 var(--encre)); }
 .construction .eventail { position: absolute; left: calc(var(--tete) + 2px); right: 8px; top: 6px; bottom: 6px; }
@@ -160,6 +200,24 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .construction .ouvrir b { font: 700 19px/1 Rowdies, sans-serif; }
 .construction .ouvrir small { font: 700 12px/1.1 Hanken, sans-serif; }
 .construction.bloquee { box-shadow: inset 0 0 0 3px var(--encre); }
+.construction.adverse.bloquee { box-shadow: none; }
+.construction.adverse.bloquee::after { content: ''; position: absolute; inset: 3px 1px; border: 3px solid var(--encre); border-radius: 6px; pointer-events: none; }
+/* Four of them on the table: the name above the cards, the value alone on the left. */
+.construction.ronde .valeur b { font-size: calc(var(--tete) * 0.7); }
+.construction.ronde .valeur { padding-top: 2px; }
+.construction.ronde > .prendre > .nomme { position: absolute; left: calc(var(--tete) + 2px); right: 5px; top: 3px; height: var(--titre); }
+.construction.ronde.bloquee, .construction.ronde.bloquee::after { box-shadow: none; border: 0; }
+.cadenas { width: 13px; height: 13px; flex: none; }
+.construction.ronde .visage { width: 24px; height: 24px; left: -6px; top: -7px; }
+.construction.ronde .eventail { top: calc(var(--titre) + 4px); bottom: 5px; }
+.construction .bande.basse .tete { padding-top: 1px; gap: 1px; }
+.construction .bande.basse .tete svg { width: 11px; height: 11px; }
+.construction .bande.basse .plus { display: none; }
+.construction.ronde .resume { left: calc(var(--tete) + 52px); right: 6px; top: var(--titre); font-size: 12px; }
+.construction.ronde .ouvrir { top: 4px; margin: 0; left: calc(var(--tete) - 1px); }
+.construction.ronde.bloquee .ouvrir, .construction.ronde .ouvrir { height: calc(100% - 8px); }
+.construction.ronde:has(.ouvrir) > .prendre > .nomme { left: calc(var(--tete) + 48px); }
+.construction.ronde.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
 .construction.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
 .construction .coche { right: -4px; top: -6px; }
 
@@ -173,7 +231,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .phrase .croix svg { width: 15px; height: 15px; stroke-width: 3.6; }
 
 /* own pile and Confirm */
-.moi { grid-row: 4; display: grid; grid-template: 35px 17px / 52px 62px minmax(0, 1fr); column-gap: 6px; padding: 0 8px; align-items: center; }
+.moi { grid-row: 4; position: relative; display: grid; grid-template: 35px 17px / 52px 62px minmax(0, 1fr); column-gap: 6px; padding: 0 8px; align-items: center; }
 .moi .tas, .moi .tas .vide { height: 35px; }
 .moi .tas .carte { --ch: 35px; --fs: 18px; --tb: 22px; }
 .moi .perte { letter-spacing: -0.02em; }
@@ -189,6 +247,13 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .actions.n3 .btn { --t: 14px; line-height: 1.08; padding: 0 1px; letter-spacing: -0.025em; }
 .actions.n3 { gap: 6px; }
 
+/* Four players: the whole side's count, in the same order as the other side's. Three: the points only. */
+.moi.a4 { grid-template: 52px / 52px 62px minmax(0, 1fr); }
+.moi.a4 .tas, .moi.a4 .tas .vide { height: 50px; }
+.moi.a4 .tas .carte { --ch: 50px; --fs: 21px; --tb: 25px; }
+.moi.a4 .comptes li { font-size: calc(12px * var(--k, 1)); line-height: 13px; height: 13px; }
+.moi.a4 .actions { grid-row: 1; }
+
 /* the hand */
 .main { grid-row: 5; position: relative; }
 .main > * { position: absolute; }
@@ -196,15 +261,12 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 /* Emptied places: a flat hollow, quieter than a card, never drawn over one. */
 .main .trou { background: var(--creux); border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--trait); }
 .main .carte .coche { right: -3px; top: -9px; }
-.main .carte { --fs: 28px; --tb: 38px; }
+.main .carte { --fs: min(28px, calc(var(--cw) * 0.45)); --tb: calc(var(--fs) * 1.36); }
 .main .carte.pts:not(.rouge) { box-shadow: 0 0 0 1.5px var(--papier); }
 .main .carte.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
 .main .carte:not(.courte) .corps:has(.nom) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
 .main .carte .nom { margin: 0; align-self: center; font-size: 13px; }
-.langu { position: absolute; left: 14%; right: 26%; top: -8px; height: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; pointer-events: none; }
-.langu i { grid-column: 1; background: var(--jaune); border: 1.5px solid var(--encre); border-bottom: 0; border-radius: 3px 3px 0 0; }
-/* Solid: takes. Hollow: builds or takes over. */
-.langu i.vide { grid-column: 2; background: var(--encre); border: 2px solid var(--jaune); border-bottom: 0; }
+.langu { position: absolute; left: 14%; width: 32%; top: -8px; height: 8px; background: var(--jaune); border: 1.5px solid var(--encre); border-bottom: 0; border-radius: 3px 3px 0 0; pointer-events: none; }
 
 /* copies in flight */
 .calque { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
@@ -250,8 +312,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .reglage li { padding-left: 14px; position: relative; }
 .reglage li::before { content: ''; position: absolute; left: 0; top: 11px; width: 8px; height: 2px; background: var(--trait); }
 .signes p { display: flex; align-items: center; gap: 14px; min-height: 40px; }
-.langu.fixe { position: relative; inset: auto; width: 38px; height: 9px; flex: none; }
-.signe { width: 26px; height: 32px; margin: 4px 6px; background: var(--papier); border-radius: 4px; flex: none; }
+.signe { position: relative; width: 26px; height: 32px; margin: 4px 6px; background: var(--papier); border-radius: 4px; flex: none; }
 .signe.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
 .ouverte { width: min(100vw - 24px, 420px); background: var(--piece); border: 3px solid var(--papier); border-radius: 10px; margin-bottom: 30vh; }
 .toutes { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 16px; }
@@ -270,6 +331,17 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .scene .visage { position: relative; width: min(calc(100cqh - 12px), 58cqw, 330px); height: min(calc(100cqh - 12px), 58cqw, 330px); margin-bottom: 8px; flex: none; }
 .scene .bulle { max-width: 190px; align-self: center; margin-left: 10px; font-size: 15px; }
 .toutes .carte.pts:not(.rouge) { box-shadow: 0 0 0 1.5px var(--papier); }
+.tablee { position: relative; flex: 1 1 0; min-height: 116px; max-height: 300px; container-type: size; }
+.plateau { position: absolute; left: 17%; right: 17%; top: 24%; bottom: 7%; border-radius: 50%; background: var(--table); box-shadow: 0 0 0 4px var(--bord); }
+.siege { position: absolute; width: 92px; padding: 3px 0; border-radius: 9px; text-align: center; font: 700 calc(12px * var(--k, 1))/14px Hanken, sans-serif; white-space: nowrap; }
+.siege .visage { width: clamp(38px, 30cqh, 84px); height: clamp(38px, 30cqh, 84px); margin: 0 auto; }
+.siege span:not(.visage) { display: block; padding: 0 3px; }
+.siege.face { left: 50%; top: 0; margin-left: -46px; }
+.siege.gauche { left: 0; top: 50%; transform: translateY(-46%); }
+.siege.droite { right: 0; top: 50%; transform: translateY(-46%); }
+.siege.moi { display: block; left: 50%; bottom: 4px; width: auto; transform: translateX(-50%); padding: 3px 12px; background: var(--papier); color: var(--encre); }
+.siege[aria-checked='true'] { background: var(--papier); color: var(--encre); }
+.siege:not([aria-checked='true']):not(.moi) > span:last-child { color: var(--papier); }
 .fiche h2 { font-size: 20px; }
 .fiche p { font-size: 14px; line-height: 1.4; }
 .fiche .btn { margin-top: 8px; }
@@ -279,7 +351,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .choix .essaie { margin-left: 11px; position: relative; }
 .choix .essaie::before { content: ''; position: absolute; left: -8px; top: 6px; bottom: 6px; border-left: 2px dashed var(--trait); }
 .choix button { display: flex; flex-direction: column; align-items: center; border-radius: 7px; padding: 4px 0 5px; min-height: 44px; text-align: center; }
-.choix .visage { width: 50px; height: 50px; }
+.choix .visage { width: clamp(42px, 12.2vw, 50px); height: clamp(42px, 12.2vw, 50px); }
 .choix .n { width: 100%; padding: 0 2px; font: 650 calc(12px * var(--k, 1))/15px Hanken, sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
 .choix .b { font-size: 12px; line-height: 1.2; color: var(--doux); }
 .choix .on { background: var(--papier); color: var(--encre); }
@@ -298,7 +370,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .tables .vignette { inset: 0; width: 100%; height: 100%; }
 .tables button > svg:not(.vignette) { right: 4px; top: 50%; width: 20px; height: 24px; margin-top: -12px; }
 .tables span { position: relative; width: 100%; padding: 0 5px; font: 700 calc(14px * var(--k, 1))/18px Hanken, sans-serif; white-space: nowrap; }
-.tables button[data-table='ancienne'] span { padding-right: 24px; }
+.tables button[data-table='ancienne'] span { padding: 0 25px 0 6px; font-size: calc(13px * var(--k, 1)); }
 .tables button[aria-checked='true']::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--papier); border-radius: 9px; }
 .contenu .tables { margin: 4px 0 12px; }
 .contenu .tables button { height: 60px; }
@@ -311,6 +383,13 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .belle { font-size: 15px; line-height: 1.4; }
 .decompte { border-collapse: collapse; width: 100%; font-size: 14px; table-layout: fixed; }
 .decompte th, .decompte td { height: 27px; border-top: 1px solid var(--filet); font-weight: 550; padding: 0; text-align: center; }
+.decompte.trois tr > *, .decompte.trois tr > :first-child { width: 21%; text-align: left; }
+.decompte.trois tr > :first-child { width: 37%; }
+.decompte.trois td > div, .decompte.trois td:last-child > div { justify-content: flex-start; }
+.decompte.trois tr > :last-child { text-align: left; }
+.rang-final { font: 700 19px/1.25 Rowdies, sans-serif; }
+.nouveau { font-weight: 700; font-size: 16px; color: var(--jaune); }
+.decompte thead th { white-space: nowrap; font-size: calc(14px * var(--k, 1)); }
 .decompte thead th, .decompte thead td { border-top: 0; font-weight: 750; height: 22px; }
 .decompte tr > :first-child { width: 28%; text-align: left; }
 .decompte tr > :last-child { width: 28%; text-align: right; }
@@ -351,24 +430,26 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .portrait .visage { width: 104px; height: 96px; }
   .large .portrait .visage svg { height: 104px; margin-top: -6px; }
   .large .portrait b { font-size: 16px; line-height: 22px; }
-  .large .infos { grid-template-rows: 54px 64px; }
-  .large .bulle { font-size: 17px; padding: 8px 13px; }
+  .large .infos { grid-template-rows: 18px 40px 60px; }
+  .large .niveau { font-size: 14px; line-height: 18px; height: 18px; }
+  .large .dire .bulle { font-size: 17px; padding: 7px 13px; }
   .large .haut .comptes { flex: 0 0 64px; }
-.comptes .pastille { font-size: 1em; }
-.comptes li { font-size: calc(15px * var(--k, 1)); line-height: 18px; height: 18px; }
+  .large .comptes li { font-size: calc(15px * var(--k, 1)); line-height: 18px; height: 18px; }
   .large .points { --p: 16px; max-width: 200px; }
-  .large .haut .points { height: 64px; }
+  .large .haut .points { height: 60px; }
   .large .haut .comptes { flex-basis: 84px; }
   .large .phrase { justify-content: center; }
   .large .phrase p { text-align: center; font-size: 26px; line-height: 29px; }
   .large .phrase p.petite { font-size: 22px; line-height: 27px; }
   .large .moi { grid-template: 37px 18px / 52px 110px minmax(0, 480px); justify-content: center; column-gap: 14px; }
+  .large .ronde .comptes li { font-size: calc(12px * var(--k, 1)); line-height: 13px; height: 13px; }
+  .large .moi.a4 { grid-template: 55px / 52px 110px minmax(0, 480px); }
+  .large .moi.a4 .comptes li { font-size: calc(13px * var(--k, 1)); line-height: 14px; height: 14px; }
   .large .moi .points { max-width: none; --p: 13px; gap: 4px; }
   .large .moi .points .pastille { padding: 0 3px; letter-spacing: 0; }
   .large .btn { height: 54px; }
   .large .actions.n2 .btn { --t: 16px; }
   .large .actions.n3 .btn { --t: 15px; }
-  .large .montre .carte { --cw: 104px; --ch: 144px; }
   .large .construction .valeur b { font-size: 46px; }
   .large .construction .visage { width: 38px; height: 38px; left: -12px; top: -14px; }
   .large .construction .resume { left: calc(var(--tete) + 56px); font-size: 14px; }
@@ -387,21 +468,22 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .portrait .visage { width: 76px; height: 74px; }
   .large .portrait .visage svg { height: 78px; margin-top: -4px; }
   .large .portrait b { font-size: 14px; line-height: 20px; }
-  .large .infos { grid-template-rows: 40px 54px; }
-  .large .bulle { font-size: 15px; padding: 6px 11px; }
-  .large .haut .points { height: 54px; }
+  .large .infos { grid-template-rows: 14px 30px 52px; }
+  .large .niveau { font-size: 12px; line-height: 14px; height: 14px; }
+  .large .dire .bulle { font-size: 15px; padding: 5px 11px; }
+  .large .haut .points { height: 52px; }
   .large .moi { grid-row: 3; }
   .large .main { grid-row: 4; }
   .large .phrase p { font-size: 22px; line-height: 28px; text-align: left; }
   .large .phrase p.petite { font-size: 20px; line-height: 26px; }
   .large .moi { grid-template: 37px 18px / 52px 100px minmax(0, 1fr); }
+  .large .moi.a4 { grid-template: 55px / 52px 100px minmax(0, 1fr); }
   .large .actions.n2 .btn { --t: 15px; }
   .large .actions.n3 .btn { --t: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gain, .cri { animation-name: fondu; }
-  .fumee path { animation: none; }
   .gain { transform: translateX(-50%); }
   @keyframes fondu { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
 }

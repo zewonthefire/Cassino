@@ -1,19 +1,21 @@
 // Games around the engine: saving, what is drawn, the table's layout, the prepared positions, the words.
 import { describe, expect, it } from 'vitest';
-import { Rng, exactMoveKey, legalMovesExhaustive, mix, type State } from '@kassino/engine';
-import { ONE_ROW, newGame, nextSlot, justAfter, lossOf, places, playOn, restore, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
+import { Rng, exactMoveKey, legalMovesExhaustive, mix, score, teamOf, type State } from '@kassino/engine';
+import { ONE_ROW, newGame, nextSlot, justAfter, lossesOf, nextSeat, places, playOn, restore, resultOf, roundOf, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
+import { guestsAt, placeOf, placesOf, seatAt, tableOf, type Place, type Players } from '../src/jeu/convives.ts';
+import { recordKey } from '../src/jeu/memoire.ts';
 import { linesOf } from '../src/jeu/personnages.ts';
-import { planTable, rowOf, type Box } from '../src/jeu/plan.ts';
+import { planTable, showAt, type Box } from '../src/jeu/plan.ts';
 import { POSITION_NAMES, flaws, loadPosition } from '../src/jeu/positions.ts';
 import { EMPTY, prepare, touchHand, touchItem } from '../src/jeu/tour.ts';
 import { voices } from '../src/jeu/voix.ts';
 import { REFUSAL_WORDS, TEXTS, wordCount } from '../src/textes.ts';
 
 /** Whole games with random moves, builds and steals more often than chance. `crowd`: cards are laid whenever they can be. */
-function* games(n: number, seed: number, crowd = false): Generator<Game> {
+function* games(n: number, seed: number, crowd = false, players: Players = 2): Generator<Game> {
   for (let i = 0; i < n; i++) {
     const rng = new Rng(mix(seed, i));
-    let g = newGame({ level: 'regular', seed: mix(seed, i, 1), seat: i & 1 });
+    let g = newGame({ level: 'regular', players, seed: mix(seed, i, 1), seat: i % players });
     yield g;
     while (!g.s.done) {
       const moves = legalMovesExhaustive(g.s);
@@ -27,7 +29,7 @@ const cardsOf = (s: State) => [...s.hands.flat(), ...s.stock, ...s.loose, ...s.b
 
 describe('saving', () => {
   it('replays a saved game to the same state and the same table', () => {
-    for (const g of games(30, 3)) {
+    for (const g of [...games(30, 3), ...games(8, 3, false, 3), ...games(8, 3, false, 4)]) {
       if (g.log.length % 7) continue;
       const again = restore(JSON.parse(JSON.stringify(g.saved)));
       expect(again.s).toEqual(g.s);
@@ -47,7 +49,7 @@ describe('saving', () => {
 describe('what is drawn', () => {
   it('never moves a loose card, and shows each once', () => {
     let last: Game | null = null;
-    for (const g of games(30, 4)) {
+    for (const g of [...games(30, 4), ...games(10, 4, false, 3), ...games(10, 4, false, 4)]) {
       const on = g.shown.slots.filter((c) => c !== null);
       expect(on.slice().sort()).toEqual(g.s.loose.slice().sort());
       if (last && g.log.length === last.log.length + 1) {
@@ -60,7 +62,7 @@ describe('what is drawn', () => {
   });
 
   it('shows the state right after a move: no new cards, nothing picked up yet', () => {
-    for (const g of games(30, 5)) {
+    for (const g of [...games(30, 5), ...games(10, 5, false, 3), ...games(10, 5, false, 4)]) {
       const e = g.log[g.log.length - 1];
       if (!e) continue;
       const mid = justAfter(e.before, e.move);
@@ -122,7 +124,7 @@ describe('the table layout', () => {
       expect(inside(p.corner, W, H) && p.corner.w >= 44 && p.corner.h >= 44).toBe(true);
       const loose = Array.from({ length: p.room }, (_, i) => p.loose(i));
       for (const count of [1, 2, 3, 5, 6, 7, 23]) {
-        const builds = [p.build(0, count), p.build(1, count)];
+        const builds = [p.build('face', count), p.build('moi', count)];
         expect(covers(builds[0], builds[1])).toBe(false);
         for (const b of builds) {
           expect(inside(b, W, H)).toBe(true);
@@ -164,7 +166,7 @@ describe('the table layout', () => {
       g.shown.slots.forEach((c, i) => c !== null && out.set(`card ${c}`, JSON.stringify(p.loose(i))));
       // The left edge of a build, where its value is read; it may grow to the right.
       for (const b of g.s.builds) {
-        const { x, y, h } = p.build(rowOf(b, 0), b.cards.length);
+        const { x, y, h } = p.build(b.owner === 0 ? 'moi' : 'face', b.cards.length);
         out.set(`build of ${b.owner}`, JSON.stringify([x, y, h]));
       }
       return out;
@@ -190,6 +192,130 @@ describe('the table layout', () => {
   });
 });
 
+describe('the table with three and four players', () => {
+  const covers = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.01 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.01;
+  const inside = (b: Box, W: number, H: number) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W + 0.01 && b.y + b.h <= H + 0.01;
+  const SIZES: [number, number][] = [[348, 200], [348, 280], [378, 250], [378, 304], [400, 555], [628, 250], [628, 440], [936, 276], [308, 200]];
+  const PLACES: Place[] = ['gauche', 'droite', 'face', 'moi'];
+  it.each(SIZES)('%i x %i: a fixed place for each seat, nothing covers anything', (W, H) => {
+    const first = planTable(W, H, 0, 4);
+    for (let most = 0; most <= 8; most++) {
+      const p = planTable(W, H, most, 4);
+      expect(p.room).toBeGreaterThanOrEqual(most);
+      const loose = Array.from({ length: p.room }, (_, i) => p.loose(i));
+      loose.forEach((a, i) => {
+        expect(inside(a, W, H)).toBe(true);
+        // Eight at once only comes when everybody lays whatever they can; up to seven, a finger finds each one.
+        expect(a.w).toBeGreaterThanOrEqual(most > 7 ? 27 : W < 340 ? 31 : 36);
+        expect(covers(a, p.corner)).toBe(false);
+        loose.forEach((b, j) => i !== j && expect(covers(a, b)).toBe(false));
+      });
+      for (const count of [1, 2, 4, 5, 12]) {
+        const builds = PLACES.map((x) => p.build(x, count));
+        builds.forEach((a, i) => {
+          expect(inside(a, W, H)).toBe(true);
+          expect(covers(a, p.corner)).toBe(false);
+          // Whatever it holds, whatever lies on the table: same place, same size.
+          const { x, y, w, h } = first.build(PLACES[i], 1);
+          expect([a.x, a.y, a.w, a.h]).toEqual([x, y, w, h]);
+          expect(a.band > 0).toBe(count <= 4);
+          for (const l of loose) expect(covers(a, l)).toBe(false);
+          builds.forEach((b, j) => i !== j && expect(covers(a, b)).toBe(false));
+        });
+      }
+    }
+  });
+
+  it('the card an opponent shows never hides what it takes', () => {
+    let seen = 0;
+    for (const players of [2, 3, 4] as Players[]) {
+      for (const g of games(10, 50 + players, false, players)) {
+        const e = g.log.at(-1);
+        if (!e) continue;
+        for (const [W, H] of [[348, 200], [378, 304]]) {
+          const plan = planTable(W, H, Math.max(g.shown.most, e.before.loose.length), players);
+          const slot = new Map(e.before.loose.map((c, i) => [c, plan.loose(i)]));
+          const avoid = [...e.move.take, ...e.move.pre].flatMap((c) => slot.get(c) ?? []);
+          const others = [...slot.values()].filter((b) => !avoid.includes(b));
+          const b = showAt(plan, W, H, { w: 62, h: 86 }, avoid, others, placeOf(e.seat, g.saved.seat, players));
+          expect(inside(b, W, H)).toBe(true);
+          // Five cards spread over the whole table leave no free spot; up to three always do.
+          if (avoid.length > 0 && avoid.length <= 3) {
+            seen++;
+            for (const a of avoid) expect(covers({ ...b, x: b.x + 1, y: b.y + 1, w: b.w - 2, h: b.h - 2 }, { ...a, h: Math.min(a.h, 26) })).toBe(false);
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(300);
+  });
+});
+
+describe('around the table', () => {
+  it('goes to the right, with the partner across', () => {
+    for (const n of [2, 3, 4] as Players[]) {
+      for (let me = 0; me < n; me++) {
+        expect(Array.from({ length: n }, (_, i) => placeOf((me + i) % n, me, n))).toEqual(placesOf(n));
+        for (let x = 0; x < n; x++) expect(seatAt(placeOf(x, me, n), me, n)).toBe(x);
+        if (n < 3) continue;
+        expect(placeOf((me + 1) % n, me, n)).toBe('droite');
+        const t = tableOf(newGame({ level: 'casual', players: n, seat: me }).saved);
+        expect(t.partner).toBe(n === 4 ? (me + 2) % 4 : null);
+      }
+    }
+  });
+
+  it('gives the same character twice another name and another colour', () => {
+    for (const levels of [['rookie', 'rookie', 'rookie'], ['casual', 'sharp', 'casual'], ['sharp', 'casual', 'sharp'], ['deep', 'deep', 'master']]) {
+      const places: Place[] = ['droite', 'face', 'gauche'];
+      const guests = guestsAt(4, (p) => levels[places.indexOf(p)]);
+      expect(guests.map((g) => g.level)).toEqual(levels);
+      expect(new Set(guests.map((g) => g.colour)).size).toBe(3);
+      expect(new Set(guests.map((g) => g.name.fr)).size).toBe(3);
+      expect(new Set(guests.map((g) => g.name.en)).size).toBe(3);
+    }
+    expect(guestsAt(3, () => 'regular').map((g) => g.name)).toEqual([{ fr: 'Virgule', en: 'Digit' }, { fr: 'Virgule bis', en: 'Digit II' }]);
+  });
+
+  it('keeps one record per table, whichever side the opponents sit on', () => {
+    const at = (droite: string, gauche: string, face = 'rookie') => (p: Place) => ({ droite, gauche, face, moi: '' })[p];
+    expect(recordKey(3, at('casual', 'sharp'))).toBe(recordKey(3, at('sharp', 'casual')));
+    expect(recordKey(4, at('casual', 'sharp'))).not.toBe(recordKey(4, at('casual', 'sharp', 'deep')));
+    expect(new Set([recordKey(2, () => 'casual'), recordKey(3, () => 'casual'), recordKey(4, () => 'casual')]).size).toBe(3);
+  });
+
+  it('remembers everything lost since the last turn, and counts the end like the engine', () => {
+    let two = 0;
+    for (const players of [3, 4] as Players[]) {
+      for (const g of games(40, 60 + players, false, players)) {
+        const me = g.saved.seat;
+        if (g.s.done) {
+          const r = resultOf(g);
+          const points = score(g.s);
+          expect(r.mine).toBe(points[me]);
+          expect(r.won).toBe(points.every((x, seat) => teamOf(g.s, seat) === teamOf(g.s, me) || x < points[me]));
+          expect(nextSeat(g)).toBeGreaterThanOrEqual(0);
+          expect(nextSeat(g)).toBeLessThan(players);
+          continue;
+        }
+        if (g.s.toMove !== me) continue;
+        const since = roundOf(g.log, me, g.s.deal);
+        expect(since.length).toBeLessThan(players);
+        const lost = since.flatMap((e) => lossesOf(e, me));
+        const mark = g.log.map((e) => e.seat === me).lastIndexOf(true);
+        if (mark < 0) continue;
+        // My build is gone from the table exactly when a loss says so, or when my partner took it for us.
+        const mine = justAfter(g.log[mark].before, g.log[mark].move).builds.find((b) => b.owner === me);
+        const still = g.s.builds.some((b) => b.owner === me);
+        const saved = since.some((e) => teamOf(g.s, e.seat) === teamOf(g.s, me) && e.move.type === 'capture' && e.move.value === mine?.value);
+        if (mine) expect(still || saved || lost.some((l) => l.from === me && l.build === mine.value)).toBe(true);
+        if (lost.length > 1) two++;
+      }
+    }
+    expect(two).toBeGreaterThan(20);
+  });
+});
+
 describe('prepared positions', () => {
   it.each(POSITION_NAMES)('%s is a possible table, and its touches are accepted', (name) => {
     const p = loadPosition(name)!;
@@ -197,13 +323,14 @@ describe('prepared positions', () => {
     const pos = prepare(p.s);
     let t = EMPTY;
     let refused = false;
+    if (p.levels) expect(p.levels.length).toBe(p.s.hands.length);
     for (const k of p.touches) {
       const a = k[0] === 'H' ? touchHand(pos, t, Number(k.slice(2))) : touchItem(pos, t, k);
       refused = !!a.refusal;
       t = a.turn;
     }
     expect(refused).toBe(name === 'refus');
-    if (name === 'reprise-subie') expect(pos.moves.map(exactMoveKey)).toContain(exactMoveKey(p.answer!));
+    if (name === 'reprise-subie') expect(pos.moves.some(p.answers[0])).toBe(true);
   });
 });
 
@@ -235,14 +362,18 @@ describe('words', () => {
 
   it('tells every move in full sentences, never with a hole', () => {
     let i = 0;
-    for (const g of games(40, 10)) {
+    for (const g of [...games(40, 10), ...games(15, 10, false, 3), ...games(15, 10, false, 4)]) {
       const e = g.log[g.log.length - 1];
       i++;
       if (!e) continue;
       for (const lang of ['fr', 'en'] as const) {
         const t = TEXTS[lang];
-        const names = { me: 1 - e.seat, of: () => 'Virgule' };
-        for (const line of [...t.yourTurnAfter(e.before, e.move, names, lossOf(e, 1 - e.seat), i % 2 > 0), ...t.advice(e.before, e.move, names), ...t.mine(e.before, e.move, { me: 0, of: () => 'Virgule' }), ...t.theirs(e.before, e.move, { me: 0, of: () => 'Virgule' }), t.bubble(e.before, e.move)]) {
+        const n = g.saved.players;
+        const me = (e.seat + 1 + (i % (n - 1))) % n;
+        const names = { me, of: (x: number) => ['Virgule', 'Nuage bis', 'Malice', 'Gourmand'][x] };
+        const losses = lossesOf(e, me);
+        for (const l of losses) if (l.build !== undefined || l.cards.length) expect(teamOf(e.before, l.from)).not.toBe(teamOf(e.before, e.seat));
+        for (const line of [...t.yourTurnAfter(e.before, e.move, names, losses, i % 2 > 0), ...t.advice(e.before, e.move, names), ...t.mine(e.before, e.move, { ...names, me: e.seat }), ...t.theirs(e.before, e.move, names), t.bubble(e.before, e.move, names)]) {
           expect(line).toMatch(/[.!]$/);
           expect(line, exactMoveKey(e.move)).not.toMatch(/undefined|NaN|\b0 (cartes?|cards?)\b| (build|construit|construis) 0/);
         }
@@ -253,18 +384,20 @@ describe('words', () => {
   it('speaks a few times in a game, only with lines the character has', () => {
     let lines = 0;
     let n = 0;
-    for (const g of games(30, 12)) {
+    for (const g of [...games(30, 12), ...games(15, 12, false, 3), ...games(15, 12, false, 4)]) {
       if (!g.s.done) continue;
       n++;
-      const v = voices(g.log, g.saved.seat, 'regular');
+      const v = voices(g.log, g.saved.seat, g.saved.levels);
       expect(v.length).toBe(g.log.length);
       for (const x of v) {
         if (!x.line) continue;
         lines++;
+        // A partner never teases.
+        expect(teamOf(g.s, x.line.seat)).not.toBe(teamOf(g.s, g.saved.seat));
         for (const lang of ['fr', 'en'] as const) expect(linesOf('regular', lang, x.line.kind)[x.line.pick]).toBeTruthy();
       }
     }
-    expect(n).toBe(30);
+    expect(n).toBe(60);
     expect(lines).toBeLessThanOrEqual(3 * n);
   });
 });

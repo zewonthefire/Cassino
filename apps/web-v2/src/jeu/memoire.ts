@@ -3,6 +3,7 @@
 import type { Preset } from '@kassino/engine';
 import { LEVELS } from '@kassino/bots';
 import type { Lang } from '../textes.ts';
+import type { Place, Players } from './convives.ts';
 import type { Saved } from './partie.ts';
 import { knownTable, type TableLook } from './tables.ts';
 
@@ -33,6 +34,9 @@ function put(name: string, value: unknown): void {
 export interface Settings {
   lang: Lang;
   level: string;
+  players: Players;
+  /** Places given to another character than the usual one, with three or four players. */
+  others: Partial<Record<Place, string>>;
   /** The rules of the next game. */
   preset: Preset;
   table: TableLook;
@@ -42,8 +46,9 @@ export interface Settings {
   fast: boolean;
   /** The note that explains building has been shown. */
   buildTip: boolean;
-  /** The note that explains the tabs on the hand cards has been shown. */
-  tabTip: boolean;
+  /** Said once each: what counts with three players, whose build a partner's is. */
+  threeTip: boolean;
+  teamTip: boolean;
 }
 
 /** A level this version does not have would never answer: the middle one takes its seat. */
@@ -51,14 +56,21 @@ export const knownLevel = (level: string): string => ((LEVELS as readonly string
 
 export function loadSettings(): Settings {
   const browser: Lang = typeof navigator !== 'undefined' && /^fr/i.test(navigator.language) ? 'fr' : 'en';
-  const s: Settings = { lang: browser, level: 'rookie', preset: 'khasino', table: 'grenadine', help: true, sound: true, fast: false, buildTip: false, tabTip: false, ...get<Partial<Settings>>('reglages') };
-  return { ...s, level: knownLevel(s.level), preset: s.preset === 'pagat' ? 'pagat' : 'khasino', table: knownTable(s.table) };
+  const s: Settings = { lang: browser, level: 'rookie', players: 2, others: {}, preset: 'khasino', table: 'grenadine', help: true, sound: true, fast: false, buildTip: false, threeTip: false, teamTip: false, ...get<Partial<Settings>>('reglages') };
+  const others = Object.fromEntries(Object.entries(s.others ?? {}).map(([k, v]) => [k, knownLevel(v)]));
+  return { ...s, level: knownLevel(s.level), players: ([2, 3, 4] as number[]).includes(s.players) ? s.players : 2, others, preset: s.preset === 'pagat' ? 'pagat' : 'khasino', table: knownTable(s.table) };
 }
 export const saveSettings = (s: Settings) => put('reglages', s);
 
+/** Games saved before there were three and four players only name one level. */
+type Older = Omit<Saved, 'levels' | 'players' | 'teams'> & Partial<Pick<Saved, 'levels' | 'players' | 'teams'>> & { level?: string };
+
 export function loadGame(): Saved | null {
-  const g = get<Saved>('partie');
-  return g && g.v === 1 && Array.isArray(g.moves) && g.deck?.length === 40 ? { ...g, players: g.players ?? 2, teams: g.teams ?? [0, 1], level: knownLevel(g.level) } : null;
+  const g = get<Older>('partie');
+  if (!g || g.v !== 1 || !Array.isArray(g.moves) || g.deck?.length !== 40) return null;
+  const teams = g.teams ?? [0, 1];
+  const levels = teams.map((_, seat) => (seat === g.seat ? '' : knownLevel(g.levels?.[seat] ?? g.level ?? '')));
+  return { ...g, players: g.players ?? 2, teams, levels };
 }
 export const saveGame = (g: Saved | null) => put('partie', g);
 /** Another tab of the browser saved a game, or finished one. Returns the clean-up. */
@@ -68,15 +80,27 @@ export function onOtherTab(run: (g: Saved | null) => void): () => void {
   return () => window.removeEventListener('storage', listen);
 }
 
-/** Games won and played, by level and number of players. A game left unfinished does not count. */
-export type Record2 = Record<string, { won: number; played: number }>;
-export const recordKey = (level: string, players = 2) => `${level}-${players}`;
+/** Games won and played, and the most points, for each table: who sits where. A game left unfinished does not count. */
+export interface Score {
+  won: number;
+  played: number;
+  best?: number;
+  /** The last game that beat the best score, to say it at its end. */
+  beatenBy?: string;
+}
+export type Record2 = Record<string, Score>;
+/** One opponent: its level. Three players: both, in any order. Four: the partner apart. */
+export function recordKey(players: Players, levelAt: (p: Place) => string): string {
+  if (players === 2) return `${levelAt('face')}-2`;
+  const against = [levelAt('gauche'), levelAt('droite')].sort().join('+');
+  return players === 3 ? `${against}-3` : `${levelAt('face')}~${against}-4`;
+}
 export const loadRecord = (): Record2 => get<Record2>('bilan') ?? {};
-export function addResult(level: string, won: boolean): Record2 {
+export function addResult(k: string, won: boolean, points: number, game: string | undefined): Record2 {
   const all = loadRecord();
-  const k = recordKey(level);
   const old = all[k] ?? { won: 0, played: 0 };
-  all[k] = { won: old.won + (won ? 1 : 0), played: old.played + 1 };
+  const beaten = old.best !== undefined && points > old.best;
+  all[k] = { won: old.won + (won ? 1 : 0), played: old.played + 1, best: Math.max(old.best ?? 0, points), ...(beaten ? { beatenBy: game } : {}) };
   put('bilan', all);
   return all;
 }
