@@ -15,5 +15,5 @@
     "isolatedModules": true,
     "resolveJsonModule": true
   },
-  "include": ["packages/*/src", "packages/*/test", "apps/web/src", "apps/lab/src", "apps/lab/test"]
+  "include": ["packages/*/src", "packages/*/test", "apps/web/src", "apps/web-v2/src", "apps/web-v2/test", "apps/lab/src", "apps/lab/test"]
 }
