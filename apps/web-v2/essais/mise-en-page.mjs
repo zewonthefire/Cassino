@@ -1,4 +1,4 @@
-// Layout check in a real browser, at eight window sizes, then with text enlarged by 130 % on the narrowest phone. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`.
+// Layout check in a real browser, at eight window sizes, a phone's page enlarged by 130 %, a large window, then text alone enlarged by 130 %. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`.
 //   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots] [one size, as 360x560]
 // Fails when something overflows, when the table, the hand or Confirm moves between two states, when a target
 // is too small, when a sentence, a button or a card label is cut, or when a button of any move of thirty whole
@@ -11,7 +11,7 @@ import { rowsOfButtons } from './boutons.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [412, 915], [1024, 640], [1280, 610], [1280, 800]];
-const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'quatre-joueurs', 'quatre-constructions', 'perte-double', 'main-13', 'passage'];
+const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'trois-pagat', 'quatre-joueurs', 'quatre-constructions', 'perte-double', 'pertes-et-points', 'main-13', 'passage'];
 const shots = process.argv[2] === '-' ? undefined : process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 
@@ -25,8 +25,8 @@ const check = (ok, where, text) => {
 };
 
 /** Runs in the page: boxes of the fixed zones, and everything that is too small, cut or outside. */
-function measure() {
-  const out = { zones: {}, faults: [] };
+function measure(least) {
+  const out = { zones: { mode: document.querySelector('.ronde')?.className ?? 'two' }, faults: [] };
   const W = document.documentElement.clientWidth;
   const H = window.innerHeight;
   const box = (e) => e.getBoundingClientRect();
@@ -55,15 +55,25 @@ function measure() {
     }
   };
   inside('.phrase p', '.phrase');
-  // Nothing to read is smaller than 12 px; the figures drawn on cards have their own size.
+  // The last moves: no card of one line over the next, nothing cut at the edge.
+  inside('.recit li p .pastille', '.recit');
+  const told = [...document.querySelectorAll('.recit li')].map((li) => [...li.querySelectorAll('p > .pastille, p .pastille')].map(box));
+  told.forEach((row, i) => row.forEach((a) => (told[i + 1] ?? []).forEach((b) => a.bottom > b.top + 1 && a.right > b.left && a.left < b.right && out.faults.push(`line ${i + 1} of the last moves lies ${Math.round(a.bottom - b.top)} px over the next`))));
+  // Under 360 px wide the page itself is enlarged (300 px is 390 at 130 %): 36 of its pixels are 46 on the glass.
+  const finger = innerWidth < 360 ? 33.8 : 43.9;
+  for (const e of document.querySelectorAll('.recit li p')) if (e.scrollWidth > e.clientWidth + 1) out.faults.push(`cut: ${id(e)}`);
+  // The whole hand is on the screen, whatever the window.
+  for (const e of document.querySelectorAll('[data-hand]')) if (box(e).bottom > H + 0.5) out.faults.push(`below the screen: ${id(e)}`);
+  // Nothing to read is smaller than 12 px (9.2 on a page the browser enlarges by 130 %, which is 12 on the glass); the figures drawn on cards have their own size.
   for (const e of document.querySelectorAll('.accueil *, .partie *, .passage *')) {
     if (e.closest('.carte, svg, .calque, .lu, .essai, .objet') || !e.checkVisibility({ visibilityProperty: true })) continue;
-    if ([...e.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 11.99) out.faults.push(`${getComputedStyle(e).fontSize} text: ${id(e)}`);
+    if ([...e.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < least) out.faults.push(`${getComputedStyle(e).fontSize} text: ${id(e)}`);
   }
   inside('.btn > span', '.btn');
   inside('.construction .valeur b, .construction .valeur small, .construction .resume > span', '.construction');
   inside('.construction .valeur small', '.valeur');
   inside('.construction .nomme', '.construction');
+  inside('.fait > *, .fait .pastille', '.fait');
   inside('.siege span', '.siege');
   inside('.choix .n', 'button');
   inside('.explique, .explique > span, .trace', '.table');
@@ -71,7 +81,7 @@ function measure() {
   const talk = document.querySelector('.parler');
   if (document.querySelector('.partie')) {
     // Two people on one phone talk to each other.
-    if (!talk) out.faults.push(...(document.querySelector('.portrait .jeton') ? [] : ['no button to talk']));
+    if (!talk) out.faults.push('no button to talk');
     else {
       const b = box(talk);
       out.zones.parler = [b.left, b.top, b.width, b.height].map(Math.round);
@@ -97,11 +107,11 @@ function measure() {
       const c = box(f);
       if (f !== e && c.top > b.top + 1 && c.left < b.right - 1 && c.right > b.left + 1) bottom = Math.min(bottom, c.top);
     }
-    if (bottom - b.top < 43.9 || b.width < 43.9) out.faults.push(`hand target ${Math.round(b.width)}x${Math.round(bottom - b.top)}: ${id(e)}`);
+    if (bottom - b.top < 43.9 || b.width < finger) out.faults.push(`hand target ${Math.round(b.width)}x${Math.round(bottom - b.top)}: ${id(e)}`);
     const label = e.querySelector('.nom');
     if (label && box(label).width > b.width - 2) out.faults.push(`label wider than its card: ${id(e)}`);
   }
-  for (const e of document.querySelectorAll('.actions .btn, .ico')) if (box(e).height < 44 || box(e).width < 44) out.faults.push(`target ${Math.round(box(e).width)}x${Math.round(box(e).height)}: ${id(e)}`);
+  for (const e of document.querySelectorAll('.actions .btn, .ico')) if (e.checkVisibility() && (box(e).height < 44 || box(e).width < 44)) out.faults.push(`target ${Math.round(box(e).width)}x${Math.round(box(e).height)}: ${id(e)}`);
   // A point the card is worth never hides the tab that says it can take.
   for (const e of document.querySelectorAll('.main .plus')) for (const f of document.querySelectorAll('.main .langu')) {
     const [b, c] = [box(e), box(f)];
@@ -152,12 +162,14 @@ async function size([w, h, k = 1]) {
   const where = (s) => `${w}x${h}${k === 1 ? '' : ` text x${k}`} ${s}`;
   page.on('pageerror', (e) => problems.push(where(e.message)));
   page.on('console', (m) => m.type() === 'error' && problems.push(where(m.text())));
-  let zones = null;
+  /** One set of places for the game of two, one when more play: the last moves may take more room. */
+  const known = {};
   const look = async (name) => {
-    const { zones: z, faults } = await page.evaluate(measure);
+    const { zones: z, faults } = await page.evaluate(measure, w < 360 ? 9.2 : 11.99);
     check(!faults.length, where(name), faults.join('; '));
-    if (Object.keys(z).length) {
-      zones ??= z;
+    if (z.table) {
+      const mode = z.mode;
+      const zones = (known[mode] ??= z);
       if (!z.parler) z.parler = zones.parler;
       check(JSON.stringify(z) === JSON.stringify(zones), where(name), `moved: ${JSON.stringify(z)} instead of ${JSON.stringify(zones)}`);
     }
@@ -232,7 +244,7 @@ async function size([w, h, k = 1]) {
           const s = b.firstChild.getBoundingClientRect();
           const f = b.getBoundingClientRect();
           const px = parseFloat(getComputedStyle(b).fontSize);
-          if (px < 14 || s.width > f.width - 2 || s.height > f.height || b.scrollWidth > b.clientWidth) out.push(`« ${b.textContent} » ${Math.round(s.width)}x${Math.round(s.height)} in ${Math.round(f.width)}x${Math.round(f.height)} at ${px} px`);
+          if (px < (innerWidth < 360 ? 10 : 14) || s.width > f.width - 2 || s.height > f.height || b.scrollWidth > b.clientWidth) out.push(`« ${b.textContent} » ${Math.round(s.width)}x${Math.round(s.height)} in ${Math.round(f.width)}x${Math.round(f.height)} at ${px} px`);
         }
       }
       return [...new Set(out)];
@@ -241,7 +253,7 @@ async function size([w, h, k = 1]) {
   }
   await context.close();
 }
-const all = [...SIZES, [360, 640, 1.3], [390, 664, 1.3]].filter((x) => !process.argv[3] || x.join('x') === process.argv[3]);
+const all = [...SIZES, [300, 511], [1440, 900], [360, 560, 1.3], [360, 640, 1.3], [390, 664, 1.3]].filter((x) => !process.argv[3] || x.join('x') === process.argv[3]);
 for (let i = 0; i < all.length; i += 3) await Promise.all(all.slice(i, i + 3).map(size));
 await browser.close();
 close();

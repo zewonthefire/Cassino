@@ -1,8 +1,11 @@
-// Six sounds, one per kind of move, made with Web Audio at the moment the card hits: laying, building, taking,
-// stealing, taking over, sweeping. Loudness stays within 6 dB, the slap is a little louder, and a limiter guards the output.
+// One sound per kind of move, made with Web Audio at the moment the card hits: laying, building, taking,
+// stealing, taking over, sweeping; then a point counted, and a game won. Loudness stays within 6 dB, the slap is a little louder, and a limiter guards the output.
 import type { Lang } from '../textes.ts';
 
-export type Cue = 'pose' | 'construction' | 'prise' | 'vol' | 'reprise' | 'balayage';
+export type Cue = 'pose' | 'construction' | 'prise' | 'vol' | 'reprise' | 'balayage' | 'point' | 'victoire';
+
+/** From one note to the next: two semitones. */
+const TONE = 2 ** (1 / 6);
 
 let ctx: AudioContext | null = null;
 let out: AudioNode | null = null;
@@ -70,8 +73,8 @@ function note(a: AudioContext, at: number, from: number, to: number, dur: number
   o.stop(at + dur + 0.02);
 }
 
-/** `hard`: the township slap, for a big move against you. */
-export function play(cue: Cue, hard = false): void {
+/** `hard`: the township slap, for a big move against you. `step`: the same sound again, a tone higher each time. */
+export function play(cue: Cue, hard = false, step = 0): void {
   if (!enabled) return;
   const a = audio();
   if (!a || a.state !== 'running') return;
@@ -93,11 +96,19 @@ export function play(cue: Cue, hard = false): void {
       break;
     case 'vol': // a quick slide
       hit(a, t, 0.6, 2600, 0.12);
-      note(a, t, 520, 1180, 0.16, 0.2, 'sine');
+      note(a, t, 520 * TONE ** step, 1180 * TONE ** step, 0.16, 0.2, 'sine');
       break;
     case 'reprise': // a knock, then a note that climbs
       hit(a, t, 1.1, 1000);
       note(a, t + 0.02, 330, 660, 0.26, 0.26);
+      break;
+    case 'point': // a counter laid on the others, higher each time
+      hit(a, t, 0.35, 1800, 0.04);
+      note(a, t, 330 * TONE ** (step / 2), 330 * TONE ** (step / 2), 0.09, 0.13);
+      break;
+    case 'victoire': // four notes going up, the last one held
+      [392, 494, 587, 784].forEach((f, i) => note(a, t + i * 0.1, f, f, i === 3 ? 0.7 : 0.16, 0.2));
+      note(a, t + 0.3, 494, 494, 0.7, 0.1);
       break;
     case 'balayage': // the table brushed clean
       for (let i = 0; i < 5; i++) hit(a, t + i * 0.055, 0.25 + i * 0.03, 2400 - i * 300, 0.09, 0.6);

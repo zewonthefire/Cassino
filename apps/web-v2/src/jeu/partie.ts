@@ -1,5 +1,7 @@
 // One game: its deal, its moves, what is saved, and what is shown on the table. Pure logic, no React.
 import { POINTS, Rng, apply, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, opponentsOf, score, takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
+import { orderAfter } from '../../../web/src/game/useGame.ts';
+import type { Order, Said } from '@kassino/bots';
 import type { Preset } from '@kassino/engine';
 import { placeOf, type Person, type Place, type Players } from './convives.ts';
 
@@ -28,6 +30,8 @@ export interface Saved {
   standIn?: boolean;
   /** The seat whose level could not load. */
   absent?: number;
+  /** Four players: what the person asked of their partner, as long as it holds. */
+  order?: Order | null;
   preset: Preset;
   deck: number[];
   moves: Move[];
@@ -70,7 +74,8 @@ export function restore(saved: Saved, from?: State): Game {
   const start = from ?? dealFromDeck(makeRules(saved.preset), saved.deck, saved.players);
   let game: Game = { saved: { ...saved, moves: [] }, start, test: !!from, s: start, shown: showFirst(start), log: [] };
   for (const m of saved.moves) game = playOn(game, m);
-  return game;
+  // What was asked of the partner may have been asked after the last move.
+  return { ...game, saved: { ...game.saved, order: saved.order ?? null } };
 }
 
 /** The game as it was before its last move. */
@@ -86,7 +91,7 @@ export function playOn(g: Game, move: Move): Game {
   return {
     ...g,
     s,
-    saved: { ...g.saved, moves: [...g.saved.moves, legal] },
+    saved: { ...g.saved, order: orderAfter(g.saved.order ?? null, g.s, s, g.saved.seat), moves: [...g.saved.moves, legal] },
     shown: showNext(g.shown, s),
     log: [...g.log, { seat: g.s.toMove, before: g.s, move: legal }],
   };
@@ -95,6 +100,9 @@ export function playOn(g: Game, move: Move): Game {
 /** Another tab saved `saved` (null: it saw the end): this game is an earlier moment, and must not be written over the other. */
 export const playedElsewhere = (saved: Saved | null, here: Game): boolean =>
   !here.test && (saved ? saved.id !== here.saved.id || saved.moves.length > here.saved.moves.length : begun(here));
+
+/** What everybody at the table heard the person ask of their partner: the computers all play with it. */
+export const saidTo = (g: Game): Said | undefined => (g.saved.order ? { order: g.saved.order, by: g.saved.seat } : undefined);
 
 /** Same deal, same moves so far: the computer always answers with the same move. */
 export const botSeed = (g: Game) => mix(g.saved.seed, g.s.ply, 0xb07);
@@ -157,6 +165,8 @@ export interface Loss {
   build?: number;
   /** The build was taken over with a higher value, not captured. */
   raised?: boolean;
+  /** Taken by your partner, for the team: said, but nothing is lost. */
+  ours?: boolean;
   /** Cards stolen from the pile, the top one first. */
   cards: number[];
 }
@@ -178,6 +188,13 @@ export function lossesOf(e: Entry, me: number): Loss[] {
     if (loss.build !== undefined || loss.cards.length) out.push(loss);
   });
   return out;
+}
+
+/** Your build, captured by your partner: it leaves the table like a loss, and is said the same way. */
+export function givenOf(e: Entry, me: number): Loss[] {
+  const { before: s, move: m, seat: by } = e;
+  const mine = by !== me && teamOf(s, by) === teamOf(s, me) && m.type === 'capture' && s.builds.some((b) => b.owner === me && b.value === m.value);
+  return mine ? [{ by, from: me, build: m.value, cards: [], ours: true }] : [];
 }
 
 /** What one player lost since the person's last turn, put together: one mark for the cards, one place for the builds. */

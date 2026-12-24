@@ -1,5 +1,6 @@
 // Who sits where. A game knows a level per seat; the screen speaks of places around the table: you at the
 // bottom, the next player on your right, your partner (or your only opponent) across, the last one on your left.
+import { LEVELS } from '@kassino/bots';
 import { teamOf } from '@kassino/engine';
 import type { Lang } from '../textes.ts';
 import type { Saved } from './partie.ts';
@@ -19,6 +20,17 @@ export interface Guest {
   level: string;
   name: Record<Lang, string>;
   colour: string;
+}
+
+/**
+ * With several others, three different characters unless the person chooses: the usual one on the right, the next
+ * level on the left, and across the table, on your side, one more. The level on trial is never given unasked.
+ */
+export function usualAt(level: string, place: Place): string {
+  const list = LEVELS.filter((x) => x !== 'deep') as string[];
+  const i = list.indexOf(level);
+  const near = list.filter((x) => x !== level).sort((a, b) => Math.abs(list.indexOf(a) - i) - Math.abs(list.indexOf(b) - i) || list.indexOf(b) - list.indexOf(a));
+  return place === 'gauche' ? near[0] : place === 'face' ? near[1] : level;
 }
 
 /** Colours of the seats, for a character already sitting at the table; then what is left, if that one is taken too. */
@@ -49,14 +61,16 @@ export function guestsAt(players: Players, levelAt: (p: Place) => string): Guest
 export interface Person {
   n: 1 | 2;
   name: string;
+  /** The character whose face they borrow, if they chose one. */
+  head?: string;
 }
 const PEOPLE_COLOURS = { 1: SEAT_COLOURS.droite, 2: SEAT_COLOURS.gauche };
 /** The first letter as it is read: an emoji is one letter, even when it is made of several signs. */
 const initial = (name: string) => (typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter().segment(name)][0].segment : [...name][0]).toUpperCase();
-/** Drawn as a round token with their initial: `level` starts with "@" (see Face). */
+/** Drawn as a round token with their initial, or with the face they chose: `level` starts with "@", or "@=" (see Face). */
 export function personGuest(p: Person): Guest {
   const name = { fr: p.name || `Joueur ${p.n}`, en: p.name || `Player ${p.n}` };
-  return { place: 'face', level: `@${p.name ? initial(p.name) : p.n}`, name, colour: PEOPLE_COLOURS[p.n] };
+  return { place: 'face', level: p.head ? `@=${p.head}` : `@${p.name ? initial(p.name) : p.n}`, name, colour: PEOPLE_COLOURS[p.n] };
 }
 /** Two people nobody could tell apart: "Pass the phone to Ana" has to say to which one. */
 export const sameNames = (a: Person, b: Person) => (['fr', 'en'] as const).some((l) => personGuest(a).name[l].trim().toLowerCase() === personGuest(b).name[l].trim().toLowerCase());

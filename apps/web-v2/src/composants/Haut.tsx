@@ -2,6 +2,7 @@
 // width; with three or four players everybody keeps their side, and the table loses nothing.
 import { useState, type ReactNode } from 'react';
 import { POINTS, SPADE, teamOf, type State } from '@kassino/engine';
+import type { Order } from '@kassino/bots';
 import type { Guest, Table } from '../jeu/convives.ts';
 import type { Mood } from '../jeu/personnages.ts';
 import { personaOf } from '../jeu/personnages.ts';
@@ -33,18 +34,18 @@ function Pile({ seat, view: { top, stolen }, name, state, last, gain, onItem, t 
   return (
     <div className="tas" data-tas={seat}>
       {top !== undefined ? (
-        <button type="button" className={cardClasses(top, `dessus${state === 'possible' ? ' cible' : ''}`)} data-item={`P:${top}`} data-rove="table" onClick={() => onItem(`P:${top}`)} aria-label={`${t.theirPile(name)} : ${cardLabel(top, t, state === 'possible' ? t.state.possible : undefined)}`}>
+        <button type="button" className={cardClasses(top, `dessus${state === 'possible' ? ' cible' : ''}`)} data-item={`P:${top}`} data-rove="tas" onClick={() => onItem(`P:${top}`)} aria-label={t.says(t.theirPile(name), cardLabel(top, t, state === 'possible' ? t.state.possible : undefined))}>
           <CardFace c={top} body={false} />
           {last && <span className="derniere" data-ajuste>{t.lastTakerShort}</span>}
         </button>
       ) : (
-        <span className="vide" role="img" aria-label={`${t.theirPile(name)} : ${t.emptyPile}`} />
+        <span className="vide" role="img" aria-label={t.says(t.theirPile(name), t.emptyPile)} />
       )}
       {gain && <Gain key={gain.id} n={gain.n} t={t} />}
       {stolen.length > 0 && (
         <span className="volees" style={{ '--n': stolen.length } as React.CSSProperties}>
           {stolen.map((c, i) => (
-            <button type="button" key={c} style={{ '--i': i } as React.CSSProperties} className={cardClasses(c, 'dedans')} data-item={`P:${c}`} data-rove="table" onClick={() => onItem(`P:${c}`)} aria-label={cardLabel(c, t, t.state.inTurn)}>
+            <button type="button" key={c} style={{ '--i': i } as React.CSSProperties} className={cardClasses(c, 'dedans')} data-item={`P:${c}`} data-rove="tas" onClick={() => onItem(`P:${c}`)} aria-label={cardLabel(c, t, t.state.inTurn)}>
               <CardFace c={c} body={false} />
               <span className="vole">{t.stolenTag('').trim()}</span>
               <Tick />
@@ -61,23 +62,45 @@ export function Gain({ n, t }: { n: number; t: Texts }) {
   const [on, setOn] = useState(true);
   return on ? (
     <span className="gain" aria-hidden="true" onAnimationEnd={() => setOn(false)}>
-      {t.cards(n)}
+      +{t.cards(n)}
     </span>
   ) : null;
 }
 
 /** The cards that score, in a pile: always in sight, for both sides. */
-export const Points = ({ cards, t }: { cards: number[]; t: Texts }) => (
-  <div className="points" data-ajuste role="group" aria-label={t.points(cards.reduce((n, c) => n + POINTS[c], 0))}>
+export const Points = ({ cards, t, fixed }: { cards: number[]; t: Texts; /** At the size of the style sheet: closer together past four cards. */ fixed?: boolean }) => (
+  <div className={`points${fixed && cards.length > 4 ? ' serre' : ''}`} data-ajuste={fixed ? undefined : true} role="group" aria-label={t.points(cards.reduce((n, c) => n + POINTS[c], 0))}>
     {cards.map((c) => (
       <Chip key={c} c={c} t={t} />
     ))}
   </div>
 );
 
-/** Cards, spades and scoring cards of one side: a seat, or both seats of a team. */
-export function sideOf(s: State, seat: number): { cards: number; spades: number; scoring: number[]; points: number } {
-  const pile = s.piles.flatMap((p, x) => (teamOf(s, x) === teamOf(s, seat) ? p : []));
+const Spade = () => (
+  <svg className="dessin" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2C9 7 3 10 3 15a4.600 4.600 0 0 0 7.800 3.300L9 22h6l-1.800-3.700A4.600 4.600 0 0 0 21 15c0-5-6-8-9-13z" fill="currentColor" />
+  </svg>
+);
+const Cards = () => (
+  <svg className="dessin" viewBox="0 0 16 13" aria-hidden="true">
+    <rect x="1" y="2" width="8" height="10" rx="1.500" transform="rotate(-9 5 7)" />
+    <rect x="6.500" y="1.500" width="8" height="10" rx="1.500" transform="rotate(9 10.500 6.500)" />
+  </svg>
+);
+/** A count of cards or spades: in words; as a figure and its drawing when the phone enlarges text a lot. */
+export const Tally = ({ n, of, t }: { n: number; of: 'cards' | 'spades'; t: Texts }) => (
+  <>
+    <span className="mots">{t[of](n)}</span>
+    <span className="court" role="img" aria-label={t[of](n)}>
+      {n}
+      {of === 'cards' ? <Cards /> : <Spade />}
+    </span>
+  </>
+);
+
+/** Cards, spades and scoring cards of one side: a seat, or both seats of a team. `alone`: this seat's pile only. */
+export function sideOf(s: State, seat: number, alone = false): { cards: number; spades: number; scoring: number[]; points: number } {
+  const pile = s.piles.flatMap((p, x) => (alone ? x === seat : teamOf(s, x) === teamOf(s, seat)) ? p : []);
   const scoring = pile.filter((c) => POINTS[c] > 0);
   return { cards: pile.length, spades: pile.reduce((n, c) => n + SPADE[c], 0), scoring, points: scoring.reduce((n, c) => n + POINTS[c], 0) };
 }
@@ -93,13 +116,15 @@ export interface HautProps {
   bubble: { seat: number; text: string } | null;
   /** Whose move it is, with several others: their name stands out. */
   acting: number | null;
+  /** Four players: what the person asked of their partner, as long as it holds. */
+  order: Order | null;
   mood: (seat: number) => Mood;
   pile: (seat: number) => PileView;
   stateOf: (key: string) => ItemState;
   gain: { seat: number; n: number; id: number } | null;
   /** The seat that shows its card: it has one less in hand. */
   showing: number | null;
-  /** What the partner lost since the person's last turn: two lines at most. */
+  /** What the partner lost since the person's last turn, when it cannot be written on the table. */
   marks: ReactNode[];
   onItem: (key: string) => void;
   onHome: () => void;
@@ -116,7 +141,7 @@ export function Haut(p: HautProps) {
         <Icon name="back" />
       </button>
       {!wide && (
-        <button type="button" className="ico" onClick={p.onJournal} aria-label={t.journal}>
+        <button type="button" className="ico cahier" onClick={p.onJournal} aria-label={t.journal}>
           <Icon name="journal" />
         </button>
       )}
@@ -191,30 +216,39 @@ export function Haut(p: HautProps) {
       </span>
     </p>
   );
-  // Four players: an opponent speaks along the bottom of their own side, so that the partner and the top of every pile stay in sight.
+  // Mirrored: the face at the edge, then its pile, then its figures. A bubble stands past the pile, over the figures.
   const side = (place: 'gauche' | 'droite') => {
     const seat = seatOf(place);
     const g = table.guests[seat]!;
+    // Each scoring card stands under whoever has it: the side's count is in the middle.
+    const own = sideOf(s, seat, true);
     return (
       <div className={`cote ${place}${p.acting === seat ? ' joue' : ''}`} style={{ '--coul': g.colour } as React.CSSProperties}>
         <div className="qui">
           <Face level={g.level} colour={g.colour} mood={p.mood(seat)} />
-          <p className={`mains${table.players === 3 && pagat ? ' serre' : ''}`}>
-            <b>{inHand(seat)}</b> <span>{t.inHand(0).replace(/^0 /, '')}</span>
-            {table.players === 3 && <span className="gagne">{t.points(sideOf(s, seat).points)}</span>}
-            {/* With Pagat, five spades score at this table too. */}
-            {table.players === 3 && pagat && <span className="gagne">{t.spades(sideOf(s, seat).spades)}</span>}
+          <p className="mains" role="img" aria-label={t.inHand(inHand(seat))}>
+            <Cards />
+            <b>{inHand(seat)}</b>
           </p>
-          <b className="nomme" data-ajuste>{g.name[t.lang]}</b>
         </div>
         {pile(seat, g)}
-        {table.partner !== null && p.bubble?.seat === seat && bubble(`de-${place}`, g.colour)}
+        <div className="fait">
+          <b className="nomme" data-ajuste>{g.name[t.lang]}</b>
+          {table.players === 3 && !pagat && <p className="gagne" data-ajuste>{t.points(own.points)}</p>}
+          {/* With Pagat, five spades score at this table too. */}
+          {table.players === 3 && pagat && (
+            <p className="gagne" data-ajuste role="img" aria-label={`${t.points(own.points)}, ${t.spades(own.spades)}`}>
+              {t.pointsShort(own.points)} <i>{own.spades}<Spade /></i>
+            </p>
+          )}
+          <Points cards={own.scoring} t={t} fixed />
+        </div>
+        {p.bubble?.seat === seat && bubble(`de-${place}`, g.colour)}
       </div>
     );
   };
   const friend = table.partner === null ? null : table.guests[table.partner]!;
   const them = friend && sideOf(s, seatOf('gauche'));
-  const speaker = p.bubble && table.guests[p.bubble.seat];
   return (
     <header className={`haut ronde a${table.players}`}>
       <div className="rang">
@@ -227,15 +261,18 @@ export function Haut(p: HautProps) {
               {pile(table.partner!, friend)}
               <ul className="comptes">
                 <li data-ajuste><b className="nomme">{friend.name[t.lang]}</b></li>
-                {[pagat ? `${t.together} · Pagat` : t.together, t.inHand(inHand(table.partner!))].map((x, i) => {
-                  // From the bottom, so that one loss takes the count of cards in hand and leaves the rest.
-                  const mark = p.marks[1 - i];
-                  return <li className={mark ? 'perte' : undefined} data-ajuste key={i}>{mark ?? x}</li>;
-                })}
+                {p.marks.length ? (
+                  <li className="perte plein" data-ajuste>{p.marks[0]}</li>
+                ) : (
+                  <>
+                    <li data-ajuste>{pagat ? `${t.together} · Pagat` : t.together}</li>
+                    <li data-ajuste>{p.order ? <b className="consigne">{t.ordered[p.order]}</b> : t.inHand(inHand(table.partner!))}</li>
+                  </>
+                )}
               </ul>
             </>
           )}
-          {speaker && (!friend || speaker.place === 'face') && bubble(`de-${speaker.place}`, speaker.place === 'face' ? 'var(--papier)' : speaker.colour)}
+          {friend && p.bubble?.seat === table.partner && bubble('de-face', 'var(--papier)')}
         </div>
         <div className="coin">
           {hint}
@@ -247,9 +284,9 @@ export function Haut(p: HautProps) {
         {them && (
           <ul className="comptes eux" aria-label={t.them}>
             <li data-ajuste><b>{t.them}</b></li>
-            <li data-ajuste>{t.points(them.points)}</li>
-            <li data-ajuste>{t.cards(them.cards)}</li>
-            <li data-ajuste>{t.spades(them.spades)}</li>
+            <li className="mots" data-ajuste>{t.points(them.points)}</li>
+            <li data-ajuste><Tally n={them.cards} of="cards" t={t} /></li>
+            <li data-ajuste><Tally n={them.spades} of="spades" t={t} /></li>
           </ul>
         )}
         {side('droite')}

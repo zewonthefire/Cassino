@@ -52,10 +52,21 @@ export function Menu({ t, settings, setSettings, onOpen, onQuit, kept, preset, c
       <TablePicker look={settings.table} onPick={(table) => setSettings({ ...settings, table })} t={t} />
       {toggle(t.help, settings.help, () => setSettings({ ...settings, help: !settings.help }))}
       {toggle(t.sound, settings.sound, () => setSettings({ ...settings, sound: !settings.sound }))}
-      {toggle(t.fast, settings.fast, () => setSettings({ ...settings, fast: !settings.fast }))}
+      <div className="ligne rythme" role="radiogroup" aria-label={t.pace.title}>
+        <span>{t.pace.title}</span>
+        {(['slow', 'normal', 'fast'] as const).map((x) => (
+          <button type="button" key={x} role="radio" aria-checked={settings.pace === x} onClick={() => setSettings({ ...settings, pace: x })}>
+            {t.pace[x]}
+          </button>
+        ))}
+      </div>
       <button type="button" className="ligne" onClick={() => setSettings({ ...settings, lang: settings.lang === 'fr' ? 'en' : 'fr' })}>
         <span>{t.language}</span>
         <b>{t.otherLanguage}</b>
+      </button>
+      {/* On a very narrow screen the log has no button of its own. */}
+      <button type="button" className="ligne cahier" onClick={() => onOpen('journal')}>
+        <span>{t.journal}</span>
       </button>
       <button type="button" className="ligne" onClick={() => onOpen('rules')}>
         <span>{t.rules}</span>
@@ -131,44 +142,26 @@ export function Counter({ s, me, t, names }: { s: State; me: number; t: Texts; n
   );
 }
 
-/** The rules drawn: one small picture and a few sentences for each thing a turn can do. On the home screen, `choose` picks the table's rules. */
+/** The rules drawn: one small picture and a few sentences for each thing a turn can do. How the other set of rules differs comes last; on the home screen, `choose` picks between them there. */
 export function Rules({ t, help, preset, players, choose }: { t: Texts; help: boolean; preset: Preset; /** The game in progress, or chosen: its rules come first. */ players: Players; choose?: (p: Preset) => void }) {
   const pic = (text: string) =>
     text.split(' ').map((x, i) => {
       if (/^[A\d]+[SHDC]$/.test(x)) return <Card key={i} c={parseCards(x)[0]} t={t} />;
+      // A stolen card says so.
+      if (/^[A\d]+[SHDC]\*$/.test(x))
+        return (
+          <span className="volee" key={i}>
+            <Card c={parseCards(x.slice(0, -1))[0]} t={t} />
+            <b>{t.stolenTag('').trim()}</b>
+          </span>
+        );
       if (x[0] === '[') return <span key={i} className={`bloc${x.includes('!') ? ' pris' : ''}`}>{x.replace(/[[\]!]/g, '')}</span>;
       return <i key={i}>{x}</i>;
     });
-  const pictures = ['', '9D → 9S , 5H + 4C', '', '3S + 5D → [8]', '[8] + 8H → [8!]', '[7] + 2D → [9]', '9C → 9H , 3H + 6S', '10D 2S AS'];
+  const pictures = ['', '9D → 9S , 5H + 4C', '', '3S + 5D → [8]', '[8] + 8H → [8!]', '[7] + 2D → [9]', '9C → 9H , 3H + 6S*', '10D 2S AS'];
   const names: Preset[] = ['khasino', 'pagat'];
   return (
     <div className="regles">
-      <section className="reglage">
-        <h3>{t.presets.title}</h3>
-        {choose ? (
-          <div className="nombre deux" role="radiogroup" aria-label={t.presets.title}>
-            {names.map((x) => (
-              <button type="button" key={x} role="radio" aria-checked={x === preset} className={x === preset ? 'on' : ''} onClick={() => choose(x)}>
-                {t.presets.name[x]}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p>
-            <b>{t.presets.name[preset]}</b>
-          </p>
-        )}
-        {(choose || preset === 'pagat') && (
-          <>
-            <p>{t.presets.intro}</p>
-            <ul>
-              {t.presets.changes(factsFor('pagat')).map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
       {t.rulesList(factsFor(preset), players).map((r, i) => (
         <section key={r.title}>
           <h3>{r.title}</h3>
@@ -215,6 +208,32 @@ export function Rules({ t, help, preset, players, choose }: { t: Texts; help: bo
           </table>
         </section>
       )}
+      <section className="reglage">
+        <h3>{t.presets.title}</h3>
+        {choose ? (
+          <div className="nombre deux" role="radiogroup" aria-label={t.presets.title}>
+            {names.map((x) => (
+              <button type="button" key={x} role="radio" aria-checked={x === preset} className={x === preset ? 'on' : ''} onClick={() => choose(x)}>
+                {t.presets.name[x]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p>
+            <b>{t.presets.name[preset]}</b>
+          </p>
+        )}
+        {(choose || preset === 'pagat') && (
+          <>
+            <p>{t.presets.intro}</p>
+            <ul>
+              {t.presets.changes(factsFor('pagat')).map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
     </div>
   );
 }

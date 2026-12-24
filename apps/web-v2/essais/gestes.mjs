@@ -93,7 +93,7 @@ function ended(options, fits = () => true) {
 }
 /** Opens the page with that game on the device: its result shows at once. */
 const openWith = async (h, g) => {
-  await h.page.addInitScript((x) => localStorage.setItem('cassino40.v2.partie', x), JSON.stringify(g.saved));
+  await h.page.addInitScript((x) => localStorage.setItem(...x), [`cassino40.v2.partie.${g.saved.people ? 'ici' : g.saved.players}`, JSON.stringify(g.saved)]);
   await h.open('');
   await h.page.waitForSelector('.fin .verdict');
 };
@@ -375,7 +375,7 @@ await Promise.all([
   step('what building is, said beside the sentence until a first build is confirmed', async (h) => {
     await h.open('?position=deux-coups');
     await h.mine();
-    h.is(await h.page.locator('.explique').innerText(), /réserves[^]*Un autre 10 peut tout prendre/, 'note');
+    h.is(await h.page.locator('.explique').innerText(), /Mets-le de côté[^]*Risque\s: un autre 10\./, 'note');
     h.is(await h.say(), /^10 de trèfle/, 'sentence');
     await h.open('?position=deux-coups');
     await h.mine();
@@ -398,9 +398,77 @@ await Promise.all([
     await h.page.click('.ligne >> text=Règles');
     h.is(await h.page.locator('.reglage').innerText(), /Pagat[^]*5 piques ou plus/, 'rules');
     await h.page.keyboard.press('Escape');
-    h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie')), null, 'nothing saved before the first move');
+    h.is(await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).preset), 'pagat', 'saved rules');
+  }),
+  step('from 8 to 13 cards, the whole of what shows of a card chooses that card', async (h) => {
+    for (const [width, height] of [[360, 640], [390, 664]]) {
+      await h.page.setViewportSize({ width, height });
+      for (const [players, seed] of [[2, 4], [3, 7], [4, 5]]) {
+        await h.open(`?graine=${seed}&joueurs=${players}&vitesse=20`);
+        await h.page.click('.btn.grand');
+        for (;;) {
+          await h.mine();
+          const n = await h.page.locator('[data-hand]').count();
+          if (n < 8) break;
+          const wrong = await h.page.evaluate(() => {
+            const cards = [...document.querySelectorAll('[data-hand]')].map((el) => ({ el, r: el.getBoundingClientRect() }));
+            const bad = [];
+            for (const { el, r } of cards)
+              for (let y = r.top + 3; y < r.bottom - 2; y += 4)
+                for (let x = r.left + 3; x < r.right - 2; x += 3) {
+                  // Covered by a card of the lower row: that one's own touch.
+                  if (cards.some((o) => o.el !== el && Number(o.el.style.zIndex) > Number(el.style.zIndex) && x > o.r.left - 1 && x < o.r.right + 1 && y > o.r.top - 1 && y < o.r.bottom + 1)) continue;
+                  const hit = document.elementFromPoint(x, y)?.closest('[data-hand]');
+                  if (hit !== el) bad.push(`${el.getAttribute('aria-label')} (${Math.round(x)}, ${Math.round(y)}): ${hit?.getAttribute('aria-label') ?? 'nothing'}`);
+                }
+            return bad.slice(0, 3);
+          });
+          h.is(wrong.join(' ; '), '', `${width}x${height}, ${n} cards`);
+          await h.play();
+        }
+      }
+    }
+  }),
+  step('Home then Resume from the keyboard: the focus follows, the hand says how many cards it holds', async (h) => {
+    await h.open('?graine=9&vitesse=8');
+    const at = () => h.page.evaluate(() => { const e = document.activeElement; return e.dataset.hand ? `hand, ${e.getAttribute('aria-description')}` : e.textContent; });
+    await h.page.keyboard.press('Tab');
+    await h.page.focus('.btn.grand');
+    await h.page.keyboard.press('Enter');
+    await h.mine();
+    h.is(await h.page.getAttribute('section.main', 'aria-label'), 'Ta main : 10 cartes, flèches pour les autres', 'the hand');
+    h.is(await at(), 'hand, carte 1 sur 10', 'new game');
+    await h.page.focus('.coin .ico[aria-label="Accueil"]');
+    await h.page.keyboard.press('Enter');
+    await h.page.waitForSelector('.accueil');
+    h.is(await at(), 'Reprendre', 'home');
+    await h.page.keyboard.press('Enter');
+    await h.mine();
+    h.is(await at(), 'hand, carte 1 sur 10', 'resumed');
+    await h.page.click('.coin .ico[aria-label="Accueil"]');
+    await h.page.focus('.nombre [aria-checked="true"]');
+    await h.page.keyboard.press('ArrowRight');
+    h.is(await h.page.locator('.nombre [aria-checked="true"]').innerText(), await at(), 'players');
+    h.is(await at(), /3/, 'three players');
+    await h.page.keyboard.press('ArrowLeft');
+    await h.page.keyboard.press('ArrowLeft');
+    h.is(await h.page.locator('.nombre [aria-checked="true"]').innerText(), /deux ici/i, 'round the end');
+  }),
+  step('a touch on a locked build says what the word means; the yellow tabs are explained once', async (h) => {
+    await h.open('?position=quatre-joueurs');
+    await h.mine();
+    if (await h.page.locator('.construction.bloquee .prendre').count()) {
+      await h.page.click('.construction.bloquee .prendre');
+      h.is(await h.say(), /^Bloquée\s: on peut la prendre/, 'sentence');
+    } else h.is('no locked build', '', 'position');
+    await h.open('?position=repos&vitesse=8');
+    await h.mine();
+    h.is(await h.page.locator('.explique').innerText(), /Languette jaune/, 'note');
     await h.play();
-    h.is(await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie')).preset), 'pagat', 'saved rules');
+    await h.page.waitForFunction(() => JSON.parse(localStorage.getItem('cassino40.v2.reglages'))?.tabTip === true);
+    await h.open('?position=repos&vitesse=8');
+    await h.mine();
+    h.is(await h.page.locator('.explique').count(), 0, 'once only');
   }),
   step('a tap that slips by less than 25 pixels is still a tap', async (h) => {
     await h.open('?position=repos');
@@ -422,28 +490,33 @@ await Promise.all([
     await h.finger(build, { x: build.x + 20, y: build.y + 10 });
     h.is(await h.say(), /^(Oui : )?7 de cœur prend le 7 de Virgule/, 'build');
   }),
-  step('a new game replaces the one that waits only once a card is played', async (h) => {
+  step('a game is kept from the deal, and a new one says that it replaces the one that waits', async (h) => {
     await h.open('?graine=123&vitesse=8');
+    h.is(await h.page.locator('text=Remplace la partie').count(), 0, 'nothing to replace');
     await h.page.click('.btn.grand');
-    await h.play();
-    await h.mine();
-    const kept = await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie'));
+    // Left while the cards are still being dealt.
+    const kept = await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')));
     await h.open('?graine=9&vitesse=8');
+    await h.page.click('text=Reprendre');
+    await h.mine();
+    h.is(await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).id), kept.id, 'the same game');
+    await h.page.click('.coin .ico[aria-label="Accueil"]');
+    h.is(await h.page.locator('.btn.grand.second').innerText(), /Nouvelle partie[^]*Remplace la partie en cours/, 'the button');
     await h.page.click('text=Nouvelle partie');
     await h.mine();
-    await h.page.click('.coin .ico[aria-label="Accueil"]');
-    await h.page.waitForSelector('text=Reprendre');
-    h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie')), kept, 'saved game');
+    h.is(await h.page.evaluate((id) => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).id !== id, kept.id), true, 'the new one');
+    h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.bilan')), null, 'nothing counted');
   }),
   step('closed between the last card and the score: the score is shown on return', async (h) => {
     await h.open('?graine=5&vitesse=20');
     await h.page.click('.btn.grand');
     for (let i = 0; i < 20; i++) await h.play();
-    await h.page.waitForFunction(() => JSON.parse(localStorage.getItem('cassino40.v2.partie')).moves.length === 40);
-    const saved = await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie'));
+    await h.page.waitForFunction(() => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).moves.length === 40);
+    const saved = await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie.2'));
     await h.page.waitForSelector('.fin');
-    h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie')), null, 'nothing waits once the score is seen');
+    h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie.2')), null, 'nothing waits once the score is seen');
     await h.page.evaluate((x) => localStorage.setItem('cassino40.v2.partie', x), saved);
+    // Put back the way the first versions kept it, one game for all modes: it is found all the same.
     await h.open('');
     await h.page.waitForSelector('.fin .verdict');
   }),
@@ -503,7 +576,10 @@ await Promise.all([
     await h.page.click('.siege.face');
     await h.page.click('.choix button:nth-child(4)');
     h.is(await h.page.locator('.siege.face').getAttribute('aria-label'), /Ton partenaire : Malice, Redoutable/, 'partner');
-    h.is(await h.page.locator('.siege.gauche').getAttribute('aria-label'), /Nuage bis/, 'same character twice');
+    h.is(await h.page.locator('.siege.gauche').getAttribute('aria-label'), /Gourmand, Détendu/, 'three different characters');
+    await h.page.click('.siege.gauche');
+    await h.page.click('.choix button:nth-child(4)');
+    h.is(await h.page.locator('.siege.gauche').getAttribute('aria-label'), /Malice bis/, 'the same character twice, when chosen');
     await h.page.click('.btn.grand');
     for (let i = 0; i < 3; i++) await h.play();
     await h.mine();
@@ -525,9 +601,104 @@ await Promise.all([
   step('four players: everything lost since the last turn is said at once, and marked', async (h) => {
     await h.open('?position=perte-double&vitesse=3');
     await h.mine();
-    h.is(await h.say(), /^À toi\..*Malice.*Gourmand|^À toi\..*Gourmand.*Malice/, 'voice');
-    h.is(await h.page.locator('.trace').count(), 1, 'the build taken');
-    h.is(await h.page.locator('.moi .perte').count(), 1, 'the card stolen');
+    h.is(await h.say(), /^À toi\..*Malice.*Nuage.*Gourmand/, 'voice, in the order of play');
+    const lost = () => h.page.$$eval('.trace > span > span', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ')));
+    const all = ['Ton 9, pris par Malice', '5 , volé par Gourmand'];
+    h.is(await lost(), all, 'what was lost, and to whom');
+    h.is(await h.page.locator('.moi .perte').count(), 0, 'my counts stay');
+    await h.page.click(hand('2♦'));
+    h.is(await lost(), all, 'still there while composing');
+    await h.page.waitForTimeout(320);
+    await h.page.click('.actions .btn');
+    h.is(await lost(), [], 'gone once confirmed');
+  }),
+  step('four players: the last moves stay written until a card is chosen, come back with it, and after a reload', async (h) => {
+    await h.open('?graine=10&joueurs=4');
+    await h.page.click('.btn.grand');
+    await h.mine();
+    await h.play();
+    const lines = () => h.page.$$eval('.recit li > p', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ')));
+    // The first of the three is written, and the hand is already where it will be at the end of the round.
+    await h.page.waitForFunction(() => document.querySelectorAll('.recit li').length === 1);
+    await h.page.waitForTimeout(500);
+    const places = () => h.page.$$eval('[data-hand], .recit li:first-child, .table', (x) => x.map((e) => [e.offsetLeft, e.offsetTop].join()));
+    const before = await places();
+    await h.mine();
+    const said = await lines();
+    h.is(said.length, 3, 'a line for each of the others');
+    h.is(await places(), before, 'nothing moved');
+    h.is(await h.buttons(), ['À toi : touche une carte'], 'the button says whose turn it is');
+    await h.page.keyboard.press('Tab');
+    await h.page.keyboard.press('ArrowRight');
+    await h.page.click('[aria-label="Journal"]');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    h.is(await lines(), said, 'neither the keyboard nor the log clears them');
+    await h.page.click('[data-hand]');
+    h.is(await h.page.locator('.recit').count(), 0, 'a card is chosen');
+    await h.page.keyboard.press('Escape');
+    h.is(await lines(), said, 'back when the choice is cancelled');
+    await h.page.reload();
+    await h.page.click('text=Reprendre');
+    await h.mine();
+    h.is(await lines(), said, 'after a reload');
+  }),
+  step('four players: every move is the last one written for 1.3 s at least, longer when the game is slow', async (h) => {
+    await h.open('?graine=10&joueurs=4');
+    await h.page.click('.btn.grand');
+    await h.mine();
+    const gaps = async () => {
+      await h.page.evaluate(() => {
+        window.at = [];
+        const look = () => {
+          const n = document.querySelectorAll('.recit li').length;
+          if (n && n !== window.last) window.at.push(performance.now());
+          window.last = n;
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await h.play();
+      await h.page.waitForTimeout(600);
+      await h.mine();
+      const at = await h.page.evaluate(() => window.at.splice(0).slice(-3));
+      return Math.min(...at.slice(1).map((x, i) => x - at[i]));
+    };
+    const usual = await gaps();
+    h.is(usual >= 1280, true, `${Math.round(usual)} ms`);
+    await h.page.click('[aria-label="Menu"]');
+    await h.page.click('text=lent');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    const slow = await gaps();
+    h.is(slow >= 2100, true, `slow: ${Math.round(slow)} ms`);
+  }),
+  step('four players: an order to the partner is understood, heard by all, kept, and taken back', async (h) => {
+    await h.open('?graine=10&joueurs=4');
+    await h.page.click('.btn.grand');
+    await h.mine();
+    await h.play();
+    await h.page.waitForTimeout(600);
+    await h.mine();
+    await h.page.click('.parler');
+    h.is(await h.page.locator('.consignes').innerText(), /adversaires aussi/, 'everybody hears');
+    h.is(await h.page.$$eval('.phrases button', (x) => x.every((e) => e.offsetHeight >= 44)), true, '44 px high');
+    await h.page.click('text=Protège les points !');
+    await h.page.waitForSelector('.bulle.de-face');
+    h.is(await h.page.locator('.bulle.de-face').innerText(), 'Compris.', 'answer');
+    h.is(await h.page.locator('.consigne').innerText(), /Protège/, 'the order that holds');
+    h.is(await h.page.locator('.ico[aria-disabled="false"]').count(), 1, 'still my turn');
+    await h.play();
+    await h.page.waitForTimeout(600);
+    await h.mine();
+    h.is(await h.page.locator('.consigne').count(), 1, 'a round later');
+    await h.page.reload();
+    await h.page.click('text=Reprendre');
+    await h.mine();
+    h.is(await h.page.locator('.consigne').count(), 1, 'after a reload');
+    await h.page.click('.parler');
+    await h.page.click('text=Joue comme tu veux.');
+    await h.page.waitForFunction(() => !document.querySelector('.consigne'));
   }),
   step('one touch on the button that talks, one on the words: said, then answered with a face', async (h) => {
     await h.open('?position=repos');
@@ -667,6 +838,8 @@ await Promise.all([
     await h.page.tap('.tables >> text=À l’ancienne');
     h.is((await look())[0], 'ancienne', 'old table');
     await h.page.keyboard.press('Escape');
+    // The closed sheet gives its entry of the history back: not while another address opens.
+    await h.page.waitForFunction(() => history.state?.cassino === 1);
     h.is(await h.page.$$eval('.objet', (x) => x.map((e) => getComputedStyle(e).pointerEvents)), ['none', 'none'], 'never touched');
     // On this table the glass stands in the empty corner; a long build takes the place back.
     h.is(await h.page.getAttribute('[data-objet="verre"]', 'style'), /opacity: 1/, 'glass');
@@ -841,7 +1014,8 @@ await Promise.all([
     await h.page.click('.feuille .ico');
     await h.page.click('.ico[aria-disabled="false"]');
     await h.page.waitForFunction(() => /Indice/.test(document.querySelector('.phrase').innerText));
-    h.is(/isque/.test(await h.say()), false, 'a risk read in the other hand');
+    // The note on the table says every time that another card can take the build: it tells nothing.
+    h.is(/isque/.test(await h.page.locator('.phrase > p').innerText()), false, 'a risk read in the other hand');
     await h.page.waitForTimeout(320);
     await h.page.click('.actions .btn');
     await h.page.waitForSelector('.passage');
@@ -869,6 +1043,33 @@ await Promise.all([
     h.is(await h.page.locator('.rang-final').innerText(), /tu as \d+ points?, les premiers en ont \d+/, 'the rank');
     h.is(await h.page.locator('.scene .bulle').count(), 0, 'bubble');
   }),
+  step('a win: counted point by point, skipped by a touch, nothing wider than the screen, the next character offered', async (h) => {
+    const wide = () => h.page.evaluate(() => {
+      const out = [...document.querySelectorAll('.fin h1, .fin p, .fin td > div, .fin th')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth).map((e) => `${e.className || e.tagName} ${e.innerText}, ${e.scrollWidth} in ${e.clientWidth}`);
+      return [...new Set(out)].join(' ; ');
+    });
+    for (const [width, height] of [[360, 560], [390, 664]]) {
+      await h.page.setViewportSize({ width, height });
+      for (const players of [2, 3, 4]) {
+        const g = ended({ level: 'rookie', players, seat: 0 }, (x) => {
+          const pts = score(x.s);
+          const aces = x.s.piles.map((p) => p.filter((c) => c % 10 === 0).length);
+          return pts[0] - Math.max(...pts.slice(1, players === 4 ? 2 : 3)) >= (players === 3 ? 1 : 6) && (players !== 3 || aces.includes(4));
+        });
+        await h.open('');
+        await h.page.evaluate((x) => localStorage.setItem(...x), [`cassino40.v2.partie.${players}`, JSON.stringify(g.saved)]);
+        await h.page.reload();
+        await h.page.waitForSelector('.fin.compte');
+        await h.page.waitForTimeout(100);
+        await h.page.mouse.click(20, 200);
+        await h.page.waitForSelector('.fin:not(.compte)', { timeout: 300 });
+        await h.page.waitForTimeout(450);
+        h.is(await wide(), '', `${players} players at ${width}`);
+        h.is(await h.page.locator('.verdict').innerText(), /gagne/, 'verdict');
+        if (players === 2) h.is(await h.page.locator('.btn.grand.second').innerText(), 'Jouer contre Gourmand', 'next character');
+      }
+    }
+  }),
   step('four players: whose move it is is marked, and no bubble stands before the partner', async (h) => {
     await h.open('?graine=12&joueurs=4');
     await h.page.click('.btn.grand');
@@ -877,7 +1078,7 @@ await Promise.all([
       const look = () => {
         const name = document.querySelector('.joue .nomme')?.textContent;
         if (name) window.seen.acting.add(name);
-        for (const e of document.querySelectorAll('.haut .bulle:not(.de-face)')) for (const f of document.querySelectorAll('.centre > *, .cote .tas .tete')) {
+        for (const e of document.querySelectorAll('.haut .bulle')) for (const f of document.querySelectorAll('.haut .visage, .haut .tas .carte, .haut .tas .vide, .table .carte, .construction')) {
           const [a, b] = [e.getBoundingClientRect(), f.getBoundingClientRect()];
           if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) window.seen.over.push(`${e.innerText} over ${f.className}`);
         }
@@ -887,7 +1088,7 @@ await Promise.all([
     });
     await h.mine();
     await h.page.click('.parler');
-    await h.page.click('.phrases button:nth-child(4)');
+    await h.page.click('text=Eish…');
     await h.play();
     await h.page.waitForTimeout(400);
     await h.mine();
@@ -920,6 +1121,114 @@ await Promise.all([
       h.is(await h.buttons(), ['Valider'], 'buttons');
     }
   }, { viewport: { width: 360, height: 560 } }),
+  step('one game waits for each way of playing', async (h) => {
+    await h.open('?graine=123&vitesse=8');
+    const mode = (n) => h.page.click(`.nombre button:nth-child(${n})`);
+    await mode(3);
+    await h.page.click('.btn.grand');
+    await h.play();
+    await h.mine();
+    await h.page.click('.coin .ico[aria-label="Accueil"]');
+    const four = await h.page.locator('.fiche').innerText();
+    h.is(four, /Reprendre/, 'the game of four');
+    await mode(4);
+    h.is(await h.page.locator('text=Reprendre').count(), 0, 'nothing waits on this phone for two');
+    await h.page.click('.btn.grand');
+    await h.page.waitForTimeout(250);
+    await h.page.click('.passage .btn');
+    await h.play();
+    await h.page.waitForSelector('.passage');
+    await h.page.goBack();
+    await h.page.waitForSelector('.accueil');
+    h.is(await h.page.locator('.fiche h2').innerText(), 'Joueur 1 contre Joueur 2', 'the game of two');
+    await mode(3);
+    h.is(await h.page.locator('.fiche').innerText(), four, 'the game of four is still there');
+  }),
+  step('two people on one phone: each chooses a face, never the same one, and « It’s me » is not where the phone is held', async (h) => {
+    await h.open('?vitesse=8');
+    await h.page.click('.nombre button:nth-child(4)');
+    const faces = () => h.page.$$eval('.personne button', (x) => x.map((e) => e.ariaLabel));
+    h.is(await faces(), ['Changer la tête de Joueur 1', 'Changer la tête de Joueur 2'], 'plain tokens');
+    for (const n of [1, 2]) await h.page.click(`.personne:nth-of-type(${n}) button`);
+    const [a, b] = await faces();
+    h.is(a.split(', ')[1] && b.split(', ')[1] && a.split(', ')[1] !== b.split(', ')[1], true, `two faces, ${a} / ${b}`);
+    await h.page.click('.btn.grand');
+    await h.page.waitForSelector('.passage .visage');
+    const at = await h.middle('.passage .btn');
+    h.is(at.y < 664 * 0.75, true, `« It’s me » at ${Math.round(at.y)} of 664`);
+  }),
+  ...[2, 3, 4].map((players) =>
+    step(`Tab from the start to the end, ${players} players: every group once, the table's cards among them`, async (h) => {
+      await h.open(`?position=${{ 2: 'repos', 3: 'trois-joueurs', 4: 'pertes-et-points' }[players]}`);
+      await h.mine();
+      const read = () => h.page.evaluate(() => {
+        const e = document.activeElement;
+        return e === document.body ? '' : e.dataset.hand ? 'main' : e.closest('.tas') ? 'tas' : e.closest('.table [data-item]') ? 'table' : e.classList.contains('btn') ? 'valider' : e.ariaLabel ?? e.className;
+      });
+      await h.page.focus('.coin .ico');
+      const seen = [];
+      for (let i = 0; i < 25; i++) {
+        await h.page.keyboard.press('Tab');
+        const x = await read();
+        if (!x) break;
+        seen.push(x);
+      }
+      h.is(seen.filter((x) => x === 'table').length, 1, `one stop on the table: ${seen.join(' > ')}`);
+      h.is(seen.filter((x) => x === 'main').length, 1, 'one stop on the hand');
+      h.is(seen.filter((x) => x === 'tas').length > 0, true, 'the piles');
+      // From the table, the arrows walk through its cards, never onto a pile.
+      for (let i = 0; i < 25 && (await read()) !== 'table'; i++) await h.page.keyboard.press('Shift+Tab');
+      const n = await h.page.locator('.table [data-item]').count();
+      const met = new Set();
+      for (let i = 0; i < n; i++) {
+        met.add(await h.page.evaluate(() => document.activeElement.closest('[data-item]')?.dataset.item));
+        h.is(await read(), 'table', 'arrows');
+        await h.page.keyboard.press('ArrowRight');
+      }
+      h.is(met.size, n, 'cards met with the arrows');
+    }, MOUSE),
+  ),
+  step('several answers: the one the hint gave comes first, each with its own Tab stop', async (h) => {
+    await h.open('?position=trois-coups');
+    await h.mine();
+    await h.page.click('.ico[aria-disabled="false"]');
+    await h.page.waitForTimeout(400);
+    const said = await h.say();
+    const [first] = await h.buttons();
+    h.is(first === 'Valider' || said.includes(first.toLowerCase().split(' ').pop()) || (first === 'Prendre' && /prend/.test(said)), true, `« ${first} » first for: ${said}`);
+    h.is(await h.page.$$eval('.actions .btn', (x) => x.every((e) => e.tabIndex === 0)), true, 'Tab stops');
+  }),
+  step('a double tap on a pile steals one card, the next touch steals the next one', async (h) => {
+    await h.open('?position=vols-en-chaine');
+    await h.mine();
+    await h.page.click(hand('9♦'));
+    await h.page.click(loose('9♠'));
+    // Within the page, so that a busy machine does not come between the two taps.
+    const tap = (times) => h.page.evaluate(async (n) => {
+      for (let i = 0; i < n; i++) {
+        document.querySelector('.haut .tas [data-item]').click();
+        await new Promise(requestAnimationFrame);
+      }
+    }, times);
+    const stolen = () => h.page.locator('.volees .carte').count();
+    await tap(2);
+    h.is(await stolen(), 1, 'after a double tap');
+    await h.page.waitForTimeout(350);
+    await tap(1);
+    h.is(await stolen(), 2, 'after another tap');
+  }),
+  step('one opponent, a long theft: the cards lost stay named, my spades too, until I play', async (h) => {
+    await h.open('?position=vols-subis&vitesse=8');
+    await h.mine();
+    h.is((await h.page.locator('.trace').innerText()).replace(/\s+/g, ' '), /5.*9.*6.*volés par Virgule/, 'cards lost');
+    h.is(await h.page.locator('.moi .comptes').innerText(), /piques?/, 'spades');
+  }),
+  step('four players: closed by the last cards, the result tells the last moves', async (h) => {
+    await openWith(h, ended({ level: 'regular', preset: 'khasino', players: 4, seat: 0 }));
+    await h.page.waitForTimeout(300);
+    h.is(await h.page.locator('.lu').textContent(), /( a | ont )[^]*(gagn|perd|galit)/i, 'read aloud');
+    h.is(await h.page.evaluate(() => document.activeElement.tagName), 'H1', 'focus on the title');
+  }),
 ]);
 await browser.close();
 close();

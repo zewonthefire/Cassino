@@ -161,6 +161,14 @@ describe('the reason of a refusal is the rule that forbids it', () => {
     const s = table({ hand: '3D 8C 7D', loose: '5C', theirs: [8, '6H 2H'] });
     expect(refused(s, '3D', ['L:5C'])).toMatchObject({ why: 'valueTaken' });
   });
+  it('the partner’s build, added up to without the card that takes it', () => {
+    // 3♦, 4♠ and an ace make the 8 of Virgule bis, and there is no 8 in the hand.
+    for (const keys of [['L:4S', 'L:AH', 'B:8'], ['L:AH', 'L:4S', 'B:8']]) {
+      const { s } = loadPosition('quatre-constructions')!;
+      const r = refused(s, '3D', keys);
+      expect(r).toMatchObject({ why: 'partnerNeeds', text: 'Il te faut un 8 en main.' });
+    }
+  });
 });
 
 /** The same, from a test position, with everything that is said. */
@@ -175,6 +183,27 @@ function told(position: string, keys: string[], lang: 'fr' | 'en' = 'fr') {
 }
 
 describe('what the reviewers of cycle 3 found', () => {
+  it('a card chosen first: what to touch is named, and that touch does it', () => {
+    let named = 0;
+    for (const position of ['repos', 'trois-joueurs', 'quatre-joueurs', 'deux-coups', 'vol']) {
+      const p = prepare(loadPosition(position)!.s);
+      for (const card of p.s.hands[p.s.toMove]) {
+        const { turn } = touchHand(p, EMPTY, card);
+        const [said] = composing(p, turn, read(p, turn), TEXTS.en, { me: p.s.toMove, of: () => 'Ada' }, { help: true });
+        for (const [, on, what] of said.matchAll(/(?:tap|, or) (\S+|(?:the|your) \d+) (to take it|to build \d+|to raise it to \d+)/g)) {
+          named++;
+          const build = /^(?:the|your) (\d+)$/.exec(on);
+          const key = build ? `B:${build[1]}` : `L:${p.s.loose.find((c) => cardName(c) === on)}`;
+          const a = touchItem(p, turn, key);
+          expect(a.refusal, `${position}: ${said}`).toBeUndefined();
+          const after = read(p, a.turn);
+          // A capture may have to take more: then the next card is asked for.
+          expect((what === 'to take it' ? after.pool : after.options).some((m) => (what === 'to take it' ? m.type === 'capture' : what.startsWith('to build') ? m.type === 'build' && what.endsWith(` ${m.value}`) : m.type === 'takeover' && what.endsWith(` ${m.value}`))), `${position}: ${said}`).toBe(true);
+        }
+      }
+    }
+    expect(named).toBeGreaterThan(5);
+  });
   it('a second steal is refused: only the move still ticked is named, whole', () => {
     const want = ['2♣ seul ne fait pas 9. Ton 9 prend 9♠ et 3♥ + 6♥ volé.', '2♣ seul ne fait pas 9.'];
     expect(told('vol', ['H:9D', 'L:9S', 'P:6H', 'P:2C']).said).toEqual(want);
@@ -317,8 +346,8 @@ describe('a refused steal gives a reason that is true under the rules in use', (
 
   it('the Rules sheet follows the options of the engine', () => {
     const steal = (rules: string) => TEXTS.fr.rulesList(factsOf(makeRules(rules)), 2).find((x) => x.title === 'Voler')!.text;
-    expect(steal('khasino')).toContain('seule ou avec la table');
-    expect(TEXTS.fr.rulesList(factsFor('khasino'), 3).find((x) => x.title === 'Voler')!.text).toContain('d’un autre adversaire');
+    expect(steal('khasino')).toContain('seul ou avec la table');
+    expect(TEXTS.fr.rulesList(factsFor('khasino'), 3).find((x) => x.title === 'Voler')!.text).toContain('d’un autre tas adverse');
     expect(steal('khasino:stealFromView=0')).toContain('Un vol combiné');
     expect(steal('pagat')).toContain('directement');
     expect(steal('khasino:stealOnCreate=1')).toContain('en commencer une');

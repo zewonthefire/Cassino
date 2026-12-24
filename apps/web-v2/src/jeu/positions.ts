@@ -73,11 +73,12 @@ interface Around {
   toMove?: number;
   last: number;
   levels: string[];
+  preset?: 'pagat';
 }
 function makeRound(o: Around): State {
   const cards = (t = '') => (t.trim() ? parseCards(t) : []);
   const s: State = {
-    rules: makeRules('khasino'),
+    rules: makeRules(o.preset ?? 'khasino'),
     hands: o.hands.map((x) => cards(x)),
     stock: [],
     loose: cards(o.loose),
@@ -136,6 +137,10 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
   'trois-joueurs': {
     setup: { hands: ['AS 3D 4C 6H 8C 9D 10C 7S', '8D', '6C'], size: [8, 8, 8], loose: '9S 3H 4D 2C', builds: [{ value: 8, seat: 1, cards: '5D 3S' }, { value: 6, seat: 2, cards: '4H 2H' }], piles: ['10D 10S 2D', '7C AH 5H', '9H 3C'], last: 2, levels: ['', 'sharp', 'rookie'] },
   },
+  /** Three players with the Pagat rules: spades score too, so both counts stand next to each pile. */
+  'trois-pagat': {
+    setup: { preset: 'pagat', hands: ['3H 6H 8C 9D', '5C 4C', '7H 6C'], size: [4, 4, 4], loose: '9S 4D 2C', piles: ['10D 10S 2D', '7C AH AS AC 2S 5S 5H', '9H AD 3S 6S 3C'], last: 2, levels: ['', 'master', 'casual'] },
+  },
   /** Four players: your partner has a build of 7, one opponent a locked build of 9. */
   'quatre-joueurs': {
     setup: { hands: ['AS 2D 4C 7H 9D 10C', '9S', '7S', '5C'], size: [6, 6, 6, 6], loose: '3H 5H 8D', builds: [{ value: 7, seat: 2, cards: '4H 3C' }, { value: 9, seat: 1, cards: '5D 4D 9C', sets: 2 }], piles: ['6S 6H', '10S 10H', 'AH 8H', '2S 2C'], last: 0, levels: ['', 'casual', 'regular', 'sharp'] },
@@ -148,6 +153,11 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
   'perte-double': {
     setup: { hands: ['AS 9D 2D 5C 8C', '9C', '8D', '10C'], size: [5, 6, 6, 6], loose: '10S 3H 2H', builds: [{ value: 9, seat: 0, cards: '5D 4D' }], piles: ['6S 8S 6D 5H', '4S 2S', 'AH', '7D 7S'], toMove: 1, last: 0, levels: ['', 'sharp', 'rookie', 'casual'] },
     answers: [(m) => m.type === 'capture' && m.value === 9 && !m.steals.length, (m) => m.type === 'discard' && RANK[m.card] === 8 && !m.preValue, (m) => m.type === 'capture' && m.value === 10 && m.steals.length === 1 && m.take.length > 1],
+  },
+  /** Losses next to builds that stand: your partner's 10 is taken and they build again, a card is stolen from you. Many scoring cards won. */
+  'pertes-et-points': {
+    setup: { hands: ['8C 9D 2D 5C', '10H', '3C 3S 10S', '9C'], size: [4, 4, 4, 4], loose: '9S 4H', builds: [{ value: 8, seat: 0, cards: '6H 2H' }, { value: 10, seat: 2, cards: '7H 3H' }], piles: ['AC 6D 5H', 'AS 2S 10D', '6C', 'AH AD 4C'], toMove: 1, last: 0, levels: ['', 'casual', 'regular', 'sharp'] },
+    answers: [(m) => m.type === 'capture' && m.value === 10 && !m.steals.length, (m) => m.type === 'build' && m.value === 3, (m) => m.type === 'capture' && m.value === 9 && m.steals.length === 1],
   },
   /** 9♦ takes 9♠ and digs into the pile: 5♥ with 4♥, 9♣ by itself, 6♠ with 3♣. */
   'vols-en-chaine': {

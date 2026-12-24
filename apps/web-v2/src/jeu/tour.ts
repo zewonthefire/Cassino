@@ -158,6 +158,8 @@ export type Refusal =
   | { why: 'locked'; value: number; card: number }
   /** Four players: the partner's build never changes value, and their pile is not stolen from. */
   | { why: 'partnerBuild'; value: number; card: number; owner: number }
+  /** Added up to the partner's build, without the card that would take it. */
+  | { why: 'partnerNeeds'; value: number; card: number; /** The cards touched add up to it. */ sum: boolean }
   | { why: 'partnerPile' }
   /** The stolen card does not make the value by itself, and has nothing to go with. */
   | { why: 'steal'; top: number; value: number; card: number }
@@ -299,16 +301,30 @@ function explain(p: Position, card: number, t: Turn, key: Item): Refusal {
   if (key[0] === 'B') {
     const b = s.builds.find((y) => y.value === n)!;
     if (b.owner === me) return { why: 'ownBuild', value: n, card };
-    if (teamOf(s, b.owner) === teamOf(s, me)) return { why: 'partnerBuild', value: n, card, owner: b.owner };
+    if (teamOf(s, b.owner) === teamOf(s, me)) return !holds(n) ? { why: 'partnerNeeds', value: n, card, sum: total([x, ...open.map(rank)]) === n } : { why: 'partnerBuild', value: n, card, owner: b.owner };
     if (b.sets > 1) return { why: 'locked', value: n, card };
   }
   const terms = [x, ...open.map(rank), rank(key)];
   const sum = total(terms);
   if (sum > 10) return { why: 'tooHigh', terms, card };
   if (mine) return { why: 'haveBuild', value: mine.value, card };
-  if (s.builds.some((y) => y.value === sum)) return { why: 'valueTaken', value: sum, card };
-  if (!holds(sum)) return { why: 'needCard', value: sum, card };
+  const there = s.builds.find((y) => y.value === sum);
+  if (there && teamOf(s, there.owner) === teamOf(s, me) && !holds(sum)) return { why: 'partnerNeeds', value: sum, card, sum: true };
+  if (there) return { why: 'valueTaken', value: sum, card };
+  if (!holds(sum) && wouldDo(p, card, sum, [...t.touched, key])) return { why: 'needCard', value: sum, card };
   return { why: 'together', card };
+}
+
+/** With a card of `value` in hand, could the card played go with all of these? Else that card is not what is missing. */
+function wouldDo(p: Position, card: number, value: number, keys: readonly Item[]): boolean {
+  const s = clone(p.s);
+  const hand = s.hands[s.toMove];
+  const other = Array.from({ length: 4 }, (_, suit) => suit * 10 + value - 1).find((c) => !hand.includes(c) && !s.loose.includes(c) && !s.builds.some((b) => b.cards.includes(c)) && !s.piles.some((x) => x.includes(c)));
+  // All four are out: only what the person can see decides.
+  if (other === undefined) return true;
+  s.hands = s.hands.map((h) => h.filter((c) => c !== other));
+  s.hands[s.toMove].push(other);
+  return poolOf(prepare(s), card, keys).length > 0;
 }
 
 const total = (a: readonly number[]) => a.reduce((q, r) => q + r, 0);

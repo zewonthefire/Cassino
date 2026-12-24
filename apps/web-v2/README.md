@@ -10,7 +10,7 @@ npm install                              # once, at the root
 npm run dev -w @kassino/web-v2           # while working
 npm run build -w @kassino/web-v2         # writes apps/web-v2/dist, which works from any folder
 npx vitest run apps/web-v2               # tests
-node apps/web-v2/essais/mise-en-page.mjs # layout at eight window sizes and with larger text (build first)
+node apps/web-v2/essais/mise-en-page.mjs # layout at ten window sizes, and three with text at 130 % (build first)
 node apps/web-v2/essais/gestes.mjs       # drag, keyboard, resume, sheets, in a real browser (build first)
 ```
 
@@ -42,9 +42,11 @@ Positions:
 | `derniere-carte` | One card each: last capture, the table picked up, the score |
 | `reprise-montee` | The computer takes over your build of 7 |
 | `trois-joueurs` | Three players: a build on each side against you |
+| `trois-pagat` | Three players with the Pagat rules, where spades score too |
 | `quatre-joueurs` | Four players: your partner's build and a locked one against you |
 | `quatre-constructions` | Four players: every place taken, two builds summed up |
 | `perte-double` | Four players: a card is stolen from you, then your build is taken, in the same round |
+| `pertes-et-points` | Four players: losses next to builds that stand, and many scoring cards won |
 | `vols-en-chaine` | 9♦ takes 9♠ and three cards of the same pile |
 | `vols-subis` | The computer steals three cards of your pile in one turn |
 | `vols-a-trois` | Three players: the tops of two piles stolen together, then the cards beneath |
@@ -73,7 +75,7 @@ Positions:
 | `src/textes.ts` | Every word, French and English. A sentence is a list, longest first: the first that fits is shown. |
 | `src/composants/` | React components |
 
-Settings, the game in progress and the results are kept in the browser under `cassino40.v2.`, apart from the first
+Settings, one game in progress for each way of playing (`partie.2`, `.3`, `.4`, `.ici`) and the results are kept in the browser under `cassino40.v2.`, apart from the first
 version's. The page makes no request to another site.
 
 `tour.ts` and the texts reuse `apps/web/src/game/describe.ts`, `talk.ts` and `ai.ts`: a change there reaches both versions.

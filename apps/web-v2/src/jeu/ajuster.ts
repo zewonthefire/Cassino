@@ -36,7 +36,12 @@ export function watchTextSize(): void {
   probe.ariaHidden = 'true';
   probe.textContent = 'M';
   document.body.append(probe);
-  const read = () => document.documentElement.style.setProperty('--z', String(Math.max(1, probe.offsetHeight / 100)));
+  const read = () => {
+    const z = Math.max(1, probe.offsetHeight / 100);
+    document.documentElement.style.setProperty('--z', String(z));
+    // Large enough for words to give way to a figure and its drawing.
+    document.documentElement.classList.toggle('grand', z >= 1.15);
+  };
   read();
   // Before the labels below measure themselves again.
   window.addEventListener('resize', read);
