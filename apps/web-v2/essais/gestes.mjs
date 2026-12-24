@@ -503,7 +503,10 @@ await Promise.all([
     await h.page.click('.siege.face');
     await h.page.click('.choix button:nth-child(4)');
     h.is(await h.page.locator('.siege.face').getAttribute('aria-label'), /Ton partenaire : Malice, Redoutable/, 'partner');
-    h.is(await h.page.locator('.siege.gauche').getAttribute('aria-label'), /Nuage bis/, 'same character twice');
+    h.is(await h.page.locator('.siege.gauche').getAttribute('aria-label'), /Gourmand, Détendu/, 'three different characters');
+    await h.page.click('.siege.gauche');
+    await h.page.click('.choix button:nth-child(4)');
+    h.is(await h.page.locator('.siege.gauche').getAttribute('aria-label'), /Malice bis/, 'the same character twice, when chosen');
     await h.page.click('.btn.grand');
     for (let i = 0; i < 3; i++) await h.play();
     await h.mine();
@@ -525,9 +528,104 @@ await Promise.all([
   step('four players: everything lost since the last turn is said at once, and marked', async (h) => {
     await h.open('?position=perte-double&vitesse=3');
     await h.mine();
-    h.is(await h.say(), /^À toi\..*Malice.*Gourmand|^À toi\..*Gourmand.*Malice/, 'voice');
-    h.is(await h.page.locator('.trace').count(), 1, 'the build taken');
-    h.is(await h.page.locator('.moi .perte').count(), 1, 'the card stolen');
+    h.is(await h.say(), /^À toi\..*Malice.*Nuage.*Gourmand/, 'voice, in the order of play');
+    const lost = () => h.page.$$eval('.trace > span > span', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ')));
+    const all = ['Ton 9, pris par Malice', '5 , volé par Gourmand'];
+    h.is(await lost(), all, 'what was lost, and to whom');
+    h.is(await h.page.locator('.moi .perte').count(), 0, 'my counts stay');
+    await h.page.click(hand('2♦'));
+    h.is(await lost(), all, 'still there while composing');
+    await h.page.waitForTimeout(320);
+    await h.page.click('.actions .btn');
+    h.is(await lost(), [], 'gone once confirmed');
+  }),
+  step('four players: the last moves stay written until a card is chosen, come back with it, and after a reload', async (h) => {
+    await h.open('?graine=10&joueurs=4');
+    await h.page.click('.btn.grand');
+    await h.mine();
+    await h.play();
+    const lines = () => h.page.$$eval('.recit li > p', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ')));
+    // The first of the three is written, and the hand is already where it will be at the end of the round.
+    await h.page.waitForFunction(() => document.querySelectorAll('.recit li').length === 1);
+    await h.page.waitForTimeout(500);
+    const places = () => h.page.$$eval('[data-hand], .recit li:first-child, .table', (x) => x.map((e) => [e.offsetLeft, e.offsetTop].join()));
+    const before = await places();
+    await h.mine();
+    const said = await lines();
+    h.is(said.length, 3, 'a line for each of the others');
+    h.is(await places(), before, 'nothing moved');
+    h.is(await h.buttons(), ['À toi : touche une carte'], 'the button says whose turn it is');
+    await h.page.keyboard.press('Tab');
+    await h.page.keyboard.press('ArrowRight');
+    await h.page.click('[aria-label="Journal"]');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    h.is(await lines(), said, 'neither the keyboard nor the log clears them');
+    await h.page.click('[data-hand]');
+    h.is(await h.page.locator('.recit').count(), 0, 'a card is chosen');
+    await h.page.keyboard.press('Escape');
+    h.is(await lines(), said, 'back when the choice is cancelled');
+    await h.page.reload();
+    await h.page.click('text=Reprendre');
+    await h.mine();
+    h.is(await lines(), said, 'after a reload');
+  }),
+  step('four players: every move is the last one written for 1.3 s at least, longer when the game is slow', async (h) => {
+    await h.open('?graine=10&joueurs=4');
+    await h.page.click('.btn.grand');
+    await h.mine();
+    const gaps = async () => {
+      await h.page.evaluate(() => {
+        window.at = [];
+        const look = () => {
+          const n = document.querySelectorAll('.recit li').length;
+          if (n && n !== window.last) window.at.push(performance.now());
+          window.last = n;
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await h.play();
+      await h.page.waitForTimeout(600);
+      await h.mine();
+      const at = await h.page.evaluate(() => window.at.splice(0).slice(-3));
+      return Math.min(...at.slice(1).map((x, i) => x - at[i]));
+    };
+    const usual = await gaps();
+    h.is(usual >= 1280, true, `${Math.round(usual)} ms`);
+    await h.page.click('[aria-label="Menu"]');
+    await h.page.click('text=lent');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    const slow = await gaps();
+    h.is(slow >= 2100, true, `slow: ${Math.round(slow)} ms`);
+  }),
+  step('four players: an order to the partner is understood, heard by all, kept, and taken back', async (h) => {
+    await h.open('?graine=10&joueurs=4');
+    await h.page.click('.btn.grand');
+    await h.mine();
+    await h.play();
+    await h.page.waitForTimeout(600);
+    await h.mine();
+    await h.page.click('.parler');
+    h.is(await h.page.locator('.consignes').innerText(), /adversaires aussi/, 'everybody hears');
+    h.is(await h.page.$$eval('.phrases button', (x) => x.every((e) => e.offsetHeight >= 44)), true, '44 px high');
+    await h.page.click('text=Protège les points !');
+    await h.page.waitForSelector('.bulle.de-face');
+    h.is(await h.page.locator('.bulle.de-face').innerText(), 'Compris.', 'answer');
+    h.is(await h.page.locator('.consigne').innerText(), /Protège/, 'the order that holds');
+    h.is(await h.page.locator('.ico[aria-disabled="false"]').count(), 1, 'still my turn');
+    await h.play();
+    await h.page.waitForTimeout(600);
+    await h.mine();
+    h.is(await h.page.locator('.consigne').count(), 1, 'a round later');
+    await h.page.reload();
+    await h.page.click('text=Reprendre');
+    await h.mine();
+    h.is(await h.page.locator('.consigne').count(), 1, 'after a reload');
+    await h.page.click('.parler');
+    await h.page.click('text=Joue comme tu veux.');
+    await h.page.waitForFunction(() => !document.querySelector('.consigne'));
   }),
   step('one touch on the button that talks, one on the words: said, then answered with a face', async (h) => {
     await h.open('?position=repos');
@@ -877,7 +975,7 @@ await Promise.all([
       const look = () => {
         const name = document.querySelector('.joue .nomme')?.textContent;
         if (name) window.seen.acting.add(name);
-        for (const e of document.querySelectorAll('.haut .bulle:not(.de-face)')) for (const f of document.querySelectorAll('.centre > *, .cote .tas .tete')) {
+        for (const e of document.querySelectorAll('.haut .bulle')) for (const f of document.querySelectorAll('.haut .visage, .haut .tas .carte, .haut .tas .vide, .table .carte, .construction')) {
           const [a, b] = [e.getBoundingClientRect(), f.getBoundingClientRect()];
           if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) window.seen.over.push(`${e.innerText} over ${f.className}`);
         }
@@ -887,7 +985,7 @@ await Promise.all([
     });
     await h.mine();
     await h.page.click('.parler');
-    await h.page.click('.phrases button:nth-child(4)');
+    await h.page.click('text=Eish…');
     await h.play();
     await h.page.waitForTimeout(400);
     await h.mine();

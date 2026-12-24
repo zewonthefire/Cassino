@@ -3,7 +3,7 @@ import type { Preset } from '@kassino/engine';
 import { useRef, useState, type CSSProperties } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
 import { guestsAt, personAt, personGuest, sameNames, seatAt, tableOf, type Guest, type Place, type Players } from '../jeu/convives.ts';
-import { canSave, cleanName, recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
+import { canSave, cleanName, levelAt as levelOf, recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
 import { rivals, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
 import { useLoad } from '../jeu/reseau.ts';
@@ -61,6 +61,7 @@ function Around({ players, guests, at, onPick, t }: { players: Players; guests: 
           <button type="button" key={g.place} role="radio" aria-checked={g.place === at} tabIndex={g.place === at ? 0 : -1} className={`siege ${g.place}`} onClick={() => onPick(g.place)} onKeyDown={(e) => move(e, i)} aria-label={`${where} : ${g.name[t.lang]}, ${personaOf(g.level).level[t.lang]}`}>
             <Face level={g.level} colour={g.colour} />
             <span data-ajuste>{g.name[t.lang]}</span>
+            {g.place === 'face' && <span className="avec" data-ajuste>{t.together}</span>}
           </button>
         );
       })}
@@ -112,7 +113,7 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
   // The place whose character is being chosen, with three or four players.
   const [spot, setSpot] = useState<Place>('droite');
   const at: Place = round ? (players === 3 && spot === 'face' ? 'droite' : spot) : 'face';
-  const levelAt = (p: Place) => (round ? (settings.others[p] ?? settings.level) : settings.level);
+  const levelAt = (p: Place) => levelOf(settings, p);
   const guests = guestsAt(players, levelAt);
   const chosen = guests.find((g) => g.place === at)!;
   const p = personaOf(chosen.level);

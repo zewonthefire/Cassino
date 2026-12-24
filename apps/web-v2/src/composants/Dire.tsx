@@ -1,10 +1,19 @@
 // The button that talks: always on the table, at the same corner, during both turns. It never stops the game.
 import { useEffect, useRef, useState } from 'react';
+import { ORDERS, type Order } from '@kassino/bots';
 import { CORNER, type Box } from '../jeu/plan.ts';
 import { useLayer } from '../jeu/retour.ts';
 import { QUICK, type Quick, type Texts } from '../textes.ts';
 
-export function Dire({ corner, onSay, t }: { corner: Box; onSay: (q: Quick) => void; t: Texts }) {
+/** Four players: what can be asked of the computer partner. */
+export interface Asking {
+  /** The order that holds. */
+  now: Order | null;
+  fits: (o: Order) => boolean;
+  say: (o: Order) => void;
+}
+
+export function Dire({ corner, onSay, order, t }: { corner: Box; onSay: (q: Quick) => void; order: Asking | null; t: Texts }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const close = () => {
@@ -22,6 +31,7 @@ export function Dire({ corner, onSay, t }: { corner: Box; onSay: (q: Quick) => v
       {open && (
         <Phrases
           t={t}
+          order={order && { ...order, say: (o) => (close(), order.say(o)) }}
           onClose={close}
           onSay={(q) => {
             close();
@@ -33,14 +43,29 @@ export function Dire({ corner, onSay, t }: { corner: Box; onSay: (q: Quick) => v
   );
 }
 
-function Phrases({ t, onSay, onClose }: { t: Texts; onSay: (q: Quick) => void; onClose: () => void }) {
+function Phrases({ t, order, onSay, onClose }: { t: Texts; order: Asking | null; onSay: (q: Quick) => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useLayer(onClose, true);
-  useEffect(() => box.current?.querySelector('button')?.focus({ preventScroll: true }), []);
+  useEffect(() => box.current?.querySelector<HTMLElement>('button:not([aria-disabled="true"])')?.focus({ preventScroll: true }), []);
   return (
     <>
       <div className="ailleurs" onClick={onClose} />
-      <div className="phrases" role="dialog" aria-label={t.say} ref={box}>
+      <div className={`phrases${order ? ' equipe' : ''}`} role="dialog" aria-label={t.say} ref={box}>
+        {order && (
+          <div className="consignes" role="group" aria-label={t.toPartner}>
+            <h2>{t.toPartner}</h2>
+            <p>{t.allHear}</p>
+            {ORDERS.map((o) => {
+              const fits = order.now === o || order.fits(o);
+              return (
+                <button type="button" key={o} data-rove="dire" aria-pressed={order.now === o} aria-disabled={!fits} onClick={() => fits && order.say(o)}>
+                  <b>{order.now === o ? t.orderOff : t.order[o]}</b>
+                  <small>{order.now === o ? t.orderHolds(t.order[o]) : fits ? t.orderHint[o] : t.orderNotNow[o]}</small>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {QUICK.map((q) => (
           <button type="button" key={q} data-rove="dire" onClick={() => onSay(q)}>
             {t.quick[q]}

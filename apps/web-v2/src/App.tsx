@@ -4,7 +4,7 @@ import { Accueil } from './composants/Accueil.tsx';
 import { Icon } from './composants/dessins.tsx';
 import { Rules, Sheet } from './composants/Panneaux.tsx';
 import { placeOf, placesOf, type Person, type Place, type Players } from './jeu/convives.ts';
-import { loadGame, loadRecord, loadSettings, onOtherTab, saveGame, saveSettings, type Settings } from './jeu/memoire.ts';
+import { levelAt as levelOf, loadGame, loadRecord, loadSettings, onOtherTab, saveGame, saveSettings, type Settings } from './jeu/memoire.ts';
 import { begun, newGame, nextPeople, nextSeat, restore, type Game } from './jeu/partie.ts';
 import { loadPosition } from './jeu/positions.ts';
 import { warmUp } from './jeu/reseau.ts';
@@ -85,7 +85,7 @@ export function App() {
   const goHome = useCallback(() => setScreen(home()), []);
   // Another tab played on: the home screen shows the game as it is now.
   useEffect(() => onOtherTab(() => setScreen((x) => (x.at === 'home' ? home() : x))), []);
-  const levelAt = (p: Place) => (settings.players === 2 ? settings.level : (settings.others[p] ?? settings.level));
+  const levelAt = (p: Place) => levelOf(settings, p);
   const play = (level: string | ((p: Place) => string), players: Players, seat?: number) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level, players, preset: settings.preset, seed, seat }), fresh: true });
   // A network takes seconds to load on a slow line: it starts as soon as the character sits down.
   const playHere = (people: Person[]) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level: '', preset: settings.preset, seed, seat: 0, people }), fresh: true });

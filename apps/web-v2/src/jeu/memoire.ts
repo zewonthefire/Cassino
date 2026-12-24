@@ -3,7 +3,7 @@
 import type { Preset } from '@kassino/engine';
 import { LEVELS } from '@kassino/bots';
 import type { Lang } from '../textes.ts';
-import type { Place, Players } from './convives.ts';
+import { usualAt, type Place, type Players } from './convives.ts';
 import type { Saved } from './partie.ts';
 import { knownTable, type TableLook } from './tables.ts';
 
@@ -31,6 +31,9 @@ function put(name: string, value: unknown): void {
   }
 }
 
+export type Pace = 'slow' | 'normal' | 'fast';
+export const PACES: Record<Pace, number> = { slow: 0.6, normal: 1, fast: 1.8 };
+
 export interface Settings {
   lang: Lang;
   level: string;
@@ -45,8 +48,8 @@ export interface Settings {
   table: TableLook;
   help: boolean;
   sound: boolean;
-  /** Moves told twice as fast. */
-  fast: boolean;
+  /** How fast the others' moves are told. */
+  pace: Pace;
   /** The note that explains building has been shown. */
   buildTip: boolean;
   /** Said once each: what counts with three players, whose build a partner's is. */
@@ -61,12 +64,17 @@ export const knownLevel = (level: string): string => ((LEVELS as readonly string
 export const cleanName = (x: unknown): string => (typeof x === 'string' ? x.replace(/[♠♥♦♣@<>]/g, '').replace(/\s+/g, ' ').trimStart().slice(0, 12) : '');
 
 export function loadSettings(): Settings {
+  // Before the three paces there was only a switch, « Jeu rapide ».
+  const { fast, ...old } = get<Partial<Settings> & { fast?: boolean }>('reglages') ?? {};
+  if (fast && !old.pace) old.pace = 'fast';
   const browser: Lang = typeof navigator !== 'undefined' && /^fr/i.test(navigator.language) ? 'fr' : 'en';
-  const s: Settings = { lang: browser, level: 'rookie', players: 2, here: false, people: ['', ''], others: {}, preset: 'khasino', table: 'grenadine', help: true, sound: true, fast: false, buildTip: false, threeTip: false, teamTip: false, ...get<Partial<Settings>>('reglages') };
+  const s: Settings = { lang: browser, level: 'rookie', players: 2, here: false, people: ['', ''], others: {}, preset: 'khasino', table: 'grenadine', help: true, sound: true, pace: 'normal', buildTip: false, threeTip: false, teamTip: false, ...old };
   const others = Object.fromEntries(Object.entries(s.others ?? {}).map(([k, v]) => [k, knownLevel(v)]));
   const people = [0, 1].map((i) => cleanName(s.people?.[i])) as [string, string];
-  return { ...s, people, here: s.here === true, level: knownLevel(s.level), players: ([2, 3, 4] as number[]).includes(s.players) ? s.players : 2, others, preset: s.preset === 'pagat' ? 'pagat' : 'khasino', table: knownTable(s.table) };
+  return { ...s, people, here: s.here === true, level: knownLevel(s.level), players: ([2, 3, 4] as number[]).includes(s.players) ? s.players : 2, others, pace: s.pace in PACES ? s.pace : 'normal', preset: s.preset === 'pagat' ? 'pagat' : 'khasino', table: knownTable(s.table) };
 }
+/** Who sits at a place of the next game. */
+export const levelAt = (s: Settings, p: Place): string => (s.players === 2 ? s.level : (s.others[p] ?? usualAt(s.level, p)));
 export const saveSettings = (s: Settings) => put('reglages', s);
 
 /** Games saved before there were three and four players only name one level. */

@@ -25,6 +25,8 @@ interface Props {
   ghost: { card: number; slot: number } | null;
   /** Builds of the person's side taken since their last turn. */
   losses: readonly Loss[];
+  /** Several others: each loss in words, with whoever took it. */
+  saidLoss: (l: Loss) => string[];
   /** What building is, where the build will lie. Once per device. */
   note: string | null;
 }
@@ -34,7 +36,7 @@ const pct = (n: number) => `${Math.round(n)}px`;
 
 export const tablePlan = (size: { w: number; h: number }, x: Shown): TablePlan => planTable(size.w, size.h, x.most, x.s.hands.length);
 
-export function Table({ x, look, seats, size, t, stateOf, onItem, onOpen, ghost, losses, note }: Props) {
+export function Table({ x, look, seats, size, t, stateOf, onItem, onOpen, ghost, losses, saidLoss, note }: Props) {
   const plan = tablePlan(size, x);
   const { s, slots } = x;
   const { me, players } = seats;
@@ -43,8 +45,8 @@ export function Table({ x, look, seats, size, t, stateOf, onItem, onOpen, ghost,
   const said = (k: string) => ({ done: t.state.inTurn, possible: t.state.possible, '': '' })[stateOf(k)];
   // One frame per place: whoever lost two builds in a round finds both in it.
   const traces = [...new Set(losses.map((l) => l.from))].flatMap((from) => {
-    const { builds } = lostBy(losses, from);
-    return builds.length && !s.builds.some((b) => b.owner === from) ? [{ from, builds, box: plan.build(place(from), 6) }] : [];
+    const { builds, cards } = lostBy(losses, from);
+    return (builds.length || (players > 2 && cards.length)) && !s.builds.some((b) => b.owner === from) ? [{ from, builds, box: plan.build(place(from), 6) }] : [];
   });
   // The glass and the ashtray give way to whatever lies there.
   const laid: Box[] = [
@@ -73,7 +75,21 @@ export function Table({ x, look, seats, size, t, stateOf, onItem, onOpen, ghost,
         })}
       {traces.map((l) => (
         <div className="trace" key={l.from} style={box(l.box)}>
-          {l.builds.length > 1 ? t.lostBuilds(l.builds.map((x) => x.build!), nameOf(l.from)) : t.takenFromYou(l.builds[0].build!, nameOf(l.builds[0].by) ?? '', !!l.builds[0].raised, nameOf(l.from))}
+          {players > 2 ? (
+            <>
+            {/* A build of the partner's has the same face at the same corner. */}
+            {seats.guests[l.from] && <Face level={seats.guests[l.from]!.level} colour={seats.guests[l.from]!.colour} />}
+            <span data-ajuste>
+              {losses.filter((x) => x.from === l.from).flatMap(saidLoss).map((x) => (
+                <span key={x}>
+                  <Rich text={x} t={t} />
+                </span>
+              ))}
+            </span>
+            </>
+          ) : (
+            t.takenFromYou(l.builds[0].build!, nameOf(l.builds[0].by) ?? '', !!l.builds[0].raised, nameOf(l.from))
+          )}
         </div>
       ))}
       {note && (

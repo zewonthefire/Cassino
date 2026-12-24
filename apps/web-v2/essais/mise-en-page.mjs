@@ -11,7 +11,7 @@ import { rowsOfButtons } from './boutons.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [412, 915], [1024, 640], [1280, 610], [1280, 800]];
-const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'quatre-joueurs', 'quatre-constructions', 'perte-double', 'main-13', 'passage'];
+const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'quatre-joueurs', 'quatre-constructions', 'perte-double', 'pertes-et-points', 'main-13', 'passage'];
 const shots = process.argv[2] === '-' ? undefined : process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 
@@ -64,6 +64,7 @@ function measure() {
   inside('.construction .valeur b, .construction .valeur small, .construction .resume > span', '.construction');
   inside('.construction .valeur small', '.valeur');
   inside('.construction .nomme', '.construction');
+  inside('.fait > *, .fait .pastille', '.fait');
   inside('.siege span', '.siege');
   inside('.choix .n', 'button');
   inside('.explique, .explique > span, .trace', '.table');

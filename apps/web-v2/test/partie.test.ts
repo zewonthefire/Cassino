@@ -1,8 +1,9 @@
 // Games around the engine: saving, what is drawn, the table's layout, the prepared positions, the words.
 import { describe, expect, it } from 'vitest';
+import { LEVELS, type Order } from '@kassino/bots';
 import { Rng, exactMoveKey, legalMovesExhaustive, mix, score, teamOf, type State } from '@kassino/engine';
-import { newGame, nextSlot, justAfter, lossesOf, lostBy, nextPeople, nextSeat, places, playOn, playedElsewhere, restore, rewind, resultOf, roundOf, showFirst, showNext, type Game, type Result, type Shown } from '../src/jeu/partie.ts';
-import { guestsAt, personGuest, placeOf, placesOf, sameNames, seatAt, tableOf, type Place, type Players } from '../src/jeu/convives.ts';
+import { givenOf, harm, newGame, nextSlot, justAfter, lossesOf, lostBy, nextPeople, nextSeat, places, playOn, playedElsewhere, restore, rewind, resultOf, roundOf, saidTo, showFirst, showNext, type Game, type Result, type Shown } from '../src/jeu/partie.ts';
+import { guestsAt, personGuest, placeOf, placesOf, sameNames, seatAt, tableOf, usualAt, type Place, type Players } from '../src/jeu/convives.ts';
 import { cleanName, recordKey } from '../src/jeu/memoire.ts';
 import { linesOf, repliesOf, type ReplyKind } from '../src/jeu/personnages.ts';
 import { planTable, showAt, type Box } from '../src/jeu/plan.ts';
@@ -466,8 +467,10 @@ describe('what the reviewers of cycle 4 found', () => {
   it('what one player lost in a round is put together, build after build and card after card', () => {
     const lost = lostBy([{ by: 1, from: 2, build: 4, raised: true, cards: [5] }, { by: 3, from: 2, build: 8, cards: [15] }, { by: 3, from: 0, cards: [7] }], 2);
     expect(lost.cards).toEqual([5, 15]);
-    expect(TEXTS.fr.lostBuilds(lost.builds.map((x) => x.build!), 'Virgule bis')).toBe('Le 4, puis le 8 de Virgule bis, perdus');
-    expect(TEXTS.en.lostBuilds([4, 8], null)).toBe('Your 4, then your 8, lost');
+    expect(lost.builds.map((x) => x.build)).toEqual([4, 8]);
+    expect(TEXTS.fr.lost({ by: 1, from: 0, build: 9, cards: [14] }, 'Malice', false)).toEqual(['Ton 9, pris par Malice', '5♥, volé par Malice']);
+    expect(TEXTS.fr.lost({ by: 2, from: 0, build: 10, cards: [], ours: true }, 'Gourmand', false)).toEqual(['Ton 10, pris par Gourmand pour vous deux']);
+    expect(TEXTS.en.lost({ by: 1, from: 2, build: 4, raised: true, cards: [] }, 'Malice', true)).toEqual(['Their 4, raised by Malice']);
   });
 
   it('two people: an emoji is one letter, and the same name twice is noticed', () => {
@@ -496,5 +499,80 @@ describe('what the reviewers of cycle 4 found', () => {
     expect(TEXTS.fr.rulesList(facts, 3).flatMap((x) => x.lines ?? [])).not.toContain('Plus de cartes : 2 points.');
     expect(TEXTS.fr.rulesList(facts, 4)[0].text).toContain('ton partenaire est en face');
     expect(TEXTS.fr.rulesList(facts, 2)[0].text).toContain('deux fois');
+  });
+});
+
+describe('following a game with several others (cycle 5)', () => {
+  const NAMES = ['Virgule', 'Nuage bis', 'Malice', 'Gourmand'];
+  const names = (g: Game) => ({ me: g.saved.seat, of: (x: number) => NAMES[x] });
+
+  it('a move of the round starts with its verb, and never says who holds what now', () => {
+    let long = 0;
+    for (const g of [...games(8, 61, false, 4), ...games(20, 61, true, 4)]) {
+      const e = g.log.at(-1);
+      if (!e || e.seat === g.saved.seat) continue;
+      const fr = TEXTS.fr.did(e.before, e.move, names(g));
+      const en = TEXTS.en.did(e.before, e.move, names(g));
+      for (const x of fr) expect(x).toMatch(/^a (posé|pris|construit|ajouté|agrandi|repris) .*\.$/);
+      for (const x of en) expect(x).toMatch(/^(laid|took|built|added|grew) .*\.$/);
+      expect([...fr, ...en].join()).not.toMatch(/c’est son|C’est son|rejoint|now/);
+      if (/\+\d/.test(fr[0])) long++;
+    }
+    expect(long).toBeGreaterThan(0);
+  });
+
+  it('the build your partner takes is said, and costs nothing', () => {
+    let seen = 0;
+    for (const g of games(30, 62, false, 4)) {
+      const e = g.log.at(-1);
+      if (!e) continue;
+      const given = givenOf(e, g.saved.seat);
+      if (!given.length) continue;
+      seen++;
+      expect(e.seat).toBe((g.saved.seat + 2) % 4);
+      expect(lossesOf(e, g.saved.seat)).toEqual([]);
+      expect(harm(e, g.saved.seat)).toBe(0);
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('a card is shown on the side of whoever plays it', () => {
+    for (const [W, H] of [[348, 200], [378, 304], [400, 555], [936, 420]] as const) {
+      const plan = planTable(W, H, 4, 4);
+      const all = [...(['gauche', 'droite', 'face', 'moi'] as const).map((p) => plan.build(p, 3)), ...[0, 1, 2, 3].map(plan.loose)];
+      for (const avoid of [[], [all[0]], [all[1]], [all[2]], [all[3]], [all[4], all[5]]]) {
+        const [left, right] = (['gauche', 'droite'] as const).map((p) => showAt(plan, W, H, { w: 64, h: 88 }, avoid, all, p));
+        expect(left.x + left.w).toBeLessThanOrEqual(W / 2);
+        expect(right.x).toBeGreaterThanOrEqual(W / 2);
+      }
+    }
+  });
+
+  it('three different characters unless chosen, never the level on trial', () => {
+    for (const level of LEVELS) for (const players of [3, 4] as const) {
+      const around = placesOf(players).slice(1).map((p) => usualAt(level, p));
+      expect(new Set(around).size).toBe(players - 1);
+      expect(usualAt(level, 'droite')).toBe(level);
+      expect(around.slice(1)).not.toContain('deep');
+    }
+  });
+
+  it('an order to the partner follows the game: it ends when it is done, and survives a reload', () => {
+    const with_ = (g: Game, order: Order) => ({ ...g, saved: { ...g.saved, order } });
+    const seen = new Set<string>();
+    for (const g of games(12, 63, false, 4)) {
+      if (g.s.done) continue;
+      const me = g.saved.seat;
+      const move = legalMovesExhaustive(g.s)[0];
+      const mate = g.s.toMove === (me + 2) % 4;
+      for (const order of ['leave', 'take', 'protect'] as const) {
+        const after = playOn(with_(g, order), move);
+        const kept = !after.s.done && (order === 'protect' || (order === 'take' ? !mate : after.s.builds.some((b) => b.owner === me)));
+        expect(saidTo(after)).toEqual(kept ? { order, by: me } : undefined);
+        expect(restore(after.saved).saved.order).toBe(after.saved.order);
+        seen.add(`${order}${kept}`);
+      }
+    }
+    expect(seen.size).toBe(6);
   });
 });

@@ -1,5 +1,6 @@
 // Who sits where. A game knows a level per seat; the screen speaks of places around the table: you at the
 // bottom, the next player on your right, your partner (or your only opponent) across, the last one on your left.
+import { LEVELS } from '@kassino/bots';
 import { teamOf } from '@kassino/engine';
 import type { Lang } from '../textes.ts';
 import type { Saved } from './partie.ts';
@@ -19,6 +20,17 @@ export interface Guest {
   level: string;
   name: Record<Lang, string>;
   colour: string;
+}
+
+/**
+ * With several others, three different characters unless the person chooses: the usual one on the right, the next
+ * level on the left, and across the table, on your side, one more. The level on trial is never given unasked.
+ */
+export function usualAt(level: string, place: Place): string {
+  const list = LEVELS.filter((x) => x !== 'deep') as string[];
+  const i = list.indexOf(level);
+  const near = list.filter((x) => x !== level).sort((a, b) => Math.abs(list.indexOf(a) - i) - Math.abs(list.indexOf(b) - i) || list.indexOf(b) - list.indexOf(a));
+  return place === 'gauche' ? near[0] : place === 'face' ? near[1] : level;
 }
 
 /** Colours of the seats, for a character already sitting at the table; then what is left, if that one is taken too. */

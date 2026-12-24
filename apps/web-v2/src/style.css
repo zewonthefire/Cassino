@@ -27,7 +27,7 @@ button:focus-visible { outline: 3px solid var(--papier); outline-offset: 2px; }
 svg { display: block; }
 ul, ol { list-style: none; }
 h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
-.lu { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lu, .hors { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ico { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 6px; flex: none; }
 .ico svg { width: 24px; height: 24px; }
 .ico[aria-disabled='true'] { opacity: 0.45; }
@@ -114,49 +114,72 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .centre .tas .carte { --cw: 44px; --ch: 44px; --fs: 18px; --tb: 22px; }
 .ronde .comptes li { font-size: calc(12px * var(--k, 1)); line-height: calc(14px / var(--z)); height: 14px; }
 .ronde .centre .comptes { flex: 0 1 auto; min-width: 84px; }
-.rang.bas { display: grid; grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr); padding: 0 4px; }
+.ronde .centre .comptes li { font-size: calc(14px * var(--k, 1)); }
+.ronde .comptes li.plein { height: 34px; margin-bottom: -6px; white-space: normal; line-height: 1; }
+.plein .pastille { line-height: 1; }
+.consigne { display: inline-block; padding: 0 4px; margin-left: -2px; font-size: 12px; line-height: 14px; vertical-align: top; border-radius: 4px; background: var(--jaune); color: var(--encre); }
+.rang.bas { display: grid; grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); gap: 3px; padding: 0 4px; }
 .a3 .rang.bas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
-.cote { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 4px; align-items: center; min-width: 0; }
-.cote.droite { grid-template-columns: 48px minmax(0, 1fr); }
-.cote.droite .qui { order: 2; }
+.cote { position: relative; display: grid; grid-template-columns: 36px 48px minmax(0, 1fr); gap: 4px; align-items: center; min-width: 0; }
+.cote.droite { grid-template-columns: minmax(0, 1fr) 48px 36px; }
+.cote.droite .qui { order: 3; }
+.cote.droite .fait { order: 1; justify-items: end; }
+.droite.joue .nomme { justify-self: end; }
+.cote.droite .fait .points { justify-content: flex-end; }
+.cote .tas { order: 2; }
+.cote .fait { order: 3; }
 .cote .tas, .cote .tas .vide { width: 48px; height: 48px; }
 .cote .tas .carte { --cw: 48px; --ch: 48px; --fs: 20px; --tb: 25px; }
-.qui { display: grid; grid-template: 36px 16px / 38px minmax(0, 1fr); column-gap: 3px; min-width: 0; }
-.qui .visage { width: 38px; height: 38px; }
-.mains { align-self: center; font-size: calc(12px / var(--z)); line-height: 1.17; font-weight: 600; font-variant-numeric: tabular-nums; }
-.mains > b { font-size: calc(15px / var(--z)); line-height: 1; }
-.a4 .mains span { display: block; }
-.mains .gagne { display: block; }
-.mains.serre { line-height: 1; }
+.qui { display: grid; grid-template: 36px 15px / minmax(0, 1fr); justify-items: center; }
+.qui .visage { width: 36px; height: 36px; }
+.mains { display: flex; align-items: center; gap: 3px; font-size: calc(14px / var(--z)); line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mains svg { width: 16px; height: 13px; fill: var(--papier); stroke: var(--piece); stroke-width: 1; }
+/* Name, points at three, and the cards that score: never more than the height of the pile. */
+.fait { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; height: 50px; min-width: 0; }
+.fait > * { max-width: 100%; }
+.gagne { font-size: calc(12px * var(--k, 1)); line-height: 13px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.haut .fait .points { height: auto; max-height: 34px; gap: 2px; --p: calc(12px / var(--z)); max-width: none; flex: none; }
+.fait .points .pastille { height: 15px; padding: 0 1.5px; letter-spacing: -0.03em; }
+.fait .points.serre { gap: 2px 1px; }
+.fait .points.serre .pastille { padding: 0; gap: 0; }
+/* Three players: nothing above but the icons, so that two lines of cards may push the name up. */
+.a3 .fait { height: 66px; margin-top: -16px; align-content: end; }
+@media (max-width: 389px) {
+  .a4 .rang.bas { padding: 0 2px; }
+  .a4 .cote { grid-template-columns: 34px 48px minmax(0, 1fr); column-gap: 3px; }
+  .a4 .cote.droite { grid-template-columns: minmax(0, 1fr) 48px 34px; }
+  .qui .visage { width: 34px; }
+  .fait .nomme, .eux li { letter-spacing: -0.03em; }
+}
 /* Whose move it is: the name in ink on paper, whatever the colours. */
-.joue .nomme { justify-self: start; width: max-content; max-width: 100%; padding: 0 5px; margin-left: -2px; border-radius: 4px; background: var(--papier); color: var(--encre); }
+.joue .nomme { justify-self: start; width: max-content; max-width: 100%; padding: 0 3px; margin: 0 -2px; border-radius: 4px; background: var(--papier); color: var(--encre); }
 .sens { left: 0; top: 0; pointer-events: none; }
-.cote:has(.bulle) .mains > span { visibility: hidden; }
 .sens path { fill: none; stroke: var(--doux); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.nomme { font-weight: 700; font-size: calc(12px * var(--k, 1)); line-height: 15px; white-space: nowrap; }
-.qui .nomme { grid-column: 1 / 3; height: 15px; }
+.nomme { font-weight: 700; font-size: calc(14px * var(--k, 1)); line-height: 16px; white-space: nowrap; }
+.fait .nomme { height: 16px; }
+.gauche .gain { left: 90%; }
+.droite .gain { left: 10%; }
 .eux { text-align: center; }
-.ronde .comptes.eux li { line-height: calc(13px / var(--z)); height: 13px; }
+.ronde .comptes.eux li { font-size: calc(12px * var(--k, 1) / var(--z)); line-height: calc(13px / var(--z)); height: 13px; }
 .eux b, .moi.a4 .comptes b { font-weight: 800; }
 /* The turn's stolen cards lie over the face of whoever loses them, away from the other piles. */
 .ronde .tas:has(.volees) ~ * { visibility: visible; }
-/* On the left the row goes the other way, the first card on top: every rank stays in sight. */
-.gauche .tas .volees { left: auto; right: 56px; flex-direction: row-reverse; }
-.gauche .tas .volees .carte { z-index: calc(var(--n) - var(--i)); }
-.gauche .tas .volees .carte + .carte { margin: 0 calc(min(var(--step), var(--room) / (var(--n) - 1)) - var(--cw)) 0 0; }
+/* On the right the row goes the other way, the first card on top: every rank stays in sight. */
+.droite .tas .volees { left: auto; right: 52px; flex-direction: row-reverse; }
+.droite .tas .volees .carte { z-index: calc(var(--n) - var(--i)); }
+.droite .tas .volees .carte + .carte { margin: 0 calc(min(var(--step), var(--room) / (var(--n) - 1)) - var(--cw)) 0 0; }
+.gauche .tas .volees { left: 52px; }
 .ronde .tas .volees .carte { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
 .ronde .tas .volees { --step: 38px; --room: 56px; }
-/* What is said in the round stands for a moment over the middle of the first line, on the side of whoever speaks. */
-.ronde .bulle { position: absolute; inset: 0 2px 4px; z-index: 12; display: grid; place-items: center; text-align: center; padding: 2px 6px; font-size: calc(14px * var(--k, 1)); line-height: 1.15; }
-.ronde .bulle::before { left: 14px; bottom: -12px; border: 7px solid transparent; border-top: 9px solid var(--coul); border-bottom: 0; }
-.ronde .bulle.de-droite::before { left: auto; right: 14px; }
-.ronde .bulle.de-face { left: 46px; }
-.ronde .bulle.de-face::before { left: -8px; bottom: 14px; border: 6px solid transparent; border-right: 9px solid var(--coul); border-left: 0; }
-
-.a4 .cote .bulle { inset: auto -62px 0 40px; height: 24px; padding: 0 6px; white-space: nowrap; }
-.a4 .cote.droite .bulle { inset: auto 40px 0 -62px; }
-.a4 .cote .bulle::before, .a4 .cote.droite .bulle::before { left: -8px; right: auto; bottom: 8px; border: 6px solid transparent; border-right: 9px solid var(--coul); border-left: 0; }
-.a4 .cote.droite .bulle::before { left: auto; right: -8px; border: 6px solid transparent; border-left: 9px solid var(--coul); border-right: 0; }
+/* Whoever speaks: over their own figures and the ones beside, never over a face or a pile. */
+.ronde .bulle { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; text-align: center; padding: 2px 5px; font-size: calc(14px * var(--k, 1)); line-height: 1.15; }
+.ronde .bulle.de-gauche { left: 94px; right: -54px; }
+.ronde .bulle.de-droite { left: -54px; right: 94px; }
+.a3 .bulle.de-gauche { right: -14px; }
+.a3 .bulle.de-droite { left: -14px; }
+.ronde .bulle.de-face { inset: 0 0 2px calc(50% + 6px); padding: 0 2px; }
+.ronde .bulle::before { left: -8px; bottom: 18px; border: 6px solid transparent; border-right: 9px solid var(--coul); border-left: 0; }
+.ronde .bulle.de-droite::before { left: auto; right: -8px; border: 6px solid transparent; border-left: 9px solid var(--coul); border-right: 0; }
 
 .explique { padding: 2px 6px; display: grid; align-items: center; border-left: 4px solid var(--papier); background: var(--piece); font-size: calc(14px * var(--k, 1)); line-height: 1.2; font-weight: 600; pointer-events: none; z-index: 8; }
 .gain { position: absolute; left: 50%; bottom: 2px; padding: 2px 6px; border-radius: 4px; background: var(--encre); box-shadow: 0 0 0 2px var(--papier); color: var(--papier); font: 700 calc(14px / var(--z))/1.2 Hanken, sans-serif; white-space: nowrap; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
@@ -177,6 +200,10 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 /* In a lower row it lies over a card: its own ground, so that its rank reads. */
 .fantome.dessous { background: var(--table); }
 .trace { border: 2px dashed var(--doux); border-radius: 8px; display: grid; place-items: center; text-align: center; font-weight: 650; font-size: 14px; line-height: 1.2; padding: 0 10px; color: var(--papier); }
+.trace > .visage { position: absolute; left: -8px; top: -8px; width: 22px; height: 22px; }
+.trace > .visage + span { padding-left: 8px; letter-spacing: -0.02em; }
+.trace:has(> span) { padding: 0 1px; }
+.trace > span { display: grid; align-content: center; gap: 1px; text-wrap: balance; width: 100%; height: 100%; font-size: calc(14px * var(--k, 1)); line-height: 1.12; }
 /* The button that talks, over the table's bottom left corner, and what the person says with it. */
 .causer { grid-area: 2 / 1; position: relative; margin: 0 6px; pointer-events: none; }
 .causer > * { position: absolute; pointer-events: auto; }
@@ -189,6 +216,16 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .ailleurs { position: fixed !important; inset: 0; z-index: 49; }
 .phrases { z-index: 50; left: 5px; bottom: var(--bas); display: grid; grid-template-columns: repeat(2, minmax(134px, auto)); gap: 6px; padding: 8px; background: var(--piece); border: 3px solid var(--papier); border-radius: 10px; }
 .phrases button { min-height: 44px; padding: 0 10px; border-radius: 6px; background: var(--papier); color: var(--encre); font-weight: 700; font-size: 15px; white-space: nowrap; text-align: center; }
+/* Four players: the partner first, then the words for everybody. Over the hand if need be: nothing is played from here. */
+.phrases.equipe { width: min(370px, calc(100% - 10px)); grid-template-columns: repeat(3, minmax(0, 1fr)); bottom: auto; top: 50%; max-height: calc(100dvh - 12px); overflow-y: auto; }
+.phrases.equipe > button { padding: 0 2px; font-size: 14px; }
+.consignes { grid-column: 1 / -1; display: grid; gap: 6px; padding-bottom: 4px; }
+.consignes h2 { font-size: 16px; line-height: 1.1; }
+.consignes p { font-size: 14px; line-height: 1.2; margin-top: -4px; }
+.consignes button { display: grid; justify-items: start; align-content: center; min-height: 46px; padding: 3px 10px; text-align: left; white-space: normal; line-height: 1.15; }
+.consignes small { font-size: 13px; font-weight: 600; }
+.consignes button[aria-pressed='true'] { background: var(--jaune); }
+.consignes button[aria-disabled='true'] { background: none; color: var(--papier); box-shadow: inset 0 0 0 2px var(--trait); }
 .montre { z-index: 20; }
 .cri { inset: 0; display: grid; place-items: center; font: 700 52px/1 Rowdies, sans-serif; color: var(--jaune); -webkit-text-stroke: 8px var(--encre); paint-order: stroke fill; z-index: 30; pointer-events: none; animation: cri 0.9s both; }
 @keyframes cri { 0% { transform: scale(0.6) rotate(-5deg); opacity: 0; } 18% { transform: scale(1.08) rotate(-5deg); opacity: 1; } 30%, 80% { transform: scale(1) rotate(-5deg); opacity: 1; } 100% { transform: scale(1) rotate(-5deg); opacity: 0; } }
@@ -255,6 +292,18 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .phrase .croix { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 7px; border-radius: 50%; background: var(--papier); color: var(--rouge); vertical-align: -4px; }
 .phrase .croix svg { width: 15px; height: 15px; stroke-width: 3.6; }
 
+/* With several others: the last moves, three lines of 20 px where the big sentence stands. */
+.recit ol { width: 100%; height: 60px; display: grid; grid-template-rows: repeat(var(--places), var(--ligne, 20px)); align-content: center; }
+.recit li { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 6px; align-items: center; padding: 0 6px 0 4px; border-radius: 5px; color: var(--papier); }
+.recit .visage { width: 20px; height: 20px; }
+.recit li p, .recit [data-essai] { font: 650 15px/20px Hanken, sans-serif; letter-spacing: 0; white-space: nowrap; }
+.recit li p { height: var(--ligne, 20px); font-size: calc(15px * var(--k, 1)); text-wrap: nowrap; }
+.recit .essai { left: 0; right: auto; }
+.recit [data-essai] { position: absolute; }
+/* What it cost: paper, like your own builds, and not a colour alone. */
+.recit .mal { background: var(--papier); color: var(--encre); }
+.recit .mal .pastille:not(.pts) { box-shadow: 0 0 0 1px var(--encre); }
+
 /* own pile and Confirm */
 .moi { grid-row: 4; position: relative; display: grid; grid-template: 35px 17px / 52px 62px minmax(0, 1fr); column-gap: 6px; padding: 0 8px; align-items: center; }
 .moi .tas, .moi .tas .vide { height: 35px; }
@@ -275,11 +324,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 @media (max-width: 389px) { .moi { column-gap: 3px; padding-right: 4px; } }
 
 /* Four players: the whole side's count, in the same order as the other side's. Three: the points only. */
-.moi.a4 { grid-template: 52px / 52px 62px minmax(0, 1fr); }
-.moi.a4 .tas, .moi.a4 .tas .vide { height: 50px; }
-.moi.a4 .tas .carte { --ch: 50px; --fs: 21px; --tb: 25px; }
-.moi.a4 .comptes li { font-size: calc(12px * var(--k, 1)); line-height: calc(13px / var(--z)); height: 13px; }
-.moi.a4 .actions { grid-row: 1; }
+.moi.a4 .comptes li { font-size: calc(12px * var(--k, 1)); line-height: calc(12px / var(--z)); height: 12px; }
+.moi .comptes .perte.plein { height: 40px; margin-bottom: -4px; white-space: normal; line-height: 1; font-size: calc(12px * var(--k, 1) / var(--z)); }
+.btn.repos.toi { color: var(--papier); font-weight: 700; box-shadow: inset 0 0 0 2px var(--papier); }
 
 /* the hand */
 .main { grid-row: 5; position: relative; }
@@ -311,6 +358,10 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .contenu h3 { margin: 16px 0 8px; font-size: 17px; }
 .ligne { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--filet); font-size: 16px; font-weight: 600; }
 .ligne b { font-weight: 700; }
+.ligne.rythme { gap: 4px; }
+.ligne.rythme > span { flex: 1; }
+.ligne.rythme button { min-height: 44px; padding: 0 10px; border-radius: 6px; font-weight: 600; }
+.ligne.rythme button[aria-checked='true'] { background: var(--papier); color: var(--encre); font-weight: 700; }
 .ligne small { color: var(--doux); font-size: 13px; }
 .ligne.quitter { margin-top: 16px; }
 .journal li { padding: 8px 0; border-top: 1px solid var(--filet); font-size: 15px; line-height: 1.4; }
@@ -510,32 +561,34 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .centre .tas, .large .centre .tas .vide { width: 52px; height: 58px; }
   .large .centre .tas .carte { --cw: 52px; --ch: 58px; --fs: 22px; --tb: 28px; }
   .large .ronde .eux { grid-column: 3; grid-row: 2; display: flex; justify-content: center; gap: 12px; }
-  .large .cote { grid-row: 1 / 3; grid-template-columns: minmax(0, 1fr) 56px; gap: 12px; }
+  .large .cote { grid-row: 1 / 3; grid-template-columns: 70px 56px minmax(0, 1fr); gap: 10px; }
   .large .cote.gauche { grid-column: 2; }
-  .large .cote.droite { grid-column: 4; grid-template-columns: 56px minmax(0, 1fr); }
+  .large .cote.droite { grid-column: 4; grid-template-columns: minmax(0, 1fr) 56px 70px; }
   .large .cote .tas, .large .cote .tas .vide { width: 56px; height: 68px; }
   .large .cote .tas .carte { --cw: 56px; --ch: 68px; --fs: 24px; --tb: 32px; }
-  .large .qui { grid-template: 70px 18px / 70px minmax(0, auto); column-gap: 10px; }
-  .large .gauche .qui { justify-content: start; }
-  .large .droite .qui { justify-content: end; }
+  .large .qui { grid-template: 70px 18px / 70px; }
   .large .qui .visage { width: 70px; height: 70px; }
-  .large .qui .nomme { font-size: calc(14px * var(--k, 1)); line-height: calc(18px / var(--z)); height: 18px; }
-  .large .mains { font-size: calc(14px / var(--z)); line-height: 1.28; }
-  .large .mains > b { font-size: calc(18px / var(--z)); }
-  .large .gauche .tas .volees { right: 64px; }
-  .large .droite .tas .volees { left: 64px; }
+  .large .mains { font-size: calc(16px / var(--z)); }
+  .large .fait { height: auto; margin: 0; gap: 3px; }
+  .large .fait .nomme { font-size: calc(16px * var(--k, 1)); line-height: calc(20px / var(--z)); height: 20px; }
+  .large .gagne { font-size: calc(14px * var(--k, 1)); line-height: 17px; }
+  .large .haut .fait .points { height: auto; max-height: 44px; --p: 14px; }
+  .large .fait .points .pastille { height: 18px; padding: 0 2px; }
+  .large .fait .points.serre { gap: 3px; }
+  .large .gauche .tas .volees { left: 64px; }
+  .large .droite .tas .volees { right: 64px; }
   .large .tas .volees { --room: 210px; }
   .large .ronde .tas .volees { --step: 46px; --room: 120px; }
   .large .ronde .bulle { font-size: calc(16px * var(--k, 1)); }
-  .large .a4 .cote .bulle { inset: auto 0 0 74px; height: 40px; white-space: normal; }
-  .large .a4 .cote.droite .bulle { inset: auto 74px 0 0; }
-  .large .ronde .bulle::before, .large .ronde .bulle.de-droite::before { left: -8px; right: auto; bottom: 20px; border: 6px solid transparent; border-right: 9px solid var(--coul); border-left: 0; }
-  .large .ronde .bulle.de-droite::before { left: auto; right: -8px; border: 6px solid transparent; border-left: 9px solid var(--coul); border-right: 0; }
-  .large .ronde .bulle.de-face { left: 74px; }
+  .large .ronde .bulle.de-gauche { left: 148px; right: 0; inset-block: 18px; }
+  .large .ronde .bulle.de-droite { left: 0; right: 148px; inset-block: 18px; }
   .large .ronde .centre .comptes { flex-basis: 98px; }
   .large .ronde .comptes li { font-size: calc(14px * var(--k, 1)); line-height: calc(18px / var(--z)); height: 18px; }
-  .large .moi.a4 { grid-template: 55px / 52px 110px minmax(0, 480px); }
-  .large .moi.a4 .comptes li { font-size: calc(13px * var(--k, 1)); line-height: calc(14px / var(--z)); height: 14px; }
+  .large .ronde .comptes li.plein { height: 38px; margin-bottom: 0; line-height: 1.15; }
+  .large .moi.a4 .comptes li:not(.plein) { font-size: calc(12px * var(--k, 1)); line-height: calc(12.5px / var(--z)); height: 12.5px; }
+  .large .recit ol { width: max-content; max-width: 100%; min-width: min(100%, 460px); }
+  .large .recit li p, .large .recit [data-essai] { text-align: left; font-size: calc(16px * var(--k, 1)); line-height: 20px; }
+  .large .recit [data-essai] { font-size: 16px; }
   .large .moi .points { max-width: none; --p: 13px; gap: 4px; }
   .large .moi .points .pastille { padding: 0 3px; letter-spacing: 0; }
   .large .btn { height: 54px; }
@@ -574,7 +627,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .portrait b { font-size: calc(14px / var(--z)); line-height: 1.43; }
   .large .infos { grid-template-rows: 14px 30px 52px; }
   .large .niveau { font-size: 12px; line-height: 14px; height: 14px; }
-  .large .qui { grid-template: 62px 18px / 62px minmax(0, auto); }
+  .large .qui { grid-template: 62px 18px / 62px; }
+  .large .cote { grid-template-columns: 62px 56px minmax(0, 1fr); }
+  .large .cote.droite { grid-template-columns: minmax(0, 1fr) 56px 62px; }
   .large .qui .visage { width: 62px; height: 62px; }
   .large .centre > .visage { width: 52px; height: 56px; }
   .large .dire .bulle { font-size: calc(15px * var(--k, 1)); padding: 5px 11px; }
@@ -584,7 +639,6 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .phrase p { font-size: 22px; line-height: 28px; text-align: left; }
   .large .phrase p.petite { font-size: 20px; line-height: 26px; }
   .large .moi { grid-template: 37px 18px / 52px 100px minmax(0, 1fr); }
-  .large .moi.a4 { grid-template: 55px / 52px 100px minmax(0, 1fr); }
   .large .actions.n2 .btn { --t: 15px; }
   .large .actions.n3 .btn { --t: 14px; }
 }
@@ -594,6 +648,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .partie.large { grid-template-columns: minmax(0, 1fr) 250px; }
   .large .colonne { padding: 14px; }
   .large .haut.ronde { grid-template-columns: 44px minmax(0, 1fr) 226px minmax(0, 1fr) 44px; }
+  .large .haut .fait .points { --p: 12px; }
+  .large .fait .points .pastille { height: 15px; padding: 0; }
+  .large .fait .points.serre { gap: 2px 1px; }
   .large .haut.ronde.a3 { grid-template-columns: 44px minmax(0, 1fr) 40px minmax(0, 1fr) 44px; }
 }
 @media (min-width: 1024px) and (max-width: 1199px) and (min-height: 480px) and (max-height: 779px) {
@@ -601,7 +658,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .moi { grid-row: 4; }
   .large .main { grid-row: 5; }
   .large .phrase p { text-align: center; }
-  .large .moi, .large .moi.a4 { grid-template-columns: 52px 110px minmax(0, 480px); }
+  .large .recit ol { --ligne: 18px; height: 54px; }
+  .large .recit li p { line-height: 18px; }
+  .large .moi { grid-template-columns: 52px 110px minmax(0, 480px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

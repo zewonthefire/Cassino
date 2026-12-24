@@ -22,6 +22,8 @@ export interface TablePlan {
   buildH: number;
   /** The opponent's build at the top and yours at the bottom, loose cards between; or side by side when the table is short. */
   stacked: boolean;
+  /** Three and four players: a place for each, with the owner's name. */
+  titled: boolean;
   loose: (slot: number) => Box;
   /** One place per seat, the same all game long. Its left edge is fixed; it grows to the right. */
   build: (place: Place, count: number) => BuildPlan;
@@ -123,6 +125,7 @@ function layout(W: number, H: number, most: number, tight: boolean): TablePlan {
     step,
     buildH: bh,
     stacked,
+    titled: false,
     loose,
     build: (place, count) => {
       const row = place === 'moi' ? 1 : 0;
@@ -209,6 +212,7 @@ function round(W: number, H: number, most: number): TablePlan {
     step,
     buildH: bh,
     stacked: false,
+    titled: true,
     loose: (slot) => cells[slot] ?? place(slot + cols * rows - cells.length),
     // Every build fills its place: a name, a value and its cards are always read at the same spot.
     build: (p, count) => ({ ...at(p), ...fan(Math.min(half, 460), head, count, FAN_ROUND, { w: Math.max(card.w, 26), h: card.h }), w: half, title }),
@@ -221,20 +225,23 @@ function round(W: number, H: number, most: number): TablePlan {
 // ---------------------------------------------------------------- the card an opponent shows
 
 /**
- * Where an opponent shows its card before playing it: never over what it is about to take (`avoid`), and rather
- * away from the other cards too. On the side of whoever plays, or on the right.
+ * Where an opponent shows its card before playing it: always on the side of whoever plays, so that nobody else seems
+ * to have played it. There, never over what it is about to take (`avoid`), and rather away from the other cards too.
  */
 export function showAt(plan: TablePlan, W: number, H: number, size: { w: number; h: number }, avoid: readonly Box[], others: readonly Box[], side: Place): Box {
-  const xs = { gauche: [PAD, (W - size.w) / 2, W - PAD - size.w], face: [(W - size.w) / 2, W - PAD - size.w, PAD], droite: [W - PAD - size.w, (W - size.w) / 2, PAD], moi: [W - PAD - size.w] }[side === 'face' && plan.stacked ? 'droite' : side];
+  const middle = (W - size.w) / 2;
+  const duel = plan.titled ? null : [plan.stacked ? W - PAD - size.w : middle, middle, W - PAD - size.w, PAD, W * 0.3 - size.w / 2, W * 0.7 - size.w / 2];
+  // Side by side, the two halves of the table never overlap.
+  const xs = duel ?? { gauche: [PAD, W * 0.25 - size.w / 2], face: [middle, W * 0.42 - size.w / 2, W * 0.58 - size.w / 2], droite: [W - PAD - size.w, W * 0.75 - size.w / 2], moi: [W - PAD - size.w] }[side];
   // Six pixels above the loose cards first; else wherever it hides nothing it takes.
   const ys = [plan.loose(0).y - 6 - size.h, PAD, H - PAD - size.h, (H - size.h) / 2, 0].map((y) => Math.max(0, Math.min(H - size.h, y)));
   const over = (b: Box, list: readonly Box[]) => list.reduce((n, o) => n + Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y)), 0);
   let best: Box | null = null;
   let least = Infinity;
   for (const y of ys) {
-    for (const x of [...xs, W * 0.3 - size.w / 2, W * 0.7 - size.w / 2]) {
+    for (const x of xs) {
       const b = { x, y, ...size };
-      const cost = over(b, avoid) * 100 + over(b, others) + (y === ys[0] ? 0 : 1);
+      const cost = over(b, avoid) * 100 + over(b, others) + (duel ? 0 : over(b, [plan.corner])) + (y === ys[0] ? 0 : 1);
       if (cost < least - 0.5) [best, least] = [b, cost];
     }
   }

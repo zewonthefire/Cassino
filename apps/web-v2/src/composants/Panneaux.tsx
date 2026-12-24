@@ -52,7 +52,14 @@ export function Menu({ t, settings, setSettings, onOpen, onQuit, kept, preset, c
       <TablePicker look={settings.table} onPick={(table) => setSettings({ ...settings, table })} t={t} />
       {toggle(t.help, settings.help, () => setSettings({ ...settings, help: !settings.help }))}
       {toggle(t.sound, settings.sound, () => setSettings({ ...settings, sound: !settings.sound }))}
-      {toggle(t.fast, settings.fast, () => setSettings({ ...settings, fast: !settings.fast }))}
+      <div className="ligne rythme" role="radiogroup" aria-label={t.pace.title}>
+        <span>{t.pace.title}</span>
+        {(['slow', 'normal', 'fast'] as const).map((x) => (
+          <button type="button" key={x} role="radio" aria-checked={settings.pace === x} onClick={() => setSettings({ ...settings, pace: x })}>
+            {t.pace[x]}
+          </button>
+        ))}
+      </div>
       <button type="button" className="ligne" onClick={() => setSettings({ ...settings, lang: settings.lang === 'fr' ? 'en' : 'fr' })}>
         <span>{t.language}</span>
         <b>{t.otherLanguage}</b>

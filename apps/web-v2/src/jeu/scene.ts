@@ -31,7 +31,7 @@ export class Stage {
     this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  private rate = () => this.speed * (this.hurried ? 4 : 1);
+  rate = () => this.speed * (this.hurried ? 4 : 1);
 
   /** Touching the table during the opponent's move: the rest of it goes four times faster. */
   hurry() {
@@ -129,8 +129,15 @@ export interface Rhythm {
 }
 /** One opponent: laying 0.7 s, taking 1.6 s. */
 export const DUEL: Rhythm = { lay: 350, hit: 500, fall: 250, strike: 150, gather: 250, hold: 400, away: 300 };
-/** Two or three others in a row: laying 0.6 s, taking 1.2 s, stealing 1.5 s. */
+/** Two or three others in a row: laying 0.6 s, taking 1.2 s, stealing 1.5 s; and never less than READ between two of them. */
 export const ROUND: Rhythm = { lay: 300, hit: 370, fall: 200, strike: 150, gather: 200, hold: 230, away: 250 };
+
+/** With several others: how long a move is the last one written, at least, before the next one is. */
+export const READ = 1300;
+/** The least time from the start of a turn to its sentence: a pause, the card shown, its fall. */
+const LEAD = 150 + ROUND.lay + ROUND.fall;
+/** What is left to wait before the next player starts, `since` milliseconds of play after the last sentence came up. */
+export const restOf = (since: number): number => Math.max(0, READ - LEAD - since);
 
 export interface MoveScene {
   root: HTMLElement;

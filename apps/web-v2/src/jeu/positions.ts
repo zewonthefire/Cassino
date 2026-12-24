@@ -149,6 +149,11 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
     setup: { hands: ['AS 9D 2D 5C 8C', '9C', '8D', '10C'], size: [5, 6, 6, 6], loose: '10S 3H 2H', builds: [{ value: 9, seat: 0, cards: '5D 4D' }], piles: ['6S 8S 6D 5H', '4S 2S', 'AH', '7D 7S'], toMove: 1, last: 0, levels: ['', 'sharp', 'rookie', 'casual'] },
     answers: [(m) => m.type === 'capture' && m.value === 9 && !m.steals.length, (m) => m.type === 'discard' && RANK[m.card] === 8 && !m.preValue, (m) => m.type === 'capture' && m.value === 10 && m.steals.length === 1 && m.take.length > 1],
   },
+  /** Losses next to builds that stand: your partner's 10 is taken and they build again, a card is stolen from you. Many scoring cards won. */
+  'pertes-et-points': {
+    setup: { hands: ['8C 9D 2D 5C', '10H', '3C 3S 10S', '9C'], size: [4, 4, 4, 4], loose: '9S 4H', builds: [{ value: 8, seat: 0, cards: '6H 2H' }, { value: 10, seat: 2, cards: '7H 3H' }], piles: ['AC 6D 5H', 'AS 2S 10D', '6C', 'AH AD 4C'], toMove: 1, last: 0, levels: ['', 'casual', 'regular', 'sharp'] },
+    answers: [(m) => m.type === 'capture' && m.value === 10 && !m.steals.length, (m) => m.type === 'build' && m.value === 3, (m) => m.type === 'capture' && m.value === 9 && m.steals.length === 1],
+  },
   /** 9♦ takes 9♠ and digs into the pile: 5♥ with 4♥, 9♣ by itself, 6♠ with 3♣. */
   'vols-en-chaine': {
     setup: { me: '9D 2C 3D 7H 10S', loose: '9S 4H 3C', mine: '5S 8D', theirs: '2D 6S 9C 5H', oppCards: 6, deal: 2, last: 1 },
