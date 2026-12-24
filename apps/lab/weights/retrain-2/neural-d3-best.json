@@ -1,0 +1,268 @@
+{
+ "format": "kassino-net-1",
+ "encoding": 2,
+ "players": 3,
+ "rules": "khasino",
+ "ruleFlags": {
+  "preset": "khasino",
+  "spadesFivePlus": false,
+  "directSteal": false,
+  "stealChain": "paired",
+  "stealAloneNeedsJoin": true,
+  "stealOnCreate": false,
+  "takeoverExtras": true,
+  "takeoverStealNeedsJoin": true,
+  "stealNoBase": false,
+  "stealOnCreateWithBase": false,
+  "pileKeepsOrder": true,
+  "declareBuild": true,
+  "stealFromView": true
+ },
+ "sizes": [
+  580,
+  256,
+  256,
+  1
+ ],
+ "activation": "relu",
+ "target": "sign(d) + 0.05 d, d = final points minus those of the best other side",
+ "sha256": "260255405bdce4b1ebf9c0c4b8012c1da11660f4a31a59b4a239d3bdb3f3eeb9",
+ "check": {
+  "records": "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",
+  "outputs": [
+   -0.9592044949531555,
+   1.152276873588562,
+   0.5732649564743042,
+   1.1141411066055298,
+   -1.1017831563949585,
+   -1.0651296377182007,
+   -0.8285470008850098,
+   -1.1009345054626465,
+   -1.2123241424560547,
+   -1.2730029821395874,
+   -1.2183465957641602,
+   -1.2428852319717407,
+   0.3367791771888733,
+   -1.195771336555481,
+   -1.106746792793274,
+   -1.2485731840133667
+  ]
+ },
+ "training": {
+  "config": {
+   "hidden": [
+    256,
+    256
+   ],
+   "epochs": 6,
+   "batch": 8192,
+   "lr": 0.001,
+   "wd": 0.0001,
+   "no_augment": false,
+   "val_pct": 5,
+   "test_pct": 5,
+   "eval_steps": 1000,
+   "buffer_mb": 4096,
+   "seed": 478015933,
+   "data": [
+    {
+     "commit": "ba848f8172c4d28d7d04a5ae4b94b0ac30b31bb2",
+     "rules": "khasino",
+     "bots": [
+      {
+       "spec": "regular:weights=best",
+       "weights": [
+        1.00448,
+        0.286791,
+        0.753487,
+        0.471037,
+        0.809371,
+        2.396195,
+        0.431716,
+        -1.160431,
+        1.093895,
+        0.162163,
+        -0.101701,
+        0.32538,
+        0.623937,
+        1.072525,
+        -0.414395,
+        0.153013,
+        0.615807,
+        1.818987,
+        1.075481,
+        -2.119768,
+        -0.055678,
+        -0.855091,
+        -2.012074,
+        -2.08319,
+        -1.244479,
+        0.751564,
+        0.876169,
+        -1.451602,
+        -0.877025,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "net": null
+      },
+      {
+       "spec": "regular:weights=best",
+       "weights": [
+        1.00448,
+        0.286791,
+        0.753487,
+        0.471037,
+        0.809371,
+        2.396195,
+        0.431716,
+        -1.160431,
+        1.093895,
+        0.162163,
+        -0.101701,
+        0.32538,
+        0.623937,
+        1.072525,
+        -0.414395,
+        0.153013,
+        0.615807,
+        1.818987,
+        1.075481,
+        -2.119768,
+        -0.055678,
+        -0.855091,
+        -2.012074,
+        -2.08319,
+        -1.244479,
+        0.751564,
+        0.876169,
+        -1.451602,
+        -0.877025,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ],
+       "net": null
+      }
+     ],
+     "eps": 0.1,
+     "seed": 478015933,
+     "gamesPerShard": 1000,
+     "shards": 2000,
+     "encoding": 2
+    }
+   ],
+   "players": 3
+  },
+  "metrics": {
+   "steps": 50100,
+   "best_validation_mse": 0.3424584636228525,
+   "device": "AMD Radeon RX 9070 XT (17.0 GB), torch 2.9.1+rocm7.2.1.gitff65f5bc",
+   "train_games": 1799878,
+   "train_positions": 68395364,
+   "seconds": 161.63269460847368,
+   "test": {
+    "games": 100178,
+    "positions": 3806764,
+    "models": {
+     "linear": {
+      "mse": [
+       0.4772056774707162,
+       0.4744366069247747,
+       0.4799747480166577
+      ],
+      "sign_accuracy": [
+       0.8344147417596678,
+       0.8330564314641764,
+       0.8357730520551592
+      ]
+     },
+     "net": {
+      "mse": [
+       0.3419896965538376,
+       0.33933425071292905,
+       0.34464514239474614
+      ],
+      "sign_accuracy": [
+       0.8633989393616206,
+       0.8621261343041716,
+       0.8646717444190696
+      ]
+     },
+     "constant": {
+      "mse": [
+       1.162945847406774,
+       1.1610582134612912,
+       1.1648334813522567
+      ],
+      "sign_accuracy": [
+       0.6440493815744817,
+       0.6435124435837352,
+       0.6445863195652282
+      ]
+     }
+    },
+    "by_ply": [
+     {
+      "plies": [
+       1,
+       10
+      ],
+      "linear": 0.7017201566852076,
+      "net": 0.5874051656230931,
+      "constant": 1.157276693682403
+     },
+     {
+      "plies": [
+       11,
+       20
+      ],
+      "linear": 0.5084865764622296,
+      "net": 0.3996892228442881,
+      "constant": 1.1653264728100852
+     },
+     {
+      "plies": [
+       21,
+       30
+      ],
+      "linear": 0.3725551624937369,
+      "net": 0.24333052653532414,
+      "constant": 1.1717152562629352
+     },
+     {
+      "plies": [
+       31,
+       39
+      ],
+      "linear": 0.28827459843443404,
+      "net": 0.08641991487734718,
+      "constant": 1.1560947467378984
+     }
+    ],
+    "linear_minus_net_mse": [
+     0.13521598091687856,
+     0.13391440076331673,
+     0.13651756107044039
+    ]
+   }
+  }
+ }
+}
