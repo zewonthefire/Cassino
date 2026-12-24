@@ -69,7 +69,6 @@ export function makeBot(spec: BotSpec): Bot {
         nodes: Number(spec.opts.nodes ?? 400),
         look: Number(spec.opts.look ?? 0),
         tree: Number(spec.opts.tree ?? 0),
-        late: Number(spec.opts.late ?? 0),
       });
     default:
       throw new Error(`Bot inconnu : ${spec.name}`);
@@ -360,8 +359,6 @@ export interface NeuralOptions {
    * at most this many positions judged by the network per decision. It replaces `depth` and `nodes`.
    */
   tree: number;
-  /** While something is hidden: from this many cards left in all hands, imagine every candidate to the end of the game. */
-  late: number;
 }
 
 /** Looking ahead: candidates examined further, and moves weighed at each imagined turn. */
@@ -446,17 +443,14 @@ export class NeuralBot implements Bot {
       return s;
     }));
     const order = cand.map((_, k) => k).sort((a, b) => totals[b] - totals[a] || a - b);
-    const left = view.stock.length + view.hands.reduce((n, h) => n + h.length, 0);
-    const late = left <= this.o.late;
-    if (!this.o.look && !late) return cand[order[0]];
+    if (!this.o.look) return cand[order[0]];
 
-    const look = late ? left : this.o.look;
-    const finalists = late ? order : order.slice(0, FINALISTS);
+    const finalists = order.slice(0, FINALISTS);
     const deep = new Float64Array(cand.length);
     for (const states of after) {
       for (const k of finalists) {
         const s = states[k];
-        for (let d = 0; d < look && !s.done; d++) this.imagine(s, rng);
+        for (let d = 0; d < this.o.look && !s.done; d++) this.imagine(s, rng);
         deep[k] += this.value(s, seat);
       }
     }

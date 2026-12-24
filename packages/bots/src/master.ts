@@ -30,13 +30,13 @@ export function masterNet(players: number, preset: string): MasterNet | undefine
 }
 
 /**
- * The experimental level: the same networks, looking a full round of moves ahead while cards are hidden, and to the
- * end of the game when few cards are left. Second deal of two players, where nothing is hidden: a much larger search.
+ * The experimental level: the same networks, looking a full round of moves ahead while cards are hidden. Second deal
+ * of two players, where nothing is hidden: a much larger search.
  */
 const DEEP: Record<MasterNet['players'], Record<string, string>> = {
   2: { worlds: '40', top: '8', look: '4', tree: '4000' },
-  3: { worlds: '40', top: '8', look: '3', late: '15' },
-  4: { worlds: '40', top: '8', look: '4', late: '16' },
+  3: { worlds: '40', top: '8', look: '3' },
+  4: { worlds: '40', top: '8', look: '4' },
 };
 
 export function masterSpec(entry: MasterNet, net: Net, weights: number[], deep = false): BotSpec {

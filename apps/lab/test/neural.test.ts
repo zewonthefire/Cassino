@@ -186,7 +186,7 @@ function sameToSeat(s: State, seat: number, rng: Rng): State {
   return d;
 }
 
-for (const [name, opts] of [['', ',worlds=6'], [', looking ahead', ',worlds=3,look=4,late=12'], [', kept tree', ',worlds=2,tree=60']]) test(`no leak: the real hidden cards do not change the move${name}`, () => {
+for (const [name, opts] of [['', ',worlds=6'], [', looking ahead', ',worlds=3,look=4'], [', kept tree', ',worlds=2,tree=60']]) test(`no leak: the real hidden cards do not change the move${name}`, () => {
   const bot = neural(opts);
   const rng = new Rng(77);
   const x = new Float32Array(NINPUTS), y = new Float32Array(NINPUTS);
