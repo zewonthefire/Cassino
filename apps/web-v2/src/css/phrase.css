@@ -4,6 +4,10 @@
   .phrase p { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: calc(var(--corps) * var(--k, 1)); line-height: 26px; }
   .phrase .croix { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 7px; border-radius: 12px; background: var(--papier); color: var(--rouge); vertical-align: middle; }
   .phrase .croix svg { width: 15px; height: 15px; stroke-width: 3.6; }
+  /* Too long whatever its wording: two lines, in the same place. */
+  .phrase .double { white-space: normal; text-wrap: balance; line-height: 16px; }
+  .phrase .double .croix { width: 16px; height: 16px; margin-right: 5px; }
+  .phrase .double .croix svg { width: 10px; height: 10px; }
   /* The wordings, measured out of sight: the longest one that fits is shown. */
   .phrase .essai { visibility: hidden; position: absolute; left: 0; top: 0; }
   .phrase .essai p { position: static; transform: none; width: max-content; font-size: var(--corps); }

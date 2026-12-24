@@ -25,6 +25,16 @@ export interface PoseCarte extends Pose {
   r: number;
   h: number;
 }
+/** A loose card is always whole, with the shape of a real one. `t`: how far a finger may land beside it, before `s`; `serre`: a tight row. */
+export interface PoseLibre extends Pose {
+  r: number;
+  t: number;
+  serre: boolean;
+}
+/** What already stands on your own row: a build, whose value (`tete` wide) is never covered, or the print of one. */
+export interface Occupe extends Box {
+  tete: number;
+}
 type Point = { x: number; y: number };
 type Autre = Exclude<Place, 'moi'>;
 /** The trace of a move: from `x` to the right, up to `droite`, or centred on `milieu` and never past `max`. */
@@ -46,6 +56,10 @@ export interface Geometrie {
   c: number;
   n: number;
   grand: boolean;
+  /** How much the whole game is enlarged on the glass (`cadre`). */
+  loupe: number;
+  /** The smallest letters: 14 px on the glass, even when a low window reduces the game. */
+  petit: number;
   /** Between two sizes: the lowest phone, the high one, the computer. */
   L: (a: number, b: number, d?: number) => number;
   /** The case of what each one won. `devant`: the height of its front. */
@@ -68,8 +82,12 @@ export interface Geometrie {
   /** The play area. */
   zone: Box;
   blocs: Record<Place, Box>;
-  /** Places of `n` loose cards. */
-  libres: (n: number) => PoseCarte[];
+  /** Places of `n` loose cards: the same four up to four cards, so that nothing moves when one is laid or leaves. */
+  libres: (n: number) => PoseLibre[];
+  /** With three and four players, past a full row: loose cards take your own row too. */
+  pleine: (n: number) => boolean;
+  /** Your own row while you compose: `k` cards you are stealing, or the card to lay when the row is full. `ici`: what is on it; `depuis`: where its free part begins. */
+  tonRang: (n: number, k: number, ici?: Occupe | null, depuis?: number) => (Pose & { r: number })[];
   /** Your own build, which makes room when `n` loose cards need your row. */
   rangMoi: (n: number) => Box;
   main: (n: number) => PoseCarte[];
@@ -79,8 +97,10 @@ export interface Geometrie {
   feuille: Box;
   menu: Point;
   indice: Box;
-  scores: { x: number; y: number; pas: number; gain: number; max: number };
-  perdus: { bloc: Box; carte: { droite: number; y: number } };
+  /** `court`: no room under a token, points jump on its corner. */
+  scores: { x: number; y: number; pas: number; gain: number; court: boolean; max: number };
+  /** What was taken from you: the print of your build, and your stolen cards on its left. */
+  perdus: { bloc: Box; cartes: { x: number; y: number; h: number } };
   table: { y: number; x1: number; x2: number; epaule: number; bas: number; r: number };
   objets: { verre: Pose; cendrier: Pose };
   sieges: Autre[];
@@ -115,10 +135,10 @@ export const isWide = () => typeof innerWidth !== 'undefined' && ecranLarge(inne
 
 export const meets = (a: Box, b: Box, air = 0) => a.x < b.x + b.w + air && b.x < a.x + a.w + air && a.y < b.y + b.h + air && b.y < a.y + a.h + air;
 
-export function geometrie(W: number, H: number, n = 4, grand = false): Geometrie {
+export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1): Geometrie {
   const k = grand ? 1 : borne((H - 560) / 284, 0, 1), L = (a: number, b: number, d = b) => (grand ? d : a + (b - a) * k), c = W / 2;
   // Filled field by field, in the order of the mock-up.
-  const g = { W, H, k, c, n, grand, L } as Geometrie, seul = n === 2, trois = n === 3, haut = grand ? Math.max(0, (H - 760) / 2) : 0, bas = grand ? H - haut : H;
+  const g = { W, H, k, c, n, grand, loupe, L } as Geometrie, seul = n === 2, trois = n === 3, haut = grand ? Math.max(0, (H - 760) / 2) : 0, bas = grand ? H - haut : H;
   // The bottom, from your chair to the middle: your hand, your case, the sentence.
   const ew = L(50, 58, 68), eh = L(61, 73, 84);
   g.etui = { w: ew, h: eh, devant: L(35, 43, 48) };
@@ -126,9 +146,9 @@ export function geometrie(W: number, H: number, n = 4, grand = false): Geometrie
   const moiY = g.mainY - eh - L(1, 2, 8);
   g.phrase = { x: grand ? c - 310 : 8, w: grand ? 620 : W - 16, y: moiY - L(27, 33, 38), h: L(26, 30, 32) };
   // The busts. `B` is the width of the drawing; the face is a little more than half of it.
-  const B = grand ? 146 : seul ? L(104, 144) : trois ? L(94, 118) : Math.max(L(94, 116), W >= 390 ? 110 : 0), Bh = (B * 112) / 120, debord = grand ? 0 : L(27, 32);
+  const B = grand ? 146 : seul ? L(104, 144) : trois ? L(96, 118) : Math.max(L(96, 116), W >= 390 ? 110 : 0), Bh = (B * 112) / 120, debord = grand ? 0 : L(27, 32);
   const hautV = haut + (seul ? L(-2, 26, 8) : L(-3, 12, 8)), coteY = haut + (trois ? L(82, 96, 128) : L(83, 196, 196)), zw = grand ? 620 : W - 2 * L(8, 12), zx = c - zw / 2;
-  g.B = B; g.Bh = Bh;
+  g.petit = L(14, 14, 17.6); g.B = B; g.Bh = Bh;
   const gx0 = grand ? zx - 26 - ew - 10 - B : -debord; // the bust on the left; the one on the right is its mirror
   // Two players on a phone: whoever sits across moves to the right with their case, so that both tokens and their names stand on the left without touching their head.
   const cf = c + (seul && !grand ? L(14, 16) : 0);
@@ -153,31 +173,39 @@ export function geometrie(W: number, H: number, n = 4, grand = false): Geometrie
   // The board: the play area.
   const zy = seul ? hautV + Bh + L(10, 16, 18) : grand ? haut + (trois ? 96 : hautV - haut + Bh + 18) : coteY + Bh + L(10, 14), z = { x: zx, y: zy, w: zw, h: g.phrase.y - L(3, 8, 8) - zy };
   g.zone = z;
-  const pad = L(8, 12, 14), gx = L(5, 8, 10), gy = L(4, 9, 9), x0 = z.x + pad, iw = z.w - 2 * pad, hA = L(44, 66, 66), hC = L(45, 60, 62), reste = z.h - 2 * pad - 2 * gy - hA;
+  const pad = L(8, 12, 14), gx = L(5, 8, 10), gy = L(4, 9, 9), x0 = z.x + pad, iw = z.w - 2 * pad, hA = L(44, 66, 66), hC = L(45, 60, 67), reste = z.h - 2 * pad - 2 * gy - hA;
   // Top row: one build for each of the others, on their side. Middle row: the loose cards. Bottom row: yours, and the cards you play.
   const nb = n - 1, wA = seul ? Math.min(iw, L(190, 210, 230)) : (iw - (nb - 1) * gx) / nb, yA = z.y + pad, yB = yA + hA + gy, hB = reste - hC, yC = yB + hB + gy, wM = seul ? L(150, 180, 190) : L(110, 122, 170);
   g.blocs = { gauche: { x: x0, y: yA, w: wA, h: hA }, face: { x: c - wA / 2, y: yA, w: wA, h: hA }, droite: { x: x0 + iw - wA, y: yA, w: wA, h: hA }, moi: { x: c - wM / 2, y: yC, w: wM, h: hC } };
   g.prises.moi = { x: c, y: yC + hC / 2 + (grand ? 0 : 1), s: L(0.4, 0.55, 0.55) };
   if (seul) g.prises.face = { x: c, y: yA + hA / 2, s: sf }; // two players: each one's capture opens on their own row of the play area
-  const col = grand ? 6 : 5, wMax = grand ? 92 : seul ? 80 : 72, colonnes = (m: number, y: number, hr: number, w: number) => { const e = Math.min(16, (iw - m * w) / Math.max(1, m - 1)), x = c - (m * w + (m - 1) * e) / 2, h = Math.min(hr, (w * CH) / CW); return Array.from({ length: m }, (_, i) => ({ x: x + i * (w + e), y: y + (hr - h) / 2, r: 0, s: w / CW, h: h / (w / CW) })); };
-  /** `n` places. Up to four cards, the row is centred both ways. A card that leaves keeps its hole: nobody moves. */
-  const rangs = (n: number): { places: PoseCarte[]; moi?: Box } => {
+  // A loose card always has the shape of a real one, whole: the row gives its height, its width follows. A narrow one is touched over 50 px, in the space around it.
+  const col = grand ? 6 : 5, wMax = grand ? 92 : seul ? 80 : 72, taille = (hr: number, w: number) => { const h = Math.min(hr, (w * CH) / CW); return { h, w: (h * CW) / CH, s: h / CH, serre: h < (w * CH) / CW - 1 }; };
+  const marge = (f: { w: number; s: number }, pas: number) => Math.max(0, Math.min(50, pas) - f.w) / 2 / f.s;
+  const colonnes = (m: number, y: number, hr: number, large: number): PoseLibre[] => { const f = taille(hr, large), e = Math.min(16, (iw - m * f.w) / Math.max(1, m - 1)), x = c - (m * f.w + (m - 1) * e) / 2; return Array.from({ length: m }, (_, i) => ({ x: x + i * (f.w + e), y: y + (hr - f.h) / 2, r: 0, s: f.s, t: marge(f, f.w + e), serre: f.serre })); };
+  const rangs = (n: number): { places: PoseLibre[]; moi?: Box } => {
     if (seul && !grand) { // two players on a phone: a row of four, then two rows; five to a row from the ninth card
       const m = n > 8 ? Math.ceil(n / 2) : 4, w = Math.min(wMax, (iw - (m - 1) * gx) / m);
-      if (n <= 4) return { places: colonnes(n, yB, hB, w) };
+      if (n <= 4) return { places: colonnes(4, yB, hB, w) };
       const hr = (hB - gy) / 2; return { places: [...colonnes(m, yB, hr, w), ...colonnes(m, yB + hr + gy, hr, w)] };
     }
-    if (n <= col) { // the whole card if it stays 56 px wide; else wider, and cut at the bottom
-      const m = Math.max(4, n), entiere = Math.min(wMax, (hB * CW) / CH, (iw - (m - 1) * gx) / m); return { places: colonnes(n, yB, hB, entiere >= 56 ? entiere : Math.min(wMax, (iw - (col - 1) * gx) / col)) };
-    }
-    // Past a full row, the bottom row serves too, around your build; cards are cut at the bottom, never their rank.
-    const hr = reste / 2, w = Math.min(wMax, (iw - (col - 1) * gx) / col), h = Math.min(hr, (w * CH) / CW), y2 = yB + hr + gy, r = n - col, gauche = Math.ceil(r / 2), pas = Math.min(w + gx, (iw - wM - gx) / r);
-    const x5 = c - (col * w + (col - 1) * gx) / 2, xb = c - (r * pas + wM) / 2, hb = Math.min(hr, L(60, 60, 66));
-    const moi = { x: xb + gauche * pas + (pas < w ? 2 : 0), y: y2 + (hr - hb) / 2, w: wM, h: hb };
-    return { moi, places: Array.from({ length: n }, (_, i) => ({ x: i < col ? x5 + i * (w + gx) : xb + (i - col) * pas + (i - col >= gauche ? wM + gx : 0), y: (i < col ? yB : y2) + (hr - h) / 2, r: 0, s: w / CW, h: h / (w / CW) })) };
+    if (n <= col) { const m = Math.max(4, n); return { places: colonnes(m, yB, hB, Math.min(wMax, (iw - (m - 1) * gx) / m)) }; }
+    // Past a full row, the bottom row serves too, around your build.
+    const hr = reste / 2, w = Math.min(wMax, (iw - (col - 1) * gx) / col), haut5 = colonnes(col, yB, hr, w), f = taille(hr, w), y2 = yB + hr + gy, r = n - col, gauche = Math.ceil(r / 2);
+    const e = haut5[1].x - haut5[0].x - f.w, pas = Math.min(f.w + e, (iw - wM - 2 * gx) / r), bord = Math.max(gx, pas - f.w), rang = (k: number) => (k ? (k - 1) * pas + f.w + bord : 0), xb = c - (rang(gauche) + wM + rang(r - gauche)) / 2, hb = Math.min(hr, L(60, 60, 66));
+    const moi = { x: xb + rang(gauche), y: y2 + (hr - hb) / 2, w: wM, h: hb };
+    return { moi, places: [...haut5, ...Array.from({ length: r }, (_, i) => ({ x: i < gauche ? xb + i * pas : xb + rang(gauche) + wM + bord + (i - gauche) * pas, y: y2 + (hr - f.h) / 2, r: 0, s: f.s, t: marge(f, pas), serre: f.serre }))] };
   };
   g.libres = (n) => rangs(n).places;
   g.rangMoi = (n) => rangs(n).moi ?? g.blocs.moi;
+  g.pleine = (n) => n > col && !(seul && !grand);
+  // Beside your build or its print, on its cards only when there is no other way, never on its value. A full board: in the place of your build, or on its cards.
+  g.tonRang = (n, k, ici, depuis = 0) => {
+    const s = g.prises.moi.s, w = CW * s, serre = g.pleine(n), b = g.rangMoi(n), y = serre ? b.y + (b.h - CH * s) / 2 : g.prises.moi.y - (CH * s) / 2;
+    const x2 = serre ? b.x + b.w - (ici ? L(11, 14, 14) : 3) : z.x + z.w - pad, x1 = ici ? borne(x2 - w - L(17, 20, 30) * (k - 1), ici.x + ici.tete, ici.x + ici.w + L(12, 16, 16)) : serre ? b.x + 3 : Math.max(z.x + pad + 4, depuis);
+    const pas = Math.min(w + (serre ? 6 : 12), (x2 - x1 - w) / Math.max(1, k - 1)), tout = (k - 1) * pas + w, x = ici ? x1 : borne(c - tout / 2, x1, x2 - tout);
+    return Array.from({ length: k }, (_, i) => ({ x: x + i * pas, y, s, r: 0 }));
+  };
   // The hand: a gentle fan up to seven cards; past that, on a phone, two straight rows of lower cards. Always whole, 44 px in sight at least.
   g.main = (n: number) => {
     const deux = n > 7 && !grand, par = deux ? Math.ceil(n / 2) : n, dispo = grand ? 900 : W - 2 * L(8, 10), hm = bas - g.mainY;
@@ -196,9 +224,9 @@ export function geometrie(W: number, H: number, n = 4, grand = false): Geometrie
   g.menu = { x: grand ? gx0 : L(0, 8), y: haut + L(2, 10) };
   g.indice = { x: grand ? W - gx0 - 92 : W - L(seul ? 64 : 74, 72), y: haut + L(-6, -2), w: L(72, 72, 88), h: L(48, 52, 64) };
   // The scores: us and them with four players; one each with two and three. `gain`: where points won or lost pop up, under the token.
-  g.scores = { x: grand ? gx0 + 62 : trois ? L(56, 64) : L(52, 62) - (seul ? L(8, 10, 4) : 0), y: haut + L(2, 10), pas: trois ? L(68, 72, 84) : seul ? L(44, 46, 74) : L(46, 48, 56), gain: !grand && k < 0.4 ? 37 : 59, max: seul && !grand ? cf - B * 0.3 : W };
-  // What you lost: the print of your build, in its place; the stolen card, against your case.
-  g.perdus = { bloc: { x: c - wM / 2, y: yC, w: wM, h: hC }, carte: { droite: g.etuis.moi.x - L(3, 3, 8), y: moiY - L(4, -4, -6) } };
+  g.scores = { x: grand ? gx0 + 62 : trois ? L(56, 64) : L(52, 62) - (seul ? L(8, 10, 4) : 0), y: haut + L(2, 10), pas: trois ? L(68, 72, 84) : seul ? L(44, 46, 74) : L(46, 48, 56), gain: L(57, 59, 59), court: !grand && (trois || k < 0.5), max: seul && !grand ? cf - B * 0.3 : W };
+  // What you lost: the print of your build, in the middle of your row; the stolen cards, on its left.
+  const wP = L(106, 118, 170); g.perdus = { bloc: { x: c - wP / 2, y: yC, w: wP, h: hC }, cartes: { x: z.x + L(4, 5, 14), y: yC, h: hC } };
   // The table: its width far away and on your side, the height of its shoulders.
   g.table = grand ? { y: trois ? coteY - 44 : hautV + Bh * 0.8, x1: c - 350, x2: c - 530, epaule: coteY + 30, bas: bas - 60, r: 120 } : { y: trois ? coteY - L(10, 14) : hautV + Bh * 0.8, x1: L(40, 46), x2: 3, epaule: Math.max(z.y - L(40, 60), hautV + Bh * 0.8 + 34), bas: g.mainY + L(64, 78), r: 74 };
   // The old table: the glass and the ashtray, where nothing is ever played. Drawn 60x78 and 70x44, their foot at `y`.
@@ -215,11 +243,28 @@ export function geometrie(W: number, H: number, n = 4, grand = false): Geometrie
   return g;
 }
 
-/** The order loose cards take their places in: from the middle outwards for the four that are always there. */
-const MILIEU = [1, 2, 0, 3];
+/** Between these heights, is the case of whoever sits across in the way, on the right of the screen? */
+export const besideCase = (g: Geometrie, top: number, bottom: number) => !g.grand && g.n !== 3 && bottom > g.etuis.face.y && top < g.etuis.face.y + g.etui.h;
+
 /** How many places the board shows for these slots: four at least, so that a card laid never moves the others. */
 export const placesPour = (slots: number) => Math.max(4, slots);
-export const placeDe = (slot: number) => MILIEU[slot] ?? slot;
+/** From the middle outwards. */
+const MILIEU = [1, 2, 0, 3];
+/**
+ * The place of a slot among those of `n` cards. Slots are taken in order (partie.ts); the first four go from the middle of
+ * the first row outwards, and a card never changes row when the board makes room.
+ */
+export function placeDe(slot: number, places: readonly Pose[]): number {
+  if (slot < 4) return MILIEU[slot];
+  const row = places.findIndex((p) => Math.abs(p.y - places[0].y) > 4);
+  if (row < 0) return slot;
+  // Two equal rows: four in the second one, then the ends.
+  if (places.length === 2 * row) return slot < 8 ? row + MILIEU[slot - 4] : slot % 2 ? row + (slot - 1) / 2 : slot / 2;
+  // A full row, then your own row: one card on the left of your build, one on the right, and so on.
+  if (slot < row) return slot;
+  const k = slot - row;
+  return k % 2 ? row + Math.ceil((places.length - row) / 2) + (k - 1) / 2 : row + k / 2;
+}
 
 /** A build does not stretch: in a wide row it is as wide as its cards, against the side of its owner. */
 export function ajuster(z: Box, cartes: number, q: Place): Box {
@@ -228,6 +273,12 @@ export function ajuster(z: Box, cartes: number, q: Place): Box {
   const w = Math.min(z.w, Math.max(132, cartes > 6 ? 0 : 66 + cartes * (CW * s + 3)));
   return { ...z, w, x: q === 'gauche' ? z.x : q === 'droite' ? z.x + z.w - w : z.x + (z.w - w) / 2 };
 }
+
+/**
+ * A card under 59 px wide on the glass would have a figure lower than 16 px: it is drawn "menue", with a larger rank and
+ * suit. The size of its figure (`--rang` in the look), or null for the usual drawing.
+ */
+export const menue = (g: Geometrie, s: number): string | null => (s * g.loupe < 0.7 ? `${Math.max(54, 25.4 / g.loupe / s).toFixed(1)}px` : null);
 
 /** The transform of something placed in the game. */
 export const forme = (e: { x: number; y: number; s?: number; r?: number }) => `translate(${e.x.toFixed(2)}px, ${e.y.toFixed(2)}px)${e.r ? ` rotate(${e.r.toFixed(2)}deg)` : ''}${e.s === undefined || e.s === 1 ? '' : ` scale(${e.s.toFixed(4)})`}`;

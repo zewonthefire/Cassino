@@ -65,7 +65,7 @@ export function Menu({ t, settings, setSettings, onOpen, onQuit, kept, preset, c
         <span>{t.language}</span>
         <b>{t.otherLanguage}</b>
       </button>
-      <button type="button" className="ligne cahier" onClick={() => onOpen('journal')}>
+      <button type="button" className="ligne" onClick={() => onOpen('journal')}>
         <span>{t.journal}</span>
       </button>
       <button type="button" className="ligne" onClick={() => onOpen('rules')}>

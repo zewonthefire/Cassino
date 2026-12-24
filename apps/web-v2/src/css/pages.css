@@ -196,10 +196,7 @@
   .page .btn.second:hover { background: var(--creux); }
   .page .ico:not([aria-disabled='true']):hover, .page .duo button:hover, .page .langue:hover, .page .ligne:hover, .page .nombre button:not(.on):hover, .page .choix button:not(.on):hover, .page .siege:not([aria-checked='true'], .moi):hover { background: var(--creux); }
 }
-.page .ligne.cahier { display: none; }
 @media (max-width: 339px) {
-  .page .ico.cahier { display: none; }
-  .page .ligne.cahier { display: flex; }
   .page .choix { gap: 1px; }
   .page .choix .n { padding: 0; letter-spacing: -0.045em; }
   .page .choix .essaie { margin-left: 7px; }

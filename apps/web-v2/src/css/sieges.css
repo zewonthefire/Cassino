@@ -24,6 +24,10 @@
   .nom.vif .allumee { opacity: 1; }
   .nom.vif > :first-child { opacity: 0; }
   .nom .grande-etiquette { font-size: 17px; line-height: 21px; }
+  /* Against a case, its margins tighten. */
+  .nom.serre span { padding: 0 3px; }
+  .nom.serre .allumee { padding: 1px 4px; }
+  .nom-lampe.serre { padding: 0 3px; }
 
   /* The cases: a thick pile, half slipped in, never the look of a card to play. The back, the pile, then the front. */
   .etui-dos { position: absolute; z-index: 6; left: 0; top: 0; pointer-events: none; }
@@ -60,7 +64,6 @@
   .jeton .points { position: absolute; right: 0; top: 22px; }
   .jeton .points svg { width: 12px; height: 12px; }
   .jeton .qui { display: block; width: max-content; margin: 1px 0 0 50%; transform: translateX(-50%); }
-  .a-deux:not(.grand) .jeton .qui { font-size: var(--petit); }
   .gain { position: absolute; z-index: 11; left: 0; top: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap; pointer-events: none; animation: saute 1.5s both; }
 
   /* The lamp gives the hint, and says so. */
