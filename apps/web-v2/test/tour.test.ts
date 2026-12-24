@@ -1,9 +1,11 @@
 // The turn composer against the engine: every legal move can be composed, and nothing else can be confirmed.
 import { describe, expect, it } from 'vitest';
 import { RANK, Rng, apply, cardName, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, opponentsOf, parseCards, type Move, type Preset, type State } from '@kassino/engine';
-import { buttonFaces, composing } from '../src/jeu/phrase.ts';
 import { factsFor, factsOf } from '../src/jeu/regles.ts';
-import { EMPTY, buttonsFor, prepare, read, touchHand, touchItem, turnOf, unfinished, type Position, type Refusal, type Turn } from '../src/jeu/tour.ts';
+import { lossesOf } from '../src/jeu/partie.ts';
+import { buttonFaces, composing } from '../src/jeu/phrase.ts';
+import { loadPosition, scripted } from '../src/jeu/positions.ts';
+import { EMPTY, buttonsFor, prepare, read, touchHand, touchItem, turnOf, unfinished, whyOf, type Answer, type Position, type Refusal, type Turn } from '../src/jeu/tour.ts';
 import { TEXTS } from '../src/textes.ts';
 
 const GAMES = 260;
@@ -158,6 +160,57 @@ describe('the reason of a refusal is the rule that forbids it', () => {
   it('two builds never share a value, and a locked one never changes', () => {
     const s = table({ hand: '3D 8C 7D', loose: '5C', theirs: [8, '6H 2H'] });
     expect(refused(s, '3D', ['L:5C'])).toMatchObject({ why: 'valueTaken' });
+  });
+});
+
+/** The same, from a test position, with everything that is said. */
+function told(position: string, keys: string[], lang: 'fr' | 'en' = 'fr') {
+  const { s } = loadPosition(position)!;
+  const p = prepare(s);
+  let a: Answer = { turn: EMPTY };
+  for (const k of keys) a = k[0] === 'H' ? touchHand(p, a.turn, card(k.slice(2))) : touchItem(p, a.turn, k[0] === 'B' ? k : `${k[0]}:${card(k.slice(2))}`);
+  const names = { me: 0, of: () => 'Virgule' };
+  const v = read(p, a.turn);
+  return { done: [...v.done].sort(), options: v.options.length, said: a.refusal ? TEXTS[lang].refuse(s, a.refusal, names) : composing(p, a.turn, v, TEXTS[lang], names, { help: false }) };
+}
+
+describe('what the reviewers of cycle 3 found', () => {
+  it('a second steal is refused: only the move still ticked is named, whole', () => {
+    const want = ['On ne vole pas une carte seule. Ton 9 prend 9♠ et 3♥ + 6♥ volé.', 'On ne vole pas une carte seule.'];
+    expect(told('vol', ['H:9D', 'L:9S', 'P:6H', 'P:2C']).said).toEqual(want);
+    expect(told('repos', ['H:9D', 'L:9S', 'L:3H', 'P:6H', 'P:2C']).said).toEqual(want);
+  });
+  it('4♣ with 5♦ builds 9: a stolen card cannot go into it', () => {
+    expect(told('repos', ['H:4C', 'L:5D', 'P:6H']).said[0]).toMatch(/^Une carte volée ne commence pas une construction\./);
+  });
+  it('a second step is never ticked on its own', () => {
+    expect(told('repos', ['H:9D', 'L:9S', 'L:5D'])).toMatchObject({ options: 0, done: [`L:${card('5D')}`, `L:${card('9S')}`].sort() });
+    expect(told('repos', ['H:9D', 'L:9S', 'L:5D', 'L:3H']).said[0]).toBe('Tu construis 8 avec 5♦ + 3♥, puis 9♦ prend 9♠.');
+  });
+  it('2♦ dropped on 9♠: the sum, and what the 9♠ does', () => {
+    expect(told('repos', ['H:2D', 'L:9S']).said[0]).toBe('7 + 2 = 9 : tu reprends le 7 de Virgule avec 2♦, et 9♠ s’y ajoute.');
+    expect(told('repos', ['H:2D', 'L:9S'], 'en').said[0]).toBe('7 + 2 = 9: you take over Virgule’s 7 with 2♦, and 9♠ joins it.');
+  });
+  it('a card that only wants a second build hears so, not that it cannot be laid', () => {
+    const s = table({ hand: '4S 9H 7C', loose: '3D', mine: [9, '9D'] });
+    s.deal = 1;
+    const r = touchHand(prepare(s), EMPTY, card('4S')).refusal!;
+    expect(TEXTS.fr.refuse(s, r, { me: 0, of: () => 'Virgule' })).toEqual(['Une seule construction à la fois : prends d’abord ton 9.']);
+  });
+  it('“+” only adds up: what was stolen is a list, after the build taken and its card', () => {
+    const { s, answers } = loadPosition('reprise-subie')!;
+    const m = scripted(s, answers[0])!;
+    const losses = lossesOf({ before: s, move: m, seat: 1 }, 0);
+    const names = { me: 0, of: () => 'Virgule' };
+    expect(TEXTS.fr.yourTurnAfter(s, m, names, losses, false)).toContain('Virgule a pris ton 9 avec 9♥ et volé 6♥ et 7♣. À toi.');
+    expect(TEXTS.en.yourTurnAfter(s, m, names, losses, false)).toContain('Virgule took your 9 with 9♥ and stole 6♥ and 7♣. Your turn.');
+  });
+  it('the hint says why in four words, and the risk', () => {
+    const { s } = loadPosition('repos')!;
+    const p = prepare(s);
+    const build = p.moves.find((m) => m.type === 'build' && m.value === 9 && !m.preValue && m.take.length)!;
+    expect(whyOf(p, build)).toEqual({ reason: { kind: 'keeps', card: card('9D') }, risk: { kind: 'card', value: 9 } });
+    expect(TEXTS.fr.advice(s, build, { me: 0, of: () => 'Virgule' }, whyOf(p, build))[0]).toMatch(/Ton 9♦ le prendra\. Risque : un autre 9\.$/);
   });
 });
 

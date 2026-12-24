@@ -9,7 +9,19 @@
     <title>Cassino 40</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Until the scripts are there: the name, and a sign that something is coming. -->
+    <div id="root">
+      <div style="height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #3a1226; color: #fffdf8; font: 700 34px/1.1 system-ui, sans-serif">
+        <style>
+          @keyframes venir { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+        </style>
+        Cassino 40
+        <div role="progressbar" aria-label="Cassino 40" style="width: 180px; height: 6px; border-radius: 3px; overflow: hidden; background: #6b3a4d">
+          <div style="width: 60px; height: 6px; background: #ffe14d; animation: venir 1.2s linear infinite"></div>
+        </div>
+        <span style="font-size: 15px; font-weight: 500">Chargement · Loading</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

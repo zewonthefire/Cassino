@@ -1,6 +1,6 @@
 // The top of the screen: whoever plays with the person, their piles, what they say. One opponent has the whole
 // width; with three or four players everybody keeps their side, and the table loses nothing.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { POINTS, SPADE, teamOf, type State } from '@kassino/engine';
 import type { Guest, Table } from '../jeu/convives.ts';
 import type { Mood } from '../jeu/personnages.ts';
@@ -40,7 +40,7 @@ function Pile({ seat, view: { top, stolen }, name, state, last, gain, onItem, t 
       ) : (
         <span className="vide" role="img" aria-label={`${t.theirPile(name)} : ${t.emptyPile}`} />
       )}
-      {gain && <Gain key={gain.id} n={gain.n} />}
+      {gain && <Gain key={gain.id} n={gain.n} t={t} />}
       {stolen.length > 0 && (
         <span className="volees">
           {stolen.map((c) => (
@@ -56,11 +56,15 @@ function Pile({ seat, view: { top, stolen }, name, state, last, gain, onItem, t 
   );
 }
 
-export const Gain = ({ n }: { n: number }) => (
-  <span className="gain" aria-hidden="true">
-    +{n}
-  </span>
-);
+/** What a pile just won, in words: "+1" on a card is a point. Gone once read, the label under it comes back. */
+export function Gain({ n, t }: { n: number; t: Texts }) {
+  const [on, setOn] = useState(true);
+  return on ? (
+    <span className="gain" aria-hidden="true" onAnimationEnd={() => setOn(false)}>
+      {t.cards(n)}
+    </span>
+  ) : null;
+}
 
 /** The cards that score, in a pile: always in sight, for both sides. */
 export const Points = ({ cards, t }: { cards: number[]; t: Texts }) => (

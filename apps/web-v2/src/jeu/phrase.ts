@@ -4,8 +4,6 @@ import { cardName, type Move } from '@kassino/engine';
 import type { Names, Texts } from '../textes.ts';
 import { buttonsFor, type Button, type Position, type Turn, type View } from './tour.ts';
 
-const itemName = (k: string) => (k[0] === 'B' ? k.slice(2) : cardName(Number(k.slice(2))));
-
 const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
 export interface ButtonFace {
@@ -43,14 +41,14 @@ export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts, told 
 }
 
 export function composing(p: Position, turn: Turn, view: View, t: Texts, names: Names, o: { help: boolean }): string[] {
-  const touched = turn.touched.map(itemName).join(' + ');
+  const mine = (v: number) => p.s.builds.some((b) => b.value === v && b.owner === p.s.toMove);
+  const touched = turn.touched.map((k) => (k[0] === 'B' ? t.itsBuild(Number(k.slice(2)), mine(Number(k.slice(2)))) : cardName(Number(k.slice(2)))));
   if (turn.card === null) return t.whichCard(touched);
   const card = cardName(turn.card);
   const { options } = view;
   if (options.length > 1) {
     const verbs = [...new Set(options.map((m) => t.verb(p.s, m, names)))];
-    const label = touched ? `${card} + ${touched}` : card;
-    return verbs.length > 3 || verbs.length < 2 ? [t.question(label, ['', ''])[1]] : t.question(label, verbs);
+    return t.question(card, touched, verbs.length > 3 ? [] : verbs);
   }
   if (options.length === 1 && view.full) {
     const said = t.mine(p.s, options[0], names);
@@ -62,7 +60,7 @@ export function composing(p: Position, turn: Turn, view: View, t: Texts, names: 
     }
     return said;
   }
-  if (touched) return t.goOn([card, touched].join(' + '));
+  if (touched.length) return t.goOn(card, touched);
   const has = (x: Move['type']) => view.pool.some((m) => m.type === x && !m.preValue);
   const next = t.touchNext(card, { take: has('capture'), build: has('build'), raise: has('takeover'), lay: options.some((m) => m.type === 'discard') });
   return o.help ? next : next.slice(1);

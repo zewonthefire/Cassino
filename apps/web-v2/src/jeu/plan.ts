@@ -152,7 +152,7 @@ function fan(most: number, head: number, count: number, max: number, card: { w: 
       if (band < BAND_MIN) band = 0;
     } else band = card.w;
   }
-  return { w: band ? head + 12 + (count - 1) * band + last : Math.min(most, head + 160), head, card, band, last };
+  return { w: band ? head + 12 + (count - 1) * band + last : Math.min(most, head + 190), head, card, band, last };
 }
 
 function propsAt(W: number, H: number, wide: boolean): TablePlan['props'] {

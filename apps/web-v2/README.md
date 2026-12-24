@@ -59,6 +59,8 @@ Positions:
 | `src/jeu/plan.ts` | Places of cards and builds on the table |
 | `src/jeu/scene.ts` | Moves told beat by beat; one clock for every wait and animation |
 | `src/jeu/retour.ts` | What Escape and the phone's back button close |
+| `src/jeu/reseau.ts` | The networks of the strongest levels: how far their download is, and waiting for them |
+| `src/ecrans.ts` | The game and its result, in a second script loaded right after the home screen |
 | `src/jeu/ajuster.ts` | Labels that get smaller when the phone enlarges text |
 | `src/jeu/tables.ts`, `src/composants/Tapis.tsx` | The three tables; their colours are in `src/style.css`, their contrasts in `test/couleurs.test.ts` |
 | `src/composants/Duo.tsx` | Two people on one phone: no hand is on the page before "It's me" |
@@ -72,6 +74,14 @@ Settings, the game in progress and the results are kept in the browser under `ca
 version's. The page makes no request to another site.
 
 `tour.ts` and the texts reuse `apps/web/src/game/describe.ts`, `talk.ts` and `ai.ts`: a change there reaches both versions.
+
+## Loading
+
+`index.html` shows the name and a moving bar until the first script is there (about 123 KB compressed); `src/ecrans.ts` follows
+(18 KB). The build writes `dist/reseaux.json`: the script and the size of each network. The home screen reads it to show how much of a
+strong level has arrived. Where a host refuses that file, the level loads all the same, without a percentage.
+
+A window lower than the game, such as a browser enlarged to 175 or 200 %, scrolls. Only a phone lying down is asked to turn.
 
 ## Typefaces
 

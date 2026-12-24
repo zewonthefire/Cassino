@@ -1,6 +1,6 @@
 // The table: builds lying on their side, loose cards at fixed places. Positions come from jeu/plan.ts.
 import { POINTS, SPADE, type Build } from '@kassino/engine';
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { placeOf, type Table as Seats } from '../jeu/convives.ts';
 import type { Loss, Shown } from '../jeu/partie.ts';
 import { meets, planTable, type Box, type BuildPlan, type TablePlan } from '../jeu/plan.ts';
@@ -63,7 +63,7 @@ export function Table({ x, look, seats, size, t, stateOf, onItem, onOpen, ghost,
         .map((b) => {
           const key = `B:${b.value}`;
           return (
-            <BuildView key={b.owner} b={b} p={plan.build(place(b.owner), b.cards.length)} seats={seats} t={t} state={stateOf(key)} label={`${t.buildName(b, nameOf(b.owner))}${said(key) ? `, ${said(key)}` : ''}`} onItem={() => onItem(key)} onOpen={() => onOpen(b)} />
+            <BuildView key={b.owner} b={b} p={plan.build(place(b.owner), b.cards.length)} seats={seats} t={t} state={stateOf(key)} label={`${t.buildName(b, nameOf(b.owner))} : ${b.cards.map((c) => cardLabel(c, t)).join(', ')}${said(key) ? `. ${said(key)}` : ''}`} onItem={() => onItem(key)} onOpen={() => onOpen(b)} />
           );
         })}
       {traces.map((l) => (
@@ -126,7 +126,8 @@ function BuildView({ b, p, seats, t, state, label, onItem, onOpen }: { b: Build;
   const summed = p.band === 0;
   const points = b.cards.filter((c) => POINTS[c] > 0);
   const spades = b.cards.reduce((n, c) => n + SPADE[c], 0);
-  const roomy = p.w > (round ? 220 : 200);
+  // Room for a line about the spades above the cards that score; without them it is all there is to say.
+  const roomy = p.w > 260 || !points.length;
   return (
     <div
       className={`construction${mine ? ' mienne' : ''}${against ? ' adverse' : ''}${round ? ' ronde' : ''}${locked ? ' bloquee' : ''}${state === 'done' ? ' dedans' : state === 'possible' ? ' cible' : ''}`}
@@ -153,14 +154,14 @@ function BuildView({ b, p, seats, t, state, label, onItem, onOpen }: { b: Build;
         )}
         {summed && (
           <span className="resume" aria-hidden="true">
-            {(!round || roomy) && <span>{t.spades(spades)}</span>}
-            <span className="valeurs">
-              {points.slice(0, roomy ? 3 : 0).map((c) => (
-                <Chip key={c} c={c} t={t} />
-              ))}
-              {(!roomy || !points.length) && t.points(points.reduce((n, c) => n + POINTS[c], 0))}
-              {roomy && points.length > 3 && <span>+{points.length - 3}</span>}
-            </span>
+            {roomy && <span>{t.spades(spades)}</span>}
+            {points.length > 0 && (
+              <span className="valeurs">
+                {points.map((c) => (
+                  <Chip key={c} c={c} t={t} />
+                ))}
+              </span>
+            )}
           </span>
         )}
       </button>
@@ -178,11 +179,19 @@ function BuildView({ b, p, seats, t, state, label, onItem, onOpen }: { b: Build;
 /** Every card of a big build, over the table, without moving anything. */
 export function BuildSheet({ b, name, t, onClose }: { b: Build; name: string | null; t: Texts; onClose: () => void }) {
   useLayer(onClose, true);
+  const box = useRef<HTMLDivElement>(null);
+  // Closed, the focus goes back to where it was opened from.
+  const opener = useRef(document.activeElement as HTMLElement | null);
+  useEffect(() => {
+    box.current?.querySelector('button')?.focus({ preventScroll: true });
+    const from = opener.current;
+    return () => from?.focus({ preventScroll: true });
+  }, []);
   return (
-    <div className="ouverte" role="dialog" aria-label={t.buildName(b, name)}>
+    <div className="ouverte" role="dialog" aria-label={t.buildName(b, name)} ref={box}>
       <header>
         <b>{t.buildName(b, name)}</b>
-        <button type="button" className="ico" onClick={onClose} aria-label={t.close} autoFocus>
+        <button type="button" className="ico" onClick={onClose} aria-label={t.close}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>

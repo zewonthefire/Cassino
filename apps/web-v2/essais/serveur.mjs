@@ -5,7 +5,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dist = join(fileURLToPath(new URL('.', import.meta.url)), '../dist');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 export async function serve() {
   const server = createServer((req, res) => {
@@ -13,6 +13,8 @@ export async function serve() {
     try {
       const body = readFileSync(join(dist, path));
       res.setHeader('content-type', TYPES[extname(path)] ?? 'application/octet-stream');
+      // The scripts are named after their content, like on a real host.
+      if (path.startsWith('/assets/') || path.startsWith('\\assets')) res.setHeader('cache-control', 'max-age=31536000');
       res.end(body);
     } catch {
       res.writeHead(404).end();

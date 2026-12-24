@@ -1,4 +1,4 @@
-import { levelsFor } from '@kassino/bots';
+import { levelsFor, needsNet, type Level } from '@kassino/bots';
 import type { Preset } from '@kassino/engine';
 import { useRef, useState, type CSSProperties } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
@@ -6,6 +6,7 @@ import { guestsAt, personAt, personGuest, seatAt, tableOf, type Guest, type Plac
 import { canSave, cleanName, recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
 import { rivals, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
+import { useLoad } from '../jeu/reseau.ts';
 import { sideOf } from './Haut.tsx';
 import { TEXTS, type Names, type Texts } from '../textes.ts';
 import { Face, Icon, Rich } from './dessins.tsx';
@@ -120,6 +121,9 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
   const them = saved ? rivals(saved) : [];
   const speaker = theirLast ? kept!.guests[theirLast.seat]! : saved ? kept!.guests[them[0]]! : chosen;
   const score = record[recordKey(players, levelAt)];
+  // The strongest levels are downloaded: how far, on the button that starts the game with them.
+  const load = useLoad(here ? [] : guests.map((g) => g.level), players, settings.preset);
+  const waited = load && load.state !== 'ready' ? guests.find((g) => needsNet(g.level as Level))! : null;
   const pick = (level: string) => setSettings(round ? { ...settings, others: { ...settings.others, [at]: level } } : { ...settings, level });
   const about = () => {
     if (!saved) return '';
@@ -195,8 +199,10 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
         </button>
       </div>
       <TablePicker look={settings.table} onPick={(table) => setSettings({ ...settings, table })} t={t} />
-      <button type="button" data-ajuste className={`btn grand${saved ? ' second' : ''}`} onClick={onPlay}>
-        {saved && here ? t.pair.newGame : saved ? t.newGameWith(players, [chosen.name[lang]]) : t.play}
+      <button type="button" data-ajuste className={`btn grand${saved ? ' second' : ''}${waited ? ' charge' : ''}`} onClick={onPlay}>
+        <span>{saved && here ? t.pair.newGame : saved ? t.newGameWith(players, [chosen.name[lang]]) : t.play}</span>
+        {waited && <small aria-live="off">{load!.state === 'failed' ? t.notArrived(waited.name[lang]) : t.arriving(waited.name[lang], load!.pct)}</small>}
+        {waited && load!.state === 'loading' && <i className={load!.pct === null ? 'sans' : ''} style={{ '--part': `${load!.pct ?? 30}%` } as CSSProperties} />}
       </button>
       <div className="duo">
         <button type="button" onClick={onRules}>

@@ -43,6 +43,15 @@ export function Fin({ g: ended, t, record, onAgain, onHome }: Props) {
   const [journal, setJournal] = useState(false);
   // Seen now: the finished game does not have to wait on the device any more.
   useEffect(() => saveGame(null), []);
+  // Whoever listens hears the result at once, and goes on from there.
+  const title = useRef<HTMLHeadingElement>(null);
+  const [heard, setHeard] = useState('');
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+    // A region only speaks when its words change after it appeared.
+    const later = setTimeout(() => setHeard(title.current?.textContent ?? ''), 100);
+    return () => clearTimeout(later);
+  }, []);
   const names: Names = { me, of: (seat) => guests[seat]?.name[t.lang] ?? '' };
   const r = resultOf(g);
   const d = scoreDetail(g.s);
@@ -104,7 +113,7 @@ export function Fin({ g: ended, t, record, onAgain, onHome }: Props) {
             </p>
           )}
         </div>
-        <h1 className="verdict">{face ? t.verdictPair(r.won ? face.name[t.lang] : names.of(against[0]), Math.max(r.mine, r.theirs), Math.min(r.mine, r.theirs)) : t.verdict(r, players, names.of(r.first[0]))}</h1>
+        <h1 className="verdict" tabIndex={-1} ref={title}>{face ? t.verdictPair(r.won ? face.name[t.lang] : names.of(against[0]), Math.max(r.mine, r.theirs), Math.min(r.mine, r.theirs)) : t.verdict(r, players, names.of(r.first[0]))}</h1>
         {players === 3 && <p className="rang-final">{t.rank(r)}</p>}
         {score?.beatenBy && score.beatenBy === g.saved.id && <p className="nouveau">{t.newBest(rivalNames, mate, r.mine)}</p>}
         {!people && (
@@ -154,6 +163,9 @@ export function Fin({ g: ended, t, record, onAgain, onHome }: Props) {
           </button>
         )}
       </main>
+      <div className="lu" role="status">
+        {heard}
+      </div>
       {journal && (
         <Sheet title={t.journal} t={t} onClose={() => setJournal(false)}>
           <Journal g={g} me={me} t={t} names={names} />

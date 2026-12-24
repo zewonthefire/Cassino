@@ -102,6 +102,13 @@ function measure() {
     if (label && box(label).width > b.width - 2) out.faults.push(`label wider than its card: ${id(e)}`);
   }
   for (const e of document.querySelectorAll('.actions .btn, .ico')) if (box(e).height < 44 || box(e).width < 44) out.faults.push(`target ${Math.round(box(e).width)}x${Math.round(box(e).height)}: ${id(e)}`);
+  // A point the card is worth never hides the tab that says it can take.
+  for (const e of document.querySelectorAll('.main .plus')) for (const f of document.querySelectorAll('.main .langu')) {
+    const [b, c] = [box(e), box(f)];
+    if (b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top) out.faults.push(`${id(e.closest('[data-hand]'))}: its points hide a tab`);
+  }
+  const answers = [...document.querySelectorAll('.actions.n3 .btn')].map(box);
+  for (let i = 1; i < answers.length; i++) if (answers[i].left - answers[i - 1].right < 11.9) out.faults.push(`${answers[i].left - answers[i - 1].right} px between two answers`);
   // Loose cards and builds stay inside the table and never cover the rank of another.
   const table = document.querySelector('.table');
   if (table) {

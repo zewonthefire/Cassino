@@ -1,13 +1,13 @@
 // Games around the engine: saving, what is drawn, the table's layout, the prepared positions, the words.
 import { describe, expect, it } from 'vitest';
 import { Rng, exactMoveKey, legalMovesExhaustive, mix, score, teamOf, type State } from '@kassino/engine';
-import { ONE_ROW, newGame, nextSlot, justAfter, lossesOf, nextPeople, nextSeat, places, playOn, restore, rewind, resultOf, roundOf, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
+import { newGame, nextSlot, justAfter, lossesOf, nextPeople, nextSeat, places, playOn, restore, rewind, resultOf, roundOf, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
 import { guestsAt, placeOf, placesOf, seatAt, tableOf, type Place, type Players } from '../src/jeu/convives.ts';
 import { cleanName, recordKey } from '../src/jeu/memoire.ts';
 import { linesOf } from '../src/jeu/personnages.ts';
 import { planTable, showAt, type Box } from '../src/jeu/plan.ts';
 import { POSITION_NAMES, flaws, loadPosition } from '../src/jeu/positions.ts';
-import { EMPTY, prepare, touchHand, touchItem } from '../src/jeu/tour.ts';
+import { EMPTY, prepare, touchHand, touchItem, whyOf } from '../src/jeu/tour.ts';
 import { voices } from '../src/jeu/voix.ts';
 import { REFUSAL_WORDS, TEXTS, wordCount } from '../src/textes.ts';
 
@@ -77,37 +77,22 @@ describe('what is drawn', () => {
     }
   });
 
-  it('keeps every hand card at its place until the hand fits in one row', () => {
-    let before: (number | null)[] = [];
-    for (const g of games(20, 6)) {
-      const now = places(g, g.s);
-      expect(now.filter((c) => c !== null).length).toBe(g.s.hands[g.saved.seat].length);
-      if (g.log.length && g.log[g.log.length - 1].before.deal === g.s.deal && g.s.hands[g.saved.seat].length > ONE_ROW) {
-        expect(now.length).toBe(before.length);
-        now.forEach((c, i) => c !== null && expect(before[i]).toBe(c));
-      }
-      before = now;
-    }
-  });
-
-  it('closes the holes of the hand when a turn begins with five cards or fewer, and only then', () => {
+  it('a card played leaves its hole while the move is told, then the hand closes up', () => {
     let closed = 0;
     for (const g of games(20, 6)) {
       const hand = g.s.hands[g.saved.seat];
       const last = g.log.at(-1);
-      if (last?.seat === g.saved.seat && last.before.deal === g.s.deal && hand.length < 5 && !g.s.done) {
-        // Just played: the hole stays where the card was.
-        const row = last.before.hands[g.saved.seat];
-        const now = places(g, g.s, row);
-        expect(now.length).toBe(row.length);
-        expect(now.filter((c) => c === null).length).toBe(1);
-        // The next turn begins.
-        expect(places(g, g.s, hand)).toEqual(now.filter((c) => c !== null));
-        closed++;
-      }
-      if (hand.length > 5 && g.log.length) expect(places(g, g.s, hand).length).toBe(10);
+      // Nothing known of the turn before, as after a resume: no hole.
+      expect(places(g, g.s)).toHaveLength(hand.length);
+      if (last?.seat !== g.saved.seat || last.before.deal !== g.s.deal || g.s.done) continue;
+      const row = last.before.hands[g.saved.seat];
+      const now = places(g, g.s, row);
+      expect(now.length).toBe(row.length);
+      expect(now.indexOf(null)).toBe(places(g, last.before, row).indexOf(last.move.card));
+      expect(places(g, g.s, hand)).toEqual(now.filter((c) => c !== null));
+      closed++;
     }
-    expect(closed).toBeGreaterThan(100);
+    expect(closed).toBeGreaterThan(200);
   });
 });
 
@@ -391,7 +376,7 @@ describe('words', () => {
         const names = { me, of: (x: number) => ['Virgule', 'Nuage bis', 'Malice', 'Gourmand'][x] };
         const losses = lossesOf(e, me);
         for (const l of losses) if (l.build !== undefined || l.cards.length) expect(teamOf(e.before, l.from)).not.toBe(teamOf(e.before, e.seat));
-        for (const line of [...t.yourTurnAfter(e.before, e.move, names, losses, i % 2 > 0), ...t.advice(e.before, e.move, names), ...t.mine(e.before, e.move, { ...names, me: e.seat }), ...t.theirs(e.before, e.move, names), t.bubble(e.before, e.move, names)]) {
+        for (const line of [...t.yourTurnAfter(e.before, e.move, names, losses, i % 2 > 0), ...t.advice(e.before, e.move, names, whyOf(prepare(e.before), e.move)), ...t.mine(e.before, e.move, { ...names, me: e.seat }), ...t.theirs(e.before, e.move, names), t.bubble(e.before, e.move, names)]) {
           expect(line).toMatch(/[.!]$/);
           expect(line, exactMoveKey(e.move)).not.toMatch(/undefined|NaN|\b0 (cartes?|cards?)\b| (build|construit|construis) 0/);
         }

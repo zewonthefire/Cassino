@@ -37,8 +37,8 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .carte .corps { position: absolute; inset: var(--tb) 0 0; display: grid; place-items: center; overflow: hidden; border-radius: 0 0 4px 4px; }
 .carte .corps > svg { width: calc(var(--cw) * 0.44); height: calc(var(--cw) * 0.44); max-height: 78%; }
 .carte .nom ~ svg { display: none; }
-/* A front card too low for its big suit: the band says it all, nothing is cut. */
-.main .carte.basse .corps > svg { display: none !important; }
+/* A front card too low for its big suit: a small one. */
+.main .carte.basse .corps > svg { width: 17px; height: 17px; }
 /* No room for the name: the suit instead, like any other card. */
 .carte.courte .nom { display: none; }
 .carte.courte .nom ~ svg { display: block; }
@@ -140,7 +140,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .ronde .bulle.de-face::before { left: -8px; bottom: 14px; border: 6px solid transparent; border-right: 9px solid var(--coul); border-left: 0; }
 
 .explique { padding: 2px 6px; display: grid; align-items: center; border-left: 4px solid var(--papier); background: var(--piece); font-size: calc(14px * var(--k, 1)); line-height: 1.2; font-weight: 600; pointer-events: none; z-index: 8; }
-.gain { position: absolute; left: 50%; bottom: 2px; padding: 3px 7px; border-radius: 4px; background: var(--papier); box-shadow: 0 0 0 2px var(--encre); color: var(--encre); font: 700 17px/1.1 Rowdies, sans-serif; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
+.gain { position: absolute; left: 50%; bottom: 2px; padding: 2px 6px; border-radius: 4px; background: var(--encre); box-shadow: 0 0 0 2px var(--papier); color: var(--papier); font: 700 14px/1.2 Hanken, sans-serif; white-space: nowrap; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
 /* The count of what was just taken stands where the label is. */
 .tas:has(.gain) .derniere { visibility: hidden; }
 @keyframes gain { 0% { opacity: 0; transform: translate(-50%, 10px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
@@ -194,9 +194,10 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .construction .bande .corps { display: none; }
 .construction .bande .plus { position: absolute; left: 0; right: auto; top: auto; bottom: 1px; width: 20px; padding: 0; text-align: center; background: none; box-shadow: none; color: inherit; font-size: 13px; line-height: 13px; }
 .construction .bande:last-child { overflow: hidden; }
-.construction .resume { position: absolute; left: calc(var(--tete) + 56px); right: 6px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; font: 700 13px/1.15 Hanken, sans-serif; white-space: nowrap; }
-.construction .valeurs { display: flex; gap: 3px; }
-.construction .ouvrir { position: absolute; left: var(--tete); top: 50%; margin-top: -22px; width: 46px; height: 44px; background: var(--papier); color: var(--encre); border-radius: 5px; box-shadow: 0 0 0 1.5px var(--encre); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.construction .resume { position: absolute; left: calc(var(--tete) + 4px); right: 58px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; font: 700 13px/1.15 Hanken, sans-serif; white-space: nowrap; }
+.construction .valeurs { display: flex; flex-wrap: wrap; gap: 3px; }
+/* At the far end, small: anywhere else, a touch takes the build. */
+.construction .ouvrir { position: absolute; right: 8px; top: 50%; margin-top: -22px; width: 46px; height: 44px; background: var(--papier); color: var(--encre); border-radius: 5px; box-shadow: 0 0 0 1.5px var(--encre); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .construction .ouvrir b { font: 700 19px/1 Rowdies, sans-serif; }
 .construction .ouvrir small { font: 700 12px/1.1 Hanken, sans-serif; }
 .construction.bloquee { box-shadow: inset 0 0 0 3px var(--encre); }
@@ -213,10 +214,12 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .construction .bande.basse .tete { padding-top: 1px; gap: 1px; }
 .construction .bande.basse .tete svg { width: 11px; height: 11px; }
 .construction .bande.basse .plus { display: none; }
-.construction.ronde .resume { left: calc(var(--tete) + 52px); right: 6px; top: var(--titre); font-size: 12px; }
-.construction.ronde .ouvrir { top: 4px; margin: 0; left: calc(var(--tete) - 1px); }
+.construction.ronde .resume { left: calc(var(--tete) + 2px); right: 50px; top: var(--titre); gap: 1px; font-size: 12px; }
+.construction.ronde .valeurs { gap: 2px; }
+.construction.ronde .valeurs .pastille { font-size: 12px; line-height: 15px; padding: 0 2px; letter-spacing: -0.03em; }
+.construction.ronde .ouvrir { top: 4px; margin: 0; right: 4px; width: 44px; }
 .construction.ronde.bloquee .ouvrir, .construction.ronde .ouvrir { height: calc(100% - 8px); }
-.construction.ronde:has(.ouvrir) > .prendre > .nomme { left: calc(var(--tete) + 48px); }
+.construction.ronde:has(.ouvrir) > .prendre > .nomme { right: 50px; }
 .construction.ronde.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
 .construction.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
 .construction .coche { right: -4px; top: -6px; }
@@ -247,7 +250,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .btn.repos { background: none; box-shadow: inset 0 0 0 2px var(--trait); color: var(--doux); font-weight: 600; }
 .actions.n2 .btn { --t: 14px; padding: 0 2px; }
 .actions.n3 .btn { --t: 14px; line-height: 1.08; padding: 0 1px; letter-spacing: -0.025em; }
-.actions.n3 { gap: 6px; }
+.actions.n3 { gap: 12px; }
+/* A narrow phone: the word « Construire » keeps its size, whatever stands beside it moves closer. */
+@media (max-width: 389px) { .moi { column-gap: 3px; padding-right: 4px; } }
 
 /* Four players: the whole side's count, in the same order as the other side's. Three: the points only. */
 .moi.a4 { grid-template: 52px / 52px 62px minmax(0, 1fr); }
@@ -397,7 +402,16 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .tables button[aria-checked='true']::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--papier); border-radius: 9px; }
 .contenu .tables { margin: 4px 0 12px; }
 .contenu .tables button { height: 60px; }
+.attente { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; font: 500 18px/26px Hanken, sans-serif; }
+.attente .btn { flex: none; padding: 0 24px; }
 .btn.grand { flex: none; width: 100%; height: 52px; --t: 18px; }
+/* A strong level still on its way: how far, under the word. */
+.btn.charge { position: relative; overflow: hidden; }
+.btn.charge span { display: block; line-height: 20px; }
+.btn.charge small { display: block; font: 600 13px/15px Hanken, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.btn.charge i { position: absolute; left: 0; bottom: 0; height: 5px; width: var(--part); background: currentColor; }
+.btn.charge i.sans { animation: passe 1.2s linear infinite; }
+@keyframes passe { from { left: -30%; } to { left: 100%; } }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .duo button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 650; }
 .duo svg { width: 21px; height: 21px; }
@@ -426,12 +440,12 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 
 .tourne { display: none; }
 @media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
-  .tourne:not(.basse) { position: fixed; inset: 0; z-index: 100; background: var(--piece); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font: 700 20px/1.3 Rowdies, sans-serif; text-align: center; padding: 20px; }
-  .tourne:not(.basse) svg { width: 56px; height: 56px; transform: rotate(-90deg); }
+  .tourne { position: fixed; inset: 0; z-index: 100; background: var(--piece); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font: 700 20px/1.3 Rowdies, sans-serif; text-align: center; padding: 20px; }
+  .tourne svg { width: 56px; height: 56px; transform: rotate(-90deg); }
 }
-/* A computer window too low for the table: say it rather than cut the cards. */
-@media (max-height: 479px) and (pointer: fine) {
-  .tourne.basse { position: fixed; inset: 0; z-index: 100; background: var(--piece); display: flex; align-items: center; justify-content: center; font: 700 22px/1.3 Rowdies, sans-serif; text-align: center; padding: 20px; }
+/* Too low for the whole game, above all when the browser enlarges the page: it keeps its height and the page scrolls. */
+@media (max-height: 539px) and (max-width: 1023px) and (pointer: fine), (max-height: 479px) and (pointer: fine), (max-height: 539px) and (orientation: portrait) {
+  .partie { position: relative; inset: auto; height: 560px; }
 }
 /* short screens: the home and the end keep everything in view */
 @media (max-height: 620px) {
@@ -503,7 +517,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .actions.n3 .btn { --t: 15px; }
   .large .construction .valeur b { font-size: 46px; }
   .large .construction .visage { width: 38px; height: 38px; left: -12px; top: -14px; }
-  .large .construction .resume { left: calc(var(--tete) + 56px); font-size: 14px; }
+  .large .construction .resume { font-size: 14px; }
   .colonne { border-left: 2px solid var(--filet); padding: 16px 18px; overflow-y: auto; }
   .colonne h2 { margin-bottom: 10px; }
   .voile { align-items: center; }
@@ -566,6 +580,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 
 @media (prefers-reduced-motion: reduce) {
   .gain, .cri { animation-name: fondu; }
+  .btn.charge i.sans { animation: none; width: 100%; opacity: 0.4; }
   .gain { transform: translateX(-50%); }
   @keyframes fondu { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
 }

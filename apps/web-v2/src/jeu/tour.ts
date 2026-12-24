@@ -2,7 +2,7 @@
 // Pure logic, no React. The engine's exhaustive list of legal moves is the only source of truth:
 // a step is accepted when at least one legal move still holds every touched item, and only moves of
 // that list ever reach a Confirm button.
-import { POINTS, RANK, exactMoveKey, legalMovesExhaustive, ownBuild, teamOf, type Move, type State } from '@kassino/engine';
+import { POINTS, RANK, apply, clone, exactMoveKey, legalMovesExhaustive, ownBuild, teamOf, type Move, type State } from '@kassino/engine';
 import { implicitItems, moveItems } from '../../../web/src/game/describe.ts';
 import { factsOf } from './regles.ts';
 
@@ -52,7 +52,7 @@ export interface View {
   pool: Move[];
   /** Items in the turn: touched by the person or completed by the game. */
   done: Set<Item>;
-  /** The part of `done` the game added: every open move needs it. */
+  /** The part of `done` the game added: every open move needs it, for its main step. */
   completed: Set<Item>;
   /** Items that can still join the turn. */
   possible: Set<Item>;
@@ -87,9 +87,9 @@ export function read(p: Position, t: Turn): View {
         full = options.length === main.length;
       }
     } else {
-      // What every open move needs comes along by itself.
+      // What every open move needs comes along by itself, never a second step the person did not ask for.
       for (const k of p.items.get(pool[0])!) {
-        if (!touched.has(k) && pool.every((m) => p.items.get(m)!.has(k))) completed.add(k);
+        if (!touched.has(k) && pool.every((m) => p.items.get(m)!.has(k)) && !pool.some((m) => movedBefore(m, k))) completed.add(k);
       }
       options = pool.filter((m) => {
         const free = p.implicit.get(m)!;
@@ -110,6 +110,9 @@ export function read(p: Position, t: Turn): View {
   }
   return { pool, done, completed, possible, hand, options: sortOptions(p.s, options), full, bigger };
 }
+
+/** Does this item only belong to the sets moved before the main step? */
+const movedBefore = (m: Move, k: Item) => k[0] !== 'B' && [...m.pre, ...m.preSteals].includes(Number(k.slice(2)));
 
 const VERB_ORDER = { discard: 0, capture: 1, takeover: 2, build: 3 };
 /** Laying first, then taking, taking over, building; plain moves before those that move table sets first. */
@@ -148,7 +151,8 @@ export type Refusal =
   | { why: 'tooHigh'; terms: number[]; card: number }
   /** A build of `value` needs a card of that value kept in hand. */
   | { why: 'needCard'; value: number; card: number }
-  | { why: 'haveBuild'; value: number; card: number }
+  /** `idle`: the card has no move at all, and could build without that build. */
+  | { why: 'haveBuild'; value: number; card: number; idle?: boolean }
   | { why: 'valueTaken'; value: number; card: number }
   | { why: 'ownBuild'; value: number; card: number }
   | { why: 'locked'; value: number; card: number }
@@ -172,10 +176,13 @@ export type Refusal =
   /** Table cards touched first that no hand card goes with. */
   | { why: 'noHand'; count: number };
 
+/** `way`: a legal move of the same card, to show the way out. `held`: it is the turn as it stands, its cards still ticked. */
+export type Refused = Refusal & { way: Move | null; held?: boolean };
+
 export interface Answer {
   turn: Turn;
-  /** The step was not possible and is undone. `way`: a legal move of the same card, to show the way out. */
-  refusal?: Refusal & { way: Move | null };
+  /** The step was not possible and is undone. */
+  refusal?: Refused;
   /** A card the game completed was touched: it stays. */
   pulse?: Item;
   /** With pulse: the move as it stands, to confirm that the touched card is in it. */
@@ -207,7 +214,9 @@ export function touchItem(p: Position, t: Turn, key: Item): Answer {
   const next: Turn = { card: t.card, touched: [...t.touched, key], path: [] };
   if (!poolOf(p, t.card, next.touched).length) {
     if (t.card === null) return { turn: t, refusal: { why: 'noHand', count: next.touched.length, way: null } };
-    return { turn: t, refusal: { ...explain(p, t.card, t, key), way: wayOut(p, t.card) } };
+    // Cards stay ticked: only the move they make may be named, whole.
+    const held = t.touched.length > 0;
+    return { turn: t, refusal: { ...explain(p, t.card, t, key), way: held ? (only(p, t) ?? null) : wayOut(p, t.card), held } };
   }
   if (before.completed.has(key)) return { turn: next, pulse: key, yes: only(p, next) };
   return { turn: next };
@@ -260,6 +269,12 @@ function stuck(p: Position, card: number): Refusal {
   const value = mine?.value ?? 0;
   const others = p.s.hands[p.s.toMove].filter((c) => c !== card && RANK[c] === value);
   if (mine && RANK[card] === value && !others.length) return { why: 'keep', value, card };
+  if (mine) {
+    // Would it build, were that build not there? Then that is the reason, not the ban on laying.
+    const without = clone(p.s);
+    without.builds = without.builds.filter((b) => b.owner !== p.s.toMove);
+    if (legalMovesExhaustive(without).some((m) => m.card === card && m.type === 'build' && m.take.length > 0)) return { why: 'haveBuild', value, card, idle: true };
+  }
   return { why: 'noLay', value, card };
 }
 
@@ -273,7 +288,8 @@ function explain(p: Position, card: number, t: Turn, key: Item): Refusal {
   const holds = (v: number) => s.hands[me].some((c) => c !== card && RANK[c] === v);
   const n = Number(key.slice(2));
   const rank = (k: Item) => (k[0] === 'B' ? Number(k.slice(2)) : RANK[Number(k.slice(2))]);
-  if (key[0] === 'P') return explainSteal(s, card, others, n);
+  const open = openCards(p, t, x);
+  if (key[0] === 'P') return explainSteal(p, t, card, open, n);
   if (others.length && poolOf(p, card, [key]).length) {
     // Each goes with the card, but not both: say the sum when there is one, else that they do not go together.
     if (key[0] === 'B' || others.some((k) => k[0] !== 'L')) return { why: 'together', card };
@@ -284,10 +300,7 @@ function explain(p: Position, card: number, t: Turn, key: Item): Refusal {
     if (teamOf(s, b.owner) === teamOf(s, me)) return { why: 'partnerBuild', value: n, card, owner: b.owner };
     if (b.sets > 1) return { why: 'locked', value: n, card };
   }
-  // Loose cards already chosen count in the sum, unless they are a finished group the card takes.
-  const loose = [...read(p, t).done].filter((k) => k[0] === 'L').map(rank);
-  const chosen = t.touched.filter((k) => k[0] === 'L').map(rank);
-  const terms = [x, ...(unfinished(loose, x).length ? unfinished(chosen, x) : []), rank(key)];
+  const terms = [x, ...open.map(rank), rank(key)];
   const sum = total(terms);
   if (sum > 10) return { why: 'tooHigh', terms, card };
   if (mine) return { why: 'haveBuild', value: mine.value, card };
@@ -298,26 +311,34 @@ function explain(p: Position, card: number, t: Turn, key: Item): Refusal {
 
 const total = (a: readonly number[]) => a.reduce((q, r) => q + r, 0);
 
-/** The ranks left once every complete group of `value` is set aside, as few as possible. */
-export function unfinished(ranks: readonly number[], value: number): number[] {
-  let best = [...ranks];
-  const drop = (left: number[]) => {
+/** Table and pile cards of the turn that still count in a sum: not those of a finished group the card takes. */
+function openCards(p: Position, t: Turn, value: number): Item[] {
+  const cards = [...read(p, t).done].filter((k) => k[0] !== 'B');
+  return unfinished(cards, value, (k) => RANK[Number(k.slice(2))]);
+}
+
+/** What is left once every complete group of `value` is set aside, as little as possible. */
+export function unfinished<T = number>(items: readonly T[], value: number, rank: (x: T) => number = Number): T[] {
+  let best = [...items];
+  const drop = (left: T[]) => {
     if (left.length < best.length) best = left;
     // Every group that holds the first card, then the groups without it.
-    const from = (i: number, sum: number, kept: number[]): void => {
+    const from = (i: number, sum: number, kept: T[]): void => {
       if (sum === value) return drop([...kept, ...left.slice(i)]);
       if (i === left.length || sum > value) return;
-      from(i + 1, sum + left[i], kept);
+      from(i + 1, sum + rank(left[i]), kept);
       from(i + 1, sum, [...kept, left[i]]);
     };
     if (left.length) from(0, 0, []);
   };
-  drop([...ranks]);
+  drop([...items]);
   return best;
 }
 
-/** A pile card was refused. `others`: what is already in the turn; `top`: the pile card. The rules in use decide the reason. */
-function explainSteal(s: State, card: number, others: readonly Item[], top: number): Refusal {
+/** A pile card was refused. `open`: cards of the turn still without a group; `top`: the pile card. The rules in use decide the reason. */
+function explainSteal(p: Position, t: Turn, card: number, open: readonly Item[], top: number): Refusal {
+  const { s } = p;
+  const others = t.touched;
   const rules = factsOf(s.rules);
   const x = RANK[card];
   const me = s.toMove;
@@ -326,11 +347,15 @@ function explainSteal(s: State, card: number, others: readonly Item[], top: numb
   const theirs = others.find((k) => k[0] === 'B' && Number(k.slice(2)) !== x && s.builds.some((b) => b.value === Number(k.slice(2)) && teamOf(s, b.owner) !== teamOf(s, me)));
   if (theirs && !rules.stealRaise) return { why: 'stealRaise', card };
   const base = s.loose.some((c) => RANK[c] === x) || s.builds.some((b) => b.value === x);
-  // Groups the card takes anyway do not count in the sum.
-  const chosen = unfinished(others.filter((k) => k[0] !== 'B').map((k) => RANK[Number(k.slice(2))]), x);
+  // The cards already there only make a new build: a stolen one never goes into it.
+  const pool = others.length ? poolOf(p, card, others).filter((m) => !m.preValue) : [];
+  if (!rules.stealNew && pool.length && !ownBuild(s, me) && pool.every((m) => m.type === 'build')) return { why: 'stealNew', card };
+  const chosen = open.map((k) => RANK[Number(k.slice(2))]);
+  // The person may be adding up to a build with what was touched, whatever the game completed.
+  const meant = others.some((k) => k[0] !== 'L') ? [] : unfinished(others.map((k) => RANK[Number(k.slice(2))]), x);
+  const aim = x + total(meant) + RANK[top];
+  if (!rules.stealNew && meant.length && !ownBuild(s, me) && aim !== 2 * x && aim <= 10 && s.hands[me].some((c) => c !== card && RANK[c] === aim)) return { why: 'stealNew', card };
   const sum = total(chosen) + RANK[top];
-  const target = sum + x;
-  if (chosen.length && !rules.stealNew && sum !== x && !ownBuild(s, me) && target <= 10 && s.hands[me].some((c) => c !== card && RANK[c] === target)) return { why: 'stealNew', card };
   if (rules.stealBase && !base && (chosen.length || RANK[top] === x)) return { why: 'stealBase', value: x, card };
   if (!chosen.length && RANK[top] !== x) return rules.stealAlone ? { why: 'stealValue', top, card } : { why: 'steal', card };
   return sum === x ? { why: 'together', card } : { why: 'stealSum', terms: [...chosen, RANK[top]], value: x, card };
@@ -398,3 +423,29 @@ export function cardsOf(s: State, m: Move): number[] {
   return [m.card, ...m.take, ...m.steals, ...(b ? b.cards : []), ...(m.preValue === m.value ? [...m.pre, ...m.preSteals] : [])];
 }
 export const pointsIn = (cards: readonly number[]) => cards.reduce((n, c) => n + POINTS[c], 0);
+
+// ---------------------------------------------------------------- the hint's reason
+
+/** Why a move is worth playing, from what the person can see, and what could go wrong. */
+export interface Why {
+  reason: { kind: 'points' | 'cards'; n: number } | { kind: 'keeps'; card: number } | { kind: 'nothing' | 'worthless' } | null;
+  /** Another card of the value may still come out; or the build may be raised; or nothing threatens it. */
+  risk: { kind: 'card'; value: number } | { kind: 'raise' } | { kind: 'none' } | null;
+}
+
+export function whyOf(p: Position, m: Move): Why {
+  const { s } = p;
+  if (m.type === 'capture') {
+    const won = cardsOf(s, m);
+    const n = pointsIn(won);
+    return { reason: n ? { kind: 'points', n } : { kind: 'cards', n: won.length }, risk: null };
+  }
+  if (m.type === 'discard') return { reason: !p.moves.some((x) => x.type === 'capture') ? { kind: 'nothing' } : POINTS[m.card] ? null : { kind: 'worthless' }, risk: null };
+  const kept = s.hands[s.toMove].find((c) => c !== m.card && RANK[c] === m.value);
+  // Cards not seen yet: other hands and the stock, without telling which.
+  const unseen = [...s.hands.flatMap((h, seat) => (seat === s.toMove ? [] : h)), ...s.stock].filter((c) => RANK[c] === m.value).length;
+  const after = clone(s);
+  apply(after, m);
+  const locked = (after.builds.find((b) => b.value === m.value)?.sets ?? 1) > 1;
+  return { reason: kept === undefined ? null : { kind: 'keeps', card: kept }, risk: unseen ? { kind: 'card', value: m.value } : locked || m.value === 10 ? { kind: 'none' } : { kind: 'raise' } };
+}
