@@ -119,5 +119,5 @@ await Promise.all(LOOKS.flatMap((style) => [[390, 844], [1280, 800]].map((size) 
 await browser.close();
 close();
 for (const [key, { at, title }] of faults) console.log(`${at.toFixed(2)} ${key} (${title})`);
-console.log(faults.size ? `${faults.size} faults in ${count} lines` : `${count} lines, ${least.toFixed(2)} at least`);
-process.exit(faults.size ? 1 : 0);
+console.log(faults.size ? `${faults.size} faults in ${count} lines` : count ? `${count} lines, ${least.toFixed(2)} at least` : 'nothing looked at');
+process.exit(faults.size || !count ? 1 : 0);

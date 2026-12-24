@@ -12,9 +12,11 @@ npm run build -w @kassino/web-v2         # writes apps/web-v2/dist, which works 
 npx vitest run apps/web-v2               # tests
 node apps/web-v2/essais/mise-en-page.mjs # layout at ten window sizes, and three with text at 130 % (build first)
 node apps/web-v2/essais/gestes.mjs       # drag, keyboard, resume, sheets, in a real browser (build first)
+node apps/web-v2/essais/pages.mjs        # the pages and sheets around the game, ten sizes, both languages: `- 360x560 papier` for less
+node apps/web-v2/essais/contrastes.mjs   # every word of those pages against the picture under it, three looks, three tables
 ```
 
-The two browser scripts need Playwright and its Chromium, which are not dependencies of this repository.
+The browser scripts need Playwright and its Chromium, which are not dependencies of this repository.
 
 ## Test helpers
 
@@ -71,11 +73,13 @@ Positions:
 | `src/jeu/retour.ts` | What Escape and the phone's back button close |
 | `src/jeu/reseau.ts` | The networks of the strongest levels: how far their download is, and waiting for them |
 | `src/ecrans.ts` | The game and its result, in a second script loaded right after the home screen |
-| `src/jeu/ajuster.ts` | Labels that get smaller when the phone enlarges text |
+| `src/jeu/ajuster.ts` | Labels that get smaller when they do not fit: `data-ajuste` on the element (the same name on several: they shrink together), `data-pousse` when it may take a second line; never under 14 px on the glass |
 | `src/jeu/tables.ts`, `src/composants/Tapis.tsx` | The three tables, and the pickers of a table and of a look; contrasts are measured in `test/couleurs.test.ts` |
 | `src/composants/Partie.tsx` | The game screen: `Fond` (room and table), `Sieges` (people, cases, traces), `Haut` (scores, menu, lamp), `Table` (the play area), `Main`, `Phrase` |
 | `src/composants/Duo.tsx` | Two people on one phone: no hand is on the page before "It's me" |
-| `src/composants/Dire.tsx` | The button that talks |
+| `src/composants/Dire.tsx` | The button that talks, and the sheet of messages it opens |
+| `src/composants/Page.tsx` | What the pages around the game share: their width, the small table with its people, tabs, switches, the two buttons |
+| `src/composants/Panneaux.tsx`, `Fin.tsx`, `Accueil.tsx` | The sheets, the result, the home screen |
 | `src/jeu/glisser.ts`, `son.ts`, `voix.ts`, `personnages.ts` | Dragging, sounds, table talk, characters |
 | `src/jeu/positions.ts` | The prepared tables above |
 | `src/textes.ts` | Every word, French and English. A sentence is a list, longest first: the first that fits is shown. |

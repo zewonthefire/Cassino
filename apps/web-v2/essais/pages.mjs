@@ -123,5 +123,5 @@ await Promise.all([0, 1, 2, 3].map(async (n) => {
 }));
 await browser.close();
 close();
-console.log(faults ? `${faults} faults on ${looked} pages` : `${looked} pages, no fault`);
-process.exit(faults ? 1 : 0);
+console.log(faults ? `${faults} faults on ${looked} pages` : looked ? `${looked} pages, no fault` : `nothing looked at: sizes are ${SIZES.map((x) => x.join('x')).join(', ')}`);
+process.exit(faults || !looked ? 1 : 0);
