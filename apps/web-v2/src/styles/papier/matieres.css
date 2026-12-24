@@ -173,13 +173,20 @@
     .option .puce { font-size: 1.64em; padding: 0 6px 2px; }
     .option.premiere .puce, .valider .puce { font-size: 1.28em; }
     .option .mini { transform: scale(1.28); margin: 3px 0 4px; }
+    /* Long words, on a phone 360 px wide: closer letters, a flatter small card. */
+    .actions .valider > .mots { letter-spacing: -.45px; }
+    .actions .option.longue { line-height: 1; font-weight: 600; letter-spacing: -.75px; word-spacing: -3px; }
+    .actions .option.longue .puce { font-size: 1.15em; padding: 0 5px; }
     .option.premiere { border-radius: var(--rayon-bouton); font-size: calc(18px * var(--k, 1)); background: var(--grain), var(--action); color: var(--encre); box-shadow: inset 1px 1.5px 0 rgba(255, 255, 255, .6), .8px 4px 0 var(--action-tranche); }
     /* The sentence is written on a strip of paper. */
     .phrase { border-radius: 5px; background: var(--grain), var(--papier); color: var(--encre); box-shadow: var(--tranche-ombre) var(--papier-tranche), 2px 5px 8px var(--ombre); }
     .phrase p { font-weight: 600; letter-spacing: -.1px; }
     .phrase .puce { box-shadow: 0 0 0 1.5px var(--papier-bord); }
     /* Two lines are taller than the strip: the sheet grows with them, the ink never lands on the mat. */
-    .phrase > .double { padding: 2px 6px 3px; border-radius: 5px; background: var(--grain), var(--papier); box-shadow: var(--tranche-ombre) var(--papier-tranche); }
+    .phrase .double { line-height: 14.5px; }
+    .phrase .double .puce { padding-bottom: 0; font-size: 14px; line-height: 1; }
+    .phrase .double .croix { width: 14.5px; height: 14.5px; vertical-align: top; }
+    .phrase > .double { padding: 1px 6px 4px; border-radius: 5px; background: var(--grain), var(--papier); box-shadow: var(--tranche-ombre) var(--papier-tranche); }
     .phrase .croix { background: var(--rouge); color: var(--papier); }
     .lampe svg { position: relative; }
 /* The hint lights the spotlight: its beam is a light sheet. */

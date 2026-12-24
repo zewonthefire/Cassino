@@ -182,10 +182,20 @@
     .option { border-radius: 14px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 1px var(--encre), inset 0 0 0 4px var(--action), 3px 6px 9px rgba(44, 8, 20, .35); font: var(--gras) calc(var(--petit) * var(--k, 1))/1.2 var(--police); letter-spacing: -.35px; }
     .option .puce { font-size: 1.57em; padding: 1px 6px; box-shadow: 0 0 0 1px var(--papier-bord); }
     .option .mini { transform: scale(1.22); margin: 2px 0 4px; }
-    .option.premiere { border-radius: var(--rayon-bouton); font: 400 calc(18px * var(--k, 1))/1.2 var(--police-titre); letter-spacing: 0; background: linear-gradient(var(--action-haut), var(--action-bas)); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
+    .option.premiere { border-radius: var(--rayon-bouton); font: 400 calc(18px * var(--k, 1))/1.2 var(--police-titre); letter-spacing: -.35px; background: linear-gradient(var(--action-haut), var(--action-bas)); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
     .option.premiere .puce, .valider .puce { font-size: 1.24em; padding: 1px 6px; }
+    .option.premiere .mini { margin: 2px 3px; }
+    @media (max-width: 380px) { .option.premiere { gap: 6px; font-size: calc(16.5px * var(--k, 1)); } }
+    /* Long words, on a phone 360 px wide: closer letters, a flatter small card. */
+    .actions .valider > .mots { letter-spacing: -.45px; }
+    .actions .option.longue { line-height: 1; font-weight: 600; letter-spacing: -.75px; word-spacing: -3px; }
+    .actions .option.longue .puce { font-size: 1.15em; padding: 0 5px; }
     .phrase { color: var(--papier); }
     .phrase p { font-family: var(--police-titre); font-weight: 400; }
+    .phrase .double { line-height: 15px; }
+    .phrase .double .puce { line-height: 1; }
+    .phrase .double .croix { width: 15px; height: 15px; vertical-align: top; }
+    .phrase > .double { padding-bottom: 2px; }
     /* The lamp only lights up to show a move. */
     .lampe svg { position: relative; }
     .lampe.vive::before { left: -42%; right: -42%; top: -6%; height: 200%; background: radial-gradient(closest-side, var(--action) 34%, rgba(255, 212, 94, .55) 52%, rgba(255, 212, 94, 0)); }
