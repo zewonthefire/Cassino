@@ -51,11 +51,11 @@
   --piece: #D3C6BC; --piece-haut: #F5ECE4; --piece-milieu: #E8DBD0;
   --table: #2B7A59; --table-bas: #14402F; --table-tranche: #2E170C; --table-lisere: #E9F0D9; --table-bois: #6B3D25; --table-page: #1F5E44;
   --zone-clair: #14523F; --zone: #0F4434; --zone-sombre: #0A3227; --zone-trait: #031A12;
-  --eteint: #0B2C20; --eteint-texte: #D5E8DB; --doux: #D5E8DB;
+  --eteint: #0B2C20; --eteint-texte: #D5E8DB; --doux: #EAF6EE;
 }
 [data-style='dimanche'][data-table='ancienne'], [data-style='dimanche'] [data-table='ancienne'] { /* planks, the blue mat, a mug and an ashtray */
   --piece: #CFCDB8; --piece-haut: #F4F0E0; --piece-milieu: #E4DFCB;
   --table: #9A5D34; --table-bas: #4C2B18; --table-tranche: #2C150A; --table-lisere: #F0D2A6; --table-page: #7A4626;
   --zone-clair: #2D6080; --zone: #265370; --zone-sombre: #1B3F58; --zone-trait: #0D2231; /* said again for its picture, when the table in use is the green one */
-  --eteint: #2F190D; --eteint-texte: #F0DBC4; --doux: #F6E6D3;
+  --eteint: #2F190D; --eteint-texte: #F0DBC4; --doux: #FCF3E7;
 }
