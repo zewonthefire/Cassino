@@ -142,6 +142,11 @@ test('a network that does not fit the code is refused', () => {
   assert.throws(() => checkNetRules(trainedOn(rules), 'pagat'));
   // Same name, but one rule has changed since the training.
   assert.throws(() => checkNetRules(trainedOn({ ...rules, takeoverExtras: !rules.takeoverExtras }), 'khasino'), /takeoverExtras/);
+  // Trained before an option of RULES_SINCE_TRAINING existed: accepted. Trained with that option at another value: refused.
+  const { takeoverStealNeedsJoin, ...before } = rules;
+  assert.equal(takeoverStealNeedsJoin, true);
+  checkNetRules(trainedOn(before), 'khasino');
+  assert.throws(() => checkNetRules(trainedOn({ ...before, takeoverStealNeedsJoin: false }), 'khasino'), /takeoverStealNeedsJoin/);
 });
 
 test('the neural bot is the Master level and its experimental version, offered only where it has a network', () => {

@@ -35,6 +35,12 @@ export interface Rules {
    */
   takeoverExtras?: boolean;
   /**
+   * khasino (Alex, 2026-12-24): a take-over raises the opponent's build with the played card alone, never with a
+   * stolen card. It may still carry stolen sets when it joins a build your side already owns, since they go into
+   * that build. Loose sets of the new value still join any take-over. Missing = false.
+   */
+  takeoverStealNeedsJoin?: boolean;
+  /**
    * Off in both presets (Alex, 2026-12-21 15:30Z: a steal in a capture needs a base, e.g. 10 cannot take
    * 3 + 6 + a stolen ace with no 10 on the table). When on: a capture may take stolen cards even with no base (no loose card or
    * build of the capture's value) on the table, as long as each stolen card is combined with loose cards
@@ -69,14 +75,14 @@ export interface Rules {
 
 export type StealChain = 'none' | 'paired' | 'all';
 
-export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'stealNoBase', 'stealOnCreateWithBase', 'pileKeepsOrder', 'threeWayMajorities', 'declareBuild'] as const;
+export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'takeoverStealNeedsJoin', 'stealNoBase', 'stealOnCreateWithBase', 'pileKeepsOrder', 'threeWayMajorities', 'declareBuild'] as const;
 
 /** "khasino", "pagat", optionally followed by overrides: "khasino:stealChain=none,stealOnCreate=1". */
 export function makeRules(text: string = 'khasino'): Rules {
   const [preset, extra] = text.split(':');
   let r: Rules;
-  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: true, declareBuild: true };
-  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: false, declareBuild: false };
+  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, takeoverStealNeedsJoin: true, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: true, declareBuild: true };
+  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, takeoverStealNeedsJoin: false, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: false, declareBuild: false };
   else throw new Error(`Règles inconnues : ${preset} (khasino ou pagat)`);
   if (extra) {
     for (const kv of extra.split(',')) {
@@ -682,7 +688,7 @@ function genTakeovers(v: View, card: number, out: Move[]): void {
   for (const b of v.builds) {
     if (v.mates.includes(b.owner) || b.sets !== 1) continue;
     const raises: { raise: number[]; k0s: number[] }[] = [{ raise: [], k0s: zeros(v.piles) }];
-    if (extrasOk) for (const { i, top } of tops(v.piles)) raises.push({ raise: [top], k0s: after(v.piles, i) });
+    if (extrasOk && !v.rules.takeoverStealNeedsJoin) for (const { i, top } of tops(v.piles)) raises.push({ raise: [top], k0s: after(v.piles, i) });
     for (const { raise, k0s } of raises) {
       const nv = b.value + r + (raise.length ? RANK[raise[0]] : 0);
       if (nv > 10) continue;
@@ -703,10 +709,11 @@ function genTakeovers(v: View, card: number, out: Move[]): void {
       const extras = [0];
       const extraSets = subsetsSum(t, nv, t.all, 32);
       if (extraSets.length) for (const u of maximalUnions(t, nv, extraSets, 2, t.all)) if (u) extras.push(u);
+      const stealsOk = join !== undefined || !v.rules.takeoverStealNeedsJoin;
       let count = 0;
       for (const E of extras) {
         const chains: Chain[] = [NO_CHAIN];
-        if (v.piles.some((p, i) => p.length > k0s[i])) for (const ch of stealChains(t, nv, t.all & ~E, v.piles, k0s, 2 + v.piles.length - 1, v.rules, true)) chains.push(ch);
+        if (stealsOk && v.piles.some((p, i) => p.length > k0s[i])) for (const ch of stealChains(t, nv, t.all & ~E, v.piles, k0s, 2 + v.piles.length - 1, v.rules, true)) chains.push(ch);
         for (const ch of chains) {
           const takeMask = E | ch.mask;
           let sum = maskSum(t, takeMask);

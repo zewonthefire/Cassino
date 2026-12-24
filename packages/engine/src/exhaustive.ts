@@ -264,12 +264,13 @@ function movesVs(s: State, piles: readonly (readonly number[])[]): Move[] {
 
     // Take over an opponent's single build (R13). Never your own or your partner's; augmented builds are locked.
     // With takeoverExtras (khasino), the raise may carry the pile top with the played card, and table sets
-    // of the new value plus further stolen cards may join, as when augmenting.
+    // of the new value plus further stolen cards may join, as when augmenting. With takeoverStealNeedsJoin, the
+    // raise never carries a stolen card, and stolen sets need a build of your team that the take-over joins.
     for (const b of s.builds) {
       if (teamOf(s, b.owner) === myTeam || b.sets !== 1) continue;
       const extrasOk = !!rules.takeoverExtras;
       // The raise carries no stolen card (r = -1) or the top of one pile r.
-      const raiseFrom = [-1, ...(extrasOk ? piles.map((p, i) => (p.length ? i : -1)).filter((i) => i >= 0) : [])];
+      const raiseFrom = [-1, ...(extrasOk && !rules.takeoverStealNeedsJoin ? piles.map((p, i) => (p.length ? i : -1)).filter((i) => i >= 0) : [])];
       for (const r of raiseFrom) {
         const raise = r >= 0 ? pileTop(piles[r], 1) : [];
         const nv = b.value + x + sumOf(raise);
@@ -285,10 +286,11 @@ function movesVs(s: State, piles: readonly (readonly number[])[]): Move[] {
         }
         const P = piles.map((p, i) => (i === r ? p.slice(0, p.length - 1) : p));
         const before = piles.map((_, i) => (i === r ? raise : []));
+        const stealsOk = join !== undefined || !rules.takeoverStealNeedsJoin;
         const L = s.loose;
         for (let mask = 0; mask < 1 << L.length; mask++) {
           const T = subsetOf(L, mask);
-          for (const { S, ks } of stealCombos(P, (i) => maxSteals(rules, P[i].length, T.length + 1, i === r ? 1 : 0))) {
+          for (const { S, ks } of stealCombos(P, (i) => (stealsOk ? maxSteals(rules, P[i].length, T.length + 1, i === r ? 1 : 0) : 0))) {
             const items = [...T, ...S];
             if (items.length && !partitionable(items, nv, S, pairsFor(rules, P, ks, before))) continue;
             push(move('takeover', card, nv, T, [...raise, ...S], sumOf(items) / nv));

@@ -27,7 +27,7 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
         'You must hold a card of the build’s value, and keep one until you capture it. Each player owns at most one build, and two builds never share a value.',
         'You may also lay a card on its own and announce “I’m building 9”, as long as you keep another 9. That card is then your build: you can add groups and stolen cards to it on later turns. Laid without announcing, it is just a card on the table.',
         'Add another group of the same value to your build and it becomes locked: 5 + 3 next to a loose 8 makes “eights”. A locked build’s value never changes.',
-        'You can never change the value of your own build. An opponent can raise your single (unlocked) build with one card from hand, up to 10, and it becomes theirs. They may add your pile’s top card to that raise (your 7 + their 2 + your stolen ace = 10), and table cards making the new value join it, which locks it.',
+        'You can never change the value of your own build. An opponent can raise your single (unlocked) build with one card from hand, up to 10, and it becomes theirs. Table cards making the new value may join it, which locks it. A stolen card never helps to raise a build.',
         'A build never joins a sum, and is never split.',
       ],
     },
@@ -36,9 +36,9 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
       items: [
         'Only the top card of your opponent’s pile shows, and it can be stolen, but never on its own and never just to dig into the pile.',
         'Captured cards keep their order on your pile: a build stays as it was built (5, 3, 6, 2), and the card you captured with ends on top.',
-        'A stolen card must be used at once: it joins a build you already own, it raises with your card an opponent’s build you take over, or it goes into a capture that has a base: a card or build of the capturing value already on the table (your 9 takes the 9 on the table + a 4 + the stolen 5).',
+        'A stolen card must be used at once: it joins a build you already own, or it goes into a capture that has a base: a card or build of the capturing value already on the table (your 9 takes the 9 on the table + a 4 + the stolen 5).',
         'If the stolen card is combined with a table or hand card, the card beneath it is uncovered and can be stolen in the same turn under the same conditions. A stolen card used alone uncovers nothing.',
-        'You cannot build and steal in the same turn when you create a build: a stolen card never goes into a new build. It can only grow a build you already own, or raise an opponent’s build you take over.',
+        'You cannot build and steal in the same turn when you create a build: a stolen card never goes into a new build. Nor does it help to take over an opponent’s build.',
       ],
     },
     {
@@ -90,7 +90,7 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
         'Tu dois avoir en main une carte de la valeur de ta construction, et en garder une jusqu’à la prendre. Chaque joueur a au plus une construction, et deux constructions n’ont jamais la même valeur.',
         'Tu peux aussi poser une carte seule en annonçant « je construis 9 », si tu gardes un autre 9. Cette carte devient ta construction : aux tours suivants, tu peux y ajouter des groupes et des cartes volées. Posée sans annonce, c’est une simple carte sur la table.',
         'Ajoute un autre groupe de même valeur et ta construction est bloquée : 5 + 3 à côté d’un 8 libre fait « des huit ». La valeur d’une construction bloquée ne change plus.',
-        'Tu ne peux jamais changer la valeur de ta propre construction. L’adversaire peut monter ta construction simple (non bloquée) avec une carte de sa main, jusqu’à 10, et elle devient la sienne. Il peut ajouter à cette montée la carte du dessus de ton tas (ton 7 + son 2 + ton as volé = 10), et des cartes de la table qui font la nouvelle valeur la rejoignent, ce qui la bloque.',
+        'Tu ne peux jamais changer la valeur de ta propre construction. L’adversaire peut monter ta construction simple (non bloquée) avec une carte de sa main, jusqu’à 10, et elle devient la sienne. Des cartes de la table qui font la nouvelle valeur peuvent la rejoindre, ce qui la bloque. Une carte volée n’aide jamais à monter une construction.',
         'Une construction n’entre jamais dans une somme et ne se sépare jamais.',
       ],
     },
@@ -99,9 +99,9 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
       items: [
         'Seule la carte du dessus du tas adverse est visible. Elle peut être volée, mais jamais seule et jamais pour creuser dans le tas.',
         'Les cartes prises gardent leur ordre dans ton tas : une construction reste comme elle a été faite (5, 3, 6, 2), et la carte avec laquelle tu as pris finit dessus.',
-        'Une carte volée doit servir tout de suite : elle rejoint une construction que tu possèdes déjà, elle monte avec ta carte une construction adverse que tu reprends, ou elle entre dans une prise qui a une base : une carte ou une construction de la valeur qui prend, déjà sur le tapis (ton 9 prend le 9 du tapis + un 4 + le 5 volé).',
+        'Une carte volée doit servir tout de suite : elle rejoint une construction que tu possèdes déjà, ou elle entre dans une prise qui a une base : une carte ou une construction de la valeur qui prend, déjà sur le tapis (ton 9 prend le 9 du tapis + un 4 + le 5 volé).',
         'Si la carte volée est combinée avec une carte de la table ou de la main, la carte en dessous est découverte et peut être volée dans le même tour, aux mêmes conditions. Une carte volée utilisée seule ne découvre rien.',
-        'Tu ne peux pas créer une construction et voler dans le même tour : une carte volée n’entre jamais dans une nouvelle construction. Elle peut seulement grossir une construction que tu possèdes déjà, ou monter une construction adverse que tu reprends.',
+        'Tu ne peux pas créer une construction et voler dans le même tour : une carte volée n’entre jamais dans une nouvelle construction. Elle ne sert pas non plus à reprendre une construction adverse.',
       ],
     },
     {

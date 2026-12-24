@@ -25,6 +25,12 @@ export const MASTER_NETS: MasterNet[] = [
   { players: 4, preset: 'pagat', file: 'p4', worlds: 20, top: 4 },
 ];
 
+/**
+ * Rule options added since these networks were trained, which they still play: each one only takes moves away, so the
+ * networks know every position they meet. Empty this list once they are trained again.
+ */
+export const RULES_SINCE_TRAINING: readonly string[] = ['takeoverStealNeedsJoin'];
+
 export function masterNet(players: number, preset: string): MasterNet | undefined {
   return MASTER_NETS.find((n) => n.players === players && n.preset === preset);
 }

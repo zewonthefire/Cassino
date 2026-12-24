@@ -29,8 +29,8 @@ const FIXTURE: Record<Players, string> = { 2: at('./fixtures/tiny-net.json'), 3:
 const R1 = at('../weights/neural-r1.json');
 const MULTI = [3, 4] as const;
 const RULES = ['khasino', 'pagat'] as const;
-/** Before Alex's rule of 2026-12-22 16:37Z (declareBuild): the rules of r1, of the test networks and of the reference hashes. */
-const OLD = 'khasino:declareBuild=0';
+/** Before Alex's rules of 2026-12-22 (declareBuild) and 2026-12-24 (takeoverStealNeedsJoin): the rules of r1, of the test networks and of the reference hashes. */
+const OLD = 'khasino:declareBuild=0,takeoverStealNeedsJoin=0';
 const sha = (x: string | Uint8Array): string => createHash('sha256').update(x).digest('hex');
 const spec = (text: string) => resolveSpec(parseSpec(text));
 const neural = (players: Players, opts = ''): Bot => makeBot(spec(`neural:net=${FIXTURE[players]},weights=best${opts}`));

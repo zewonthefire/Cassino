@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { BotSpec } from '../../../packages/bots/src/bots.ts';
 import { encodingFor, unpackInputs } from '../../../packages/bots/src/encoding.ts';
 import { weightsToArray } from '../../../packages/bots/src/features.ts';
+import { RULES_SINCE_TRAINING } from '../../../packages/bots/src/master.ts';
 import { NetEvaluator, parseNet } from '../../../packages/bots/src/net.ts';
 import type { Net, NetManifest } from '../../../packages/bots/src/net.ts';
 import { makeRules } from '../../../packages/engine/src/engine.ts';
@@ -62,7 +63,7 @@ export function checkNetRules(specs: BotSpec[], rules: string, players: number =
     if (!s.net) continue;
     if (s.net.players !== players) throw new Error(`Réseau entraîné à ${s.net.players} joueurs, la partie en a ${players} : il faut un autre réseau`);
     const had = s.net.ruleFlags ?? {};
-    const diff = [...new Set([...Object.keys(want), ...Object.keys(had)])].filter((k) => (had[k] ?? false) !== (want[k] ?? false));
+    const diff = [...new Set([...Object.keys(want), ...Object.keys(had)])].filter((k) => (had[k] ?? false) !== (want[k] ?? false) && !(had[k] === undefined && RULES_SINCE_TRAINING.includes(k)));
     if (diff.length) {
       throw new Error(`Réseau entraîné avec d'autres règles (${diff.map((k) => `${k} : ${had[k] ?? false} → ${want[k] ?? false}`).join(', ')}) : il faut le réentraîner`);
     }
