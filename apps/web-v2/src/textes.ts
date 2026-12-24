@@ -262,6 +262,8 @@ export interface Texts {
   locked: string;
   you: string;
   seeCards: (n: number) => string;
+  /** What a touch on a face opens; null: on the person's own case. */
+  about: (name: string | null) => string;
   ghostHere: string;
   /** `ours`, at four: the build of the partner, or of an opponent. */
   buildName: (b: Build, owner: string | null, ours?: boolean) => string;
@@ -528,6 +530,7 @@ const fr: Texts = {
   lockedWhy: 'Bloquée : on peut la prendre, plus changer sa valeur.',
   you: 'toi',
   seeCards: (n) => `Voir les ${n} cartes`,
+  about: (n) => (n ? `Fiche ${de(n)}` : 'Voir ta fiche'),
   ghostHere: 'Il ira ici',
   buildName: (b, o, ours) => `Construction de ${b.value}, ${o ? `à ${o}${ours === undefined ? '' : ours ? ', de ton équipe' : ', adversaire'}` : 'à toi'}${b.sets > 1 ? ', bloquée' : ''}, ${b.cards.length} ${b.cards.length > 1 ? 'cartes' : 'carte'}`,
   lostShort: (b, c) => [...b.map((v) => `${v} pris`), ...(c.length ? [`${some(c, 2)} ${c.length > 1 ? 'volés' : 'volé'}`] : [])].join(', '),
@@ -1081,6 +1084,7 @@ const en: Texts = {
   lockedWhy: 'Locked: it can be taken, but its value stays.',
   you: 'you',
   seeCards: (n) => `See the ${n} cards`,
+  about: (n) => (n ? `About ${n}` : 'See your own sheet'),
   ghostHere: 'It goes here',
   buildName: (b, o, ours) => `Build of ${b.value}, ${o ? `${o}’s${ours === undefined ? '' : ours ? ', your team' : ', opponents'}` : 'yours'}${b.sets > 1 ? ', locked' : ''}, ${b.cards.length} ${b.cards.length > 1 ? 'cards' : 'card'}`,
   lostShort: (b, c) => [...b.map((v) => `${v} taken`), ...(c.length ? [`${some(c, 2)} stolen`] : [])].join(', '),
