@@ -149,6 +149,19 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
     setup: { hands: ['AS 9D 2D 5C 8C', '9C', '8D', '10C'], size: [5, 6, 6, 6], loose: '10S 3H 2H', builds: [{ value: 9, seat: 0, cards: '5D 4D' }], piles: ['6S 8S 6D 5H', '4S 2S', 'AH', '7D 7S'], toMove: 1, last: 0, levels: ['', 'sharp', 'rookie', 'casual'] },
     answers: [(m) => m.type === 'capture' && m.value === 9 && !m.steals.length, (m) => m.type === 'discard' && RANK[m.card] === 8 && !m.preValue, (m) => m.type === 'capture' && m.value === 10 && m.steals.length === 1 && m.take.length > 1],
   },
+  /** 9♦ takes 9♠ and digs into the pile: 5♥ with 4♥, 9♣ by itself, 6♠ with 3♣. */
+  'vols-en-chaine': {
+    setup: { me: '9D 2C 3D 7H 10S', loose: '9S 4H 3C', mine: '5S 8D', theirs: '2D 6S 9C 5H', oppCards: 6, deal: 2, last: 1 },
+  },
+  /** The computer does it to you: 9♦ takes 9♠ and three cards of your pile. */
+  'vols-subis': {
+    setup: { me: '2C 3D 7H 10S 8H', opp: '9D', loose: '9S 4H 3C', mine: '2D 6S 9C 5H', theirs: '5S 8D', oppCards: 6, deal: 2, toMove: 1, last: 0 },
+    answers: [(m) => m.type === 'capture' && m.steals.length === 3 && !m.pre.length],
+  },
+  /** The same with three players: 5♥ and 4♣, the tops of two piles, go together, then the cards beneath. */
+  'vols-a-trois': {
+    setup: { hands: ['9D 2C 3D 7H 10S', '', ''], size: [5, 5, 5], loose: '9S 3H', piles: ['5S 8D', '2S 9C 5H', '2D 6D 4C'], last: 1, levels: ['', 'sharp', 'rookie'] },
+  },
   /** Two people on one phone: the screen that asks to pass it. */
   passage: { setup: { ...REST, last: 0 }, people: [{ n: 1, name: 'Naledi' }, { n: 2, name: '' }] },
   /** Three players, the very start: thirteen cards in hand, one on the table. */

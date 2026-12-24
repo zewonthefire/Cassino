@@ -9,8 +9,12 @@ export interface Facts {
   stealBase: boolean;
   /** Once a stolen card is combined, the next one of the pile can be stolen in the same turn. */
   stealNext: boolean;
-  /** Two stolen cards can make a group together, with nothing from the hand or the table. */
+  /** The same after a stolen card that makes the value by itself. */
+  stealOn: boolean;
+  /** Three or four players: the tops of two opponents' piles can make a group together. */
   stealPair: boolean;
+  /** A card uncovered during the turn can make a group with another stolen card. */
+  stealHidden: boolean;
   /** Three or four players: several opponents' piles in one turn. */
   stealMany: boolean;
   /** A stolen card can go into a new build, into your own build, into the raise of a take-over. */
@@ -69,7 +73,9 @@ export function factsOf(rules: Rules): Facts {
     stealAlone: some({ hand: '8S', piles: ['8H'] }, steals(1, 'capture')),
     stealBase: !some({ hand: '8S', loose: '6S', piles: ['2H'] }, steals(1, 'capture')),
     stealNext: some({ hand: '8S', loose: '8D 6S 5S', piles: ['3H 2H'] }, steals(2, 'capture')),
-    stealPair: some({ hand: '8S', loose: '8D', piles: ['5H 3H'] }, steals(2, 'capture')) || some({ hand: '8S', loose: '8D', piles: ['5H', '3H'] }, steals(2, 'capture')),
+    stealOn: some({ hand: '8S', loose: '8D', piles: ['8C 8H'] }, steals(2, 'capture')),
+    stealPair: some({ hand: '8S', loose: '8D', piles: ['5H', '3H'] }, steals(2, 'capture')),
+    stealHidden: some({ hand: '8S', loose: '8D 6S', piles: ['3H 2H', '5H'] }, steals(3, 'capture')),
     stealMany: some({ hand: '8S', loose: '8D 6S 5S', piles: ['3H', '2H'] }, steals(2, 'capture')),
     stealNew: some({ hand: '3S 9S', loose: 'AS', piles: ['5H'] }, steals(1, 'build')) || some({ hand: '3S 8S', loose: '8D', piles: ['5H'] }, steals(1, 'build')),
     stealGrow: some({ hand: '3S 8S', mine: [8, '6C 2C'], piles: ['5H'] }, steals(1, 'build')),

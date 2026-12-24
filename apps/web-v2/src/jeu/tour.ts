@@ -159,8 +159,10 @@ export type Refusal =
   /** Four players: the partner's build never changes value, and their pile is not stolen from. */
   | { why: 'partnerBuild'; value: number; card: number; owner: number }
   | { why: 'partnerPile' }
-  /** The stolen card has nothing to go with. */
-  | { why: 'steal'; card: number }
+  /** The stolen card does not make the value by itself, and has nothing to go with. */
+  | { why: 'steal'; top: number; value: number; card: number }
+  /** Uncovered during the turn: it goes neither with another stolen card nor with the played one. */
+  | { why: 'stealHidden'; top: number; card: number }
   /** The rules allow it alone, but it is not of the card's value. */
   | { why: 'stealValue'; top: number; card: number }
   /** One card per pile and per turn. */
@@ -345,7 +347,13 @@ function explainSteal(p: Position, t: Turn, card: number, open: readonly Item[],
   const pile = s.piles.find((p) => p.includes(top)) ?? [];
   if (!rules.stealNext && others.some((k) => k[0] === 'P' && pile.includes(Number(k.slice(2))))) return { why: 'stealOnce', card };
   const theirs = others.find((k) => k[0] === 'B' && Number(k.slice(2)) !== x && s.builds.some((b) => b.value === Number(k.slice(2)) && teamOf(s, b.owner) !== teamOf(s, me)));
-  if (theirs && !rules.stealRaise) return { why: 'stealRaise', card };
+  // Raised to join one's own build, the turn can steal: each stolen card has to make the value of that build.
+  const mine = ownBuild(s, me)?.value;
+  const joins = rules.raiseMore && mine !== undefined && read(p, t).pool.some((m) => m.type === 'takeover' && m.value === mine);
+  if (theirs && !rules.stealRaise && !joins) return { why: 'stealRaise', card };
+  const hidden = (c: number) => s.piles.some((q) => q.includes(c) && q[q.length - 1] !== c);
+  const robbed = others.filter((k) => k[0] === 'P').map((k) => Number(k.slice(2)));
+  if (joins) return RANK[top] === mine ? { why: 'together', card } : { why: 'steal', top, value: mine, card };
   const base = s.loose.some((c) => RANK[c] === x) || s.builds.some((b) => b.value === x);
   // The cards already there only make a new build: a stolen one never goes into it.
   const pool = others.length ? poolOf(p, card, others).filter((m) => !m.preValue) : [];
@@ -357,7 +365,8 @@ function explainSteal(p: Position, t: Turn, card: number, open: readonly Item[],
   if (!rules.stealNew && meant.length && !ownBuild(s, me) && aim !== 2 * x && aim <= 10 && s.hands[me].some((c) => c !== card && RANK[c] === aim)) return { why: 'stealNew', card };
   const sum = total(chosen) + RANK[top];
   if (rules.stealBase && !base && (chosen.length || RANK[top] === x)) return { why: 'stealBase', value: x, card };
-  if (!chosen.length && RANK[top] !== x) return rules.stealAlone ? { why: 'stealValue', top, card } : { why: 'steal', card };
+  if (!chosen.length && RANK[top] !== x) return rules.stealAlone ? { why: 'stealValue', top, card } : { why: 'steal', top, value: x, card };
+  if (sum === x && !rules.stealHidden && robbed.some((c) => open.includes(`P:${c}`) && (hidden(c) || hidden(top)))) return { why: 'stealHidden', top: hidden(top) ? top : robbed.find(hidden)!, card };
   return sum === x ? { why: 'together', card } : { why: 'stealSum', terms: [...chosen, RANK[top]], value: x, card };
 }
 

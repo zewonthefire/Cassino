@@ -545,7 +545,9 @@ const fr: Texts = {
         case 'locked':
           return `Bloqué : seul un ${r.value} prend ce ${r.value}.`;
         case 'steal':
-          return 'On ne vole pas une carte seule.';
+          return `${cardName(r.top)} seul ne fait pas ${r.value}.`;
+        case 'stealHidden':
+          return `${cardName(r.top)} était caché : il va seul ou avec la table.`;
         case 'stealValue':
           return `Ton ${c} ne prend pas ${cardName(r.top)}.`;
         case 'stealOnce':
@@ -630,16 +632,13 @@ const fr: Texts = {
       title: 'Voler',
       text:
         (rules.stealAlone
-          ? 'Ta carte peut prendre directement le dessus du tas adverse, seul ou dans un groupe.'
-          : `Seul le dessus du tas adverse se vole, et jamais seul.${rules.stealBase ? ' Pour l’ajouter à une prise, il faut déjà une carte ou une construction de ta valeur sur la table.' : ''}`) +
-        (rules.stealNew
-          ? ` Il peut aussi entrer dans une construction, la tienne ou une nouvelle${rules.stealRaise ? ', et aider à reprendre celle d’un adversaire' : ', mais pas aider à reprendre celle d’un adversaire'}.`
-          : rules.stealRaise
-            ? ' Il peut aussi grossir ta construction ou aider à reprendre celle d’un adversaire, mais pas en commencer une.'
-            : ' Il peut aussi grossir ta construction, mais ni en commencer une, ni aider à reprendre celle d’un adversaire.') +
-        (rules.stealNext ? ' Si tu le combines avec une autre carte, la suivante se découvre : tu peux la voler aussi.' : ' Une seule carte volée par tas et par tour.') +
-        (rules.stealPair ? ' Deux cartes volées peuvent aussi faire un groupe à elles seules.' : '') +
-        (players > 2 && rules.stealMany ? ' Tu peux voler dans plusieurs tas adverses au même tour.' : '') +
+          ? 'Ta carte peut prendre directement le dessus du tas adverse, seul ou dans un groupe. Il peut aussi grossir ta construction'
+          : `Tu voles le dessus d’un tas adverse quand la carte que tu joues ${rules.stealBase ? 'prend une construction, prend une carte de sa valeur sur la table' : 'prend des cartes de la table'} ou grossit ta construction. Ce coup doit marcher avec ce que tu voyais au début du tour. Une carte volée peut grossir ta construction`) +
+        (rules.stealNew ? ', en commencer une' : '') +
+        (rules.stealRaise ? ' et aider à reprendre celle d’un adversaire.' : rules.stealNew ? ', mais pas aider à reprendre celle d’un adversaire.' : ', mais ni en commencer une, ni changer la valeur de celle d’un adversaire.') +
+        (rules.stealNext
+          ? ` Ensuite, vole autant que tu veux : chaque carte volée doit faire la valeur, seule ou avec la table${players > 2 && rules.stealPair ? ', ou avec le dessus du tas d’un autre adversaire' : ''}. ${rules.stealOn ? 'Chaque vol' : 'Un vol combiné avec une autre carte'} découvre la carte du dessous : elle se vole aussi${rules.stealHidden ? '' : ', seule ou avec la table'}.`
+          : ' Une seule carte volée par tas et par tour.') +
         (players === 4 ? ' On ne vole jamais son partenaire.' : ''),
     },
     {
@@ -661,7 +660,7 @@ const fr: Texts = {
       [
         rules.stealAlone && 'Le dessus du tas adverse se prend directement, même sans carte de ta valeur sur la table.',
         !rules.stealNext && 'Une seule carte volée par tas et par tour.',
-        !rules.raiseMore && 'Une reprise se fait avec ta carte seule : ni carte de la table, ni carte volée.',
+        !rules.raiseMore && 'Une reprise se fait avec ta carte seule : aucune carte de la table ne s’y joint.',
         !rules.announce && 'Pas de carte seule annoncée en construction.',
         !rules.cardOnTop && 'La plus petite carte prise finit sur le tas, pas celle qui a pris.',
         rules.fiveSpades && '5 piques ou plus valent 1 point, au lieu de 2 pour le plus de piques.',
@@ -964,7 +963,9 @@ const en: Texts = {
         case 'locked':
           return `Locked: only ${an(r.value)} takes this ${r.value}.`;
         case 'steal':
-          return 'A card can’t be stolen alone.';
+          return `${cardName(r.top)} alone doesn’t make ${r.value}.`;
+        case 'stealHidden':
+          return `${cardName(r.top)} was hidden: it goes alone or with the table.`;
         case 'stealValue':
           return `Your ${c} doesn’t take ${cardName(r.top)}.`;
         case 'stealOnce':
@@ -1047,16 +1048,13 @@ const en: Texts = {
       title: 'Steal',
       text:
         (rules.stealAlone
-          ? 'Your card can take the top of an opponent’s pile directly, alone or in a group.'
-          : `Only the top of an opponent’s pile can be stolen, and never on its own.${rules.stealBase ? ' To add it to a capture, the table must already have a card or a build of your value.' : ''}`) +
-        (rules.stealNew
-          ? ` It can also go into a build, yours or a new one${rules.stealRaise ? ', and help you take over an opponent’s' : ', but not help you take over an opponent’s'}.`
-          : rules.stealRaise
-            ? ' It can also grow your build or help you take over an opponent’s, but not start one.'
-            : ' It can also grow your build, but neither start one nor help you take over an opponent’s.') +
-        (rules.stealNext ? ' If you combine it with another card, the next one is uncovered: you can steal it too.' : ' Only one stolen card per pile and per turn.') +
-        (rules.stealPair ? ' Two stolen cards can also make a group by themselves.' : '') +
-        (players > 2 && rules.stealMany ? ' You can steal from several opponents’ piles in one turn.' : '') +
+          ? 'Your card can take the top of an opponent’s pile directly, alone or in a group. It can also grow your build'
+          : `You steal the top of an opponent’s pile when the card you play ${rules.stealBase ? 'captures a build, captures a card of its value on the table' : 'captures table cards'} or grows your build. That move must work with what you saw at the start of the turn. A stolen card can grow your build`) +
+        (rules.stealNew ? ', start one' : '') +
+        (rules.stealRaise ? ' and help you take over an opponent’s.' : rules.stealNew ? ', but not help you take over an opponent’s.' : ', but neither start one nor change the value of an opponent’s.') +
+        (rules.stealNext
+          ? ` Then steal as much as you like: each stolen card must make the value, alone or with the table${players > 2 && rules.stealPair ? ', or with the top of another opponent’s pile' : ''}. ${rules.stealOn ? 'Each steal' : 'A steal combined with another card'} uncovers the card beneath: you can steal it too${rules.stealHidden ? '' : ', alone or with the table'}.`
+          : ' Only one stolen card per pile and per turn.') +
         (players === 4 ? ' You never steal from your partner.' : ''),
     },
     {
@@ -1078,7 +1076,7 @@ const en: Texts = {
       [
         rules.stealAlone && 'The top of an opponent’s pile can be taken directly, even with no card of your value on the table.',
         !rules.stealNext && 'Only one stolen card per pile and per turn.',
-        !rules.raiseMore && 'A take-over uses your card alone: no table card, no stolen card.',
+        !rules.raiseMore && 'A take-over uses your card alone: no table card joins it.',
         !rules.announce && 'No lone card announced as a build.',
         !rules.cardOnTop && 'The smallest card captured ends on top of the pile, not the one that captured.',
         rules.fiveSpades && '5 spades or more score 1 point, instead of 2 for most spades.',

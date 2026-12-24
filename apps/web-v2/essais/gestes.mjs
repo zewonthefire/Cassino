@@ -900,6 +900,26 @@ await Promise.all([
     await h.mine();
     h.is(await h.say(), /est à votre équipe/, 'said');
   }),
+  step('several cards of one pile stolen in a turn: on a small phone, all in sight and their ranks too', async (h) => {
+    const chains = [
+      ['vols-en-chaine', ['9♠', '5♥ P', '4♥', '9♣ P', '6♠ P', '3♣'], 3],
+      ['vols-a-trois', ['9♠', '5♥ P', '4♣ P', '9♣ P', '6♦ P', '3♥'], 4],
+    ];
+    for (const [name, cards, stolen] of chains) {
+      await h.open(`?position=${name}&vitesse=8`);
+      await h.mine();
+      await h.page.click(hand('9♦'));
+      for (const x of cards) await h.page.click(x.endsWith('P') ? `[data-item="P:${card(x.slice(0, -2))}"]` : loose(x));
+      h.is(await h.page.locator('.volees .carte').count(), stolen, 'stolen cards');
+      const hidden = await h.page.$$eval('.volees .carte', (all) => all.filter((e) => {
+        const r = e.getBoundingClientRect();
+        // The middle of the rank, in the corner of the card.
+        return r.left < 0 || r.right > innerWidth || document.elementFromPoint(r.left + 14, r.top + 14)?.closest('.carte') !== e;
+      }).map((e) => e.ariaLabel));
+      h.is(hidden, [], `${name}, hidden`);
+      h.is(await h.buttons(), ['Valider'], 'buttons');
+    }
+  }, { viewport: { width: 360, height: 560 } }),
 ]);
 await browser.close();
 close();

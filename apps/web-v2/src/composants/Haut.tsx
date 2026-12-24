@@ -42,9 +42,9 @@ function Pile({ seat, view: { top, stolen }, name, state, last, gain, onItem, t 
       )}
       {gain && <Gain key={gain.id} n={gain.n} t={t} />}
       {stolen.length > 0 && (
-        <span className="volees">
-          {stolen.map((c) => (
-            <button type="button" key={c} className={cardClasses(c, 'dedans')} data-item={`P:${c}`} data-rove="table" onClick={() => onItem(`P:${c}`)} aria-label={cardLabel(c, t, t.state.inTurn)}>
+        <span className="volees" style={{ '--n': stolen.length } as React.CSSProperties}>
+          {stolen.map((c, i) => (
+            <button type="button" key={c} style={{ '--i': i } as React.CSSProperties} className={cardClasses(c, 'dedans')} data-item={`P:${c}`} data-rove="table" onClick={() => onItem(`P:${c}`)} aria-label={cardLabel(c, t, t.state.inTurn)}>
               <CardFace c={c} body={false} />
               <span className="vole">{t.stolenTag('').trim()}</span>
               <Tick />

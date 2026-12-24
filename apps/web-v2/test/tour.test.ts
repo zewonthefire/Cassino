@@ -6,7 +6,7 @@ import { lossesOf } from '../src/jeu/partie.ts';
 import { buttonFaces, composing } from '../src/jeu/phrase.ts';
 import { loadPosition, scripted } from '../src/jeu/positions.ts';
 import { EMPTY, buttonsFor, prepare, read, touchHand, touchItem, turnOf, unfinished, whyOf, type Answer, type Position, type Refusal, type Turn } from '../src/jeu/tour.ts';
-import { TEXTS } from '../src/textes.ts';
+import { REFUSAL_WORDS, TEXTS, wordCount } from '../src/textes.ts';
 
 const GAMES = 260;
 
@@ -142,7 +142,7 @@ function refused(s: State, hand: string, keys: string[]) {
 
 describe('the reason of a refusal is the rule that forbids it', () => {
   it('a pile card with nothing else', () => {
-    expect(refused(table({ hand: '9D 2C', loose: '9S', pile: '4D 5H' }), '9D', ['P:5H'])).toEqual({ why: 'steal', text: 'On ne vole pas une carte seule.' });
+    expect(refused(table({ hand: '9D 2C', loose: '9S', pile: '4D 5H' }), '9D', ['P:5H'])).toEqual({ why: 'steal', text: '5♥ seul ne fait pas 9.' });
   });
   it('a capture with no card of its value on the table', () => {
     expect(refused(table({ hand: '9D 2C', loose: '4S 7C', pile: '4D 5H' }), '9D', ['L:4S', 'P:5H'])).toMatchObject({ why: expect.stringMatching(/stealBase|tooHigh/) });
@@ -176,7 +176,7 @@ function told(position: string, keys: string[], lang: 'fr' | 'en' = 'fr') {
 
 describe('what the reviewers of cycle 3 found', () => {
   it('a second steal is refused: only the move still ticked is named, whole', () => {
-    const want = ['On ne vole pas une carte seule. Ton 9 prend 9♠ et 3♥ + 6♥ volé.', 'On ne vole pas une carte seule.'];
+    const want = ['2♣ seul ne fait pas 9. Ton 9 prend 9♠ et 3♥ + 6♥ volé.', '2♣ seul ne fait pas 9.'];
     expect(told('vol', ['H:9D', 'L:9S', 'P:6H', 'P:2C']).said).toEqual(want);
     expect(told('repos', ['H:9D', 'L:9S', 'L:3H', 'P:6H', 'P:2C']).said).toEqual(want);
   });
@@ -251,7 +251,8 @@ describe('a refused steal gives a reason that is true under the rules in use', (
             switch (r.why) {
               case 'steal':
                 expect(rules.stealAlone).toBe(false);
-                expect(p.moves.some((m) => m.card === c && m.steals.includes(top) && !m.take.length && m.type === 'capture')).toBe(false);
+                // By itself. With the top of another pile it may well go.
+                expect(p.moves.some((m) => m.card === c && m.steals.length === 1 && m.steals[0] === top && !m.take.length && m.type === 'capture')).toBe(false);
                 break;
               case 'stealBase':
                 expect(rules.stealBase && !base).toBe(true);
@@ -283,6 +284,32 @@ describe('a refused steal gives a reason that is true under the rules in use', (
     expect(seen).toBeGreaterThan(300);
   }, 60_000);
 
+  it('steals as long as each card makes the value, but never an uncovered card with another stolen one', () => {
+    const touchAll = (s: State, card: string, keys: string[]) => {
+      const p = prepare(s);
+      let t = touchHand(p, EMPTY, parseCards(card)![0]).turn;
+      for (const k of keys) {
+        const r = touchItem(p, t, `${k[0]}:${parseCards(k.slice(2))![0]}`);
+        if (r.refusal) return r.refusal;
+        t = r.turn;
+      }
+      return read(p, t);
+    };
+    const chain = touchAll(loadPosition('vols-en-chaine')!.s, '9D', ['L:9S', 'P:5H', 'L:4H', 'P:9C', 'P:6S', 'L:3C']);
+    expect('options' in chain && chain.options.map((m) => m.steals.length)).toEqual([3]);
+    const three = touchAll(loadPosition('vols-a-trois')!.s, '9D', ['L:9S', 'P:5H', 'P:4C', 'P:9C', 'P:6D', 'L:3H']);
+    expect('options' in three && three.options.map((m) => m.steals.length)).toEqual([4]);
+    // 5♥ goes with 4♥, 6♦ waits for one of the loose 3s; the 3♠ uncovered under 5♥ would make 9 with that 6♦, and may not.
+    const s = loadPosition('vols-a-trois')!.s;
+    const c = (text: string) => parseCards(text)!;
+    s.loose = c('9S 3H 3C 4H');
+    s.piles = [c('5S 8D'), c('2S 3S 5H'), c('2D 6D')];
+    s.hands = [c('9D 2C 3D 7H 10S'), c('AS AH AD'), c('10H 10D 10C')];
+    const r = touchAll(s, '9D', ['L:9S', 'P:5H', 'L:4H', 'P:6D', 'P:3S']);
+    expect('why' in r && r).toMatchObject({ why: 'stealHidden', top: c('3S')[0] });
+    for (const lang of ['fr', 'en'] as const) for (const line of TEXTS[lang].refuse(s, { ...(r as Refusal), way: null }, { me: 0, of: () => 'Virgule' })) expect(wordCount(line)).toBeLessThanOrEqual(REFUSAL_WORDS);
+  });
+
   it('hardly ever falls back on the vague reason', () => {
     const all = Object.values(TOLD).reduce((a, b) => a + b, 0);
     expect((TOLD.together ?? 0) / all).toBeLessThan(0.05);
@@ -290,9 +317,12 @@ describe('a refused steal gives a reason that is true under the rules in use', (
 
   it('the Rules sheet follows the options of the engine', () => {
     const steal = (rules: string) => TEXTS.fr.rulesList(factsOf(makeRules(rules)), 2).find((x) => x.title === 'Voler')!.text;
-    expect(steal('khasino')).toContain('jamais seul');
+    expect(steal('khasino')).toContain('seule ou avec la table');
+    expect(TEXTS.fr.rulesList(factsFor('khasino'), 3).find((x) => x.title === 'Voler')!.text).toContain('d’un autre adversaire');
+    expect(steal('khasino:stealFromView=0')).toContain('Un vol combiné');
     expect(steal('pagat')).toContain('directement');
-    expect(steal('khasino:stealOnCreate=1')).toContain('ou une nouvelle');
+    expect(steal('khasino:stealOnCreate=1')).toContain('en commencer une');
+    expect(steal('khasino:stealOnCreate=1')).not.toContain('ni en commencer');
     expect(steal('khasino:stealChain=none')).toContain('Une seule carte volée par tas');
     for (const preset of ['khasino', 'pagat'] as Preset[]) for (const lang of ['fr', 'en'] as const) for (const players of [2, 3, 4] as const) for (const x of TEXTS[lang].rulesList(factsFor(preset), players)) expect(x.text + (x.lines ?? []).join('')).not.toMatch(/undefined|false|true/);
     expect(TEXTS.fr.presets.changes(factsFor('pagat'))).toHaveLength(6);

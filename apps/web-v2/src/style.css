@@ -90,7 +90,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .tas .dessus, .tas .volees .carte { touch-action: none; }
 .tas .derniere { position: absolute; inset: auto 1px 1px; height: 12px; background: var(--doux); color: var(--encre); font: 700 calc(12px * var(--k, 1))/12px Hanken, sans-serif; text-align: center; white-space: nowrap; border-radius: 0 0 4px 4px; letter-spacing: -0.01em; }
 .tas .vide { display: block; width: 52px; height: 50px; border: 2px dashed var(--trait); border-radius: 5px; }
-.tas .volees { position: absolute; left: 58px; top: 0; display: flex; gap: 8px; z-index: 6; }
+/* A turn may steal several cards of one pile: from the first to the last they have --room, and overlap when it is not enough. */
+.tas .volees { --step: 60px; --room: calc(100vw - 249px); position: absolute; left: 58px; top: 0; display: flex; z-index: 6; }
+.tas .volees .carte + .carte { margin-left: calc(min(var(--step), var(--room) / (var(--n) - 1)) - var(--cw)); }
 /* The turn's stolen cards take the room of the counts, which are read again afterwards. */
 .tas:has(.volees) ~ * { visibility: hidden; }
 .tas .volees .carte { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune), 12px 0 0 6px var(--piece), 4px 0 0 6px var(--piece); }
@@ -138,9 +140,12 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .eux b, .moi.a4 .comptes b { font-weight: 800; }
 /* The turn's stolen cards lie over the face of whoever loses them, away from the other piles. */
 .ronde .tas:has(.volees) ~ * { visibility: visible; }
+/* On the left the row goes the other way, the first card on top: every rank stays in sight. */
 .gauche .tas .volees { left: auto; right: 56px; flex-direction: row-reverse; }
+.gauche .tas .volees .carte { z-index: calc(var(--n) - var(--i)); }
+.gauche .tas .volees .carte + .carte { margin: 0 calc(min(var(--step), var(--room) / (var(--n) - 1)) - var(--cw)) 0 0; }
 .ronde .tas .volees .carte { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
-.ronde .tas .volees .carte + .carte { margin: 0 -18px; }
+.ronde .tas .volees { --step: 38px; --room: 56px; }
 /* What is said in the round stands for a moment over the middle of the first line, on the side of whoever speaks. */
 .ronde .bulle { position: absolute; inset: 0 2px 4px; z-index: 12; display: grid; place-items: center; text-align: center; padding: 2px 6px; font-size: calc(14px * var(--k, 1)); line-height: 1.15; }
 .ronde .bulle::before { left: 14px; bottom: -12px; border: 7px solid transparent; border-top: 9px solid var(--coul); border-bottom: 0; }
@@ -519,6 +524,8 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .mains > b { font-size: calc(18px / var(--z)); }
   .large .gauche .tas .volees { right: 64px; }
   .large .droite .tas .volees { left: 64px; }
+  .large .tas .volees { --room: 210px; }
+  .large .ronde .tas .volees { --step: 46px; --room: 120px; }
   .large .ronde .bulle { font-size: calc(16px * var(--k, 1)); }
   .large .a4 .cote .bulle { inset: auto 0 0 74px; height: 40px; white-space: normal; }
   .large .a4 .cote.droite .bulle { inset: auto 74px 0 0; }

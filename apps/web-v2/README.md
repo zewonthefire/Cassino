@@ -45,6 +45,9 @@ Positions:
 | `quatre-joueurs` | Four players: your partner's build and a locked one against you |
 | `quatre-constructions` | Four players: every place taken, two builds summed up |
 | `perte-double` | Four players: a card is stolen from you, then your build is taken, in the same round |
+| `vols-en-chaine` | 9♦ takes 9♠ and three cards of the same pile |
+| `vols-subis` | The computer steals three cards of your pile in one turn |
+| `vols-a-trois` | Three players: the tops of two piles stolen together, then the cards beneath |
 | `passage` | Two people on one phone: the screen between two turns |
 | `main-13` | Three players: a full hand of 13 cards |
 
