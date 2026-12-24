@@ -129,10 +129,11 @@
     .valider > span { padding-bottom: 2px; font: 400 calc(21px * var(--k, 1))/1 var(--police-titre); }
     .eteint { background: var(--eteint); color: var(--eteint-texte); box-shadow: inset 1.5px 3.5px 0 rgba(20, 4, 12, .5), 0 0 0 1px rgba(255, 220, 210, .2); }
     .allume { background: var(--grain), var(--action); color: var(--encre); box-shadow: inset 1px 1.5px 0 rgba(255, 255, 255, .6), .8px 4px 0 var(--action-tranche), 3px 9px 11px var(--ombre); }
-    .option { border-radius: 10px; background: var(--eteint); color: var(--papier); box-shadow: inset 0 0 0 2.5px var(--action); font: var(--gras) var(--petit)/1.2 var(--police); letter-spacing: -.35px; }
-    .option .puce { font-size: 23px; padding: 0 6px 2px; }
+    .option { border-radius: 10px; background: var(--eteint); color: var(--papier); box-shadow: inset 0 0 0 2.5px var(--action); font: var(--gras) calc(var(--petit) * var(--k, 1))/1.2 var(--police); letter-spacing: -.35px; }
+    .option .puce { font-size: 1.64em; padding: 0 6px 2px; }
+    .option.premiere .puce, .valider .puce { font-size: 1.28em; }
     .option .mini { transform: scale(1.28); margin: 3px 0 4px; }
-    .option.premiere { border-radius: var(--rayon-bouton); font-size: 18px; background: var(--grain), var(--action); color: var(--encre); box-shadow: inset 1px 1.5px 0 rgba(255, 255, 255, .6), .8px 4px 0 var(--action-tranche); }
+    .option.premiere { border-radius: var(--rayon-bouton); font-size: calc(18px * var(--k, 1)); background: var(--grain), var(--action); color: var(--encre); box-shadow: inset 1px 1.5px 0 rgba(255, 255, 255, .6), .8px 4px 0 var(--action-tranche); }
     /* The sentence is written on a strip of paper. */
     .phrase { border-radius: 5px; background: var(--grain), var(--papier); color: var(--encre); box-shadow: var(--tranche-ombre) var(--papier-tranche), 2px 5px 8px var(--ombre); }
     .phrase p { font-weight: 600; letter-spacing: -.1px; }

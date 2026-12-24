@@ -169,10 +169,10 @@
     .valider > span { padding-bottom: 2px; font: 400 calc(21px * var(--k, 1))/1 var(--police-titre); }
     .eteint { background: var(--eteint); color: var(--eteint-texte); box-shadow: inset 0 0 0 1.5px rgba(255, 236, 226, .4); }
     .allume { background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
-    .option { border-radius: 14px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 1px var(--encre), inset 0 0 0 4px var(--action), 3px 6px 9px rgba(44, 8, 20, .35); font: var(--gras) var(--petit)/1.2 var(--police); letter-spacing: -.35px; }
+    .option { border-radius: 14px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 1px var(--encre), inset 0 0 0 4px var(--action), 3px 6px 9px rgba(44, 8, 20, .35); font: var(--gras) calc(var(--petit) * var(--k, 1))/1.2 var(--police); letter-spacing: -.35px; }
     .option .puce { font-size: 1.57em; padding: 1px 6px; box-shadow: 0 0 0 1px var(--papier-bord); }
     .option .mini { transform: scale(1.22); margin: 2px 0 4px; }
-    .option.premiere { border-radius: var(--rayon-bouton); font: 400 18px/1.2 var(--police-titre); letter-spacing: 0; background: linear-gradient(var(--action-haut), var(--action-bas)); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
+    .option.premiere { border-radius: var(--rayon-bouton); font: 400 calc(18px * var(--k, 1))/1.2 var(--police-titre); letter-spacing: 0; background: linear-gradient(var(--action-haut), var(--action-bas)); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
     .option.premiere .puce, .valider .puce { font-size: 1.24em; padding: 1px 6px; }
     .phrase { color: var(--papier); }
     .phrase p { font-family: var(--police-titre); font-weight: 400; }
