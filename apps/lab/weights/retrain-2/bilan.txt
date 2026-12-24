@@ -31,3 +31,9 @@ RÉSULTAT neural:net=runs/nn/p4-2best/train/net.json,worlds=20,top=4,weights=bes
 RÉSULTAT neural:net=runs/nn/p4-2best/train/net.json,worlds=20,top=4,weights=best contre sharp:worlds=20,top=4,weights=best : 63.2 % [62.0 – 64.4] de victoires (équipes de 2), écart +1.58 [+1.46 ; +1.70] points par partie (4000 parties, IC 95 % par paire miroir)
 RÉSULTAT neural:net=runs/nn/p4-2best/train/net.json,worlds=20,top=4,weights=best contre neural:net=weights/neural-p4.json,worlds=20,top=4,weights=best : 50.4 % [49.2 – 51.7] de victoires (équipes de 2), écart +0.10 [-0.02 ; +0.21] points par partie (4000 parties, IC 95 % par paire miroir)
 2026-12-24 08:03:23 p4-best : terminé
+2026-12-24 08:03:23 p2 : réglages de regular
+RÉSULTAT regular:weights=runs/retrain-2/p2.weights.json contre regular:weights=best : 51.8 % [51.0 – 52.5] de victoires, écart +0.20 [+0.13 ; +0.28] points par partie (10000 parties, IC 95 % par paire miroir)
+2026-12-24 08:11:57 p2 : terminé (réglages seulement)
+2026-12-24 08:11:57 p3 : réglages de regular
+RÉSULTAT regular:weights=runs/retrain-2/p3.weights.json contre regular:weights=best : 43.1 % [42.5 – 43.7] de victoires (part normale 33,3 %), écart +0.70 [+0.66 ; +0.73] points par partie (15000 parties, IC 95 % par donne)
+2026-12-24 08:27:30 p3 : terminé (réglages seulement)
