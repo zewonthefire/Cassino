@@ -1,5 +1,5 @@
 /* The play area: what can be taken, and nothing else. Loose cards, one build for each, what was taken from you. */
-.jeu {
+:is(.jeu, .page, .feuille) {
   /* Its box in the document is the board itself; inside, places are those of the game. */
   .table { position: absolute; }
   .table > .repere, .main > .repere { position: absolute; }

@@ -5,7 +5,7 @@ import { buste, perso, poing, visages } from './bustes.ts';
 import { PAQUET, construction, medaille, mini } from './construction.ts';
 import { etuiDevant, etuiDos, jeton } from './etuis.ts';
 import { BULLE, COCHE, bulleAvec, icone } from './icones.ts';
-import { LAMPE, decor, plateau, vignetteTable } from './table.ts';
+import { LAMPE, decor, motif, plateau, vignetteTable } from './table.ts';
 import './variables.css';
 import './matieres.css';
 import './pages.css';
@@ -19,6 +19,6 @@ const papier: Style = {
   construction, medaille, mini, PAQUET,
   etuiDos, etuiDevant, jeton,
   icone, COCHE, BULLE, bulleAvec,
-  decor, plateau, LAMPE, vignetteTable,
+  decor, plateau, motif, LAMPE, vignetteTable,
 };
 export default papier;

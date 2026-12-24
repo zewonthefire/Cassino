@@ -5,8 +5,10 @@ import { personAt } from '../jeu/convives.ts';
 import { modeOf, onOtherTab, type Settings } from '../jeu/memoire.ts';
 import { playedElsewhere, sinceMine, type Game } from '../jeu/partie.ts';
 import { useLayer } from '../jeu/retour.ts';
+import type { TableLook } from '../jeu/tables.ts';
 import { TEXTS, type Quick, type Texts } from '../textes.ts';
-import { Face, Icon } from './dessins.tsx';
+import { Icon } from './dessins.tsx';
+import { MainButton, Scene, pageIn, useRoom } from './Page.tsx';
 import { Partie } from './Partie.tsx';
 
 interface Props {
@@ -40,7 +42,7 @@ export function Duo({ game, fresh, speed, settings, setSettings, onHome, onEnd }
   // Played further in another tab, even while this one waits between two turns: it goes home, where the game is.
   useEffect(() => onOtherTab(modeOf(truth.current.saved), (g) => playedElsewhere(g, truth.current) && onHome()), [onHome]);
   const seat = at.g.s.toMove;
-  if (!at.open) return <Pass key={at.turn} g={at.g} seat={seat} t={TEXTS[settings.lang]} speed={speed} onHome={onHome} onMe={() => setAt({ ...at, open: true })} />;
+  if (!at.open) return <Pass key={at.turn} g={at.g} seat={seat} t={TEXTS[settings.lang]} table={settings.table} speed={speed} onHome={onHome} onMe={() => setAt({ ...at, open: true })} />;
   return (
     <Partie
       key={at.turn} game={{ ...at.g, saved: { ...at.g.saved, seat } }} fresh={fresh} speed={speed} settings={settings} setSettings={setSettings} onHome={onHome} onEnd={onEnd}
@@ -49,8 +51,9 @@ export function Duo({ game, fresh, speed, settings, setSettings, onHome, onEnd }
   );
 }
 
-function Pass({ g, seat, t, speed, onHome, onMe }: { g: Game; seat: number; t: Texts; speed: number; onHome: () => void; onMe: () => void }) {
+function Pass({ g, seat, t, table, speed, onHome, onMe }: { g: Game; seat: number; t: Texts; table: TableLook; speed: number; onHome: () => void; onMe: () => void }) {
   useLayer(onHome, false);
+  const room = useRoom();
   const title = useRef<HTMLHeadingElement>(null);
   const since = useRef(0);
   useEffect(() => {
@@ -61,21 +64,20 @@ function Pass({ g, seat, t, speed, onHome, onMe }: { g: Game; seat: number; t: T
   const other = personAt(g.saved, 1 - seat);
   const moves = sinceMine(g, seat);
   return (
- <div className="page">
-    <main className="passage" style={{ '--coul': `var(--${person.cle.split('-')[0]})` } as React.CSSProperties}>
-      <button type="button" className="ico" onClick={onHome} aria-label={t.back}>
-        <Icon name="retour" />
-      </button>
+    <main {...pageIn(room, 'passage')}>
+      <header className="haut-page">
+        <button type="button" className="rond" onClick={onHome} aria-label={t.back}>
+          <Icon name="retour" />
+        </button>
+      </header>
       <div className="milieu">
-        <Face cle={person.cle} initiale={person.initiale} />
+        {/* Whoever is called, without a card, not even a back. */}
+        <Scene w={room.grand ? 760 : room.W - 24} h={room.grand ? 330 : Math.min(330, Math.max(150, room.H * 0.34))} text={room.text} around={{ face: { cle: person.cle, initiale: person.initiale, name: person.name[t.lang], cards: false } }} table={table} />
         <h1 tabIndex={-1} ref={title}>{t.passTo(person.name[t.lang])}</h1>
         <p>{!g.log.length ? t.passFirst : moves ? t.passAfter(other.name[t.lang], moves) : t.passAgain}</p>
         {/* In the middle, never at the bottom: whoever hands the phone over holds it there. */}
-        <button type="button" className="btn grand" onClick={() => performance.now() - since.current > GUARD / speed && onMe()}>
-          {t.itsMe}
-        </button>
+        <MainButton onClick={() => performance.now() - since.current > GUARD / speed && onMe()}>{t.itsMe}</MainButton>
       </div>
     </main>
-  </div>
   );
 }

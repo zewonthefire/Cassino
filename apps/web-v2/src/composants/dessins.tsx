@@ -94,8 +94,17 @@ export function Card({ c, t, s = 0.62, h = CH, className = '', ref }: { c: numbe
   );
 }
 
+/** A small card in a sheet: its corner alone, large. `played`: the one that took the others. */
+export function Thumb({ c, t, played }: { c: number; t: Texts; played?: boolean }) {
+  return (
+    <span className={`vignette${played ? ' joueuse' : ''}`} role="img" aria-label={cardAloud(c, t)}>
+      <Dessin className="carte" html={useStyle().recto(nomDe(c), CH, false)} />
+    </span>
+  );
+}
+
 /** Their face says "upset" for a surprise too: the drawings have four moods. */
-const HUMEURS: Record<Mood, Humeur> = { '': '', oh: 'aie', aie: 'aie', content: 'content' };
+export const HUMEURS: Record<Mood, Humeur> = { '': '', oh: 'aie', aie: 'aie', content: 'content' };
 export const cleOf = (level: string): Cle => personaOf(level).drawing;
 
 /** A person of this phone with no face: their initial on a token. React writes the letter, not a drawing. */
@@ -116,6 +125,17 @@ export function Face({ cle, initiale, mood = '', className = '' }: { cle: Cle; i
     </span>
   );
 }
+
+/** Whose: a small round picture, or the word for you. */
+export const Medal = ({ cle, initiale, t }: { cle: Cle; initiale?: string; t: Texts }) => {
+  const { medaille } = useStyle();
+  if (!initiale) return <Dessin html={medaille(cle, '', t.seats.moi)} />;
+  return (
+    <span className={`medaille de-${cle}`}>
+      <Initiale cle={cle}>{initiale}</Initiale>
+    </span>
+  );
+};
 
 /** A build no bigger than a word. */
 export const Mini = ({ cle, camp, value }: { cle: Cle; camp: Camp; value: number }) => <Dessin html={useStyle().mini(cle, camp, value)} />;

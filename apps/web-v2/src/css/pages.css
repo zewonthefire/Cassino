@@ -1,216 +1,125 @@
-/* The pages around the game, still in the look of the version before: home, end, sheets, two people on one phone. Every rule
-   stands under .page so that it never reaches the game, and these pages never see the rules of the game. To be replaced,
-   page by page, by the markup of the validated mock-up (feuilles.css, pages.css); this file goes with the last one. */
-.page { display: contents; --jaune: var(--action); --clair: var(--table); --relief: var(--table-bas); --trait: var(--zone-bord-bas); --filet: var(--table-tranche); --creux: var(--eteint); --bord: var(--table); --couture: var(--zone-bord-tranche); --laiton: var(--zone-bord-bas); }
-.page h1, .page h2, .page h3 { font: var(--gras-titre) 20px/1.15 var(--police-titre); }
-.page .vignette { display: block; overflow: hidden; border-radius: 9px; }
-.page .vignette svg { width: 100%; height: 100%; }
-.page .ico { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 6px; flex: none; }
-.page .ico svg { width: 24px; height: 24px; }
-.page .ico[aria-disabled='true'] { opacity: 0.45; }
-.page .visage { display: block; }
-.page .visage svg { width: 100%; height: 100%; overflow: visible; }
-.page .bulle { position: relative; display: inline-block; background: var(--coul); color: var(--encre); border-radius: 7px; padding: 6px 10px; font-weight: 650; font-size: 14px; line-height: 1.25; }
-.page .bulle::before { content: ''; position: absolute; left: -8px; bottom: 9px; border: 6px solid transparent; border-right: 9px solid var(--coul); border-left: 0; }
-.page .btn { flex: 1; min-width: 0; height: 50px; border-radius: 7px; background: var(--jaune); color: var(--encre); font: 750 calc(var(--t, 17px) * var(--k, 1))/1.12 var(--police); text-align: center; padding: 0 6px; }
-.page .btn.second { background: none; color: var(--papier); box-shadow: inset 0 0 0 2px var(--papier); }
-.page .voile { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--piece) 55%, #000); background: color-mix(in srgb, color-mix(in srgb, var(--piece) 60%, #000) 74%, transparent); display: flex; align-items: flex-end; justify-content: center; }
-.page .feuille { width: 100%; max-width: 560px; max-height: min(88%, 720px); background: var(--piece); border-top: 4px solid var(--papier); display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
-.page .feuille header, .page .ouverte header { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 16px; }
-.page .contenu { overflow-y: auto; padding: 0 16px 18px; overscroll-behavior: contain; }
-.page .contenu h3 { margin: 16px 0 8px; font-size: 17px; }
-.page .ligne { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--filet); font-size: 16px; font-weight: 600; }
-.page .ligne b { font-weight: 700; }
-.page .ligne.rythme { gap: 4px; }
-.page .ligne.rythme > span { flex: 1; }
-.page .ligne.rythme button { min-height: 44px; padding: 0 10px; border-radius: 6px; font-weight: 600; }
-.page .ligne.rythme button[aria-checked='true'] { background: var(--papier); color: var(--encre); font-weight: 700; }
-.page .ligne small { color: var(--doux); font-size: 13px; }
-.page .ligne.quitter { margin-top: 16px; }
-.page .journal li { padding: 8px 0; border-top: 1px solid var(--filet); font-size: 15px; line-height: 1.4; }
-.page .journal .a-moi { color: var(--papier); }
-.page .journal li:not(.a-moi) { color: var(--doux); }
-.page .journal .dernier { font-size: 16px; color: var(--papier); padding: 2px 0 12px; }
-.page .journal .dernier small { display: block; color: var(--doux); font-size: 13px; font-weight: 600; }
-.page .journal li.dernier:not(.a-moi) { color: var(--papier); }
-.page .journal .donne { font: 700 15px/1.3 var(--police-titre); color: var(--papier); }
-.page .note, .page .rien { color: var(--doux); }
-.page .compteur { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 10px; font-size: 16px; }
-.page .compteur > div { display: flex; gap: 5px; align-items: center; min-height: 26px; }
-.page .compteur b { font: 700 18px/1 var(--police-titre); width: 28px; }
-.page .gagnees { display: flex; gap: 6px; align-items: center; min-height: 32px; font-size: 16px; flex-wrap: wrap; }
-.page .gagnees b { min-width: 92px; font-size: 15px; }
-.page .regles p { font-size: 15px; line-height: 1.42; max-width: 62ch; }
-.page .exemple { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; background: var(--table); padding: 10px; border-radius: 8px; flex-wrap: wrap; }
-.page .exemple .volee { display: grid; justify-items: center; gap: 3px; }
-.page .exemple .volee b { padding: 0 5px; border-radius: 4px; background: var(--jaune); color: var(--encre); font-size: 13px; line-height: 1.3; }
-.page .exemple i { font: 700 20px/1 var(--police-titre); font-style: normal; }
-.page .bloc { background: var(--papier); color: var(--encre); width: 48px; height: 56px; display: grid; place-items: center; border-radius: 6px; font: 700 30px/1 var(--police-titre); }
-.page .bloc.pris { box-shadow: inset 0 0 0 4px var(--encre); }
-.page .nombre.deux { grid-template-columns: 1fr 1fr; margin-bottom: 8px; }
-.page .nombre.deux button { font-size: 16px; }
-.page .reglage li { font-size: 14px; line-height: 1.4; padding: 2px 0; color: var(--doux); }
-.page .reglage li { padding-left: 14px; position: relative; }
-.page .reglage li::before { content: ''; position: absolute; left: 0; top: 11px; width: 8px; height: 2px; background: var(--trait); }
-.page .touches td, .page .touches th { text-align: left; font-size: 15px; padding: 5px 0; font-weight: 500; }
-.page .touches th { width: 118px; }
-.page .touches kbd { display: inline-block; min-width: 28px; padding: 1px 7px; border-radius: 5px; background: var(--papier); color: var(--encre); font: 700 14px/22px var(--police); text-align: center; margin-right: 4px; }
-.page .signes p { display: flex; align-items: center; gap: 14px; min-height: 40px; }
-.page .signe { position: relative; width: 26px; height: 32px; margin: 4px 6px; background: var(--papier); border-radius: 4px; flex: none; }
-.page .signe.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
-.page .ouverte { width: min(100vw - 24px, 420px); background: var(--piece); border: 3px solid var(--papier); border-radius: 10px; margin-bottom: 30vh; }
-.page .toutes { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 16px; }
-.page .passage { height: 100dvh; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; padding: calc(4px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); background: var(--piece); }
-.page .passage .milieu { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding-bottom: 14vh; text-align: center; }
-.page .passage h1 { font-size: 32px; line-height: 1.12; outline: none; overflow-wrap: anywhere; text-wrap: balance; }
-.page .passage .btn { flex: none; width: 100%; margin-top: 10px; }
-.page .passage p { font-size: 16px; line-height: 1.4; color: var(--doux); max-width: 300px; }
-.page .passage .visage { width: min(32vw, 19vh, 150px); height: min(32vw, 19vh, 150px); }
-.page .accueil .prenoms { flex: 1 1 0; min-height: 132px; border: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
-.page .prenoms .titre { font-weight: 650; font-size: 15px; }
-.page .memes { font-weight: 650; font-size: 14px; line-height: 1.3; padding-left: 10px; border-left: 4px solid var(--jaune); }
-.page .prenoms .personne button { flex: none; border-radius: 6px; min-height: 48px; min-width: 52px; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--trait); }
-.page .prenoms .personne { display: flex; align-items: center; gap: 12px; }
-.page .prenoms .visage { width: 44px; height: 44px; flex: none; }
-.page .prenoms input { flex: 1; min-width: 0; height: 46px; border: 2px solid var(--trait); border-radius: 7px; background: var(--creux); color: var(--papier); font: 650 17px var(--police); padding: 0 12px; }
-.page .prenoms input::placeholder { color: var(--doux); opacity: 1; }
-.page .prenoms input:focus-visible { outline: 3px solid var(--papier); outline-offset: 1px; }
-.page .accueil { height: 100dvh; overflow-y: auto; overflow-x: hidden; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; padding: env(safe-area-inset-top) 12px calc(8px + env(safe-area-inset-bottom)); }
-.page .accueil > * { flex: none; }
-.page .barre { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
-.page .barre h1 { font-size: 28px; }
-.page .langue { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; font-weight: 650; }
-.page .langue svg { width: 20px; height: 20px; }
-.page .but { font-size: 15px; line-height: 1.35; }
-.page .accueil .scene { position: relative; flex: 1 1 0; min-height: 60px; display: flex; align-items: flex-end; justify-content: center; container-type: size; }
-.page .scene .bord { position: absolute; left: -12px; right: -12px; bottom: 0; height: 26px; background: var(--table); border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
-.page .scene .visage { position: relative; width: min(calc(100cqh - 12px), 58cqw, 330px); height: min(calc(100cqh - 12px), 58cqw, 330px); margin-bottom: 8px; flex: none; }
-.page .scene.deux { gap: 18px; }
-.page .scene.deux .visage { width: min(calc(100cqh - 12px), 34cqw, 170px); height: min(calc(100cqh - 12px), 34cqw, 170px); }
-.page .scene .bulle { max-width: 190px; align-self: flex-end; margin-bottom: 96px; margin-left: 10px; font-size: 15px; }
-.page .tablee { position: relative; flex: 1 1 0; min-height: 116px; max-height: 300px; container-type: size; }
-.page .plateau { position: absolute; left: 17%; right: 17%; top: 24%; bottom: 7%; border-radius: 50%; background: var(--table); box-shadow: 0 0 0 4px var(--bord); }
-.page .siege { position: absolute; width: 92px; padding: 3px 0; border-radius: 9px; text-align: center; font: 700 calc(12px * var(--k, 1))/14px var(--police); white-space: nowrap; }
-.page .siege .visage { width: clamp(38px, 30cqh, 84px); height: clamp(38px, 30cqh, 84px); margin: 0 auto; }
-.page .siege span:not(.visage) { display: block; padding: 0 3px; font-size: calc(12px * var(--k, 1)); }
-.page .siege.face { left: 50%; top: 0; margin-left: -46px; }
-.page .siege.gauche { left: 0; top: 50%; transform: translateY(-46%); }
-.page .siege.droite { right: 0; top: 50%; transform: translateY(-46%); }
-.page .siege.moi { display: block; left: 50%; bottom: 4px; width: auto; transform: translateX(-50%); padding: 3px 12px; background: var(--papier); color: var(--encre); }
-.page .siege[aria-checked='true'] { background: var(--papier); color: var(--encre); }
-.page .siege:not([aria-checked='true']):not(.moi) > span:last-child { color: var(--papier); }
-.page .fiche h2 { font-size: calc(20px * var(--k, 1)); }
-.page .reprise .fiche h2 { white-space: nowrap; }
-.page .fiche p { font-size: 14px; line-height: 1.4; }
-.page .fiche .btn { margin-top: 8px; }
-.page .choix { display: flex; gap: 3px; }
-.page .choix button { flex: 1 1 auto; min-width: 0; }
-.page .choix .essaie { margin-left: 11px; position: relative; }
-.page .choix .essaie::before { content: ''; position: absolute; left: -8px; top: 6px; bottom: 6px; border-left: 2px dashed var(--trait); }
-.page .choix button { display: flex; flex-direction: column; align-items: center; border-radius: 7px; padding: 4px 0 5px; min-height: 44px; text-align: center; }
-.page .choix .visage { width: clamp(42px, 12.2vw, 50px); height: clamp(42px, 12.2vw, 50px); }
-.page .choix .n { width: 100%; padding: 0 2px; font: 650 calc(12px * var(--k, 1))/15px var(--police); letter-spacing: -0.02em; white-space: nowrap; }
-.page .choix .b { font-size: 12px; line-height: 1.2; color: var(--doux); }
-.page .choix .on { background: var(--papier); color: var(--encre); }
-.page .choix .on .b { color: #5b3445; }
-.page .nombre { display: grid; grid-template-columns: 0.7fr 0.7fr 1.15fr 1fr; box-shadow: inset 0 0 0 2px var(--trait); border-radius: 7px; }
-.page .nombre button { min-height: 44px; text-align: center; font-weight: 650; font-size: 14px; line-height: 1.15; }
-.page .nombre button[aria-disabled='true'] { color: var(--doux); }
-.page .nombre span { display: block; padding: 0 5px; white-space: nowrap; font-size: calc(14px * var(--k, 1)); height: 18px; }
-.page .nombre small { display: block; white-space: nowrap; height: 16px; font-size: calc(12px * var(--k, 1)); font-weight: 500; }
-.page .nombre .on { background: var(--papier); color: var(--encre); border-radius: 7px; font-size: 17px; }
-.page .tables { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.page .tables button { position: relative; height: 46px; border-radius: 9px; overflow: hidden; background: var(--table); color: var(--papier); display: grid; grid-template-columns: 100%; place-items: center; text-align: center; }
-.page .tables button[data-table='grenadine'] { box-shadow: inset 0 0 0 1.5px var(--trait); }
-.page .tables button > svg { position: absolute; }
-.page .tables .vignette { inset: 0; width: 100%; height: 100%; }
-.page .tables button > svg:not(.vignette) { right: 4px; top: 50%; width: 20px; height: 24px; margin-top: -12px; }
-.page .tables span { position: relative; width: 100%; padding: 0 5px; font: 700 calc(14px * var(--k, 1))/18px var(--police); white-space: nowrap; }
-.page .tables button[data-table='ancienne'] span { padding: 0 25px 0 6px; font-size: calc(13px * var(--k, 1)); }
-.page .tables button[aria-checked='true']::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--papier); border-radius: 9px; }
-.page .contenu .tables { margin: 4px 0 12px; }
-.page .contenu .tables button { height: 60px; }
-.page .btn.grand { flex: none; width: 100%; height: 52px; --t: 18px; }
-.page .btn.charge { position: relative; overflow: hidden; }
-.page .btn.charge span { display: block; line-height: 20px; }
-.page .btn.charge small { display: block; font: 600 calc(13px * var(--k, 1))/15px var(--police); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.page .btn.charge i { position: absolute; left: 0; bottom: 0; height: 5px; width: var(--part); background: currentColor; }
-.page .btn.charge i.sans { animation: passe 1.2s linear infinite; }
-@keyframes passe { from { left: -30%; } to { left: 100%; } }
-.page .duo { display: flex; justify-content: space-between; gap: 6px; }
-.page .duo button { min-height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 650; white-space: nowrap; }
-.page .duo svg { width: 21px; height: 21px; }
-.page .titre { font: 700 17px/1 var(--police-titre); }
-.page .verdict { outline: none; font-size: calc(34px * var(--k, 1)); letter-spacing: -0.015em; }
-.page .fin .verdict { position: relative; }
-.page .fin .verdict span { display: block; transform-origin: 0 60%; }
-.page .fin .verdict b { position: absolute; left: 0; top: 0; color: var(--jaune); font-variant-numeric: tabular-nums; }
-.page .fin.victoire .verdict span { color: var(--jaune); animation: tombe 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
-.page .fin.compte .verdict span { opacity: 0; animation: none; }
-.page .fin.compte .scene .bulle { visibility: hidden; }
-@keyframes tombe { from { transform: scale(1.35); opacity: 0; } to { transform: none; opacity: 1; } }
-.page .fin.victoire .scene:not(.deux) .visage { width: min(calc(100cqh - 12px), 30cqw, 130px); height: min(calc(100cqh - 12px), 30cqw, 130px); }
-.page .pt .attend { visibility: hidden; }
-.page .passe { position: fixed; inset: 0; z-index: 30; }
-.page .replique { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; }
-.page .belle { font-size: 15px; line-height: 1.4; }
-.page .decompte { border-collapse: collapse; width: 100%; font-size: 14px; table-layout: fixed; }
-.page .decompte th, .page .decompte td { height: 27px; border-top: 1px solid var(--filet); font-weight: 550; padding: 0; text-align: center; }
-.page .decompte.trois tr > *, .page .decompte.trois tr > :first-child { width: 22%; text-align: left; }
-.page .decompte.trois tr > :first-child { width: 34%; }
-.page .decompte.trois td > div, .page .decompte.trois td:last-child > div { justify-content: flex-start; }
-.page .decompte.trois tr > :last-child { text-align: left; }
-.page .decompte.trois td > div { gap: 4px; }
-.page .decompte.trois td div > span:not(.pt) { min-width: 10px; }
-.page .decompte.trois .pt { gap: 1.5px; }
-.page .decompte.trois .pt i { width: 9px; height: 9px; }
-.page .rang-final { font: 700 19px/1.25 var(--police-titre); }
-.page .nouveau { font-weight: 700; font-size: 16px; color: var(--jaune); }
-.page .decompte thead th { white-space: nowrap; padding: 0 4px 0 0; font-size: calc(14px * var(--k, 1)); }
-.page .decompte thead th, .page .decompte thead td { border-top: 0; font-weight: 750; height: 22px; }
-.page .decompte tr > :first-child { width: 28%; text-align: left; }
-.page .decompte tr > :last-child { width: 28%; text-align: right; }
-.page .decompte td > div { display: flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
-.page .decompte td:last-child > div { justify-content: flex-end; }
-.page .decompte td div > span:not(.pt) { min-width: 18px; }
-.page .pt { display: flex; gap: 3px; }
-.page .pt i { width: 11px; height: 11px; border-radius: 50%; background: var(--papier); }
-.page .pt.lui i { background: var(--coul); }
-.page .bilan { font-size: 14px; color: var(--doux); }
-@media (max-height: 620px) {
-  .page .accueil { gap: 5px; }
-  .page .barre { min-height: 44px; }
-  .page .barre h1 { font-size: 24px; }
-  .page .but { font-size: 14px; }
-  .page .btn.grand { height: 48px; }
-  .page .choix .visage { width: 42px; height: 42px; }
-  .page .decompte th, .page .decompte td { height: 24px; }
-  .page .verdict { font-size: calc(29px * var(--k, 1)); }
-}
-@media (min-width: 1024px) and (min-height: 480px) {
-  .page .voile { align-items: center; }
-  .page .feuille { border: 3px solid var(--papier); border-radius: 10px; }
-  .page .ouverte { margin-bottom: 0; }
-}
-@media (hover: hover) and (pointer: fine) {
-  .page .btn.second:hover { background: var(--creux); }
-  .page .ico:not([aria-disabled='true']):hover, .page .duo button:hover, .page .langue:hover, .page .ligne:hover, .page .nombre button:not(.on):hover, .page .choix button:not(.on):hover, .page .siege:not([aria-checked='true'], .moi):hover { background: var(--creux); }
-}
-@media (max-width: 339px) {
-  .page .choix { gap: 1px; }
-  .page .choix .n { padding: 0; letter-spacing: -0.045em; }
-  .page .choix .essaie { margin-left: 7px; }
-  .page .choix .essaie::before { left: -5px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .page .fin.victoire .verdict span { animation: none; }
-  .page .btn.charge i.sans { animation: none; width: 100%; opacity: 0.4; }
+/* The pages around the game: home, end, the phone that changes hands (composants/Page.tsx). One column on a phone, two on
+   a computer; the page scrolls when the screen is low, and its main button stays at the bottom, in sight. Places and
+   sizes only: grounds, edges and letters come from pages.css of the look in use. */
+.page, .feuille { --petit: 14px; --moyen: 15px; }
+.page.large, .feuille.large { --petit: 17.6px; --moyen: 18px; }
+/* `--cote`: from the edge of the window to the column, worked out by useRoom. */
+.page { position: fixed; inset: 0; isolation: isolate; overflow: hidden auto; overscroll-behavior: contain; scroll-padding-bottom: 96px; display: flex; flex-direction: column; gap: 10px; padding: env(safe-area-inset-top) var(--cote, 12px) 0; user-select: none; -webkit-user-select: none; }
+.haut-page { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 60px; }
+.outils { display: flex; gap: 8px; }
+:is(.page, .feuille) .rond { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; }
+:is(.page, .feuille) .rond svg { width: 26px; height: 26px; }
+.haut-page .rond { margin: 0 -6px; }
+.contour { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; text-align: center; }
+.contour svg { width: 23px; height: 23px; flex: none; }
+.contour small { display: block; font-size: 14px; line-height: 15px; }
+.cote-scene, .cote-choix { flex: none; display: flex; flex-direction: column; gap: 10px; }
+
+/* The small table */
+.scene { position: relative; flex: none; }
+.scene > *, .scene > .dessin > * { position: absolute; }
+.halo-scene { left: 50%; top: 4%; width: 340px; height: 210px; margin-left: -170px; pointer-events: none; }
+.convive { display: block; }
+.convive .corps { position: absolute; inset: 0; }
+.convive .miroir { transform: scaleX(-1); }
+.convive svg { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 20px); overflow: visible; }
+/* An initial on a token leans on the table like a bust. */
+.convive .corps > svg[class] { transform: translateY(13%) scale(1.12); }
+.convive::before { content: ''; position: absolute; left: 6%; right: 6%; bottom: 6px; height: 30px; }
+.convive.choisi::after { content: ''; position: absolute; inset: -4px -4px -5px; pointer-events: none; }
+.convive.absent .corps { opacity: .38; }
+.etiquette { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); white-space: nowrap; }
+.etiquette small { display: block; font-size: 14px; line-height: 16px; text-align: center; }
+.convive .etiquette.double { top: calc(100% - 21px); bottom: auto; line-height: 17px; }
+.scene > .toi { bottom: 5px; }
+.scene > .bulle { opacity: 1; left: auto; top: auto; width: max-content; white-space: normal; text-wrap: balance; pointer-events: none; }
+
+/* What is chosen */
+.segments { display: flex; flex: 1; }
+.page .segments { flex: none; }
+.segments button { flex: 1 1 auto; min-height: 48px; min-width: 48px; text-align: center; }
+.niveaux { display: grid; grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.niveaux button { display: flex; align-items: center; gap: 6px; min-height: 50px; min-width: 0; white-space: nowrap; }
+.niveaux .medaille { position: static; flex: none; width: 38px; height: 38px; border-radius: 19px; }
+/* A name does not hold beside its face any more: two on a row. */
+.niveaux.par-deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.deux-choix { display: grid; gap: 10px; }
+@media (max-width: 400px) {
+  .niveaux { gap: 6px; }
+  .niveaux button { gap: 5px; }
+  .niveaux .medaille { width: 32px; height: 32px; }
 }
 
-.page .styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0 8px; }
-.page .styles button { position: relative; height: 72px; border-radius: 9px; overflow: hidden; }
-.page .styles .vignette { height: 50px; }
-.page .styles span:last-child { display: block; font: 700 calc(14px * var(--k, 1))/20px var(--police); text-align: center; white-space: nowrap; }
-.page .styles button[aria-checked='true']::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--papier); border-radius: 9px; }
-.page .tables .vignette { position: absolute; }
-.page .tables button > span:last-child { align-self: end; background: var(--etiquette); }
+/* The main button */
+.page > footer { flex: none; margin: auto calc(-1 * var(--cote, 12px)) 0; padding: 14px var(--cote, 12px) calc(14px + env(safe-area-inset-bottom)); position: sticky; bottom: 0; z-index: 2; display: grid; gap: 9px; }
+.principal, .secondaire { display: block; width: 100%; text-align: center; }
+.principal { position: relative; overflow: hidden; min-height: 56px; }
+.secondaire { min-height: 52px; }
+.principal span { position: relative; }
+.principal small, .secondaire small { display: block; }
+/* A strong level on its way: a light band fills the button, at the pace of the download. */
+.jauge { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform: scaleX(var(--part)); transform-origin: 0 0; }
+.fiche .principal { margin-top: 10px; }
+
+/* Two people */
+.personne { display: flex; align-items: center; gap: 12px; margin-top: 11px; }
+.tete { flex: none; width: 60px; height: 60px; }
+.tete .medaille { position: static; display: block; width: 60px; height: 60px; border-radius: 30px; }
+.personne input { flex: 1; min-width: 0; width: 100%; min-height: 52px; border: 0; user-select: text; -webkit-user-select: text; }
+.memes { margin-top: 11px; }
+.passage .milieu { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; padding-bottom: 60px; text-align: center; }
+.passage h1 { overflow-wrap: anywhere; }
+.passage p { max-width: 330px; }
+.passage .principal { width: 240px; margin-top: 8px; }
+
+/* The end */
+.page [tabindex='-1']:focus { outline: none; }
+.verdict, .rang-final, .nouveau, .belle, .fin .bilan { text-align: center; }
+.rang-final { margin-top: -7px; }
+.fin table { width: 100%; border-collapse: collapse; }
+.fin tbody th, .fin tbody td { height: 37px; vertical-align: middle; text-align: center; }
+.fin tbody td { width: 27%; white-space: nowrap; }
+.fin td > span { vertical-align: middle; }
+.fin td .points { vertical-align: middle; }
+.fin td .points svg { width: 17px; height: 17px; }
+.fin thead th { padding-bottom: 7px; vertical-align: top; font-weight: inherit; }
+.fin .jeton { position: relative; display: block; width: auto; margin: 0 auto; }
+.fin .jeton > .dessin > svg { margin: 0 auto; }
+.fin .jeton .qui { width: fit-content; max-width: 100%; margin: 1px auto 0; transform: none; }
+.fin .trois tbody th { text-align: left; padding-right: 0; }
+html:not(.grand) .fin .trois tbody th { white-space: nowrap; }
+.fin .trois tbody td { width: 20%; padding-left: 2px; padding-right: 2px; }
+/* The count: a line at a time; what it leads to comes last. */
+.fin tbody tr, .fin .apres { opacity: 1; transition: opacity 160ms linear; }
+.fin .apres { transition-duration: 320ms; }
+.fin.compte tbody tr:not(.vu), .fin.compte .apres { opacity: 0; }
+.fin.compte .vu .points { animation: etoile 220ms both; }
+.passe { position: fixed; inset: 0; z-index: 30; }
+@keyframes etoile { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } 100% { transform: none; } }
+/* A low screen: the two buttons side by side, to leave the count in sight. */
+.fin.basse > footer { grid-template-columns: 1.35fr 1fr; padding-top: 10px; }
+
+/* A computer: the small table on the left, the choices on the right, the button under them. Drawn in 1180 x 760 at least,
+   then enlarged or reduced down to 80 %: nothing here goes under 57 px to touch nor 17.6 px to read. */
+:root .page.large { display: grid; grid-template-columns: 540px 500px; grid-template-rows: auto auto auto; column-gap: 56px; justify-content: center; align-content: safe center; padding: 18px 20px 26px; }
+:root .page.large {
+  .haut-page { grid-column: 1 / -1; margin-bottom: 8px; }
+  .cote-scene { grid-row: 2 / span 2; align-self: center; }
+  .cote-choix { align-self: center; gap: 15px; }
+  > footer { position: static; margin: 0; padding: 22px 0 0; }
+  .rond { width: 57px; height: 57px; }
+  .contour, .segments button, .niveaux button { min-height: 57px; }
+  .bascule { min-height: 57px; }
+  .secondaire, .personne input { min-height: 58px; }
+  .etiquette small { font-size: 18px; line-height: 20px; }
+  .contour small { font-size: 17.6px; line-height: 17px; }
+  &.passage { display: flex; align-items: center; }
+  &.passage .haut-page { width: 100%; }
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.page, .feuille) button:not([aria-disabled='true'], [aria-checked='true']):hover { filter: brightness(1.07); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fin tbody tr, .fin .apres { transition: none; }
+  .fin.compte .vu .points { animation: none; }
+}

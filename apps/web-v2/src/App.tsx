@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'reac
 import type { Move } from '@kassino/engine';
 import { Accueil } from './composants/Accueil.tsx';
 import { Dessin, Icon } from './composants/dessins.tsx';
+import { MainButton } from './composants/Page.tsx';
 import { Rules, Sheet } from './composants/Panneaux.tsx';
 import { placeOf, placesOf, type Person, type Place, type Players } from './jeu/convives.ts';
 import { levelAt as levelOf, MODES, modeOf, forgetGame, loadGame, loadOpener, loadRecord, loadSettings, modeChosen, onOtherTab, saveGame, saveOpener, saveSettings, type Mode, type Settings } from './jeu/memoire.ts';
@@ -134,17 +135,15 @@ export function App() {
     <>
       <Dessin html={style.visages()} />
       {screen.at === 'home' && (
-        <div className="page" inert={rules}>
+        <div inert={rules}>
           <Accueil back={screen.back} settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : play(levelAt, settings.players))} onResume={() => saved && setScreen({ at: 'game', key: Date.now(), game: saved, fresh: false })} onRules={() => setRules(true)} />
         </div>
       )}
       {screen.at !== 'home' && (!screens || screens === 'failed') && (
-        <div className="attente page">
+        <div className="attente">
           <p role="status">{screens ? t.screensFailed : t.screensComing}</p>
           {screens && (
-            <button type="button" className="btn" onClick={() => location.reload()}>
-              {t.tryAgain}
-            </button>
+            <MainButton onClick={() => location.reload()}>{t.tryAgain}</MainButton>
           )}
         </div>
       )}
@@ -155,9 +154,10 @@ export function App() {
         <ready.Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answers={screen.answers} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={showEnd} />
       )}
       {ready && screen.at === 'end' && (
-        <div className="page"><ready.Fin
+        <ready.Fin
           g={screen.game}
           t={t}
+          table={settings.table}
           speed={speed}
           record={loadRecord()}
           onHome={() => setScreen({ at: 'home' })}
@@ -168,12 +168,12 @@ export function App() {
             // The same people keep their places around the person, whoever leads.
             play(level ?? ((p) => levels.find((_, x) => x !== seat && placeOf(x, seat, players) === p) ?? ''), players, nextSeat(screen.game));
           }}
-        /></div>
+        />
       )}
       {rules && (
-        <div className="page"><Sheet title={t.rules} t={t} onClose={() => setRules(false)}>
+        <Sheet title={t.rules} kind="regles" t={t} onClose={() => setRules(false)}>
           <Rules t={t} help={settings.help} preset={settings.preset} players={settings.here ? 2 : settings.players} choose={(preset) => setSettings({ ...settings, preset })} />
-        </Sheet></div>
+        </Sheet>
       )}
       <p className="avis" role="alert">{missing && t.styleFailed(t.styles[missing])}</p>
       <div className="tourne">
