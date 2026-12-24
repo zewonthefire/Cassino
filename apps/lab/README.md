@@ -114,7 +114,7 @@ Les deux parties d'une donne miroir partagent leurs cartes : elles ne sont pas i
 l'IC 95 % **par paire** (l'arène le calcule par partie). Chaque paire finie est ajoutée à un fichier
 (`--out`, par défaut dans `runs/`) : relancer la même commande reprend un duel interrompu.
 
-`--players 3` ou `--players 4` (seuls `duel` et `generate` les acceptent) :
+`--players 3` ou `--players 4` (seuls `duel`, `generate` et `train` les acceptent) :
 
 | joueurs | parties par donne | qui joue | part normale | score d'une partie |
 |---|---|---|---|---|
@@ -221,6 +221,15 @@ entraînés avec cette règle, donc sur ce moteur ou un plus récent.
 Soit environ 46 Go pour les six. Le dossier `runs/nn/<nom>/data` peut être effacé une fois le tour terminé : le réseau est dans
 `runs/nn/<nom>/train/net.json` et `net.bin`. Objectif de chaque réseau contre `sharp` (ligne `RÉSULTAT` de la fin du journal) :
 au moins 55 % à 2 et 4 joueurs, au moins 38 % à 3 joueurs.
+
+### Tout réentraîner après un changement de règle
+
+```bash
+./retrain.sh --tag 2                    # d2, d3, d4 et p4 ; relancer la même commande pour reprendre
+```
+
+Pour chaque mode : les réglages de `regular`, le réseau entraîné sur des parties jouées avec ces réglages, puis des duels contre
+les versions d'avant. Le bilan est dans `runs/retrain-2/bilan.txt`.
 
 ### Graines et reprise
 

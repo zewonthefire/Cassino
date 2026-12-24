@@ -34,11 +34,11 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
     {
       title: 'Stealing from a pile',
       items: [
-        'Only the top card of your opponent’s pile shows, and it can be stolen, but never on its own and never just to dig into the pile.',
+        'Only the top card of an opponent’s pile shows. You steal it when the card you play captures (a build, or a card of its value on the table) or joins a build you already own. That move must stand on what you saw at the start of the turn: your hand, the table and the pile tops.',
         'Captured cards keep their order on your pile: a build stays as it was built (5, 3, 6, 2), and the card you captured with ends on top.',
-        'A stolen card must be used at once: it joins a build you already own, or it goes into a capture that has a base: a card or build of the capturing value already on the table (your 9 takes the 9 on the table + a 4 + the stolen 5).',
-        'If the stolen card is combined with a table or hand card, the card beneath it is uncovered and can be stolen in the same turn under the same conditions. A stolen card used alone uncovers nothing.',
-        'You cannot build and steal in the same turn when you create a build: a stolen card never goes into a new build. Nor does it help to take over an opponent’s build.',
+        'Then you steal as long as you like, and every stolen card must make the value. For 9: a stolen 9 on its own, a stolen 5 with a 4 on the table, or a 5 stolen from one opponent with a 4 stolen from another, if both were showing at the start.',
+        'Each steal uncovers the card beneath. You may steal that one too if it makes the value on its own or with the table, never with another stolen card or with the card you play.',
+        'A stolen card never starts a new build and never changes the value of an opponent’s build. You may still steal when you raise an opponent’s open build to join your own.',
       ],
     },
     {
@@ -97,11 +97,11 @@ const RULES: Record<Lang, { title: string; items: string[] }[]> = {
     {
       title: 'Voler dans un tas',
       items: [
-        'Seule la carte du dessus du tas adverse est visible. Elle peut être volée, mais jamais seule et jamais pour creuser dans le tas.',
+        'Seule la carte du dessus d’un tas adverse est visible. Tu la voles quand la carte que tu joues prend (une construction, ou une carte de sa valeur sur la table) ou rejoint une construction que tu possèdes déjà. Ce coup doit marcher avec ce que tu voyais au début du tour : ta main, la table et le dessus des tas.',
         'Les cartes prises gardent leur ordre dans ton tas : une construction reste comme elle a été faite (5, 3, 6, 2), et la carte avec laquelle tu as pris finit dessus.',
-        'Une carte volée doit servir tout de suite : elle rejoint une construction que tu possèdes déjà, ou elle entre dans une prise qui a une base : une carte ou une construction de la valeur qui prend, déjà sur le tapis (ton 9 prend le 9 du tapis + un 4 + le 5 volé).',
-        'Si la carte volée est combinée avec une carte de la table ou de la main, la carte en dessous est découverte et peut être volée dans le même tour, aux mêmes conditions. Une carte volée utilisée seule ne découvre rien.',
-        'Tu ne peux pas créer une construction et voler dans le même tour : une carte volée n’entre jamais dans une nouvelle construction. Elle ne sert pas non plus à reprendre une construction adverse.',
+        'Ensuite, tu voles autant que tu veux, et chaque carte volée doit faire la valeur. Pour 9 : un 9 volé seul, un 5 volé avec un 4 de la table, ou un 5 volé à un adversaire avec un 4 volé à un autre, si les deux étaient visibles au début.',
+        'Chaque vol découvre la carte en dessous. Tu peux la voler aussi si elle fait la valeur seule ou avec la table, jamais avec une autre carte volée ni avec la carte que tu joues.',
+        'Une carte volée ne commence jamais une nouvelle construction et ne change jamais la valeur d’une construction adverse. Tu peux quand même voler quand tu montes une construction adverse encore ouverte pour la joindre à la tienne.',
       ],
     },
     {

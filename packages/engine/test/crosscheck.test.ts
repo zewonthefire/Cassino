@@ -13,7 +13,7 @@ const norm = (s: State) =>
   });
 
 describe('fast generator against exhaustive generator', () => {
-  for (const preset of ['khasino', 'khasino:takeoverStealNeedsJoin=0', 'pagat']) {
+  for (const preset of ['khasino', 'khasino:stealFromView=0', 'khasino:takeoverStealNeedsJoin=0', 'pagat']) {
     it(`${preset}: fast moves are a subset of legal moves on 150 random games`, () => {
       let checked = 0;
       for (let g = 0; g < 150; g++) {

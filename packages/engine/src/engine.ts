@@ -71,18 +71,31 @@ export interface Rules {
    * Every player count. Missing = false.
    */
   declareBuild?: boolean;
+  /**
+   * khasino (Alex, 2026-12-24): you steal when the played card captures or joins your build, on what was in view
+   * at the start of the turn; then steals go on as long as each stolen card can be matched.
+   * - A stolen card equal to the build's value goes in alone and uncovers the next card of its pile.
+   * - Pile tops in view at the start of the turn, from two opponents, may share a set (a stolen 5 + a stolen 4 = 9).
+   * - A card uncovered during the turn goes alone or with table cards: never with another stolen card, and never
+   *   with the played card, which must not count on a hidden card.
+   * With it, stealChain 'paired' and 'all' are the same. Not used with 'none'. Missing = false.
+   */
+  stealFromView?: boolean;
 }
+
+/** A stolen card that makes a set alone uncovers the next card of its pile. */
+export const loneUncovers = (r: Rules): boolean => r.stealChain === 'all' || (r.stealChain === 'paired' && !!r.stealFromView);
 
 export type StealChain = 'none' | 'paired' | 'all';
 
-export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'takeoverStealNeedsJoin', 'stealNoBase', 'stealOnCreateWithBase', 'pileKeepsOrder', 'threeWayMajorities', 'declareBuild'] as const;
+export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'takeoverStealNeedsJoin', 'stealNoBase', 'stealOnCreateWithBase', 'pileKeepsOrder', 'threeWayMajorities', 'declareBuild', 'stealFromView'] as const;
 
 /** "khasino", "pagat", optionally followed by overrides: "khasino:stealChain=none,stealOnCreate=1". */
 export function makeRules(text: string = 'khasino'): Rules {
   const [preset, extra] = text.split(':');
   let r: Rules;
-  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, takeoverStealNeedsJoin: true, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: true, declareBuild: true };
-  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, takeoverStealNeedsJoin: false, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: false, declareBuild: false };
+  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, takeoverStealNeedsJoin: true, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: true, declareBuild: true, stealFromView: true };
+  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, takeoverStealNeedsJoin: false, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: false, declareBuild: false, stealFromView: false };
   else throw new Error(`Règles inconnues : ${preset} (khasino ou pagat)`);
   if (extra) {
     for (const kv of extra.split(',')) {
@@ -468,7 +481,7 @@ interface Chain {
  */
 function stealChains(t: Tab, x: number, avail: number, piles: number[][], k0s: number[], limit: number, rules: Rules, aloneOk: boolean): Chain[] {
   const out: Chain[] = [];
-  const loneStops = rules.stealChain !== 'all';
+  const loneStops = !loneUncovers(rules);
   const maxKs = piles.map((pile, i) => (rules.stealChain !== 'none' ? pile.length : Math.min(pile.length, k0s[i] === 0 ? 1 : 0)));
   const ks = piles.map(() => 0);
   const shut = piles.map(() => false);
@@ -487,7 +500,7 @@ function stealChains(t: Tab, x: number, avail: number, piles: number[][], k0s: n
       if (need === 0) {
         if (aloneOk) {
           ext = true;
-          // A lone stolen card uncovers nothing (unless stealChain = 'all'): this pile is done.
+          // Unless loneUncovers, a lone stolen card uncovers nothing: this pile is done.
           ks[p]++;
           if (loneStops) shut[p] = true;
           rec(loneStops ? p + 1 : p, loneStops ? (k0s[p + 1] ?? 0) : k + 1, av, [...steals, top], mask, true);
@@ -506,9 +519,31 @@ function stealChains(t: Tab, x: number, avail: number, piles: number[][], k0s: n
     }
     if (!ext) rec(p + 1, k0s[p + 1] ?? 0, av, steals, mask, alone);
   };
+  // Two tops in view at the start of the turn may share a set, with or without table cards.
+  if (inView(rules, piles, k0s)) {
+    const [a, b] = [piles[0][piles[0].length - 1], piles[1][piles[1].length - 1]];
+    const need = x - RANK[a] - RANK[b];
+    if (need >= 0) {
+      const from = k0s;
+      k0s = [1, 1];
+      for (const sub of need === 0 ? [0] : subsetsSum(t, need, avail, 2)) {
+        ks.fill(1);
+        rec(0, 1, avail & ~sub, [a, b], sub, false);
+      }
+      ks.fill(0);
+      k0s = from;
+    }
+  }
   rec(0, k0s[0] ?? 0, avail, [], 0, false);
   return out;
 }
+
+/** Two opponents' piles still untouched this turn, whose tops may share a set (stealFromView). */
+const inView = (rules: Rules, piles: number[][], k0s: number[]): boolean =>
+  !!rules.stealFromView && rules.stealChain !== 'none' && piles.length === 2 && piles.every((p, i) => p.length > 0 && !k0s[i] && !UNCOVERED.has(p));
+
+/** Piles as they stand after steals of the pre-step: their top was not in view at the start of the turn. */
+const UNCOVERED = new WeakSet<number[]>();
 
 /** k0s with one card already taken from pile i. */
 const after = (piles: number[][], i: number): number[] => piles.map((_, j) => (j === i ? 1 : 0));
@@ -667,13 +702,23 @@ function augment(v: View, card: number, val: number, out: Move[]): void {
     count = addBuildVariants(v, card, val, S1, [], zeros(v.piles), false, out, count);
     if (count >= BUILD_CAP) return;
   }
-  // The played card's set may also contain the stolen top card.
+  // The played card's set may also contain the stolen top card, in view at the start of the turn with stealFromView.
   for (const { i, top } of tops(v.piles)) {
+    if (v.rules.stealFromView && UNCOVERED.has(v.piles[i])) continue;
     const need = val - r - RANK[top];
     if (need < 0) continue;
     const f2 = need === 0 ? [0] : subsetsSum(t, need, t.all, 4);
     for (const S1 of f2) {
       count = addBuildVariants(v, card, val, S1, [top], after(v.piles, i), false, out, count);
+      if (count >= BUILD_CAP) return;
+    }
+  }
+  // Or both tops.
+  if (inView(v.rules, v.piles, zeros(v.piles))) {
+    const both = v.piles.map((p) => p[p.length - 1]);
+    const need = val - r - RANK[both[0]] - RANK[both[1]];
+    for (const S1 of need < 0 ? [] : need === 0 ? [0] : subsetsSum(t, need, t.all, 4)) {
+      count = addBuildVariants(v, card, val, S1, both, [1, 1], false, out, count);
       if (count >= BUILD_CAP) return;
     }
   }
@@ -760,6 +805,7 @@ function preOptions(s: State, t: Tab, piles: number[][]): PreOption[] {
       for (const u of unions) {
         const aloneOk = u !== 0 || !s.rules.stealAloneNeedsJoin;
         for (const ch of stealChains(t, v, t.all & ~u, piles, zeros(piles), 2 + piles.length - 1, s.rules, aloneOk)) {
+          if (!(u | ch.mask) && s.rules.stealAloneNeedsJoin) continue; // two pile tops alone: the played card must join them
           let sum = maskSum(t, u | ch.mask);
           for (const c of ch.steals) sum += RANK[c];
           opts.push({ mask: u | ch.mask, value: v, sets: sum / v, steals: ch.steals, ks: ch.ks, shut: ch.shut });
@@ -814,8 +860,10 @@ function makeView(s: State, t: Tab, p: PreOption | undefined, piles: number[][])
     v.piles = piles.map((pile, i) => {
       const k = p.ks[i] ?? 0;
       if (!k) return pile;
-      const open = s.rules.stealChain === 'all' || (s.rules.stealChain === 'paired' && !p.shut[i]);
-      return open ? pile.slice(0, pile.length - k) : [];
+      const open = loneUncovers(s.rules) || (s.rules.stealChain === 'paired' && !p.shut[i]);
+      const left = open ? pile.slice(0, pile.length - k) : [];
+      UNCOVERED.add(left);
+      return left;
     });
   }
   const joined = p.steals.length ? pre.concat(p.steals) : pre;
@@ -905,7 +953,9 @@ function legalMovesVs(s: State, piles: number[][]): Move[] {
         }
       }
       genTakeovers(v, c, raw);
-      if (!capturable && !discardForbidden && (!own || holdsAfter(hand, c, own.value))) {
+      // stealFromView: you steal only when the played card captures or joins a build.
+      const stole = !!v.rules.stealFromView && v.preSteals.length > 0;
+      if (!capturable && !discardForbidden && !stole && (!own || holdsAfter(hand, c, own.value))) {
         raw.push(mk('discard', c, RANK[c], [], [], 0, v));
       }
     }
