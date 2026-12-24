@@ -14,6 +14,33 @@ let courant: Style | null = null;
 let demande: StyleNom | null = null;
 const abonnes = new Set<() => void>();
 
+const nue = (famille: string) => famille.replace(/["']/g, '');
+/** The declarations of a typeface that can still serve: not those whose file did not come. */
+const faces = (famille: string) => [...document.fonts].filter((f) => nue(f.family) === famille && f.status !== 'error');
+
+/** A sheet that did not come has no rules to read: the browser throws. */
+const regles = (feuille: CSSStyleSheet): CSSRule[] => {
+  try {
+    return [...feuille.cssRules];
+  } catch {
+    return [];
+  }
+};
+
+let essais = 0;
+/** A browser never asks again for a typeface that did not come, nor for the same address: it is declared anew, numbered, for the next try. */
+function redeclarer(): void {
+  const neuves = new Set<string>();
+  essais++;
+  for (const feuille of document.styleSheets)
+    for (const r of regles(feuille)) {
+      if (!(r instanceof CSSFontFaceRule)) continue;
+      const famille = nue(r.style.getPropertyValue('font-family'));
+      if (!faces(famille).length) neuves.add(r.cssText.replace(/url\("([^"]+)"\)/g, (_, u: string) => `url("${new URL(`?${essais}`, new URL(u, feuille.href ?? document.baseURI))}")`));
+    }
+  if (neuves.size) document.head.append(Object.assign(document.createElement('style'), { textContent: [...neuves].join('\n') }));
+}
+
 /**
  * Puts a look on. Everything it needs is there before anything changes, so that the game never shows half dressed;
  * when something is missing, the look in use stays and the answer is false.
@@ -23,14 +50,15 @@ export async function chargerStyle(nom: StyleNom): Promise<boolean> {
   if (courant?.nom === nom) return true;
   try {
     const { default: style } = await DOSSIERS[nom]();
-    const polices = await Promise.all(style.polices.map((p) => document.fonts.load(p, 'Aé5')));
-    if (polices.some((x) => !x.length)) throw new Error(`no typeface for ${nom}`);
+    const polices = await Promise.allSettled(style.polices.map((p) => faces(nue(p.replace(/^.*?px /, ''))).at(-1)!.load()));
+    if (polices.some((x) => x.status === 'rejected')) throw new Error(`no typeface for ${nom}`);
     if (demande !== nom) return true;
     courant = style;
     document.documentElement.dataset.style = nom;
     for (const f of abonnes) f();
     return true;
   } catch {
+    redeclarer();
     if (demande === nom) demande = courant?.nom ?? null;
     return false;
   }

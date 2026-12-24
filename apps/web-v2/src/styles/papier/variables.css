@@ -19,7 +19,7 @@
   --zone-trait: #2A0716; /* the shadow that falls on the sheet below */
   /* The card */
   --papier: #FFF6E8; --papier-haut: #FFF9EF; --papier-bas: #FBEBD8; --papier-tranche: #D5BCA6; --papier-bord: #9A736A;
-  --encre: #33182A; --rouge: #A1231A;
+  --encre: #33182A; --rouge: #961D15;
   --papier-eteint: #DACBC2; --encre-eteinte: #33182A; --rouge-eteint: #690B0B; /* a card in the half-light: 7:1 holds */
   --dos: #5C3A6B; --dos-motif: #8D7098;
   /* To act, to count */
@@ -37,7 +37,7 @@
   --penombre: rgba(58, 20, 46, .46); --penombre-bord: rgba(58, 20, 46, 0);
   --ombre: rgba(35, 4, 22, .42);
   /* Each one's colour: the ground, then its dark edge */
-  --moi: #B0D494; --moi-bord: #6B9552; --moi-fonce: #41601F;
+  --moi: #B0D494; --moi-bord: #6B9552; --moi-fonce: #37531A;
   --nuage: #F5B5D1; --nuage-bord: #B05385; --gourmand: #9CD0E2; --gourmand-bord: #437F98; --virgule: #CDB9EC; --virgule-bord: #8467B8;
   --malice: #F79A84; --malice-bord: #B34E3B; --legende: #98D8CE; --legende-bord: #3C8573; --enigme: #E0DF86; --enigme-bord: #86852E;
   --bis: #E6E4EC; --bis-bord: #8B8798; /* the same character a second time; the third one borrows a free colour */

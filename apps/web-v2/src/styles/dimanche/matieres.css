@@ -52,6 +52,7 @@
   .recto.menue .couronne { display: none; }
   .recto.menue .coin .points { position: absolute; left: 0; top: 46px; flex-direction: column; gap: 2px; margin: 0; padding: 3px; border-radius: 13px; }
   .recto.menue .coin .points svg { width: 21px; height: 21px; margin: 0; }
+  .couvert .recto.menue .coin .points { left: -2px; top: 42px; flex-direction: row; padding: 2px; } /* the lower row covers the foot of this card */
   .recto.menue.vaut { background: linear-gradient(var(--points-bande) 48px, transparent 48px), linear-gradient(115deg, var(--papier-haut) 30%, var(--papier-bas)); }
   .recto.menue.eteinte.vaut { background: linear-gradient(var(--points-bande-eteinte) 48px, var(--papier-eteint) 48px); }
   .puce { padding: 0 4px 0 5px; border-radius: 5px; font-family: var(--police-titre); font-weight: 400; line-height: 1.16; }
@@ -82,6 +83,7 @@
   .languette { border-radius: 8px; background: var(--action); box-shadow: inset 0 0 0 1.5px var(--encre); }
   .bloc .languette, .etui .languette { border-radius: 6px; }
   .menue .languette { left: 17px; top: -14px; width: 50px; height: 32px; border-radius: 11px; box-shadow: inset 0 0 0 2.5px var(--encre); }
+  .devant.menue .languette { left: 26px; top: -10px; width: 42px; } /* to the right of the star above */
   .visee > .pose > .cible, .visee > .cible { opacity: 1; border-color: var(--action); box-shadow: 0 0 0 1.8px var(--encre); }
 
   /* What the pages and the sheets show too. */
@@ -101,11 +103,15 @@
     .fermee i:nth-child(2) { right: 1.5px; top: 1.5px; }
     .fermee i:nth-child(3) { left: 1.5px; bottom: 1.5px; }
     .fermee i:nth-child(4) { right: 1.5px; bottom: 1.5px; }
-    .petite .coin { left: 5px; font-size: 37px; }
-    .petite .coin .dix { font-size: 36.5px; margin-right: 0; letter-spacing: -3.5px; }
-    .petite .coin svg { width: 23px; height: 23px; margin-top: -2px; }
-    &.grand .petite :is(.coin, .dix) { font-size: 40px; } /* still 14 px on a computer 650 px high */
-    .petite .grande { top: 52px; width: 46px; height: 46px; margin-left: -18px; }
+    /* A card of a build: whole, its rank in the middle, its suit under it. Covered by the next one, both go to the left. */
+    .petite .coin { left: 0; right: 0; top: 0; bottom: 4px; justify-content: center; gap: 8px; }
+    .petite .coin b { display: flex; align-items: flex-end; height: 50px; font-size: var(--rang); line-height: .76; letter-spacing: -2px; }
+    .petite .coin .dix { margin: 0; padding-right: 5px; letter-spacing: -5px; }
+    .petite .coin svg { width: 40px; height: 40px; }
+    .petite .vaut { background: linear-gradient(var(--points-bande) 62px, transparent 62px), linear-gradient(115deg, var(--papier-haut) 30%, var(--papier-bas)); }
+    .petite.couverte .coin { left: 4px; right: auto; align-items: flex-start; }
+    .petite.couverte .coin .dix { margin-right: -8px; transform: scaleX(.8); transform-origin: 0 0; }
+    .petite.couverte .coin svg { width: 30px; height: 30px; margin: 2px 0 8px 3px; }
     .paquet { border-radius: 5px; background: var(--papier); box-shadow: inset 0 0 0 1px var(--papier-bord), 2px 1px 0 var(--papier), 2.5px 1.5px 0 .5px var(--papier-bord), 5px 2.5px 0 var(--papier-bas), 5.5px 3px 0 .5px var(--papier-bord); color: var(--encre); }
     .paquet svg { width: 14px; height: 14px; }
     .paquet b { font: 400 20px/1 var(--police-titre); }
@@ -169,10 +175,10 @@
     .valider > span { padding-bottom: 2px; font: 400 calc(21px * var(--k, 1))/1 var(--police-titre); }
     .eteint { background: var(--eteint); color: var(--eteint-texte); box-shadow: inset 0 0 0 1.5px rgba(255, 236, 226, .4); }
     .allume { background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
-    .option { border-radius: 14px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 1px var(--encre), inset 0 0 0 4px var(--action), 3px 6px 9px rgba(44, 8, 20, .35); font: var(--gras) var(--petit)/1.2 var(--police); letter-spacing: -.35px; }
+    .option { border-radius: 14px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 1px var(--encre), inset 0 0 0 4px var(--action), 3px 6px 9px rgba(44, 8, 20, .35); font: var(--gras) calc(var(--petit) * var(--k, 1))/1.2 var(--police); letter-spacing: -.35px; }
     .option .puce { font-size: 1.57em; padding: 1px 6px; box-shadow: 0 0 0 1px var(--papier-bord); }
     .option .mini { transform: scale(1.22); margin: 2px 0 4px; }
-    .option.premiere { border-radius: var(--rayon-bouton); font: 400 18px/1.2 var(--police-titre); letter-spacing: 0; background: linear-gradient(var(--action-haut), var(--action-bas)); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
+    .option.premiere { border-radius: var(--rayon-bouton); font: 400 calc(18px * var(--k, 1))/1.2 var(--police-titre); letter-spacing: 0; background: linear-gradient(var(--action-haut), var(--action-bas)); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
     .option.premiere .puce, .valider .puce { font-size: 1.24em; padding: 1px 6px; }
     .phrase { color: var(--papier); }
     .phrase p { font-family: var(--police-titre); font-weight: 400; }

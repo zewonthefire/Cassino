@@ -1,5 +1,5 @@
 // What lies on the table: the plates of the builds, the medallion of their owner, the little build that tells a move.
-import { CH, CW, pointsDe, type Bati, type Boite, type Camp, type Cle } from '../contrat.ts';
+import { CH, CW, lire, pointsDe, type Bati, type Boite, type Camp, type Carte, type Cle } from '../contrat.ts';
 import { etoiles, recto } from './carte.ts';
 
 /** The outline of a plate: smooth for our side, scalloped (a scallop every `pas`) for the other. The side reads without the colour. */
@@ -28,15 +28,22 @@ export const medaille = (perso: Cle, cl: string, toi: string) => (perso === 'moi
     like the number of a house: it will not change any more. Nothing says "forbidden", since it can still be taken. */
 export function construction({ perso, camp, valeur, cartes, bloquee }: Bati, z: Boite, serre: boolean, toi: string) {
   const { w, h } = z, grand = h > 54, large = w > 150, n = cartes.length, pw = large ? 50 : grand ? 37 : 34;
-  const s = Math.min((h - (grand ? 12 : 5)) / CH, grand ? (n > 2 && !large ? 0.44 : 0.56) : n > 2 ? 0.385 : 0.4, large ? 0.62 : 1), sm = Math.max(s, 0.385), hc = Math.min(CH, (h - (grand ? 12 : 5)) / sm), x0 = pw - 1, cw = CW * sm;
-  const place = w - x0 - cw - 8, resume = n > (large ? 6 : 3), pts = cartes.reduce((a, c) => a + pointsDe(c), 0), pas = Math.min(cw + 3, place / Math.max(1, n - 1)), y = (h - hc * sm) / 2;
+  // Whole cards, with the shape of a real one: side by side while they keep 34 px, else each one covers a little of the one before.
+  const x0 = pw - 1, sm = Math.min((h - (grand ? 12 : 5)) / CH, 0.62, Math.max(0.4, (w - x0 - 8 - 2 * n) / (Math.max(2, n) * CW))), cw = CW * sm;
+  const place = w - x0 - cw - 8, resume = n > (large ? 6 : 3), pts = cartes.reduce((a, c) => a + pointsDe(c), 0), pas = Math.min(cw + 3, place / Math.max(1, n - 1)), y = (h - CH * sm) / 2;
   const montrees = resume ? [] : cartes, debut = x0 + Math.max(0, (place - pas * (n - 1)) / 2);
+  // The rank in the middle, as large as the card allows. Covered by the next one, it goes to the left, inside the strip in sight.
+  const bande = pas / sm < CW - 8 ? pas / sm - 6 : 0;
+  const petite = (c: Carte, i: number) => {
+    const dix = lire(c).v === '10', vue = i < n - 1 ? bande : 0, rang = vue ? Math.min(dix ? 60 : 68, vue / (dix ? 0.82 : 0.6)) : dix ? 60 : 68;
+    return `<span class="petite${vue ? ' couverte' : ''}" style="--rang:${rang.toFixed(1)}px;left:${debut + i * pas}px;top:${y}px;transform:scale(${sm})">${recto(c, CH, false, '', true)}</span>`;
+  };
   const vh = bloquee ? (grand ? 38 : 30) : h, pl = grand ? 6 : 4;
   const val = bloquee
     ? `<span class="valeur fermee${valeur === 10 ? ' dix' : ''}" style="left:${pl}px;top:${h - vh - (grand ? 8 : 5)}px;width:${pw - pl - (large ? 6 : 1)}px;height:${vh}px;font-size:${large ? 31 : grand ? 26 : 22}px"><i></i><i></i><i></i><i></i><b>${valeur}</b></span>`
     : `<span class="valeur${valeur === 10 ? ' dix' : ''}" style="left:${grand ? 2 : 3}px;width:${pw}px;height:${h}px;padding-top:${grand ? 8 : serre && perso === 'moi' ? 14 : 8}px;font-size:${large ? 39 : grand ? 32 : serre && perso === 'moi' ? 24 : 26}px">${valeur}</span>`;
   return {
-    html: `<span class="languette"></span><svg class="carton" width="${w}" height="${h + 4}" viewBox="0 0 ${w} ${h + 4}" aria-hidden="true">${assiette(w, h, camp === 'eux', grand ? 24 : 18, grand ? 1 : 0.85)}</svg>${val}${montrees.map((c, i) => `<span class="petite" style="left:${debut + i * pas}px;top:${y}px;transform:scale(${sm})">${recto(c, hc, grand && i === n - 1, '', true)}</span>`).join('')}${resume ? `<span class="paquet" style="top:${y}px;height:${hc * sm}px">${PAQUET}<b>${n}</b></span>` : ''}${etoiles(pts, 'au-coin')}${medaille(perso, `${grand ? '' : 'petite-medaille'} ${perso === 'moi' && serre ? 'basse' : ''}`, toi)}`,
+    html: `<span class="languette"></span><svg class="carton" width="${w}" height="${h + 4}" viewBox="0 0 ${w} ${h + 4}" aria-hidden="true">${assiette(w, h, camp === 'eux', grand ? 24 : 18, grand ? 1 : 0.85)}</svg>${val}${montrees.map(petite).join('')}${resume ? `<span class="paquet" style="top:${y}px;height:${CH * sm}px">${PAQUET}<b>${n}</b></span>` : ''}${etoiles(pts, 'au-coin')}${medaille(perso, `${grand ? '' : 'petite-medaille'} ${perso === 'moi' && serre ? 'basse' : ''}`, toi)}`,
     places: montrees.map((c, i) => ({ c, x: debut + i * pas, y, s: sm, r: 0 })),
   };
 }
