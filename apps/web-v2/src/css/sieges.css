@@ -1,6 +1,6 @@
 /* Who sits around the table: the bust, the name, the case of what they won, the trace of their last move, what they
    say. The person's own case and name follow the same rules. */
-.jeu {
+:is(.jeu, .page, .feuille) {
   .siege { position: absolute; z-index: 2; left: 0; top: 0; transform-origin: 50% 100%; }
   .siege svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
   .corps { position: absolute; inset: 0; }

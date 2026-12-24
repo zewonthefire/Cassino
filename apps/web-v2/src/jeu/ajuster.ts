@@ -2,7 +2,8 @@
 // The style sheets multiply the size of these labels by --k.
 import { useEffect, useLayoutEffect, type RefObject } from 'react';
 
-const LEAST = 0.65;
+/** Never under 14 px, nor under its own size when that is smaller. */
+const LEAST = 14;
 
 function fits(el: HTMLElement, range: Range): boolean {
   range.selectNodeContents(el);
@@ -25,7 +26,11 @@ function fitLabels(root: HTMLElement): void {
     el.style.removeProperty('--k');
   });
   for (const all of groups.values()) {
-    for (let k = 0.95; k >= LEAST && !all.every((el) => fits(el, range)); k -= 0.05) for (const el of all) el.style.setProperty('--k', k.toFixed(2));
+    const least = Math.min(1, Math.max(...all.map((el) => LEAST / parseFloat(getComputedStyle(el).fontSize))));
+    for (let k = 1; k > least && !all.every((el) => fits(el, range)); ) {
+      k = Math.max(least, k - 0.05);
+      for (const el of all) el.style.setProperty('--k', k.toFixed(3));
+    }
   }
 }
 

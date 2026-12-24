@@ -88,6 +88,8 @@ export interface Style {
   plateau(g: Geometrie, table: TableLook): string;
   /** The lamp that gives the hint. */
   LAMPE: string;
+  /** What fills the table, as a `<pattern id="motif-table">` starting at x, y: for the small table of the pages. */
+  motif(table: TableLook, x: number, y: number): string;
   /** A small table to choose from: its colours come from `data-table` on the element. */
   vignetteTable(nom: TableLook): string;
 }

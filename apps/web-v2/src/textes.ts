@@ -209,10 +209,11 @@ export interface Texts {
   opponent: string;
   rules: string;
   help: string;
-  helpOn: string;
-  helpOff: string;
+  /** On the home screen. */
+  helpDuring: string;
   language: string;
   otherLanguage: string;
+  otherLanguageShort: string;
   record: (won: number, played: number) => string;
   recordAgainst: (names: string[], partner: string | null, won: number, played: number) => string;
   newBest: (names: string[], partner: string | null, points: number) => string;
@@ -350,6 +351,8 @@ export interface Texts {
   against: (name: string) => string;
   againTable: string;
   changeTable: string;
+  /** The same with one opponent. */
+  changeOne: string;
   // sheets
   sound: string;
   pace: { title: string } & Record<Pace, string>;
@@ -361,12 +364,24 @@ export interface Texts {
   quitNothing: string;
   notKept: string;
   counter: string;
+  /** On a small button. */
+  counterShort: string;
   counterNote: string;
+  /** Read aloud: no card of that value is left to see. */
+  allSeen: string;
   won: string;
+  /** The sheet of somebody at the table, and the one of a build. */
+  card: {
+    cards: (n: number) => string; spades: (n: number) => string; points: (n: number) => string;
+    partner: string; opponent: string; scoring: string; none: string; last: string; latest: string; stolenSince: string;
+    /** `name` null: yours. */
+    build: (value: number, name: string | null, ours: boolean) => string;
+    takes: (value: number, locked: boolean) => string;
+  };
   say: string;
   quick: Record<Quick, string>;
   /** Four players: to the computer partner, aloud. */
-  toPartner: string;
+  toPartner: (name: string) => string;
   allHear: string;
   order: Record<Order, string>;
   /** The order that holds, next to the partner. */
@@ -457,7 +472,7 @@ const fr: Texts = {
   lastMove: (x) => `Dernier coup : ${x}`,
   players: 'Joueurs',
   modes: { two: '2', three: '3', four: '4, en équipe', here: 'À deux ici' },
-  pair: { won: ['Merci pour les points !', 'On remet ça quand tu veux.'], title: 'Vos prénoms et vos têtes, si vous voulez', about: 'Un seul téléphone. Vous vous le passez à chaque tour : personne ne voit la main de l’autre.', name: (n) => `Joueur ${n}`, newGame: 'Nouvelle partie à deux ici', head: (n, x) => `Changer la tête de ${n}${x ? `, ${x}` : ''}` },
+  pair: { won: ['Merci pour les points !', 'On remet ça quand tu veux.'], title: 'À deux sur ce téléphone', about: 'Vous vous le passez à chaque tour : personne ne voit la main de l’autre.', name: (n) => `Joueur ${n}`, newGame: 'Nouvelle partie à deux ici', head: (n, x) => `Changer la tête de ${n}${x ? `, ${x}` : ''}` },
   facingPair: (a, b) => `${a} contre ${b}`,
   resumePair: (d, a, x, b, y) => `Donne ${d} sur 2. ${a} : ${fr.cards(x)}. ${b} : ${fr.cards(y)}.`,
   passTo: (n) => `Passe le téléphone à ${n}`,
@@ -466,16 +481,16 @@ const fr: Texts = {
   passFirst: 'La partie commence par toi.',
   itsMe: 'C’est moi',
   verdictPair: (n, a, b) => (a === b ? `Égalité, ${a} partout` : `${n} gagne ${a} à ${b}`),
-  tables: { title: 'La table', grenadine: 'Grenadine', vert: 'Tapis vert', ancienne: 'À l’ancienne' },
-  styles: { title: 'Le style', lampe: 'Sous la lampe', dimanche: 'Dimanche midi', papier: 'Théâtre de papier' },
+  tables: { title: 'Table', grenadine: 'Grenadine', vert: 'Tapis vert', ancienne: 'À l’ancienne' },
+  styles: { title: 'Style', lampe: 'Sous la lampe', dimanche: 'Dimanche midi', papier: 'Théâtre de papier' },
   styleFailed: (n) => `« ${n} » n’est pas arrivé : la connexion a coupé.`,
   opponent: 'Adversaire',
   rules: 'Règles',
   help: 'Aide',
-  helpOn: 'Aide activée',
-  helpOff: 'Aide coupée',
+  helpDuring: 'Aide pendant la partie',
   language: 'Langue : français',
   otherLanguage: 'English',
+  otherLanguageShort: 'EN',
   record: (w, p) => (w > 1 ? `${w} gagnées sur ${p}` : `${w} gagnée sur ${p}`),
   recordAgainst: (o, x, w, n) => `${x ? `Avec ${x}` : `Contre ${joinList(o, 'fr')}`} : ${fr.record(w, n)}`,
   newBest: (o, x, n) => `Nouveau record ${x ? `avec ${x}` : `contre ${joinList(o, 'fr')}`} : ${fr.points(n)} !`,
@@ -483,7 +498,7 @@ const fr: Texts = {
   seats: { moi: 'Toi', droite: 'À ta droite', face: 'En face', gauche: 'À ta gauche' },
   partner: 'Ton partenaire',
   sameNames: 'Vous avez le même prénom : change une lettre à l’un des deux.',
-  together: 'ton partenaire',
+  together: 'avec toi',
   us: 'Nous',
   them: 'Eux',
   ofSeven: 'sur 7',
@@ -733,15 +748,16 @@ const fr: Texts = {
     if (rank === 1) return tied ? `Tu es à égalité avec ${joinList(first, 'fr')}.` : `Le deuxième en a ${theirs}.`;
     return `${rank === 2 ? `Deuxième${tied ? ' à égalité' : ''}` : 'Troisième'} : tu as ${fr.points(mine)}, ${first.length > 1 ? 'les premiers en ont' : 'le premier en a'} ${theirs}.`;
   },
-  best: (x) => `Ta plus belle prise : ${x}`,
+  best: (x) => `Ta plus belle prise : ${x.replace(/^Tu /, 'tu ')}`,
   noBest: 'Aucune prise cette fois.',
   rows: { cards: 'Plus de cartes', spades: 'Plus de piques', fiveSpades: '5 piques ou plus', mummy: '10♦ « Mummy »', spy: '2♠ « Spy two »', aces: 'As' },
   again: (n) => `Rejouer contre ${n}`,
   against: (n) => `Jouer contre ${n}`,
   againTable: 'Rejouer à la même table',
   changeTable: 'Changer de joueurs',
+  changeOne: 'Changer de joueur',
   sound: 'Son',
-  pace: { title: 'Jeu', slow: 'lent', normal: 'normal', fast: 'rapide' },
+  pace: { title: 'Vitesse', slow: 'Lente', normal: 'Normale', fast: 'Rapide' },
   on: 'oui',
   off: 'non',
   quit: 'Quitter la partie',
@@ -749,13 +765,21 @@ const fr: Texts = {
   quitNothing: 'Rien à garder pour l’instant.',
   notKept: 'Impossible d’enregistrer ici : quitter arrête la partie.',
   counter: 'Compteur de cartes',
-  counterNote: 'Cartes que tu n’as pas encore vues.',
+  counterShort: 'Compteur',
+  counterNote: 'En couleur, celles que tu n’as pas encore vues.',
+  allSeen: 'toutes vues',
   won: 'Cartes à points déjà prises',
+  card: {
+    cards: (n) => (n > 1 ? 'cartes' : 'carte'), spades: (n) => (n > 1 ? 'piques' : 'pique'), points: (n) => (n > 1 ? 'points' : 'point'),
+    partner: 'ton partenaire', opponent: 'adversaire', scoring: 'Cartes à points', none: 'aucune', last: 'Dernière prise', latest: 'La plus récente de la table', stolenSince: 'volée depuis',
+    build: (v, n, ours) => (n === null ? `${v}, à toi` : ours ? `${v}, à ${n}, pour vous deux` : `${v}, à ${n}`),
+    takes: (v, locked) => `Un ${v} la prend. ${locked ? 'Sa valeur ne change plus.' : 'Sa valeur peut encore monter.'}`,
+  },
   say: 'Dire quelque chose',
   quick: { hello: 'Salut !', wellPlayed: 'Bien joué !', haibo: 'Haïbo !', eish: 'Eish…', hurry: 'Allez, on joue !', ebanah: 'Ebanaaah !' },
   cries: { haibo: 'Haïbo !', ebanah: 'Ebanaaah !' },
-  toPartner: 'À ton partenaire',
-  allHear: 'Tout le monde entend, les adversaires aussi.',
+  toPartner: (n) => `À ${n}, ton partenaire`,
+  allHear: 'Tout le monde entend.',
   order: { leave: 'Laisse-moi celle-là !', take: 'Prends-la !', protect: 'Protège les points !' },
   ordered: { leave: '« Laisse-la »', take: '« Prends-la »', protect: '« Protège »' },
   orderHint: { leave: 'Il ne la prend pas, mais peut y ajouter.', take: 'À son tour, il la prend s’il peut.', protect: 'Entre deux bons coups, le plus sûr.' },
@@ -1003,7 +1027,7 @@ const en: Texts = {
   lastMove: (x) => `Last move: ${x}`,
   players: 'Players',
   modes: { two: '2', three: '3', four: '4, in teams', here: 'Pass and play' },
-  pair: { won: ['Thanks for the points!', 'Same again, any time.'], title: 'Your names and faces, if you like', about: 'One phone. You pass it on after each turn, so nobody sees the other’s hand.', name: (n) => `Player ${n}`, newGame: 'New game on this phone', head: (n, x) => `Change ${n}’s face${x ? `, ${x}` : ''}` },
+  pair: { won: ['Thanks for the points!', 'Same again, any time.'], title: 'Two of you, one phone', about: 'You pass it on after each turn, so nobody sees the other’s hand.', name: (n) => `Player ${n}`, newGame: 'New game on this phone', head: (n, x) => `Change ${n}’s face${x ? `, ${x}` : ''}` },
   facingPair: (a, b) => `${a} against ${b}`,
   resumePair: (d, a, x, b, y) => `Deal ${d} of 2. ${a}: ${en.cards(x)}. ${b}: ${en.cards(y)}.`,
   passTo: (n) => `Pass the phone to ${n}`,
@@ -1013,15 +1037,15 @@ const en: Texts = {
   itsMe: 'It’s me',
   verdictPair: (n, a, b) => (a === b ? `A draw, ${a} each` : `${n} wins ${a} to ${b}`),
   tables: { title: 'Table', grenadine: 'Burgundy', vert: 'Green baize', ancienne: 'Old school' },
-  styles: { title: 'Look', lampe: 'Under the lamp', dimanche: 'Sunday lunch', papier: 'Paper theatre' },
+  styles: { title: 'Style', lampe: 'Under the lamp', dimanche: 'Sunday lunch', papier: 'Paper theatre' },
   styleFailed: (n) => `“${n}” did not arrive: the connection dropped.`,
   opponent: 'Opponent',
   rules: 'Rules',
   help: 'Help',
-  helpOn: 'Help on',
-  helpOff: 'Help off',
+  helpDuring: 'Help during the game',
   language: 'Language: English',
   otherLanguage: 'Français',
+  otherLanguageShort: 'FR',
   record: (w, p) => `${w} won of ${p}`,
   recordAgainst: (o, x, w, n) => `${x ? `With ${x}` : `Against ${joinList(o, 'en')}`}: ${en.record(w, n)}`,
   newBest: (o, x, n) => `New best ${x ? `with ${x}` : `against ${joinList(o, 'en')}`}: ${en.points(n)}!`,
@@ -1029,7 +1053,7 @@ const en: Texts = {
   seats: { moi: 'You', droite: 'On your right', face: 'Across', gauche: 'On your left' },
   partner: 'Your partner',
   sameNames: 'You have the same name: change a letter in one of them.',
-  together: 'your partner',
+  together: 'with you',
   us: 'Us',
   them: 'Them',
   ofSeven: 'of 7',
@@ -1273,15 +1297,16 @@ const en: Texts = {
     if (rank === 1) return tied ? `You are level with ${joinList(first, 'en')}.` : `Second place has ${theirs}.`;
     return `${rank === 2 ? (tied ? 'Level in second place' : 'Second') : 'Third'}: you have ${en.points(mine)}, ${first.length > 1 ? 'the leaders have' : 'the winner has'} ${theirs}.`;
   },
-  best: (x) => `Your best capture: ${x}`,
+  best: (x) => `Your best capture: ${x.replace(/^You /, 'you ')}`,
   noBest: 'No captures this time.',
   rows: { cards: 'Most cards', spades: 'Most spades', fiveSpades: '5 spades or more', mummy: '10♦ “Mummy”', spy: '2♠ “Spy two”', aces: 'Aces' },
   again: (n) => `Play ${n} again`,
   against: (n) => `Play against ${n}`,
   againTable: 'Play the same table again',
   changeTable: 'Change players',
+  changeOne: 'Change player',
   sound: 'Sound',
-  pace: { title: 'Game', slow: 'slow', normal: 'normal', fast: 'fast' },
+  pace: { title: 'Speed', slow: 'Slow', normal: 'Normal', fast: 'Fast' },
   on: 'on',
   off: 'off',
   quit: 'Leave the game',
@@ -1289,13 +1314,21 @@ const en: Texts = {
   quitNothing: 'Nothing to keep yet.',
   notKept: 'Can’t save on this device: leaving ends the game.',
   counter: 'Card tracker',
-  counterNote: 'Cards you have not seen yet.',
+  counterShort: 'Tracker',
+  counterNote: 'In colour, the ones you have not seen yet.',
+  allSeen: 'all seen',
   won: 'Point cards already taken',
+  card: {
+    cards: (n) => (n === 1 ? 'card' : 'cards'), spades: (n) => (n === 1 ? 'spade' : 'spades'), points: (n) => (n === 1 ? 'point' : 'points'),
+    partner: 'your partner', opponent: 'opponent', scoring: 'Scoring cards', none: 'none', last: 'Last capture', latest: 'The latest at the table', stolenSince: 'stolen since',
+    build: (v, n, ours) => (n === null ? `${v}, yours` : ours ? `${v}, ${n}’s, for the team` : `${v}, ${n}’s`),
+    takes: (v, locked) => `Any ${v} takes it. ${locked ? 'Its value is fixed.' : 'Its value can still go up.'}`,
+  },
   say: 'Say something',
   quick: { hello: 'Howzit!', wellPlayed: 'Well played!', haibo: 'Haibo!', eish: 'Eish…', hurry: 'Come on, play!', ebanah: 'Ebanaaah!' },
   cries: { haibo: 'Haibo!', ebanah: 'Ebanaaah!' },
-  toPartner: 'To your partner',
-  allHear: 'Everybody hears it, your opponents too.',
+  toPartner: (n) => `To ${n}, your partner`,
+  allHear: 'Everybody hears it.',
   order: { leave: 'Leave that one to me!', take: 'Take it!', protect: 'Protect the points!' },
   ordered: { leave: '“Leave it”', take: '“Take it”', protect: '“Protect”' },
   orderHint: { leave: 'They won’t take it, but may add to it.', take: 'On their turn, they take it if they can.', protect: 'Of two good moves, the safer one.' },

@@ -29,10 +29,10 @@ import { Dire } from './Dire.tsx';
 import { Fond } from './Fond.tsx';
 import { Haut, scoresOf, type Points } from './Haut.tsx';
 import { Hand } from './Main.tsx';
-import { Counter, Journal, Menu, Rules, Sheet } from './Panneaux.tsx';
+import { BuildSheet, Counter, Journal, Menu, Rules, Sheet } from './Panneaux.tsx';
 import { Phrase } from './Phrase.tsx';
 import { Bulle, Sieges, campDe, cleDe, type Ecart, type PileView, type Trace } from './Sieges.tsx';
-import { BuildSheet, Table, cardsIn, rangees, type ItemState } from './Table.tsx';
+import { Table, cardsIn, rangees, type ItemState } from './Table.tsx';
 
 export interface PartieProps {
   game: Game;
@@ -681,7 +681,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
-      if (mine && !panel && !root.current!.querySelector('.phrases')) cancel();
+      if (mine && !panel && !document.querySelector('.feuille')) cancel();
       return;
     }
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -694,13 +694,13 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   /** Tab leaves a group from the element that has the focus, and comes back to it. */
   const onFocus = (e: React.FocusEvent) => {
     const at = (e.target as HTMLElement).closest<HTMLElement>('[data-rove]');
-    if (!at || !['table', 'main', 'dire'].includes(at.dataset.rove!)) return;
+    if (!at || !['table', 'main'].includes(at.dataset.rove!)) return;
     for (const x of root.current!.querySelectorAll<HTMLElement>(`[data-rove="${at.dataset.rove}"]`)) x.tabIndex = x === at ? 0 : -1;
   };
   // Shortcuts of a real keyboard, on a computer only: they are listed in the Rules.
   const shortcut = useRef<(e: KeyboardEvent) => void>(() => {});
   shortcut.current = (e) => {
-    if (!wide || panel || e.ctrlKey || e.metaKey || e.altKey || root.current!.querySelector('.phrases')) return;
+    if (!wide || panel || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.feuille')) return;
     const rank = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
     if (rank !== undefined) {
       // The key's place, not its letter: 1 to 9 work without Shift on a French keyboard.
@@ -727,7 +727,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   }, []);
   // One Tab stop for the table, one for the hand; the piles and the buttons have their own.
   useLayoutEffect(() => {
-    for (const group of ['table', 'main', 'dire']) {
+    for (const group of ['table', 'main']) {
       const all = [...root.current!.querySelectorAll<HTMLElement>(`[data-rove="${group}"]`)];
       const on = all.find((x) => x === document.activeElement) ??
         // The table opens on the first card that can be added. The piles are apart: each has its own Tab stop.
@@ -882,7 +882,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
             </section>
             {bigCry && <strong className="cri" style={{ left: 0, width: g.W, top: g.zone.y, height: g.zone.h }} aria-hidden="true">{t.cries.haibo}</strong>}
 
-            <Dire g={g} hidden={faces.length > 1} onSay={talkNow} t={t} order={partner === null || s.done ? null : { now: order, fits: (o) => orderFits(o, truth.current.s, me), say: tellPartner }} />
+            <Dire g={g} hidden={faces.length > 1} onSay={talkNow} t={t} order={partner === null || s.done ? null : { to: seats.guests[partner]!, now: order, fits: (o) => orderFits(o, truth.current.s, me), say: tellPartner }} />
 
             <section className="main" ref={hand} style={{ left: 0, top: g.mainY, width: g.W, height: g.H - g.mainY }} aria-label={t.yourHand(s.hands[me].length)}>
               <div className="repere" style={{ left: 0, top: -g.mainY }}>
@@ -914,21 +914,11 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
         </div>
       </div>
 
-      {typeof panel === 'object' && panel && (
-        <div className="page">
-          <div className="voile" onClick={() => setPanel(null)}>
-            <div onClick={(e) => e.stopPropagation()}>
-              <BuildSheet b={panel.build} name={panel.build.owner === me ? null : names.of(panel.build.owner)} t={t} onClose={() => setPanel(null)} />
-            </div>
-          </div>
-        </div>
-      )}
+      {typeof panel === 'object' && panel && <BuildSheet b={panel.build} seats={seats} t={t} low={g.feuille.y} onClose={() => setPanel(null)} />}
       {typeof panel === 'string' && (
-        <div className="page">
-          <Sheet key={panel} title={titles[panel]} t={t} onClose={() => setPanel(null)}>
-            {sheet}
-          </Sheet>
-        </div>
+        <Sheet key={panel} title={titles[panel]} kind={panel === 'rules' ? 'regles' : panel === 'counter' ? 'compteur' : panel} t={t} onClose={() => setPanel(null)}>
+          {sheet}
+        </Sheet>
       )}
       <div className="lu" role="status">
         {aloud(heard, t)}

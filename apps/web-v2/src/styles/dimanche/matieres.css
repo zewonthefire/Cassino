@@ -40,7 +40,7 @@
   .bloc .languette, .etui .languette { border-radius: 7px; }
   .visee > .pose > .cible, .visee > .cible { opacity: 1; border-style: solid; }
 
-  .jeu {
+  :is(.jeu, .page, .feuille) {
     /* People */
     .siege .ombre { background: radial-gradient(closest-side, rgba(40, 10, 24, .8), rgba(40, 10, 24, .55) 60%, rgba(40, 10, 24, 0)); }
     .penombre { background: radial-gradient(closest-side, var(--penombre) 74%, var(--penombre-bord)); }

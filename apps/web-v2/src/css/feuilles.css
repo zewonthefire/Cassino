@@ -1,0 +1,121 @@
+/* What opens at a touch: messages, card counter, journal, menu, rules, somebody at the table, a build
+   (composants/Panneaux.tsx). A sheet that rises from the bottom of a phone, a window on a computer. The switches and the
+   small pictures serve on the home screen too. Places and sizes only. */
+.voile { position: fixed; inset: 0; z-index: 60; display: grid; align-items: end; justify-items: center; animation: paraitre 160ms linear; }
+.voile.suite { animation: none; }
+.feuille { display: flex; flex-direction: column; min-height: 0; max-height: calc(100% - 12px); padding-bottom: calc(24px + env(safe-area-inset-bottom)); animation: monter 220ms var(--arrive); }
+.feuille.journal { max-height: min(calc(100% - 12px), calc(500px * var(--z))); }
+.feuille.regles { height: calc(100% - 12px); }
+.feuille header { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+.fermer { margin-right: -8px; }
+.corps-feuille { flex: 1 1 auto; min-height: 0; margin: 0 -5px; padding: 0 5px 6px; overflow: hidden auto; overscroll-behavior: contain; }
+@keyframes paraitre { from { opacity: 0; } }
+@keyframes monter { from { opacity: 0; transform: translateY(24px); } }
+
+/* Somebody, a build */
+.titre-joueur { display: flex; align-items: center; gap: 9px; }
+.titre-joueur small { display: block; }
+.titre-joueur .medaille { position: static; width: 42px; height: 42px; border-radius: 21px; flex: none; }
+.titre-joueur .mini { flex: none; transform: scale(1.4); margin: 0 6px; }
+.nombres { display: flex; gap: 8px; margin: 2px 0 6px; }
+.nombres li { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; }
+.nombres svg { width: 16px; height: 16px; }
+.ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.ligne small { display: block; }
+.rangee { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.vignette { display: inline-block; flex: none; width: 38px; height: 38px; overflow: hidden; }
+.vignette > .carte { transform: scale(.452); }
+.vignette > .carte::before { display: none; }
+.vignette.vignette .coin { left: 9px; top: 4px; flex-direction: column; gap: 0; min-width: 40px; }
+.vignette.vignette .coin svg { width: 30px; height: 30px; margin-top: -2px; }
+.vignette.vignette .coin .points { position: absolute; left: 41px; top: 5px; margin: 0; padding: 3px; }
+.vignette.vignette .coin .points svg { width: 22px; height: 22px; margin: 0; }
+.groupes { padding: 2px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.groupes li { display: flex; gap: 3px; padding: 5px; }
+
+/* Messages */
+.a-qui { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+.a-qui b { display: block; }
+.a-qui .medaille { position: static; width: 38px; height: 38px; border-radius: 19px; flex: none; }
+.consignes { display: grid; gap: 7px; }
+.consignes button { display: flex; align-items: center; gap: 11px; min-height: 52px; }
+/* Not now: the reason under it stays as easy to read. */
+.consignes button[aria-disabled='true'] :is(svg, b) { opacity: .6; }
+.consignes svg { width: 28px; height: 28px; flex: none; }
+.consignes b, .consignes small { display: block; }
+.repliques { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.repliques button { min-height: 48px; text-align: center; }
+
+/* Card counter */
+.mention { margin-bottom: 9px; }
+.restantes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.restantes li { display: flex; flex-direction: column; align-items: center; }
+.restantes li > span:not(.lu) { display: grid; grid-template-columns: 22px 22px; gap: 3px 5px; }
+.restantes i { display: block; height: 22px; }
+.restantes svg { width: 22px; height: 22px; }
+
+/* Journal */
+.journal li { position: relative; display: flex; align-items: center; gap: 11px; min-height: 54px; }
+.journal li .medaille { position: static; flex: none; width: 36px; height: 36px; border-radius: 18px; }
+.journal li .medaille.toi { width: 42px; height: 24px; min-height: 0; padding: 0; margin: 0 -3px; border-radius: 12px; text-align: center; line-height: 22px; }
+.journal .dernier { padding-top: 28px; margin-bottom: 6px; }
+.journal .dernier::before { content: attr(data-dit); position: absolute; left: 14px; top: 7px; }
+.journal .donne { min-height: 40px; justify-content: center; }
+
+/* To choose: small pictures, words on a row, switches */
+.vues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.vues button { display: flex; flex-direction: column; align-items: stretch; gap: 3px; text-align: center; }
+.vue { display: block; height: 58px; overflow: hidden; position: relative; }
+.vue svg { width: 100%; height: 100%; }
+.vues [aria-checked='true'] .vue::after { content: ''; position: absolute; right: 4px; top: 4px; width: 24px; height: 24px; border-radius: 12px; }
+/* One line, down to 14 px; with enlarged texts, two lines rather than small letters. */
+.vues button > span:last-child { font-size: calc(1em * var(--k, 1)); white-space: nowrap; }
+html.grand .vues button > span:last-child { font-size: 1em; white-space: normal; }
+.paire { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 11px; }
+.bascule { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; width: 100%; }
+.bascule i { position: relative; flex: none; width: 48px; height: 28px; border-radius: 14px; }
+.bascule i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 11px; transition: transform var(--d-touche) var(--arrive); }
+.bascule[aria-checked='true'] i::after { transform: translateX(20px); }
+.ligne-choix { display: flex; align-items: center; gap: 12px; margin-top: 9px; padding-left: 3px; }
+.ligne-choix .segments button { min-width: 0; }
+.liens { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 9px; }
+.liens button, .quitter { display: flex; align-items: center; gap: 9px; min-height: 48px; min-width: 0; }
+.liens svg, .quitter svg { width: 23px; height: 23px; flex: none; }
+.quitter { width: 100%; min-height: 52px; margin-top: 9px; }
+.quitter small { display: block; margin-top: 2px; }
+
+/* Rules */
+.liste-regles section { padding: 4px 0 14px; }
+.liste-regles ul { padding-left: 20px; margin: 4px 0; list-style: disc; }
+.image-regle { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 84px; margin: 4px 0 8px; padding: 10px 6px 12px; }
+.image-regle em { font-style: normal; }
+.fleche-image { width: 26px; height: 24px; }
+.image-regle .bloc { position: relative; flex: none; }
+.place-vide { width: 38px; height: 54px; }
+.etui-image { position: relative; flex: none; }
+.etui-image > *, .etui-image > .dessin > * { position: absolute; left: 0; top: 0; }
+.signes p { display: flex; align-items: center; gap: 14px; min-height: 60px; }
+.signe { position: relative; flex: none; width: 46px; height: 56px; }
+.signe .pose { position: absolute; left: 6px; top: 8px; width: 84px; height: 118px; transform: scale(.4); transform-origin: 0 0; }
+.touches th, .touches td { text-align: left; padding: 5px 0; vertical-align: top; }
+.touches th { width: 128px; white-space: nowrap; }
+.touches kbd { display: inline-block; min-width: 28px; margin-right: 4px; text-align: center; }
+
+/* A computer: windows in the middle of the screen */
+:root .feuille.large { max-height: calc(100% - 60px); align-self: center; width: 620px; padding-bottom: 22px; }
+:root .feuille.large.menu { width: 520px; }
+:root .feuille.large:is(.messages, .compteur) { width: 560px; }
+:root .feuille.large.regles { width: 720px; height: auto; }
+:root .feuille.large {
+  .rond { width: 57px; height: 57px; }
+  .segments button, .bascule, .liens button, .repliques button { min-height: 57px; }
+  .consignes button, .quitter { min-height: 58px; }
+  .nombres li { min-height: 40px; }
+  .journal li .medaille.toi { width: 46px; }
+  .image-regle { zoom: 1.2; }
+}
+:root .large .vue { height: 70px; }
+@media (prefers-reduced-motion: reduce) {
+  .bascule i::after { transition: none; }
+  .feuille { animation-name: paraitre; }
+}

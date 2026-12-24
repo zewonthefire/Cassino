@@ -1,0 +1,84 @@
+/* "Sous la lampe": the pages around the game. A dim room, one lamp over a small table, quiet panels cut in the wall. */
+[data-style='lampe'] {
+  .page { --panneau: rgba(20, 8, 15, .38); --trait: rgba(255, 236, 214, .5); background: linear-gradient(var(--piece-haut), var(--piece-milieu) 34%, var(--piece)); }
+  .haut-page h1 { font: var(--tres-gras) 27px/1 var(--police); padding-top: 4px; }
+  .haut-page p { font: var(--gras) 19px/1 var(--police); }
+  .contour { padding: 0 15px 0 12px; border-radius: 24px; box-shadow: inset 0 0 0 2px var(--trait); font: var(--gras) 16px/1 var(--police); }
+  .but { font: 600 16px/21px var(--police); color: #F7E7D8; }
+
+  /* The small table */
+  .halo-scene { background: radial-gradient(closest-side, rgba(255, 200, 120, .42), rgba(255, 170, 90, 0)); }
+  .convive::before { background: radial-gradient(closest-side, rgba(30, 8, 18, .6), rgba(30, 8, 18, 0)); }
+  .convive.choisi::after { border: 4px solid var(--action); border-radius: 22px; }
+  .etiquette { padding: 2px 8px 0; border-radius: 9px; background: #2B1220; font: var(--gras) 16px/19px var(--police); }
+  .etiquette.toi { background: var(--moi); color: var(--encre); }
+  .bulle.dite.face::after { left: -12px; border-right-color: var(--papier); }
+  .bulle.dite:is(.gauche, .droite)::after { left: auto; right: auto; top: auto; bottom: -12px; border-color: var(--papier) transparent transparent; }
+  .bulle.dite.gauche::after { left: 30px; }
+  .bulle.dite.droite::after { right: 30px; }
+
+  /* What is chosen */
+  .fiche { padding: 11px 15px 12px; border-radius: 18px; background: var(--panneau); }
+  .fiche h2 { font: var(--tres-gras) 20px/24px var(--police); }
+  .fiche h2 small { margin-left: 6px; font: 600 16px/18px var(--police); color: #F1D9C6; }
+  .fiche p { font: 600 16px/21px var(--police); color: #F7E7D8; }
+  .fiche .bilan { color: #F1D9C6; }
+  .page .segments { background: rgba(20, 8, 15, .45); }
+  .page .segments [aria-checked='true'] { background: var(--papier); color: var(--encre); }
+  .niveaux button { padding: 0 4px 0 5px; border-radius: 16px; background: var(--panneau); font: var(--gras) 15px/1 var(--police); letter-spacing: -.2px; }
+  .niveaux [aria-checked='true'] { background: var(--papier); color: var(--encre); }
+  .niveaux [aria-checked='true'] .medaille { border-color: var(--encre); }
+  @media (max-width: 400px) { .niveaux button { padding: 0 2px 0 4px; font-size: 14.5px; letter-spacing: -.35px; } }
+  .deux-choix h2 { margin-bottom: 6px; font: var(--gras) 17px/1.2 var(--police); }
+  .page .vues { --choisi: var(--papier); --autour: var(--piece); }
+  .page .bascule { background: var(--panneau); }
+  .page .bascule i { background: #7C6470; }
+  .page .bascule[aria-checked='true'] i { background: var(--papier); }
+  .page .bascule[aria-checked='true'] i::after { background: var(--encre); }
+
+  /* The buttons */
+  .page > footer { background: linear-gradient(rgba(0, 0, 0, 0), var(--piece) 22%); }
+  .principal { padding: 4px 16px 3px; border-radius: 28px; background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: inset 0 -4px 0 var(--action-tranche); font: var(--gras) 21px/24px var(--police); }
+  .principal.charge { background: #F0B64C; }
+  .jauge { background: #FFF0C4; }
+  .secondaire { padding: 3px 16px 1px; border-radius: 26px; background: var(--piece); box-shadow: inset 0 0 0 2px rgba(255, 236, 214, .55); font: var(--gras) 18px/21px var(--police); }
+  .principal small, .secondaire small { font: 600 15px/17px var(--police); }
+
+  /* Two people */
+  .tete .medaille { border-width: 3px; }
+  .personne input { padding: 3px 16px 0; border-radius: 16px; background: var(--papier); color: var(--encre); font: var(--gras) 20px/1 var(--police); }
+  .personne input::placeholder { color: #6E5461; opacity: 1; }
+  .fiche .memes { padding: 8px 12px 6px; border-radius: 12px; background: var(--papier); color: var(--encre); }
+  .passage h1 { font: var(--tres-gras) 28px/32px var(--police); }
+  .passage p { font: 600 18px/24px var(--police); }
+
+  /* The end */
+  .verdict { font: var(--tres-gras) 30px/34px var(--police); }
+  .rang-final { font: 600 17px/20px var(--police); }
+  .nouveau { font: var(--gras) 17px/21px var(--police); color: var(--points); }
+  .fin table { font: 600 17px/20px var(--police); }
+  .fin tbody { background: var(--panneau); }
+  .fin tbody tr + tr { border-top: 1.5px solid rgba(255, 236, 214, .16); }
+  .fin tbody th, .fin tbody td { padding: 0 9px; font-weight: 600; }
+  .fin td > span:not(.lu, .dessin, .rien) { margin-right: 5px; font: var(--tres-gras) 19px/1 var(--police); }
+  .fin td .rien { opacity: .8; }
+  .fin td .points { padding: 4px 6px; }
+  .belle, .fin .bilan { font: 600 16px/24px var(--police); }
+  .fin .bilan { color: #F1D9C6; }
+  .fin.basse .principal { font-size: 18px; line-height: 20px; }
+  .fin.basse .secondaire { font-size: 17px; line-height: 19px; }
+
+  /* A computer */
+  .page.large {
+    .haut-page h1 { font-size: 34px; }
+    .fiche h2 { font-size: 24px; line-height: 29px; }
+    :is(.fiche p, .fiche h2 small, .but) { font-size: 18px; line-height: 24px; }
+    :is(.contour, .niveaux button) { font-size: 18px; }
+    > footer { background: none; }
+    :is(.principal small, .secondaire small, .etiquette, .bulle.dite) { font-size: 18px; line-height: 21px; }
+    .etiquette small { font-size: 18px; line-height: 20px; }
+    .verdict { font-size: 38px; line-height: 44px; }
+    :is(.fin table, .belle, .rang-final, .bilan, .nouveau) { font-size: 19px; }
+    .passage p { font-size: 20px; }
+  }
+}
