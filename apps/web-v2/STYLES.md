@@ -27,7 +27,10 @@ the `Style` interface, with a comment on each drawing.
 - **Colours of people** are classes: `de-<key>` sets `--c` (ground) and `--cb` (edge). Keys: `moi`, the six characters, `<character>-bis` and `-ter` when the same one sits twice.
 - **Us or them** is a shape, not a colour: a smooth edge for our side, a scalloped one for theirs.
 - **`--action` means only this**: possible, chosen, confirm, can take. A star is a point; a riveted plate is a build whose value is fixed; a tab is "can take, or be taken, now".
-- **A small loose card** gets the class `menue` on its button. The look draws it in CSS alone, on the same `recto` markup: a larger rank, a smaller suit. No second drawing.
+- **A loose card is always whole**, with the shape of a real one (84 x 118). Under 59 px wide on the glass it is drawn small: the class `menue` is on the card, for its marks, and on its `recto` (the drawing gets it as `cl`), with the size of the rank in `--rang`. The look writes `.recto.menue`: a larger rank and suit, the star in the free corner. `tassee`, on the cards of a tight row, only shortens the shadow.
+- **Text has the colour of its ground**: `--sur-piece` and `--sur-piece-doux` on the room (`body` takes the first), `--papier` and `--doux` on the cloth, `--sur-etiquette` on `--etiquette`, `--encre` on paper and on the colour of a person.
+- **Words in a place that cannot grow** (names, traces, counts, bubbles, prints) get their size from the game in `--corps`: `src/css/` applies it, a look only sets their weight and typeface.
+- `foyer-moi` is the light that falls on the person; `bord-etui` the edge that sets a case off from the table under it.
 - **Only `transform` and `opacity` move**, and nothing moves at rest. No `backdrop-filter`, no filter on something that moves.
 - **A drawing never holds words from outside**, such as a name: the components write those.
 - **SVG ids** start with the look's own prefix. `visages()` is put on the page once; medallions reuse it by `vis-<key>`.

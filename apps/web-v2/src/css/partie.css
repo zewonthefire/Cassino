@@ -7,7 +7,7 @@
 @media (max-height: 559px) { .partie { position: relative; inset: auto; overflow: visible; } }
 /* The place the game takes in the window; the game itself is drawn at its own size, then enlarged. */
 .cadre { position: relative; flex: none; overflow: hidden; }
-.jeu { --petit: 14px; --moyen: 15px; position: absolute; left: 0; top: 0; transform-origin: 0 0; isolation: isolate; contain: layout style; }
+.jeu { --petit: 14px; --moyen: 15px; color: var(--papier); position: absolute; left: 0; top: 0; transform-origin: 0 0; isolation: isolate; contain: layout style; }
 .jeu.grand { --petit: 17.6px; --moyen: 18px; }
 /* A section of the document, with no box of its own: its parts are placed in the game. */
 .jeu :is(main, header, .scores, .assis, section.toi) { display: contents; }
@@ -27,12 +27,16 @@
   .rond svg { width: 26px; height: 26px; }
   .parler svg { width: 48px; height: 48px; }
 
+  /* Words in a place that cannot grow: the game works out their size (`tenir`, jeu/ajuster.ts), whatever the look asks. */
+  #root & :is(.nom, .nombre, .trace, .empreinte, .bulle, .nom-lampe, .jeton .qui) { font-size: var(--corps); }
+
   /* What to do: Confirm, or up to three possible moves. */
   .actions { display: contents; }
   .valider, .option { position: absolute; z-index: 10; }
   .valider > span { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; border-radius: var(--rayon-bouton); font-size: calc(21px * var(--k, 1)); line-height: 1; }
   .valider > .allume { opacity: 0; transition: opacity var(--d-touche) linear; }
   .valider > .allume.active { opacity: 1; }
+  .valider .dit { display: flex; align-items: center; gap: 8px; font-size: 18px; }
   .option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; }
   .option:not(.premiere) { padding: 0 2px; }
   .option.premiere { flex-direction: row; gap: 8px; border-radius: var(--rayon-bouton); }
@@ -49,6 +53,8 @@
   .calque .a-dos .recto { backface-visibility: hidden; }
   .calque .a-dos .verso { transform: rotateY(180deg); }
   .vol-copie { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; outline: none; }
+  /* A card on its way to a small place: its small drawing comes over the usual one. */
+  .fondu { position: absolute; inset: 0; opacity: 0; }
   .vol-copie .languette, .vol-copie .cible, .vol-copie .choix, .vol-copie .nuit { display: none; }
   /* What a dragged card leaves in the hand. */
   .emportee > .pose { visibility: hidden; }

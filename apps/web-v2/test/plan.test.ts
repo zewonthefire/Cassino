@@ -2,19 +2,19 @@
 // large enough for a finger. Without a browser; essais/mise-en-page.mjs then checks what the browser makes of it.
 import { describe, expect, it } from 'vitest';
 import type { Place } from '../src/jeu/convives.ts';
-import { ajuster, cadre, geometrie, meets, placeDe, placesPour, rond, type Box, type Geometrie, type PoseCarte } from '../src/jeu/plan.ts';
+import { ajuster, cadre, geometrie, meets, menue, placeDe, placesPour, rond, type Box, type Geometrie, type Occupe } from '../src/jeu/plan.ts';
 import { CH, CW } from '../src/styles/contrat.ts';
 
 // The windows of essais/mise-en-page.mjs, and a tablet.
 const WINDOWS = [[360, 560], [360, 640], [390, 610], [390, 664], [390, 844], [412, 915], [768, 1024], [1024, 640], [1280, 610], [1280, 800], [1440, 900]] as const;
 const cases = WINDOWS.flatMap(([w, h]) => [2, 3, 4].map((n) => [w, h, n] as const));
 const others = (g: Geometrie) => g.sieges;
-const box = (c: PoseCarte): Box => ({ x: c.x, y: c.y, w: CW * c.s, h: c.h * c.s });
+const box = (c: { x: number; y: number; s: number; h?: number }): Box => ({ x: c.x, y: c.y, w: CW * c.s, h: (c.h ?? CH) * c.s });
 const within = (b: Box, z: Box, air = 0) => b.x >= z.x - air && b.y >= z.y - air && b.x + b.w <= z.x + z.w + air && b.y + b.h <= z.y + z.h + air;
 
 describe.each(cases)('%i x %i, %i players', (w, h, n) => {
   const f = cadre(w, h);
-  const g = geometrie(f.W, f.H, n, f.grand);
+  const g = geometrie(f.W, f.H, n, f.grand, f.z);
   const screen = { x: 0, y: 0, w: f.W, h: f.H };
   const seats: Place[] = ['moi', ...others(g)];
   /** On the glass, whatever the game is enlarged by. */
@@ -55,7 +55,48 @@ describe.each(cases)('%i x %i, %i players', (w, h, n) => {
   it('a card laid on the board moves no other, up to four', () => {
     const at = (k: number) => g.libres(placesPour(k)).map((p) => `${p.x} ${p.y}`);
     for (const k of [1, 2, 3]) expect(at(k)).toEqual(at(4));
-    expect([0, 1, 2, 3, 4, 5].map(placeDe)).toEqual([1, 2, 0, 3, 4, 5]);
+  });
+
+  it('each card has a place of its own, the first four from the middle; it keeps its row when the board makes room', () => {
+    for (let k = 4; k <= most; k++) {
+      const places = g.libres(k);
+      const taken = places.map((_, slot) => placeDe(slot, places));
+      expect([...taken].sort((a, b) => a - b), `${k} cards`).toEqual(places.map((_, i) => i));
+      expect(taken.slice(0, 4)).toEqual([1, 2, 0, 3]);
+      if (k === most) continue;
+      const row = (n: number, slot: number) => {
+        const all = g.libres(n);
+        return all[placeDe(slot, all)].y > all[0].y + 4;
+      };
+      for (let slot = 0; slot < k; slot++) if (slot < 4) expect(row(k + 1, slot), `card ${slot}, from ${k} to ${k + 1}`).toBe(row(k, slot));
+    }
+  });
+
+  it('a loose card is whole and has room for a finger, small or not; its rank is 16 px high at least', () => {
+    for (let k = 4; k <= most; k++) for (const p of g.libres(k)) {
+      expect(px((CW + 2 * p.t) * p.s), `${k} cards, across`).toBeGreaterThanOrEqual(48);
+      expect(px(CH * p.s), `${k} cards, down`).toBeGreaterThanOrEqual(43.9);
+      // Baloo 2 writes a figure 0.63 as high as its size; the usual drawing has it at 37.
+      const small = menue(g, p.s);
+      expect(px((small ? parseFloat(small) : 37) * p.s) * 0.63).toBeGreaterThanOrEqual(15.9);
+    }
+  });
+
+  it('on your own row, what you steal and the card to lay never cover the value of your build, nor a loose card', () => {
+    for (let k = 1; k <= most; k++) {
+      const all = placesPour(k);
+      const free = g.libres(all).map(box);
+      const row = ajuster(g.rangMoi(all), 4, 'moi');
+      const mine: Occupe = { ...row, tete: row.w > 150 ? 52 : 40 };
+      for (const own of [null, mine]) for (const cards of [1, 2, 3]) {
+        const laid = g.tonRang(all, cards, own).map(box);
+        for (const a of laid) {
+          expect(within(a, g.zone, 1), `${cards} on your row, ${k} loose`).toBe(true);
+          if (own) expect(a.x, 'over the value').toBeGreaterThanOrEqual(own.x + own.tete - 0.01);
+          for (const b of free) expect(meets(a, b, -1), `${cards} on your row over one of ${k} loose cards`).toBe(false);
+        }
+      }
+    }
   });
 
   it('a build is as wide as its cards, on its owner’s side of the row', () => {

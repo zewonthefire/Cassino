@@ -21,8 +21,9 @@
   --action: #FFCF6B; --action-haut: #FFD983; --action-bas: #FFC858; --action-tranche: #C78A35; /* only for: possible, chosen, confirm, can take */
   --points: #FFCF6B; --points-fond: #4A2233; /* the star: what is worth a point */
   --eteint: #4B1D2D; --eteint-texte: #EBCFC4; /* a button with nothing to do yet */
-  --etiquette: rgba(30, 12, 24, .78); /* behind names and traces */
-  --doux: #EBCFC4; /* quiet text, on the room and on the table */
+  --etiquette: rgba(30, 12, 24, .78); --sur-etiquette: #FFF8EC; /* behind names and traces, and their words */
+  --sur-piece: #FFF8EC; --sur-piece-doux: #EBCFC4; /* text on the room, and quiet text there: dark on a light wall */
+  --doux: #EBCFC4; /* quiet text on the table */
   /* The light on whoever plays: red, green, blue, since the round spots are drawn once */
   --lumiere: 255, 206, 128; --lueur: 255, 140, 88;
   --penombre: rgba(56, 30, 48, .5); --penombre-bord: rgba(56, 30, 48, 0);
@@ -42,11 +43,11 @@
   --piece: #17211F; --piece-haut: #2C403C; --piece-milieu: #202F2C; --penombre: rgba(24, 42, 38, .5); --penombre-bord: rgba(24, 42, 38, 0);
   --table: #5C2C1D; --table-bas: #3E1B11; --table-tranche: #2E130B; --table-motif: #FFC79A; --table-lisere: #E8BE74;
   --zone-clair: #2C7354; --zone: #1F5B42; --zone-sombre: #174734; --zone-bord-haut: #F0D08E; --zone-bord-bas: #CFA257; --zone-bord-tranche: #8A6530; --zone-trait: #0B2419;
-  --eteint: #33160E; --eteint-texte: #EFD3BE; --points-fond: #2B2019; --doux: #EFD3BE;
+  --eteint: #33160E; --eteint-texte: #EFD3BE; --points-fond: #2B2019; --doux: #EFD3BE; --sur-piece-doux: #EFD3BE;
 }
 [data-style='dimanche'][data-table='ancienne'], [data-style='dimanche'] [data-table='ancienne'] { /* old planks, blue canvas, a glass and an ashtray */
   --piece: #1F1510; --piece-haut: #46332A; --piece-milieu: #33241C; --penombre: rgba(45, 31, 24, .5); --penombre-bord: rgba(45, 31, 24, 0);
   --table: #75502F; --table-bas: #42291A; --table-tranche: #342012; --table-motif: #FFDDB0; --table-lisere: #F0CFA0;
   --zone-clair: #3F6470; --zone: #2F4E5A; --zone-sombre: #243F4A; --zone-bord-haut: #EFDDBD; --zone-bord-bas: #CDB490; --zone-bord-tranche: #87704F; --zone-trait: #0F2028;
-  --eteint: #342013; --eteint-texte: #EED8C2; --points-fond: #33241C; --doux: #EED8C2;
+  --eteint: #342013; --eteint-texte: #EED8C2; --points-fond: #33241C; --doux: #EED8C2; --sur-piece-doux: #EED8C2;
 }

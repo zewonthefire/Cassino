@@ -71,15 +71,15 @@ export const Marques = ({ possible, chosen }: Etats) => (
   </>
 );
 
-/** The inside of a card that can be touched. `h`: its height when it is cut at the bottom. */
-export const Pose = memo(function Pose({ c, h = CH, languette, possible, chosen, dim, lift = 0 }: Etats & { c: number; h?: number; lift?: number }) {
+/** The inside of a card that can be touched. `h`: its height in a low hand; `menue`: small, with a larger rank. */
+export const Pose = memo(function Pose({ c, h = CH, menue, languette, possible, chosen, dim, lift = 0 }: Etats & { c: number; h?: number; menue?: boolean; lift?: number }) {
   const { recto } = useStyle();
   const n = nomDe(c);
   return (
     <span className="pose" style={lift ? { transform: `translateY(${-lift}px)` } : undefined}>
       <span className={`languette${languette ? ' active' : ''}`} />
-      <Dessin className="flip" html={recto(n, h)} />
-      <Dessin className={`nuit${dim ? ' active' : ''}`} html={recto(n, h, undefined, 'eteinte')} />
+      <Dessin className="flip" html={recto(n, h, undefined, menue ? 'menue' : '')} />
+      <Dessin className={`nuit${dim ? ' active' : ''}`} html={recto(n, h, undefined, menue ? 'eteinte menue' : 'eteinte')} />
       <Marques possible={possible} chosen={chosen} />
     </span>
   );

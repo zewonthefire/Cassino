@@ -320,7 +320,9 @@ export interface Texts {
   /** The order the moves were played in. */
   nth: (n: number) => string;
   /** Cards stolen, drawn just before these words. */
-  stolenBy: (n: number, by: string) => string;
+  stolenBy: (n: number, by: string) => [string, string];
+  /** The build taken from the person, where it lay: three short lines at most, the first one in two parts. */
+  taken: (l: Loss, by: string) => [string, ...string[]];
   yourTurnShort: string;
   scores: string;
   /** What the move could take as well, or do first; empty when there is nothing to say. */
@@ -632,7 +634,8 @@ const fr: Texts = {
   },
   trace: (s, m, names) => piecesOf(s, m, names, TOLD.fr),
   nth: (n) => ['1er', '2e', '3e'][n - 1] ?? `${n}e`,
-  stolenBy: (n, by) => `${n > 1 ? 'volés' : 'volé'} par ${by}`,
+  stolenBy: (n, by) => (n > 1 ? ['', `volés par ${by}`] : ['volé', `par ${by}`]),
+  taken: (l, by) => [`Ton ${l.build}`, `, ${l.raised ? 'repris' : 'pris'}`, `par ${by}`, ...(l.ours ? ['pour vous deux'] : [])],
   yourTurnShort: 'À toi',
   scores: 'Les points',
   also: (s, m, bigger, names) => {
@@ -1174,7 +1177,8 @@ const en: Texts = {
   },
   trace: (s, m, names) => piecesOf(s, m, names, TOLD.en),
   nth: (n) => ['1st', '2nd', '3rd'][n - 1] ?? `${n}th`,
-  stolenBy: (_, by) => `stolen by ${by}`,
+  stolenBy: (n, by) => (n > 1 ? ['', `stolen by ${by}`] : ['stolen', `by ${by}`]),
+  taken: (l, by) => [`Your ${l.build}`, `, ${l.raised ? 'raised' : 'taken'}`, `by ${by}`, ...(l.ours ? ['for the team'] : [])],
   yourTurnShort: 'Your turn',
   scores: 'Points',
   also: (s, m, bigger, names) => {

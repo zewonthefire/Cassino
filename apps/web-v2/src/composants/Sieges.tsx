@@ -3,8 +3,8 @@
 import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { placeOf, type Guest, type Place, type Table } from '../jeu/convives.ts';
 import type { Mood } from '../jeu/personnages.ts';
-import type { Loss } from '../jeu/partie.ts';
-import { forme, type Geometrie } from '../jeu/plan.ts';
+import { agrandi, tenir } from '../jeu/ajuster.ts';
+import { besideCase, forme, type Geometrie } from '../jeu/plan.ts';
 import { useStyle } from '../styles/charger.ts';
 import type { Camp, Cle } from '../styles/contrat.ts';
 import type { Piece, Texts } from '../textes.ts';
@@ -78,12 +78,24 @@ function Nom({ g, place, name, lit, on }: { g: Geometrie; place: Place; name: st
   const right = 'droite' in p ? p.droite : null;
   useLayoutEffect(() => {
     const el = box.current!;
+    const wide = el.lastElementChild as HTMLElement;
+    // Enlarged by the phone, a name grows upwards: never onto the case it stands over. With three players the scores are just above.
+    const rise = (g.n === 3 && place !== 'moi' ? 2 : 18) * (agrandi() - 1);
+    const y = p.y - rise;
+    el.style.top = `${y}px`;
+    const room = place === 'droite' && besideCase(g, y, p.y + 20) ? g.W - g.etuis.face.x - g.etui.w - 10 : Infinity;
+    el.classList.remove('serre');
+    tenir(el, g.L(14, 15, 18), g.petit, () => wide.offsetWidth <= room);
+    if (wide.offsetWidth > room) el.classList.add('serre');
     if (right !== null) return;
-    const half = (el.lastElementChild as HTMLElement).offsetWidth / 2 + 4;
-    el.style.left = `${Math.max(half, Math.min((p as { x: number }).x, g.W - half))}px`;
+    // It never leaves the screen, and stops before the word under the lamp.
+    const half = wide.offsetWidth / 2 + 4;
+    const lamp = place === 'face' && !g.grand ? el.closest('.jeu')!.querySelector<HTMLElement>('.nom-lampe') : null;
+    const beside = lamp && p.y + 19 > g.indice.y + g.indice.h - 4 && y + 3 < g.indice.y + g.indice.h + lamp.offsetHeight;
+    el.style.left = `${Math.max(half, Math.min((p as { x: number }).x, (beside ? Number(lamp.dataset.bord) - 2 : g.W) - half))}px`;
   });
   return (
-    <div className={`nom${right === null ? '' : ' cale'}${on ? ' vif' : ''}`} ref={box} style={{ fontSize: g.L(14, 15, 18), top: p.y, ...(right === null ? { left: (p as { x: number }).x } : { right: g.W - right }) }} aria-hidden="true">
+    <div data-nom={place} className={`nom${right === null ? '' : ' cale'}${on ? ' vif' : ''}`} ref={box} style={right === null ? undefined : { right: g.W - right }} aria-hidden="true">
       <span>{name}</span>
       <span className={`allumee${place === 'moi' ? ' grande-etiquette' : ''}`}>{lit}</span>
     </div>
@@ -112,7 +124,7 @@ export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top,
   const front = (
     <>
       <Dessin html={etuiDevant(g.etui, camp)} />
-      <span className="nombre" style={{ height: g.etui.devant - 8, fontSize: g.L(19, 23, 25) }}>
+      <span className="nombre" style={{ height: g.etui.devant - 8, '--corps': `${g.L(19, 23, 25)}px` } as CSSProperties}>
         <Dessin html={PAQUET} />
         <b>{count}</b>
       </span>
@@ -152,17 +164,19 @@ function TraceDe({ g, place, rank, latest, pieces, seats, seat, t }: { g: Geomet
     const el = box.current!;
     const order = el.querySelector<HTMLElement>('i');
     const words = el.querySelector<HTMLElement>('span')!;
-    let size = g.L(14, 14, 17.6);
+    // Across: between the name on the left, when it is as high, and the case.
+    const left = place === 'face' && !g.grand ? el.closest('.jeu')!.querySelector<HTMLElement>('[data-nom="gauche"]') : null;
+    const start = left && p.max && p.y + 4 < left.offsetTop + left.offsetHeight ? left.offsetLeft + left.offsetWidth / 2 + (order ? 11 : 3) : 0;
+    const room = p.large ?? (p.max && start ? p.max - start : Infinity);
+    const wide = () => {
+      words.style.paddingLeft = order ? `${order.offsetWidth - (el.classList.contains('serree') ? 5 : 3)}px` : '';
+      return el.offsetWidth + (order && p.large ? order.offsetWidth - 7 : 0);
+    };
     el.classList.remove('serree');
-    el.style.fontSize = `${size}px`;
-    const wide = () => el.offsetWidth + (order ? order.offsetWidth - 7 : 0);
-    words.style.paddingLeft = order ? `${order.offsetWidth - 3}px` : '';
-    if (p.large) {
-      while (wide() > p.large && size > 14) el.style.fontSize = `${(size = Math.max(14, size - 0.5))}px`;
-      if (wide() > p.large) {
-        el.classList.add('serree');
-        if (order) words.style.paddingLeft = `${order.offsetWidth - 5}px`;
-      }
+    tenir(el, g.petit, g.petit, () => wide() <= room);
+    if (wide() > room) {
+      el.classList.add('serree');
+      wide();
     }
     const w = el.offsetWidth;
     const x = p.x ?? (p.milieu !== undefined ? Math.min(p.milieu - (w - 8) / 2, p.max! - w) : Math.max(g.L(6, 10), p.droite! - w));
@@ -187,25 +201,6 @@ function Plus({ g, ecart: { seat, text, of }, seats, place }: { g: Geometrie; ec
   );
 }
 
-/** Cards stolen from the person since their last turn, against their case, with whoever took them. */
-function Volees({ g, losses, seats, t }: { g: Geometrie; losses: readonly Loss[]; seats: Table; t: Texts }) {
-  const p = g.perdus.carte;
-  const by = [...new Set(losses.map((l) => l.by))].map((seat) => ({ seat, cards: losses.filter((l) => l.by === seat).flatMap((l) => l.cards) }));
-  if (!by.length) return null;
-  return (
-    <div className="volees" style={{ right: g.W - p.droite, bottom: g.H - p.y - 24 }}>
-      {by.map(({ seat, cards }) => (
-        <div key={seat} className={`volee de-${cleDe(seats, seat)}`} data-perte="cartes">
-          {cards.map((c) => (
-            <Chip key={c} c={c} t={t} from="moi" />
-          ))}{' '}
-          {t.stolenBy(cards.length, seats.guests[seat]!.name[t.lang])}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** What somebody says, beside them: over no face, no case. It grows upwards, away from the play area. */
 export function Bulle({ g, place, children }: { g: Geometrie; place: Place; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
@@ -220,7 +215,7 @@ export function Bulle({ g, place, children }: { g: Geometrie; place: Place; chil
   });
   const room = place === 'face' ? g.bustes.face.x + g.B * 0.13 - 8 : place === 'moi' ? g.c - 40 : (g.traces[place].large ?? 260) - 12;
   return (
-    <div className={`bulle ${place === 'moi' ? 'mienne' : place === 'gauche' ? 'gauche' : 'droite'}`} data-bulle={place} ref={box} style={{ fontSize: g.L(15, 16, 18), maxWidth: room }}>
+    <div className={`bulle ${place === 'moi' ? 'mienne' : place === 'gauche' ? 'gauche' : 'droite'}`} data-bulle={place} ref={box} style={{ '--corps': `${g.L(15, 16, 18)}px`, maxWidth: room } as CSSProperties}>
       {children}
     </div>
   );
@@ -239,15 +234,15 @@ export interface SiegesProps {
   takeable: (key: string) => boolean;
   /** The moves since the person's last one, in the order they were played. */
   traces: Trace[];
+  /** The person is composing: only what took something from them, and has no room on their row, is still told. */
+  stay: boolean;
   ecarts: Ecart[];
-  /** Cards stolen from the person, until they confirm. */
-  losses: readonly Loss[];
   /** Hides the person's name while other buttons stand in its place. */
   busy: boolean;
   onItem: (key: string) => void;
 }
 
-export function Sieges({ g, seats, t, acting, mood, pile, lastCapturer, stateOf, takeable, traces, ecarts, losses, busy, onItem }: SiegesProps) {
+export function Sieges({ g, seats, t, acting, mood, pile, lastCapturer, stateOf, takeable, traces, stay, ecarts, busy, onItem }: SiegesProps) {
   const { me, players, guests } = seats;
   const place = (seat: number) => placeOf(seat, me, players);
   return (
@@ -267,9 +262,8 @@ export function Sieges({ g, seats, t, acting, mood, pile, lastCapturer, stateOf,
         );
       })}
       {traces.map((x, i) => (
-        <TraceDe key={x.seat} g={g} place={place(x.seat) as Exclude<Place, 'moi'>} rank={traces.length > 1 ? t.nth(i + 1) : ''} latest={i === traces.length - 1} pieces={x.pieces} seats={seats} seat={x.seat} t={t} />
+        <TraceDe key={x.seat} g={g} place={place(x.seat) as Exclude<Place, 'moi'>} rank={traces.length > 1 && !stay ? t.nth(i + 1) : ''} latest={stay || i === traces.length - 1} pieces={x.pieces} seats={seats} seat={x.seat} t={t} />
       ))}
-      <Volees g={g} losses={losses} seats={seats} t={t} />
       {ecarts.map((x) => (
         <Plus key={`${x.id}/${x.seat}`} g={g} ecart={x} seats={seats} place={place(x.seat)} />
       ))}

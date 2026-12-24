@@ -149,6 +149,16 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
   'quatre-constructions': {
     setup: { hands: ['5S 9D 3D 10C', '10D', '8S', '6H'], size: [4, 4, 4, 4], loose: 'AH 4S', builds: [{ value: 5, seat: 0, cards: '3C 2C' }, { value: 10, seat: 1, cards: '6S 4D 7C 3H 9C AS', sets: 3 }, { value: 8, seat: 2, cards: '5C 3S 8H 7H AC', sets: 3 }, { value: 6, seat: 3, cards: '4H 2H' }], piles: ['2D 7D', '9S 9H', '10S', '5D 5H'], last: 1, levels: ['', 'regular', 'regular', 'regular'] },
   },
+  /** Four players, the fullest board: eight loose cards, a build for each. */
+  'table-pleine': {
+    setup: { hands: ['5S 9D 3D', '10D', '8S', '6H'], size: [3, 3, 3, 3], loose: '3H 5H 8D 10S AH 4S 9C 2C', builds: [{ value: 5, seat: 0, cards: '3C 2D' }, { value: 10, seat: 1, cards: '6S 4D' }, { value: 8, seat: 2, cards: '5C 3S' }, { value: 6, seat: 3, cards: '4H 2H' }], piles: ['2S 7D', '9S 9H', 'AS', '5D 7H'], last: 1, levels: ['', 'casual', 'regular', 'sharp'] },
+  },
+  /** The row is full: 8♠ waits on your own row, and the board makes room for it once you confirm. */
+  'cinquieme-carte': { setup: { me: '8S 3S 4D 5C 10C', opp: '7S', loose: '10S 9C 7D 6H', mine: '2H 2D', theirs: '9H 5H', oppCards: 5, deal: 2, last: 0 }, touches: ['H:8S'] },
+  'sixieme-carte': {
+    setup: { hands: ['8S 3S 4D 5C', '9D', '7S', ''], size: [4, 4, 4, 4], loose: '10S 9C 7D 6H 5D', builds: [{ value: 9, seat: 1, cards: '5S 4H' }, { value: 7, seat: 2, cards: '4C 3H' }], piles: ['2H', '9S 9H', '10D', '5H 10H'], last: 1, levels: ['', 'casual', 'regular', 'sharp'] },
+    touches: ['H:8S'],
+  },
   /** One after the other, two opponents take from you: your build of 9, then the top of your pile. */
   'perte-double': {
     setup: { hands: ['AS 9D 2D 5C 8C', '9C', '8D', '10C'], size: [5, 6, 6, 6], loose: '10S 3H 2H', builds: [{ value: 9, seat: 0, cards: '5D 4D' }], piles: ['6S 8S 6D 5H', '4S 2S', 'AH', '7D 7S'], toMove: 1, last: 0, levels: ['', 'sharp', 'rookie', 'casual'] },

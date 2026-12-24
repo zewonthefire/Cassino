@@ -1,7 +1,8 @@
 // The top of the game: the menu, the scores, the lamp that gives the hint.
 import { useLayoutEffect, useRef } from 'react';
 import type { Table } from '../jeu/convives.ts';
-import { forme, type Geometrie } from '../jeu/plan.ts';
+import { agrandi, tenir } from '../jeu/ajuster.ts';
+import { besideCase, forme, type Geometrie } from '../jeu/plan.ts';
 import { useStyle } from '../styles/charger.ts';
 import type { Camp, Cle } from '../styles/contrat.ts';
 import type { Texts } from '../textes.ts';
@@ -64,16 +65,24 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, onMenu, o
       const name = el.querySelector<HTMLElement>('.qui')!;
       if (i) x += Math.max(g.scores.pas, (all[i - 1].querySelector<HTMLElement>('.qui')!.offsetWidth + name.offsetWidth) / 2 + 3);
       el.style.transform = forme({ x, y: g.scores.y });
-      name.style.fontSize = '';
-      for (let size = parseFloat(getComputedStyle(name).fontSize); size > 14 && x + 24 + name.offsetWidth / 2 > g.scores.max; ) name.style.fontSize = `${(size = Math.max(14, size - 0.5))}px`;
+      tenir(name, g.n === 2 ? g.L(14, 14, 18) : g.L(15, 15, 18), g.petit, () => x + 24 + name.offsetWidth / 2 <= g.scores.max);
       const gain = row.current!.querySelector<HTMLElement>(`[data-gain="${el.dataset.jeton}"]`);
-      if (gain) Object.assign(gain.style, { left: `${x - 2}px`, top: `${g.scores.y + g.scores.gain}px` });
+      if (gain) Object.assign(gain.style, g.scores.court ? { left: `${x + 28}px`, top: `${g.scores.y - 1}px` } : { left: `${x - 2}px`, top: `${g.scores.y + g.scores.gain}px` });
     });
   });
   const label = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = label.current;
-    if (el) el.style.transform = forme({ x: Math.max(0, Math.min(g.indice.x + g.indice.w / 2 - el.offsetWidth / 2, g.W - el.offsetWidth - 4)), y: g.indice.y + g.indice.h - g.L(4, 2) });
+    if (!el) return;
+    // Beside the case across, the word keeps to its room; enlarged by the phone, it grows upwards.
+    const y = g.indice.y + g.indice.h;
+    const room = besideCase(g, y - 10, y + 20) ? g.W - g.etuis.face.x - g.etui.w - 6 : Infinity;
+    el.classList.remove('serre');
+    tenir(el, g.petit, g.petit, () => el.offsetWidth <= room);
+    if (el.offsetWidth > room) el.classList.add('serre');
+    const x = Math.max(0, Math.min(g.indice.x + g.indice.w / 2 - el.offsetWidth / 2, g.W - el.offsetWidth - 4));
+    el.dataset.bord = `${x}`;
+    el.style.transform = forme({ x, y: y - g.L(4, 2) - 32 * (agrandi() - 1) });
   });
   return (
     <header>
@@ -90,10 +99,10 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, onMenu, o
           </div>
         ))}
         {points.map((x) => (
-          <span key={x.id + x.key} className="gain" data-gain={x.key} aria-hidden="true">
+          <span key={x.id + x.key} className={`gain${g.scores.court ? ' court' : ''}`} data-gain={x.key} aria-hidden="true">
             {x.n > 0 ? '+' : '−'}
             {Math.abs(x.n)}
-            <Dessin html={etoiles(1)} />
+            {!g.scores.court && <Dessin html={etoiles(1)} />}
           </span>
         ))}
       </div>
