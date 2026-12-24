@@ -46,16 +46,16 @@ export function Pieces({ pieces, seats, t }: { pieces: Piece[]; seats: Table; t:
 
 const HUMEUR = { oh: 'aie', aie: 'aie', content: 'content', '': 'content' } as const;
 /** The bust: at rest, and the face that answers what just happened, one over the other. */
-const Buste = memo(function Buste({ g, guest, mood, dim }: { g: Geometrie; guest: Guest; mood: Mood; dim: 0 | 0.5 | 1 }) {
+const Buste = memo(function Buste({ g, seat, guest, mood, dim, label, onOpen }: { g: Geometrie; seat: number; guest: Guest; mood: Mood; dim: 0 | 0.5 | 1; label: string; onOpen: (seat: number) => void }) {
   const { perso, poing, buste } = useStyle();
   const q = guest.place as Exclude<Place, 'moi'>;
   const [calm, moved, hand] = useMemo(() => [perso(guest.cle, ''), perso(guest.cle, HUMEUR[mood]), poing(guest.cle)], [perso, poing, guest.cle, mood]);
   // Everybody faces the table.
   const mirror = (q === 'gauche' || q === 'droite') && buste(guest.cle).regard === q;
   return (
-    <div className={`siege${mood ? ' emu' : ''}`} data-siege={q} style={at(g.bustes[q], { width: g.B, height: g.Bh })} aria-hidden="true">
+    <div className={`siege${mood ? ' emu' : ''}`} data-siege={q} style={at(g.bustes[q], { width: g.B, height: g.Bh })}>
       <div className="ombre" />
-      <div className={`corps${mirror && !guest.initiale ? ' miroir' : ''}`}>
+      <div className={`corps${mirror && !guest.initiale ? ' miroir' : ''}`} aria-hidden="true">
         {guest.initiale ? (
           <Initiale cle={guest.cle}>{guest.initiale}</Initiale>
         ) : (
@@ -67,6 +67,7 @@ const Buste = memo(function Buste({ g, guest, mood, dim }: { g: Geometrie; guest
         )}
       </div>
       <div className="penombre" style={dim ? { opacity: dim } : undefined} />
+      <button type="button" className="visage" data-rove="visages" aria-label={label} onClick={() => onOpen(seat)} />
     </div>
   );
 });
@@ -113,10 +114,12 @@ export interface EtuiProps {
   /** With help: its top card can be taken now. */
   takeable: boolean;
   label: string;
+  /** Somebody else's: it can be stolen from. The person's own opens their sheet, as a face does. */
   onItem?: (key: string) => void;
+  onOpen?: (seat: number) => void;
 }
 /** The case of what somebody won: its back, the pile half slipped in, its front with the count. */
-export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top, count }, state, takeable, label, onItem }: EtuiProps) {
+export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top, count }, state, takeable, label, onItem, onOpen }: EtuiProps) {
   const { etuiDos, etuiDevant, recto, PAQUET } = useStyle();
   const e = g.etuis[place];
   const size = { width: g.etui.w, height: g.etui.h };
@@ -145,6 +148,10 @@ export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top,
           <span className={`languette${takeable ? ' active' : ''}`} />
           {front}
           <Marques possible={state === 'possible'} chosen={state === 'done'} />
+        </button>
+      ) : onOpen ? (
+        <button type="button" className={`etui de-${cle}`} style={at(e, size)} data-etui={seat} aria-label={label} onClick={() => onOpen(seat)}>
+          {front}
         </button>
       ) : (
         <div className={`etui de-${cle}`} style={at(e, size)} data-etui={seat} data-pris={top === undefined ? undefined : `P:${top}`} role="img" aria-label={label}>
@@ -240,9 +247,11 @@ export interface SiegesProps {
   /** Hides the person's name while other buttons stand in its place. */
   busy: boolean;
   onItem: (key: string) => void;
+  /** Opens the sheet of somebody, whoever's turn it is. */
+  onOpen: (seat: number) => void;
 }
 
-export function Sieges({ g, seats, t, acting, mood, pile, lastCapturer, stateOf, takeable, traces, stay, ecarts, busy, onItem }: SiegesProps) {
+export function Sieges({ g, seats, t, acting, mood, pile, lastCapturer, stateOf, takeable, traces, stay, ecarts, busy, onItem, onOpen }: SiegesProps) {
   const { me, players, guests } = seats;
   const place = (seat: number) => placeOf(seat, me, players);
   return (
@@ -255,9 +264,9 @@ export function Sieges({ g, seats, t, acting, mood, pile, lastCapturer, stateOf,
         const what = view.top === undefined ? t.emptyPile : `${t.cards(view.count)}, ${cardLabel(view.top, t, [state === 'possible' && t.state.possible, lastCapturer === seat && t.lastTaker].filter(Boolean).join(', '))}`;
         return (
           <section key={seat} className={guest ? 'assis' : 'toi'} aria-label={name}>
-            {guest && <Buste g={g} guest={guest} mood={mood(seat)} dim={acting === null || acting === seat ? 0 : acting === me ? 0.5 : 1} />}
+            {guest && <Buste g={g} seat={seat} guest={guest} mood={mood(seat)} dim={acting === null || acting === seat ? 0 : acting === me ? 0.5 : 1} label={t.about(name)} onOpen={onOpen} />}
             {!(busy && !guest) && <Nom g={g} place={place(seat)} name={name} lit={guest ? name : t.yourTurnShort} on={acting === seat} />}
-            <Etui g={g} place={place(seat)} seat={seat} cle={cleDe(seats, seat)} camp={campDe(seats, seat)} view={view} state={state} takeable={takeable(key)} label={t.says(guest ? t.theirPile(name) : t.yourPile, what)} onItem={guest ? onItem : undefined} />
+            <Etui g={g} place={place(seat)} seat={seat} cle={cleDe(seats, seat)} camp={campDe(seats, seat)} view={view} state={state} takeable={takeable(key)} label={guest ? t.says(t.theirPile(name), what) : `${t.says(t.yourPile, what)}. ${t.about(null)}`} onItem={guest ? onItem : undefined} onOpen={guest ? undefined : onOpen} />
           </section>
         );
       })}
