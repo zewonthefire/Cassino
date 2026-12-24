@@ -225,11 +225,13 @@ au moins 55 % à 2 et 4 joueurs, au moins 38 % à 3 joueurs.
 ### Tout réentraîner après un changement de règle
 
 ```bash
-./retrain.sh --tag 2                    # d2, d3, d4 et p4 ; relancer la même commande pour reprendre
+./retrain.sh --tag 2                    # d2, d3, d4 et p4 (les autres : --modes "p2 p3") ; relancer la même commande pour reprendre
 ```
 
-Pour chaque mode : les réglages de `regular`, le réseau entraîné sur des parties jouées avec ces réglages, puis des duels contre
-les versions d'avant. Le bilan est dans `runs/retrain-2/bilan.txt`.
+Pour chaque mode : les réglages de `regular`, le réseau entraîné sur des parties jouées par `best`, puis des duels contre les
+versions d'avant. Le bilan est dans `runs/retrain-2/bilan.txt`. Avant de reprendre des réglages affinés dans le jeu
+(`packages/bots/weights/regular-<mode>.json`), les essayer aussi contre `casual`, `sharp` et `best` : gagner contre la version
+d'avant ne suffit pas.
 
 ### Graines et reprise
 
