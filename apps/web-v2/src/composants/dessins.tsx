@@ -4,7 +4,7 @@ import { POINTS, RANK, SUIT, cardName } from '@kassino/engine';
 import { faceSvg, personaOf, type Mood } from '../jeu/personnages.ts';
 import { cardAloud, type Texts } from '../textes.ts';
 
-const SUITS = [
+export const SUITS = [
   'M12 2C9 7 3 10 3 15a4.6 4.6 0 0 0 8 3l-2 4h6l-2-4a4.6 4.6 0 0 0 8-3c0-5-6-8-9-13z',
   'M12 22C7 17 2 13 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 5-5 9-10 14z',
   'M12 1l8.500 11L12 23 3.500 12z',

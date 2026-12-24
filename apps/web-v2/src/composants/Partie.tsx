@@ -19,6 +19,7 @@ import { EMPTY, cardsOf, prepare, read, tabsOf, turnOf, touchHand, touchItem, ty
 import { voices, type Voice } from '../jeu/voix.ts';
 import { TEXTS, aloud, type Names, type Quick, type Texts } from '../textes.ts';
 import { Card, CardFace, Chip, Face, Icon, Rich, Tick, cardClasses, cardLabel } from './dessins.tsx';
+import { Dire } from './Dire.tsx';
 import { Hand } from './Main.tsx';
 import { Counter, Journal, Menu, Rules, Sheet } from './Panneaux.tsx';
 import { Phrase } from './Phrase.tsx';
@@ -43,8 +44,8 @@ interface Screen {
   g: Game;
   x: Shown;
 }
-/** What is in the opponent's bubble. `own`: the person is speaking, the answer comes next. */
-type Says = { kind: 'coup' | 'line' | 'cry' | 'announce'; i: number } | { kind: 'start' } | { kind: 'reply' | 'own'; q: Quick } | null;
+/** What is in the opponent's bubble. */
+type Says = { kind: 'coup' | 'line' | 'cry' | 'announce'; i: number } | { kind: 'start' } | { kind: 'reply'; q: Quick } | null;
 /** A sentence kept as a function, so that changing the language changes it too. */
 type Line = (lang: Settings['lang']) => string[];
 type Panel = 'menu' | 'journal' | 'rules' | 'counter' | { build: Build } | null;
@@ -74,6 +75,11 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const [say, setLine] = useState<Line>(() => () => ['']);
   const setSay = useCallback((line: Line) => setLine(() => line), []);
   const [says, setSays] = useState<Says>(null);
+  /** What the person says, next to their button. The answer comes when it goes. */
+  const [words, setWords] = useState<Quick | null>(null);
+  const answering = useRef<{ timer?: ReturnType<typeof setTimeout>; until: number }>({ until: 0 });
+  /** The hand as it was when the turn began: holes close at that moment only. */
+  const [row, setRow] = useState<number[]>([]);
   const [shownCard, setShownCard] = useState<number | null>(null);
   const [peeled, setPeeled] = useState(0);
   const [bigCry, setBigCry] = useState<'haibo' | null>(null);
@@ -148,7 +154,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       setShownCard(null);
       setPeeled(0);
       setFrozen(null);
-      if (!isMine) setSays({ kind: voice.announce ? 'announce' : 'coup', i });
+      // An answer to the person is left the time to be read: the big sentence tells the move anyway.
+      if (performance.now() < answering.current.until) {
+        if (voice.cry === 'ebanah') setSays({ kind: 'cry', i });
+      } else if (!isMine) setSays({ kind: voice.announce ? 'announce' : 'coup', i });
       else if (voice.cry === 'ebanah') setSays({ kind: 'cry', i });
       else if (voice.line) setSays({ kind: 'line', i });
       if (move.type === 'capture') setGain({ who: isMine ? 'moi' : 'lui', n: cardsOf(entry.before, move).length, id: i });
@@ -195,6 +204,29 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     }
   };
 
+  /** Closes the holes of the hand, but never under a finger: then when it lifts. */
+  const pressed = useRef(false);
+  const settle = useRef(() => {});
+  settle.current = () => {
+    if (!pressed.current) setRow(truth.current.s.hands[me]);
+  };
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      pressed.current = !!hand.current?.contains(e.target as Node);
+    };
+    const up = () => {
+      if (!pressed.current) return;
+      pressed.current = false;
+      // After the gesture itself has been read.
+      setTimeout(() => now.current.phase === 'mine' && settle.current());
+    };
+    const on = [['pointerdown', down], ['pointerup', up], ['pointercancel', up]] as const;
+    for (const [k, f] of on) window.addEventListener(k, f as EventListener, true);
+    return () => {
+      for (const [k, f] of on) window.removeEventListener(k, f as EventListener, true);
+    };
+  }, []);
+
   const myTurn = useCallback((note?: Line) => {
     const g = truth.current;
     stage.current!.calm();
@@ -213,6 +245,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     // A card chosen while waiting stays chosen if it can still be played.
     setTurn((old) => (old.card !== null && p.moves.some((m) => m.card === old.card) ? { ...EMPTY, card: old.card } : EMPTY));
     setPhase('mine');
+    settle.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -266,8 +299,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       } else await theirTurns(answer);
     };
     void begin();
+    const talk = answering.current;
     return () => {
       live = false;
+      clearTimeout(talk.timer);
       st.leave();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -282,6 +317,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   // ---------------------------------------------------------------- composing
 
   const take = (a: Answer, state: State = s) => {
+    asked.current = false;
     const { t: x, names: who } = now.current;
     setTurn(a.turn);
     setReply(a.refusal ? { lines: x.refuse(state, a.refusal, who), no: true } : a.yes ? { lines: x.yes(state, a.yes, who), no: false } : null);
@@ -397,9 +433,27 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     }
   }, [signature]);
 
+  // Pressed too early, a button whose words are still the same at the end of the 300 ms counts all the same.
+  const early = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef<(key: string, words: string) => void>(() => {});
+  latest.current = (key, words) => {
+    const f = faces.find((x) => x.button.key === key && x.label === words);
+    if (f && signature === oldSignature.current) void confirm(f);
+  };
+  /** The row changed because a button was pressed: a second press there is a double tap, not a choice. */
+  const asked = useRef(false);
+  useEffect(() => () => clearTimeout(early.current), [signature]);
+
   const confirm = async (f: (typeof faces)[number]) => {
-    if (!mine || performance.now() - changedAt.current < 300 / speed) return;
+    if (!mine) return;
+    const left = 300 / speed - (performance.now() - changedAt.current);
+    if (left > 0) {
+      clearTimeout(early.current);
+      if (!asked.current) early.current = setTimeout(() => latest.current(f.button.key, f.label), left + 1);
+      return;
+    }
     if (f.button.kind === 'ask') {
+      asked.current = true;
       setTurn({ ...turn, path: [...turn.path, f.button.key] });
       return;
     }
@@ -465,7 +519,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
-      if (mine && !panel) cancel();
+      if (mine && !panel && !root.current!.querySelector('.phrases')) cancel();
       return;
     }
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -477,7 +531,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   };
   // One Tab stop per group: the table, the hand, the buttons.
   useLayoutEffect(() => {
-    for (const group of ['table', 'main', 'valider']) {
+    for (const group of ['table', 'main', 'valider', 'dire']) {
       const all = [...root.current!.querySelectorAll<HTMLElement>(`[data-rove="${group}"]`)];
       const on = all.find((x) => x === document.activeElement) ?? all.find((x) => x.tabIndex === 0) ?? all[0];
       for (const x of all) x.tabIndex = x === on ? 0 : -1;
@@ -502,7 +556,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const myTop = myPile[myPile.length - 1];
 
   const lay = view && turn.card !== null && !view.done.size && view.options.length ? turn.card : null;
-  const mood: Mood = !last ? '' : last.seat === opp ? (lossOf(last, me) || cardsOf(last.before, last.move).length >= 4 ? 'content' : '') : talk[talk.length - 1]?.cry === 'haibo' ? 'oh' : lossFor(last.before, last.move, opp) ? 'aie' : '';
+  const mood: Mood = says?.kind === 'reply' ? MOODS[says.q] : !last ? '' : last.seat === opp ? (lossOf(last, me) || cardsOf(last.before, last.move).length >= 4 ? 'content' : '') : talk[talk.length - 1]?.cry === 'haibo' ? 'oh' : lossFor(last.before, last.move, opp) ? 'aie' : '';
 
   let bubble = '';
   if (says?.kind === 'start') bubble = linesOf(level, settings.lang, 'start')[game.saved.seed % 3];
@@ -520,17 +574,23 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const ours = counts(me);
   const wide = sizes.wide;
 
-  const say1 = (q: Quick) => {
-    setPanel(null);
+  const talkNow = (q: Quick) => {
+    const a = answering.current;
+    clearTimeout(a.timer);
     if (settings.sound && (q === 'haibo' || q === 'ebanah')) shout(q, settings.lang);
-    setSays({ kind: 'own', q });
-    void stage.current!.wait(1400).then(() => setSays((x) => (x?.kind === 'own' ? { kind: 'reply', q } : x)));
+    setWords(q);
+    // On its own clock: neither speeding the table up nor the opponent's move cuts a sentence short.
+    a.timer = setTimeout(() => {
+      setWords(null);
+      setSays({ kind: 'reply', q });
+      a.until = performance.now() + 1500 / speed;
+    }, 1400 / speed);
   };
 
   let sheet: ReactNode = null;
   if (panel === 'menu')
     sheet = (
-      <Menu t={t} settings={settings} setSettings={setSettings} onSay={say1} onOpen={setPanel} onQuit={onHome} kept={!game.test && begun(screen.g)} />
+      <Menu t={t} settings={settings} setSettings={setSettings} onOpen={setPanel} onQuit={onHome} kept={!game.test && begun(screen.g)} />
     );
   else if (panel === 'journal') sheet = <Journal g={screen.g} me={me} t={t} names={names} />;
   else if (panel === 'rules') sheet = <Rules t={t} help={help} preset={game.saved.preset} />;
@@ -604,16 +664,17 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
         <section className="table" ref={table} aria-label={t.table} onClick={() => phase === 'moving' && stage.current?.hurry()}>
           {sizes.table.w > 0 && (
-            <Table x={screen.x} me={me} size={sizes.table} level={level} name={name} t={t} stateOf={stateOf} onItem={onItem} onOpen={(build) => setPanel({ build })} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} note={tip && newBuild ? t.buildNote(s, newBuild) : tabNote ? t.signs : null} trace={loss?.build !== undefined && !loss.raised ? { value: loss.build } : null} />
+            <Table x={screen.x} look={settings.table} me={me} size={sizes.table} level={level} name={name} t={t} stateOf={stateOf} onItem={onItem} onOpen={(build) => setPanel({ build })} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} note={tip && newBuild ? t.buildNote(s, newBuild) : tabNote ? t.signs : null} trace={loss?.build !== undefined && !loss.raised ? { value: loss.build } : null} />
           )}
           {shownCard !== null && (
             <span className="montre">
               <Card c={shownCard} t={t} ref={spot} />
             </span>
           )}
-          {says?.kind === 'own' && <p className="bulle mienne"><Rich text={t.quick[says.q]} t={t} /></p>}
           {bigCry && <strong className="cri" aria-hidden="true">{t.cries.haibo}</strong>}
         </section>
+
+        {sizes.table.w > 0 && <Dire corner={tablePlan(sizes.table, screen.x).corner} words={words} onSay={talkNow} t={t} />}
 
         <Phrase lines={lines} t={t} refused={refused} width={sizes.w} />
 
@@ -657,7 +718,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
         <section className="main" ref={hand} aria-label={t.yourHand}>
           {sizes.hand.w > 0 && (
-            <Hand places={places(screen.g, s)} size={sizes.hand} wide={wide} t={t} chosen={turn.card} possible={help && turn.card === null && turn.touched.length && view ? view.hand : null} tabs={turn.card === null && !turn.touched.length ? tabs : null} onCard={onHand} />
+            <Hand places={places(screen.g, s, row)} size={sizes.hand} wide={wide} t={t} chosen={turn.card} possible={help && turn.card === null && turn.touched.length && view ? view.hand : null} tabs={turn.card === null && !turn.touched.length ? tabs : null} onCard={onHand} />
           )}
         </section>
       </main>
@@ -689,6 +750,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   );
 }
 
+/** The opponent's face while it answers. */
+const MOODS: Record<Quick, Mood> = { wellPlayed: 'content', thanks: 'content', haibo: 'oh', eish: 'aie', ebanah: 'aie', hurry: '' };
 const cardText = (c: number) => `${c % 10 ? (c % 10) + 1 : 'A'}${'♠♥♦♣'[Math.floor(c / 10)]}`;
 /** The cards that score, in a pile: always in sight, for both sides. */
 const Points = ({ cards, t }: { cards: number[]; t: Texts }) => (

@@ -4,8 +4,9 @@ import { POINTS, RANK, opponentsOf, parseCards, unseenCards, type Preset, type S
 import { canSave, type Settings } from '../jeu/memoire.ts';
 import type { Game } from '../jeu/partie.ts';
 import { useLayer } from '../jeu/retour.ts';
-import { QUICK, type Names, type Quick, type Texts } from '../textes.ts';
+import type { Names, Texts } from '../textes.ts';
 import { Card, Chip, Icon, Rich } from './dessins.tsx';
+import { TablePicker } from './Tapis.tsx';
 
 /** What had the focus before the first of the open sheets: it gets it back when the last one closes. */
 let opener: HTMLElement | null = null;
@@ -36,7 +37,7 @@ export function Sheet({ title, t, onClose, children }: { title: string; t: Texts
 
 type Open = 'journal' | 'rules' | 'counter';
 
-export function Menu({ t, settings, setSettings, onSay, onOpen, onQuit, kept }: { t: Texts; settings: Settings; setSettings: (s: Settings) => void; onSay: (q: Quick) => void; onOpen: (p: Open) => void; onQuit: () => void; kept: boolean }) {
+export function Menu({ t, settings, setSettings, onOpen, onQuit, kept }: { t: Texts; settings: Settings; setSettings: (s: Settings) => void; onOpen: (p: Open) => void; onQuit: () => void; kept: boolean }) {
   const toggle = (label: string, on: boolean, set: () => void) => (
     <button type="button" className="ligne" role="switch" aria-checked={on} onClick={set}>
       <span>{label}</span>
@@ -45,6 +46,7 @@ export function Menu({ t, settings, setSettings, onSay, onOpen, onQuit, kept }: 
   );
   return (
     <>
+      <TablePicker look={settings.table} onPick={(table) => setSettings({ ...settings, table })} t={t} />
       {toggle(t.help, settings.help, () => setSettings({ ...settings, help: !settings.help }))}
       {toggle(t.sound, settings.sound, () => setSettings({ ...settings, sound: !settings.sound }))}
       {toggle(t.fast, settings.fast, () => setSettings({ ...settings, fast: !settings.fast }))}
@@ -60,14 +62,6 @@ export function Menu({ t, settings, setSettings, onSay, onOpen, onQuit, kept }: 
           <span>{t.counter}</span>
         </button>
       )}
-      <h3>{t.say}</h3>
-      <div className="mots">
-        {QUICK.map((q) => (
-          <button type="button" key={q} onClick={() => onSay(q)}>
-            {t.quick[q]}
-          </button>
-        ))}
-      </div>
       <button type="button" className="ligne quitter" onClick={onQuit}>
         <span>{t.quit}</span>
         <small>{!canSave() ? t.notKept : kept ? t.quitNote : t.quitNothing}</small>

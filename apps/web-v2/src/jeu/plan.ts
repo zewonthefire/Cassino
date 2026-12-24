@@ -24,6 +24,10 @@ export interface TablePlan {
   build: (row: 0 | 1, count: number) => BuildPlan;
   /** The free place of your own build: a note can stand there. */
   note: Box;
+  /** The corner of the button that talks: nothing else is ever laid there. */
+  corner: Box;
+  /** Where the glass and the ashtray of the old table stand, when no card needs the place. */
+  props: { glass: Box; ashtray: Box };
 }
 
 export interface BuildPlan extends Box {
@@ -44,18 +48,30 @@ const AIR = 9;
 export const FAN_MAX = 6;
 export const BAND_MIN = 20;
 
-/** Loose cards that fit at the size of the deal. One more, and the table shrinks once, until the next deal. */
-export const roomOf = (W: number) => (W >= 560 ? 14 : 10);
+/** The button that talks, at the bottom left. */
+export const CORNER = 44;
+const EDGE = 5;
 
-/** `most`: the highest number of places used since the deal. */
+export const meets = (a: Box, b: Box, air = 0) => a.x < b.x + b.w + air && b.x < a.x + a.w + air && a.y < b.y + b.h + air && b.y < a.y + a.h + air;
+
+/**
+ * `most`: the highest number of places used since the deal. Past what fits at the size of the deal, the table
+ * shrinks once, until the next deal.
+ */
 export function planTable(W: number, H: number, most: number): TablePlan {
+  const usual = layout(W, H, most, false);
+  return most <= usual.room ? usual : layout(W, H, most, true);
+}
+
+function layout(W: number, H: number, most: number, tight: boolean): TablePlan {
   const w = W - 2 * PAD;
   const h = H - 2 * PAD;
   const wide = w >= 620;
-  const tight = most > roomOf(W);
+  const corner: Box = { x: EDGE, y: H - EDGE - CORNER, w: CORNER, h: CORNER };
   const bh = wide ? (h >= 250 ? 92 : 74) : h >= 380 ? 84 : 64;
   const cols = W >= 560 ? (tight ? 10 : 7) : tight ? 6 : 5;
-  const rows = tight ? Math.max(W >= 560 ? 2 : 3, Math.ceil(most / cols)) : 2;
+  // Tight: two places more than needed, since the corner may take them.
+  const rows = tight ? Math.max(W >= 560 ? 2 : 3, Math.ceil((most + 2) / cols)) : 2;
   const gap = wide ? 12 : tight ? 5 : 8;
   // Builds each in a row when the loose cards keep a readable band; the same choice before and after shrinking.
   const free = (stacked: boolean) => h - (stacked ? 2 : 1) * (bh + AIR);
@@ -63,7 +79,8 @@ export function planTable(W: number, H: number, most: number): TablePlan {
   const room = free(stacked);
   const cw = Math.min(wide ? 88 : 80, Math.floor((w - (cols - 1) * gap) / cols));
   // Tall enough to look like a card, short enough to leave every row its rank and suit.
-  const least = tight ? 26 : 30;
+  // Builds side by side: the first row also stays clear of the corner.
+  const least = tight ? 26 : stacked ? 30 : Math.max(30, EDGE + CORNER + 2 - PAD);
   const ch = Math.round(Math.max(Math.min(52, room - (rows - 1) * 20), Math.min(cw * 1.38, room - (rows - 1) * least, Math.max((room - (rows - 1) * gap) / rows, room * 0.72))));
   const step = Math.min(ch + gap, (room - ch) / (rows - 1));
   const looseH = ch + (rows - 1) * step;
@@ -83,19 +100,31 @@ export function planTable(W: number, H: number, most: number): TablePlan {
   /** Builds up to this width start at the same place whatever they hold. */
   const usual = Math.min(half, 250);
 
-  const at = (row: 0 | 1) => ({ x: PAD + (stacked ? 0 : row * (half + 10)) + (half - usual) / 2, y: stacked && row === 1 ? bottom : top });
+  const at = (row: 0 | 1) => {
+    const x = PAD + (stacked ? 0 : row * (half + 10)) + (half - usual) / 2;
+    return stacked && row === 1 ? { x: Math.max(x, corner.x + corner.w + 6), y: bottom } : { x, y: top };
+  };
+  const place = (cell: number): Box => ({ x: left + order[cell % cols] * (cw + gap), y: looseTop + Math.floor(cell / cols) * step, w: cw, h: ch });
+  // Places in the order they are used, without those that would touch the corner.
+  const cells = Array.from({ length: cols * rows }, (_, i) => place(i)).filter((b) => !meets(b, corner, 2));
+  /** Never reached in play: past the last place, cards go on below. */
+  const loose = (slot: number) => cells[slot] ?? place(slot + cols * rows - cells.length);
+
+  const size = wide ? 1.7 : 1;
+  const glass = { w: 50 * size, h: 60 * size };
+  const ashtray = { w: 54 * size, h: 40 * size };
 
   return {
     cols,
-    room: cols * rows,
+    room: cells.length,
     card: { w: cw, h: ch },
     step,
     buildH: bh,
     stacked,
-    loose: (slot) => ({ x: left + order[slot % cols] * (cw + gap), y: looseTop + Math.floor(slot / cols) * step, w: cw, h: ch }),
+    loose,
     build: (row, count) => {
       const { x, y } = at(row);
-      const most = Math.min(460, half - (half - usual) / 2);
+      const most = Math.min(460, PAD + (stacked ? 0 : row * (half + 10)) + half - x);
       const card = { w: Math.round((bh - 12) * 0.74), h: bh - 12 };
       const inner = most - head - 12;
       let band = 0;
@@ -115,6 +144,8 @@ export function planTable(W: number, H: number, most: number): TablePlan {
       return { x, y, w: width, h: bh, head, card, band, last };
     },
     note: { ...at(1), w: stacked ? W - 2 * at(1).x : Math.min(460, W - PAD - at(1).x), h: bh },
+    corner,
+    props: { glass: { x: W - 9 * size - glass.w, y: 9 * size, ...glass }, ashtray: { x: W - 10 * size - ashtray.w, y: H - 10 * size - ashtray.h, ...ashtray } },
   };
 }
 

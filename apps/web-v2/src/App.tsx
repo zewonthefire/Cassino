@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { Move } from '@kassino/engine';
 import { Accueil } from './composants/Accueil.tsx';
 import { Icon } from './composants/dessins.tsx';
@@ -9,11 +9,12 @@ import { loadGame, loadRecord, loadSettings, onOtherTab, saveGame, saveSettings,
 import { begun, newGame, nextSeat, restore, type Game } from './jeu/partie.ts';
 import { loadPosition } from './jeu/positions.ts';
 import { setSound } from './jeu/son.ts';
+import { knownTable } from './jeu/tables.ts';
 import { TEXTS } from './textes.ts';
 
 type Screen = { at: 'home' } | { at: 'game'; key: number; game: Game; fresh: boolean; touches?: string[]; answer?: Move } | { at: 'end'; game: Game };
 
-/** Test helpers in the address (README.md): ?position=vol  ?vitesse=4  ?graine=123 */
+/** Test helpers in the address (README.md): ?position=vol  ?vitesse=4  ?graine=123  ?table=vert */
 const query = new URLSearchParams(location.search);
 const speed = Math.min(20, Math.max(0.25, Number(query.get('vitesse')) || 1));
 const seedText = query.get('graine');
@@ -47,7 +48,7 @@ function home(): Screen {
 }
 
 export function App() {
-  const [settings, setSettings] = useState(loadSettings);
+  const [settings, setSettings] = useState(() => (query.has('table') ? { ...loadSettings(), table: knownTable(query.get('table')) } : loadSettings()));
   const [screen, setScreen] = useState<Screen>(() => firstScreen(settings));
   const [rules, setRules] = useState(false);
   const t = TEXTS[settings.lang];
@@ -56,6 +57,12 @@ export function App() {
     setSound(settings.sound);
     document.documentElement.lang = settings.lang;
   }, [settings]);
+
+  // The colours of the table and of the room around it, down to the phone's own bar.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.table = settings.table;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--piece').trim());
+  }, [settings.table]);
 
   const saved = useMemo(() => (screen.at === 'home' ? savedGame() : null), [screen]);
   const goHome = useCallback(() => setScreen(home()), []);

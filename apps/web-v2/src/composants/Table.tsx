@@ -3,15 +3,18 @@ import { POINTS, SPADE, type Build } from '@kassino/engine';
 import type { CSSProperties } from 'react';
 import { useLayer } from '../jeu/retour.ts';
 import type { Shown } from '../jeu/partie.ts';
-import { planTable, rowOf, type BuildPlan, type TablePlan } from '../jeu/plan.ts';
+import { meets, planTable, rowOf, type Box, type BuildPlan, type TablePlan } from '../jeu/plan.ts';
 import { personaOf } from '../jeu/personnages.ts';
+import type { TableLook } from '../jeu/tables.ts';
 import type { Texts } from '../textes.ts';
 import { CardFace, Chip, Face, Rich, Tick, cardClasses, cardLabel, rankText } from './dessins.tsx';
+import { Tapis } from './Tapis.tsx';
 
 export type ItemState = 'done' | 'possible' | '';
 
 interface Props {
   x: Shown;
+  look: TableLook;
   me: number;
   size: { w: number; h: number };
   level: string;
@@ -33,13 +36,25 @@ const pct = (n: number) => `${Math.round(n)}px`;
 
 export const tablePlan = (size: { w: number; h: number }, x: Shown): TablePlan => planTable(size.w, size.h, x.most);
 
-export function Table({ x, me, size, level, name, t, stateOf, onItem, onOpen, ghost, trace, note }: Props) {
+export function Table({ x, look, me, size, level, name, t, stateOf, onItem, onOpen, ghost, trace, note }: Props) {
   const plan = tablePlan(size, x);
   const { s, slots } = x;
   const said = (k: string) => ({ done: t.state.inTurn, possible: t.state.possible, '': '' })[stateOf(k)];
   const traceAt = trace && !s.builds.some((b) => b.owner === me) ? plan.build(1, 6) : null;
+  // The glass and the ashtray give way to whatever lies there.
+  const laid: Box[] = [
+    ...s.builds.map((b) => plan.build(rowOf(b, me), b.cards.length)),
+    ...slots.flatMap((c, i) => (c === null ? [] : [plan.loose(i)])),
+    ...(traceAt ? [traceAt] : []),
+    ...(note ? [plan.note] : []),
+    ...(ghost ? [plan.loose(ghost.slot)] : []),
+  ];
+  /** Lower rows lie over the ones above. */
+  const rowAt = (slot: number) => Math.round((plan.loose(slot).y - plan.loose(0).y) / plan.step);
+  const free = (b: Box) => !laid.some((x) => meets(x, b, 3));
   return (
     <>
+      <Tapis look={look} w={size.w} h={size.h} props={plan.props} free={{ glass: free(plan.props.glass), ashtray: free(plan.props.ashtray) }} />
       {s.builds
         .slice()
         .sort((a, b) => rowOf(a, me) - rowOf(b, me))
@@ -75,7 +90,7 @@ export function Table({ x, me, size, level, name, t, stateOf, onItem, onOpen, gh
             data-item={key}
             data-rove="table"
             className={cardClasses(c, `libre ${st === 'done' ? 'dedans' : st === 'possible' ? 'cible' : ''}`)}
-            style={{ ...box(p), '--cw': pct(p.w), '--ch': pct(p.h), '--pas': pct(plan.step), zIndex: 2 + Math.floor(i / plan.cols) } as CSSProperties}
+            style={{ ...box(p), '--cw': pct(p.w), '--ch': pct(p.h), '--pas': pct(plan.step), zIndex: 2 + rowAt(i) } as CSSProperties}
             aria-label={cardLabel(c, t, said(key))}
             aria-pressed={st === 'done'}
             onClick={() => onItem(key)}
@@ -86,7 +101,7 @@ export function Table({ x, me, size, level, name, t, stateOf, onItem, onOpen, gh
         );
       })}
       {ghost && ghost.slot < plan.room && (
-        <span className="fantome" style={{ ...box(plan.loose(ghost.slot)), '--cw': pct(plan.card.w) } as CSSProperties} aria-hidden="true">
+        <span className={`fantome${rowAt(ghost.slot) ? ' dessous' : ''}`} style={{ ...box(plan.loose(ghost.slot)), '--cw': pct(plan.card.w), zIndex: 2 + rowAt(ghost.slot) } as CSSProperties} aria-hidden="true">
           {rankText(ghost.card)}
         </span>
       )}

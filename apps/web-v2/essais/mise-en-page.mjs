@@ -1,16 +1,18 @@
 // Layout check in a real browser, at seven window sizes, then with text enlarged by 130 % on the narrowest phone. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`.
-//   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots]
+//   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots] [one size, as 360x560]
 // Fails when something overflows, when the table, the hand or Confirm moves between two states, when a target
-// is too small, or when a sentence, a button or a card label is cut.
+// is too small, when a sentence, a button or a card label is cut, or when a button of any move of thirty whole
+// games does not hold in its frame at 14 px, in either language.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { serve } from './serveur.mjs';
+import { rowsOfButtons } from './boutons.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [412, 915], [1280, 610], [1280, 800]];
 const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte'];
-const shots = process.argv[2];
+const shots = process.argv[2] === '-' ? undefined : process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 
 const { base, close } = await serve();
@@ -54,7 +56,24 @@ function measure() {
   inside('.btn > span', '.btn');
   inside('.construction .valeur b, .construction .valeur small, .construction .resume > span', '.construction');
   inside('.construction .valeur small', '.valeur');
-  inside('.explique, .explique > span, .mienne, .trace', '.table');
+  inside('.explique, .explique > span, .trace', '.table');
+  // The button that talks: always there, never over a card or a build, nor under one.
+  const talk = document.querySelector('.parler');
+  if (document.querySelector('.partie')) {
+    if (!talk) out.faults.push('no button to talk');
+    else {
+      const b = box(talk);
+      out.zones.parler = [b.left, b.top, b.width, b.height].map(Math.round);
+      if (b.width < 44 || b.height < 44) out.faults.push(`button to talk ${b.width}x${b.height}`);
+      for (const e of document.querySelectorAll('.table .carte[data-item], .construction, .explique, .trace')) {
+        const c = box(e);
+        if (c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top) out.faults.push(`${id(e)} meets the button to talk`);
+      }
+      for (const e of document.querySelectorAll('.objet')) {
+        if (getComputedStyle(e).pointerEvents !== 'none') out.faults.push('the glass or the ashtray can be touched');
+      }
+    }
+  }
   inside('.explique > span', '.explique');
   inside('.infos > *, .infos .points > *', '.infos');
   inside('.moi > *', '.moi');
@@ -106,6 +125,7 @@ function enlarge(k) {
   window.dispatchEvent(new Event('resize'));
 }
 
+const buttons = rowsOfButtons();
 const browser = await chromium.launch();
 async function size([w, h, k = 1]) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 2 : 1, locale: 'fr-FR', hasTouch: w < 900, isMobile: w < 900 });
@@ -150,11 +170,38 @@ async function size([w, h, k = 1]) {
       }
     }
   }
+  // Every row of buttons the moves of whole games can ask for, measured in the real frame.
+  if (k === 1) {
+    const cut = await page.evaluate((rows) => {
+      const zone = document.querySelector('.actions');
+      const out = [];
+      for (const labels of rows) {
+        zone.className = `actions n${labels.length}`;
+        zone.replaceChildren(
+          ...labels.map((x) => {
+            const b = document.createElement('button');
+            b.className = 'btn';
+            const s = document.createElement('span');
+            s.textContent = x.replace(/([♠♥♦♣])/g, ' $1').replace(/ ([!?:;])/g, '\u00a0$1');
+            b.append(s);
+            return b;
+          }),
+        );
+        for (const b of zone.children) {
+          const s = b.firstChild.getBoundingClientRect();
+          const f = b.getBoundingClientRect();
+          const px = parseFloat(getComputedStyle(b).fontSize);
+          if (px < 14 || s.width > f.width - 2 || s.height > f.height || b.scrollWidth > b.clientWidth) out.push(`« ${b.textContent} » ${Math.round(s.width)}x${Math.round(s.height)} in ${Math.round(f.width)}x${Math.round(f.height)} at ${px} px`);
+        }
+      }
+      return [...new Set(out)];
+    }, buttons);
+    check(!cut.length, where('buttons'), cut.join('; '));
+  }
   await context.close();
 }
-await Promise.all(SIZES.slice(0, 3).map(size));
-await Promise.all(SIZES.slice(3).map(size));
-await Promise.all([[360, 640, 1.3], [390, 664, 1.3]].map(size));
+const all = [...SIZES, [360, 640, 1.3], [390, 664, 1.3]].filter((x) => !process.argv[3] || x.join('x') === process.argv[3]);
+for (let i = 0; i < all.length; i += 3) await Promise.all(all.slice(i, i + 3).map(size));
 await browser.close();
 close();
 for (const p of problems) console.log(p);

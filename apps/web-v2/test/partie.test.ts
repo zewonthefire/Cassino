@@ -1,7 +1,7 @@
 // Games around the engine: saving, what is drawn, the table's layout, the prepared positions, the words.
 import { describe, expect, it } from 'vitest';
 import { Rng, exactMoveKey, legalMovesExhaustive, mix, type State } from '@kassino/engine';
-import { newGame, nextSlot, justAfter, lossOf, places, playOn, restore, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
+import { ONE_ROW, newGame, nextSlot, justAfter, lossOf, places, playOn, restore, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
 import { linesOf } from '../src/jeu/personnages.ts';
 import { planTable, rowOf, type Box } from '../src/jeu/plan.ts';
 import { POSITION_NAMES, flaws, loadPosition } from '../src/jeu/positions.ts';
@@ -75,17 +75,37 @@ describe('what is drawn', () => {
     }
   });
 
-  it('keeps every hand card at its place through a deal', () => {
+  it('keeps every hand card at its place until the hand fits in one row', () => {
     let before: (number | null)[] = [];
     for (const g of games(20, 6)) {
       const now = places(g, g.s);
       expect(now.filter((c) => c !== null).length).toBe(g.s.hands[g.saved.seat].length);
-      if (g.log.length && g.log[g.log.length - 1].before.deal === g.s.deal && !g.s.done) {
+      if (g.log.length && g.log[g.log.length - 1].before.deal === g.s.deal && g.s.hands[g.saved.seat].length > ONE_ROW) {
         expect(now.length).toBe(before.length);
         now.forEach((c, i) => c !== null && expect(before[i]).toBe(c));
       }
       before = now;
     }
+  });
+
+  it('closes the holes of the hand when a turn begins with five cards or fewer, and only then', () => {
+    let closed = 0;
+    for (const g of games(20, 6)) {
+      const hand = g.s.hands[g.saved.seat];
+      const last = g.log.at(-1);
+      if (last?.seat === g.saved.seat && last.before.deal === g.s.deal && hand.length < 5 && !g.s.done) {
+        // Just played: the hole stays where the card was.
+        const row = last.before.hands[g.saved.seat];
+        const now = places(g, g.s, row);
+        expect(now.length).toBe(row.length);
+        expect(now.filter((c) => c === null).length).toBe(1);
+        // The next turn begins.
+        expect(places(g, g.s, hand)).toEqual(now.filter((c) => c !== null));
+        closed++;
+      }
+      if (hand.length > 5 && g.log.length) expect(places(g, g.s, hand).length).toBe(10);
+    }
+    expect(closed).toBeGreaterThan(100);
   });
 });
 
@@ -97,7 +117,9 @@ describe('the table layout', () => {
   it.each([...PHONES, [628, 250], [628, 440], [936, 276], [308, 200]])('%i x %i: everything is on the table and readable', (W, H) => {
     for (let most = 0; most <= 20; most++) {
       const p = planTable(W, H, most);
-      expect(p.room).toBeGreaterThanOrEqual(Math.max(most, 10));
+      // The corner of the button that talks takes one place when the builds lie side by side.
+      expect(p.room).toBeGreaterThanOrEqual(Math.max(most, p.stacked ? 10 : 9));
+      expect(inside(p.corner, W, H) && p.corner.w >= 44 && p.corner.h >= 44).toBe(true);
       const loose = Array.from({ length: p.room }, (_, i) => p.loose(i));
       for (const count of [1, 2, 3, 5, 6, 7, 23]) {
         const builds = [p.build(0, count), p.build(1, count)];
@@ -105,10 +127,12 @@ describe('the table layout', () => {
         for (const b of builds) {
           expect(inside(b, W, H)).toBe(true);
           for (const l of loose) expect(covers(b, l)).toBe(false);
+          expect(covers(b, p.corner)).toBe(false);
         }
       }
       loose.forEach((a, i) => {
         expect(inside(a, W, H)).toBe(true);
+        expect(covers(a, p.corner)).toBe(false);
         expect(a.w).toBeGreaterThanOrEqual(44);
         // Rows may overlap, but the rank and suit at the top of a card always show.
         loose.forEach((b, j) => {

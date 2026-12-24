@@ -4,6 +4,7 @@ import type { Preset } from '@kassino/engine';
 import { LEVELS } from '@kassino/bots';
 import type { Lang } from '../textes.ts';
 import type { Saved } from './partie.ts';
+import { knownTable, type TableLook } from './tables.ts';
 
 const KEY = 'cassino40.v2.';
 
@@ -34,6 +35,7 @@ export interface Settings {
   level: string;
   /** The rules of the next game. */
   preset: Preset;
+  table: TableLook;
   help: boolean;
   sound: boolean;
   /** Moves told twice as fast. */
@@ -49,8 +51,8 @@ export const knownLevel = (level: string): string => ((LEVELS as readonly string
 
 export function loadSettings(): Settings {
   const browser: Lang = typeof navigator !== 'undefined' && /^fr/i.test(navigator.language) ? 'fr' : 'en';
-  const s: Settings = { lang: browser, level: 'rookie', preset: 'khasino', help: true, sound: true, fast: false, buildTip: false, tabTip: false, ...get<Partial<Settings>>('reglages') };
-  return { ...s, level: knownLevel(s.level), preset: s.preset === 'pagat' ? 'pagat' : 'khasino' };
+  const s: Settings = { lang: browser, level: 'rookie', preset: 'khasino', table: 'grenadine', help: true, sound: true, fast: false, buildTip: false, tabTip: false, ...get<Partial<Settings>>('reglages') };
+  return { ...s, level: knownLevel(s.level), preset: s.preset === 'pagat' ? 'pagat' : 'khasino', table: knownTable(s.table) };
 }
 export const saveSettings = (s: Settings) => put('reglages', s);
 

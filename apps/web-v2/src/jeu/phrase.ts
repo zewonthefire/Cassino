@@ -6,6 +6,8 @@ import { buttonsFor, type Button, type Position, type Turn, type View } from './
 
 const itemName = (k: string) => (k[0] === 'B' ? k.slice(2) : cardName(Number(k.slice(2))));
 
+const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
 export interface ButtonFace {
   button: Button;
   label: string;
@@ -14,7 +16,7 @@ export interface ButtonFace {
 }
 
 /**
- * The words on Confirm. A button that lays a card always says so, and is yellow only when that card can do nothing
+ * The words on Confirm, or the moves themselves when there are several. A button that lays a card always says so, and is yellow only when that card can do nothing
  * else. `told`: a refusal was just shown, so the button names its move instead of a bare "Confirm".
  */
 export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts, told = false, names: Names = { me: p.s.toMove, of: () => '' }): ButtonFace[] {
@@ -28,7 +30,7 @@ export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts, told 
     }
     const word = t.button(p.s, button.move, view.options);
     const lays = button.move.type === 'discard';
-    return { button, label: row.length === 1 && view.full && !lays && !told ? t.confirm : t.confirmDo(word), strong: lays ? layOnly && !told : view.full || row.length > 1 };
+    return { button, label: row.length > 1 ? capital(word) : view.full && !lays && !told ? t.confirm : t.confirmDo(word), strong: lays ? layOnly && !told : view.full || row.length > 1 };
   });
   // Same words for two moves: say how many cards each one uses.
   for (const f of faces) {

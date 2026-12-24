@@ -3,21 +3,23 @@
 @font-face { font-family: Hanken; font-weight: 100 900; font-display: block; src: url('./polices/hanken-grotesk.woff2') format('woff2'); }
 
 :root {
-  --piece: #3a1226;
-  --table: #7e1c36;
-  --relief: #66142a;
   --papier: #fffdf8;
   --encre: #2a0e1c;
   --rouge: #c4231c;
   --jaune: #ffe14d;
-  --doux: #ebc9d3;
-  --trait: #9a5c72;
 }
+/* The three tables, and the room around each. test/couleurs.test.ts reads these blocks and measures the contrasts.
+   piece: the room. table, clair, relief: the top, its light and dark parts. doux: quiet text. trait: outlines.
+   filet: lines in sheets. creux: an emptied place in the hand. bord, couture, laiton: the rim. */
+:root, [data-table='grenadine'] { --piece: #3a1226; --table: #7e1c36; --clair: #7e1c36; --relief: #66142a; --doux: #ebc9d3; --trait: #9a5c72; --filet: #6b3a4d; --creux: #30091c; --bord: #7e1c36; }
+[data-table='vert'] { --piece: #10281f; --table: #125236; --clair: #175c3e; --relief: #0e452d; --doux: #cbe0d1; --trait: #5f9079; --filet: #2d5545; --creux: #0a1b15; --bord: #4a2415; --couture: #8a5638; --laiton: #c9a253; }
+[data-table='ancienne'] { --piece: #1c2a2c; --table: #5c3520; --clair: #633a24; --relief: #45250f; --doux: #e3d3bd; --trait: #6f8f92; --filet: #3c5356; --creux: #111b1c; --bord: #3a1e0d; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { height: 100%; }
 body { background: var(--piece); color: var(--papier); font: 500 14px/1.3 Hanken, system-ui, sans-serif; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 button[aria-disabled='true'] { cursor: default; }
+html { background: var(--piece); }
 button:focus-visible { outline: 3px solid var(--papier); outline-offset: 2px; }
 svg { display: block; }
 ul, ol { list-style: none; }
@@ -47,7 +49,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .cible { outline: 3px dashed var(--jaune); outline-offset: 1.5px; }
 .carte.dedans { box-shadow: 0 0 0 3px var(--encre), 0 0 0 5px var(--jaune); }
 .visee { outline: 4px solid var(--jaune); outline-offset: 3px; }
-.emportee { opacity: 0.35; }
+/* What a dragged card leaves: an opaque hollow, through which nothing shows. */
+.emportee.carte { background: var(--creux); box-shadow: none; outline: none; }
+.emportee > * { visibility: hidden; }
 .coche { position: absolute; right: -6px; top: -8px; width: 21px; height: 21px; border-radius: 50%; background: var(--encre); color: var(--jaune); box-shadow: 0 0 0 2px var(--jaune); display: grid; place-items: center; z-index: 5; }
 .coche svg { width: 13px; height: 13px; stroke-width: 3.4; }
 .pastille { display: inline-flex; align-items: center; gap: 1px; background: var(--papier); color: var(--encre); border-radius: 3px; padding: 0 3px; font: 700 0.92em/1.18 Rowdies, sans-serif; white-space: nowrap; vertical-align: baseline; }
@@ -64,7 +68,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 /* ---------------------------------------------------------------- the game: five bands of fixed height, the table takes the rest */
 .partie { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
 .jeu { height: 100%; max-width: 640px; margin: 0 auto; display: grid; grid-template-rows: 100px minmax(0, 1fr) 60px 52px 124px; row-gap: 4px; padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(8px + env(safe-area-inset-bottom)) env(safe-area-inset-left); }
-.haut { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; padding: 4px 2px 0; }
+.haut { grid-row: 1; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; padding: 4px 2px 0; }
 .coin { display: flex; flex-direction: column; }
 .lui { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; min-width: 0; max-width: 400px; width: 100%; margin: 0 auto; }
 .portrait { text-align: center; }
@@ -78,7 +82,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .avoir { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .tas { position: relative; width: 52px; height: 50px; flex: none; }
 .tas .carte { --cw: 52px; --ch: 50px; --fs: 21px; --tb: 25px; }
-.tas .dessus { animation: none; }
+.tas .dessus, .tas .volees .carte { touch-action: none; }
 .tas .derniere { position: absolute; inset: auto 1px 1px; height: 12px; background: var(--doux); color: var(--encre); font: 700 calc(12px * var(--k, 1))/12px Hanken, sans-serif; text-align: center; white-space: nowrap; border-radius: 0 0 4px 4px; letter-spacing: -0.01em; }
 .tas .vide { display: block; width: 52px; height: 50px; border: 2px dashed var(--trait); border-radius: 5px; }
 .tas .volees { position: absolute; left: 58px; top: 0; display: flex; gap: 8px; z-index: 6; }
@@ -95,17 +99,37 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .points { display: flex; flex-wrap: wrap; gap: 3px; align-content: center; font-size: 13px; min-width: 0; max-width: 88px; }
 .explique { padding: 4px 8px; display: grid; align-items: center; border-left: 4px solid var(--papier); background: var(--piece); font-size: calc(14px * var(--k, 1)); line-height: 1.22; font-weight: 600; pointer-events: none; z-index: 8; }
 .gain { position: absolute; left: 50%; bottom: 2px; padding: 3px 7px; border-radius: 4px; background: var(--papier); box-shadow: 0 0 0 2px var(--encre); color: var(--encre); font: 700 17px/1.1 Rowdies, sans-serif; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
+/* The count of what was just taken stands where the label is. */
+.tas:has(.gain) .derniere { visibility: hidden; }
 @keyframes gain { 0% { opacity: 0; transform: translate(-50%, 10px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
 
-.table { position: relative; margin: 0 6px; background: var(--table); border-radius: 22px; overflow: hidden; }
-.table::before { content: ''; position: absolute; left: 14%; right: 14%; bottom: -34px; height: 78px; border-radius: 50%; background: var(--relief); }
+.table { grid-area: 2 / 1; position: relative; margin: 0 6px; background: var(--table); border-radius: 22px; overflow: hidden; }
+:root[data-table='grenadine'] .table::before { content: ''; position: absolute; left: 14%; right: 14%; bottom: -34px; height: 78px; border-radius: 50%; background: var(--relief); }
+:root:not([data-table='grenadine']) .table { box-shadow: 0 0 0 4px var(--bord); }
 .table > * { position: absolute; }
-.libre { touch-action: none; --fs: min(clamp(17px, calc(var(--cw) * 0.44), 34px), calc(var(--pas) * 0.68)); }
-.fantome { border: 2.5px dashed var(--papier); border-radius: 6px; display: grid; place-items: center; font: 700 calc(var(--cw) * 0.46)/1 Rowdies, sans-serif; pointer-events: none; z-index: 1; }
+.fond, .objet { left: 0; top: 0; pointer-events: none; }
+.objet { transition: opacity 0.2s; }
+.objet svg { width: 100%; height: 100%; overflow: visible; }
+.fumee path { opacity: 0.5; animation: fumee 5s ease-in-out infinite alternate; }
+.fumee path + path { opacity: 0.35; animation-delay: -2.5s; }
+@keyframes fumee { from { transform: translate(-1.5px, 2px); } to { transform: translate(1.5px, -2px); } }
+.libre, .construction .prendre { touch-action: none; }
+.libre { --fs: min(clamp(17px, calc(var(--cw) * 0.44), 34px), calc(var(--pas) * 0.68)); }
+.fantome { border: 2.5px dashed var(--papier); border-radius: 6px; display: grid; place-items: center; font: 700 calc(var(--cw) * 0.46)/1 Rowdies, sans-serif; pointer-events: none; }
+/* In a lower row it lies over a card: its own ground, so that its rank reads. */
+.fantome.dessous { background: var(--table); }
 .trace { border: 2px dashed var(--doux); border-radius: 8px; display: grid; place-items: center; text-align: center; font-weight: 650; font-size: 15px; padding: 0 10px; color: var(--papier); }
-/* What the person says, on their side of the table. */
-.bulle.mienne { left: 10px; bottom: 10px; background: var(--papier); z-index: 25; }
-.bulle.mienne::before { left: 16px; bottom: -8px; border: 7px solid transparent; border-top: 9px solid var(--papier); border-bottom: 0; }
+/* The button that talks, over the table's bottom left corner, and what the person says with it. */
+.causer { grid-area: 2 / 1; position: relative; margin: 0 6px; pointer-events: none; }
+.causer > * { position: absolute; pointer-events: auto; }
+.parler { z-index: 24; border-radius: 12px; }
+.parler svg { width: 100%; height: 100%; }
+.parler[aria-expanded='true'] svg { opacity: 0.55; }
+.bulle.mienne { left: 58px; bottom: 11px; background: var(--papier); z-index: 25; pointer-events: none; white-space: nowrap; box-shadow: 0 0 0 2px var(--encre); }
+.bulle.mienne::before { border-right-color: var(--papier); }
+.ailleurs { position: fixed !important; inset: 0; z-index: 49; }
+.phrases { z-index: 50; left: 5px; bottom: var(--bas); display: grid; grid-template-columns: repeat(2, minmax(134px, auto)); gap: 6px; padding: 8px; background: var(--piece); border: 3px solid var(--papier); border-radius: 10px; }
+.phrases button { min-height: 44px; padding: 0 10px; border-radius: 6px; background: var(--papier); color: var(--encre); font-weight: 700; font-size: 15px; white-space: nowrap; text-align: center; }
 .montre { left: 50%; top: 10px; z-index: 20; transform: translateX(-50%); }
 .montre .carte { --cw: 84px; --ch: 116px; }
 .cri { inset: 0; display: grid; place-items: center; font: 700 52px/1 Rowdies, sans-serif; color: var(--jaune); -webkit-text-stroke: 8px var(--encre); paint-order: stroke fill; z-index: 30; pointer-events: none; animation: cri 0.9s both; }
@@ -155,20 +179,20 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .moi .points { grid-column: 1 / 3; grid-row: 2; align-self: end; flex-wrap: nowrap; gap: 2px; max-width: none; --p: 12px; height: 17px; }
 .moi .points .pastille { padding: 0 1.5px; letter-spacing: -0.03em; }
 .moi .actions { grid-column: 3; grid-row: 1 / 3; }
-.actions { display: flex; gap: 16px; min-width: 0; }
+.actions { display: flex; gap: 8px; min-width: 0; }
 .btn { flex: 1; min-width: 0; height: 50px; border-radius: 7px; background: var(--jaune); color: var(--encre); font: 750 calc(var(--t, 17px) * var(--k, 1))/1.12 Hanken, sans-serif; text-align: center; padding: 0 6px; }
 .btn.second { background: none; color: var(--papier); box-shadow: inset 0 0 0 2px var(--papier); }
 .btn.repos { background: none; box-shadow: inset 0 0 0 2px var(--trait); color: var(--doux); font-weight: 600; }
-.actions.n2 .btn { --t: 15px; padding: 0 2px; }
-.actions.n3 .btn { --t: 13px; line-height: 1.08; padding: 0 1px; letter-spacing: -0.02em; }
-.actions.n3 { gap: 16px; }
+.actions.n2 .btn { --t: 14px; padding: 0 2px; }
+.actions.n3 .btn { --t: 14px; line-height: 1.08; padding: 0 1px; letter-spacing: -0.025em; }
+.actions.n3 { gap: 6px; }
 
 /* the hand */
 .main { position: relative; }
 .main > * { position: absolute; }
 .main .carte { touch-action: none; }
 /* Emptied places: a flat hollow, quieter than a card, never drawn over one. */
-.main .trou { background: #30091c; border-radius: 5px; }
+.main .trou { background: var(--creux); border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--trait); }
 .main .carte .coche { right: -3px; top: -9px; }
 .main .carte { --fs: 28px; --tb: 38px; }
 .main .carte.pts:not(.rouge) { box-shadow: 0 0 0 1.5px var(--papier); }
@@ -188,18 +212,16 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .tenue { z-index: 5; }
 
 /* ---------------------------------------------------------------- sheets */
-.voile { position: fixed; inset: 0; z-index: 60; background: rgb(30 6 18 / 0.72); display: flex; align-items: flex-end; justify-content: center; }
+.voile { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--piece) 55%, #000); background: color-mix(in srgb, color-mix(in srgb, var(--piece) 60%, #000) 74%, transparent); display: flex; align-items: flex-end; justify-content: center; }
 .feuille { width: 100%; max-width: 560px; max-height: min(88%, 720px); background: var(--piece); border-top: 4px solid var(--papier); display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
 .feuille header, .ouverte header { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 16px; }
 .contenu { overflow-y: auto; padding: 0 16px 18px; overscroll-behavior: contain; }
 .contenu h3 { margin: 16px 0 8px; font-size: 17px; }
-.ligne { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid #6b3a4d; font-size: 16px; font-weight: 600; }
+.ligne { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--filet); font-size: 16px; font-weight: 600; }
 .ligne b { font-weight: 700; }
 .ligne small { color: var(--doux); font-size: 13px; }
 .ligne.quitter { margin-top: 16px; }
-.mots { display: flex; flex-wrap: wrap; gap: 8px; }
-.mots button { min-height: 44px; padding: 0 14px; border-radius: 6px; box-shadow: inset 0 0 0 2px var(--trait); font-weight: 650; font-size: 15px; }
-.journal li { padding: 8px 0; border-top: 1px solid #6b3a4d; font-size: 15px; line-height: 1.4; }
+.journal li { padding: 8px 0; border-top: 1px solid var(--filet); font-size: 15px; line-height: 1.4; }
 .journal .a-moi { color: var(--papier); }
 .journal li:not(.a-moi) { color: var(--doux); }
 .journal .dernier { font-size: 16px; color: var(--papier); padding: 2px 0 12px; }
@@ -260,12 +282,24 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .choix .b { font-size: 12px; line-height: 1.2; color: var(--doux); }
 .choix .on { background: var(--papier); color: var(--encre); }
 .choix .on .b { color: #5b3445; }
-.nombre { display: grid; grid-template-columns: 0.7fr 0.7fr 1.15fr 1fr; box-shadow: inset 0 0 0 2px #8d566a; border-radius: 7px; }
+.nombre { display: grid; grid-template-columns: 0.7fr 0.7fr 1.15fr 1fr; box-shadow: inset 0 0 0 2px var(--trait); border-radius: 7px; }
 .nombre button { min-height: 44px; text-align: center; font-weight: 650; font-size: 14px; line-height: 1.15; }
 .nombre button[aria-disabled='true'] { color: var(--doux); }
 .nombre span { display: block; white-space: nowrap; font-size: calc(14px * var(--k, 1)); height: 18px; }
 .nombre small { display: block; white-space: nowrap; height: 16px; font-size: calc(12px * var(--k, 1)); font-weight: 500; }
 .nombre .on { background: var(--papier); color: var(--encre); border-radius: 7px; font-size: 17px; }
+/* Three small tables: the picture fills the button, its name on top. */
+.tables { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tables button { position: relative; height: 46px; border-radius: 9px; overflow: hidden; background: var(--table); color: var(--papier); display: grid; grid-template-columns: 100%; place-items: center; text-align: center; }
+.tables button[data-table='grenadine'] { box-shadow: inset 0 0 0 1.5px var(--trait); }
+.tables button > svg { position: absolute; }
+.tables .vignette { inset: 0; width: 100%; height: 100%; }
+.tables button > svg:not(.vignette) { right: 4px; top: 50%; width: 20px; height: 24px; margin-top: -12px; }
+.tables span { position: relative; width: 100%; padding: 0 5px; font: 700 calc(14px * var(--k, 1))/18px Hanken, sans-serif; white-space: nowrap; }
+.tables button[data-table='ancienne'] span { padding-right: 24px; }
+.tables button[aria-checked='true']::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--papier); border-radius: 9px; }
+.contenu .tables { margin: 4px 0 12px; }
+.contenu .tables button { height: 60px; }
 .btn.grand { flex: none; width: 100%; height: 52px; --t: 18px; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .duo button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 650; }
@@ -274,7 +308,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .verdict { font-size: 34px; letter-spacing: -0.015em; }
 .belle { font-size: 15px; line-height: 1.4; }
 .decompte { border-collapse: collapse; width: 100%; font-size: 14px; table-layout: fixed; }
-.decompte th, .decompte td { height: 27px; border-top: 1px solid #6b3a4d; font-weight: 550; padding: 0; text-align: center; }
+.decompte th, .decompte td { height: 27px; border-top: 1px solid var(--filet); font-weight: 550; padding: 0; text-align: center; }
 .decompte thead th, .decompte thead td { border-top: 0; font-weight: 750; height: 22px; }
 .decompte tr > :first-child { width: 28%; text-align: left; }
 .decompte tr > :last-child { width: 28%; text-align: right; }
@@ -330,13 +364,13 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .moi .points { max-width: none; --p: 13px; gap: 4px; }
   .large .moi .points .pastille { padding: 0 3px; letter-spacing: 0; }
   .large .btn { height: 54px; }
-  .large .actions.n2 .btn { --t: 17px; }
+  .large .actions.n2 .btn { --t: 16px; }
   .large .actions.n3 .btn { --t: 15px; }
   .large .montre .carte { --cw: 104px; --ch: 144px; }
   .large .construction .valeur b { font-size: 46px; }
   .large .construction .visage { width: 38px; height: 38px; left: -12px; top: -14px; }
   .large .construction .resume { left: calc(var(--tete) + 56px); font-size: 14px; }
-  .colonne { border-left: 2px solid #6b3a4d; padding: 16px 18px; overflow-y: auto; }
+  .colonne { border-left: 2px solid var(--filet); padding: 16px 18px; overflow-y: auto; }
   .colonne h2 { margin-bottom: 10px; }
   .voile { align-items: center; }
   .feuille { border: 3px solid var(--papier); border-radius: 10px; }
@@ -346,7 +380,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 /* A low computer window: the sentence and Confirm share a line, the table gets the room. */
 @media (min-width: 1000px) and (min-height: 480px) and (max-height: 779px) {
   .large .jeu { grid-template: 100px minmax(0, 1fr) 58px 124px / minmax(0, 1fr) minmax(0, 1.05fr); padding: 4px 12px; row-gap: 6px; }
-  .large .haut, .large .table, .large .main { grid-column: 1 / -1; }
+  .large .haut, .large .table, .large .causer, .large .main { grid-column: 1 / -1; }
   .large .lui { max-width: 480px; grid-template-columns: 76px minmax(0, 1fr); }
   .large .portrait .visage { width: 76px; height: 74px; }
   .large .portrait .visage svg { height: 78px; margin-top: -4px; }
@@ -357,11 +391,13 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .phrase p { font-size: 22px; line-height: 28px; text-align: left; }
   .large .phrase p.petite { font-size: 20px; line-height: 26px; }
   .large .moi { grid-template: 37px 18px / 52px 100px minmax(0, 1fr); }
+  .large .actions.n2 .btn { --t: 15px; }
   .large .actions.n3 .btn { --t: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gain, .cri { animation-name: fondu; }
+  .fumee path { animation: none; }
   .gain { transform: translateX(-50%); }
   @keyframes fondu { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
 }

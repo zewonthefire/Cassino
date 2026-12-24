@@ -116,11 +116,18 @@ export function justAfter(before: State, m: Move): State {
   return s;
 }
 
-/** The person's hand by fixed places: sorted once at the deal; a played card leaves a hole. */
-export function places(g: Game, s: State): (number | null)[] {
+/** From this many cards on, the hand is a single row of whole cards. */
+export const ONE_ROW = 5;
+
+/**
+ * The person's hand by fixed places: sorted once at the deal; a played card leaves a hole. `row`: the hand as it
+ * was when the turn began. Once it fits in one row the holes close, and only then.
+ */
+export function places(g: Game, s: State, row: readonly number[] = []): (number | null)[] {
   const me = g.saved.seat;
   const now = s.hands[me];
-  const dealt = g.log.filter((e) => e.seat === me && e.before.deal === s.deal && !now.includes(e.move.card)).map((e) => e.move.card);
+  const held = now.every((c) => row.includes(c)) ? row : now;
+  const dealt = held.length <= ONE_ROW ? held.filter((c) => !now.includes(c)) : g.log.filter((e) => e.seat === me && e.before.deal === s.deal && !now.includes(e.move.card)).map((e) => e.move.card);
   const rank = (c: number) => (c % 10) * 4 + Math.floor(c / 10);
   return [...now, ...dealt].sort((a, b) => rank(a) - rank(b)).map((c) => (now.includes(c) ? c : null));
 }

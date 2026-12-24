@@ -7,6 +7,7 @@ import { rivals, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
 import { TEXTS, type Names, type Texts } from '../textes.ts';
 import { Face, Icon, Rich } from './dessins.tsx';
+import { TablePicker } from './Tapis.tsx';
 
 /** The opponents, one per level of the bots' package. The experimental level stands apart. */
 export function Picker({ preset, level, onPick, record, t }: { preset: Preset; level: string; onPick: (l: string) => void; record: Record2; t: Texts }) {
@@ -110,8 +111,9 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
           </button>
         ))}
       </div>
+      <TablePicker look={settings.table} onPick={(table) => setSettings({ ...settings, table })} t={t} />
       <button type="button" data-ajuste className={`btn grand${saved ? ' second' : ''}`} onClick={onPlay}>
-        {saved ? `${t.newGame}, ${p.name[lang]}` : t.play}
+        {saved ? t.newGameWith(p.name[lang]) : t.play}
       </button>
       <div className="duo">
         <button type="button" onClick={onRules}>

@@ -23,6 +23,7 @@ Add these to the address. They can be combined.
 | `?position=<name>` | Opens the game on a prepared table. Nothing is saved or counted. |
 | `?vitesse=4` | Plays every animation and wait 4 times faster (0.25 to 20). |
 | `?graine=123` | Deals the same cards at every new game, and the computer answers the same way. |
+| `?table=vert` | Opens on that table: `grenadine`, `vert` or `ancienne`. It is kept, like a choice made on the home screen. |
 
 Positions:
 
@@ -47,6 +48,8 @@ Positions:
 | `src/jeu/scene.ts` | Moves told beat by beat; one clock for every wait and animation |
 | `src/jeu/retour.ts` | What Escape and the phone's back button close |
 | `src/jeu/ajuster.ts` | Labels that get smaller when the phone enlarges text |
+| `src/jeu/tables.ts`, `src/composants/Tapis.tsx` | The three tables; their colours are in `src/style.css`, their contrasts in `test/couleurs.test.ts` |
+| `src/composants/Dire.tsx` | The button that talks |
 | `src/jeu/glisser.ts`, `son.ts`, `voix.ts`, `personnages.ts` | Dragging, sounds, table talk, characters |
 | `src/jeu/positions.ts` | The prepared tables above |
 | `src/textes.ts` | Every word, French and English. A sentence is a list, longest first: the first that fits is shown. |

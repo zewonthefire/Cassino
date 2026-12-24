@@ -14,8 +14,8 @@ export interface DragEvents {
   cancel: () => void;
 }
 
-/** Below this the finger only slipped: it is a tap. A mouse is steadier. */
-const START = { touch: 24, mouse: 10 };
+/** Below this the finger only slipped: it is a tap on the card where it landed. A mouse is steadier. */
+const START = { touch: 25, mouse: 10 };
 const MAGNET = 24;
 const ABOVE = 40;
 
@@ -33,8 +33,8 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-hand],[data-item]');
     if (!el || !ev.can()) return;
     const key = el.dataset.hand !== undefined ? `H:${el.dataset.hand}` : el.dataset.item!;
-    // A build is too big to carry; it is a target only.
-    if (key[0] === 'B') return;
+    // A build is too big to carry: it is a target, or a tap, even a slipped one.
+    const carried = key[0] !== 'B';
     const x0 = e.clientX;
     const y0 = e.clientY;
     const id = e.pointerId;
@@ -91,7 +91,7 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
       x = m.clientX;
       y = m.clientY;
       if (!ghost) {
-        if (Math.hypot(x - x0, y - y0) < (e.pointerType === 'mouse' ? START.mouse : START.touch)) return;
+        if (!carried || Math.hypot(x - x0, y - y0) < (e.pointerType === 'mouse' ? START.mouse : START.touch)) return;
         begin();
       }
       m.preventDefault();
@@ -124,7 +124,7 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
       // Still on its card: the browser's own click follows.
       if (!was && !slipped) return;
       swallow = performance.now() + 400;
-      if (!was) return ev.tap(key);
+      if (!was) return Math.hypot(x - x0, y - y0) < START.touch ? ev.tap(key) : undefined;
       if (home && !target) ev.tap(key);
       else if (target) ev.drop(key, target.key);
       else if (inside) ev.drop(key, 'table');

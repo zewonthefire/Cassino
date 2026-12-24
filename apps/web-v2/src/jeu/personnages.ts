@@ -34,14 +34,14 @@ const PERSONAS: Record<string, Persona> = {
     colour: '#CBB0F2',
     name: { fr: 'Virgule', en: 'Digit' },
     level: { fr: 'Habitué', en: 'Regular' },
-    about: { fr: 'Pèse ses constructions et prévoit ta réponse.', en: 'Weighs each build and expects your reply.' },
+    about: { fr: 'Pèse ses constructions et prévoit ta réponse.', en: 'Weighs each build and plans for your reply.' },
   },
   sharp: {
     drawing: 'malice',
     colour: '#FF7D66',
     name: { fr: 'Malice', en: 'Mischief' },
     level: { fr: 'Redoutable', en: 'Sharp' },
-    about: { fr: 'Imagine de nombreuses donnes avant chaque coup.', en: 'Imagines many deals before each move.' },
+    about: { fr: 'Imagine de nombreuses donnes avant chaque coup.', en: 'Plays out many deals before each move.' },
   },
   master: {
     drawing: 'legende',
@@ -138,7 +138,7 @@ const LINES: Record<Drawing, Record<Lang, Record<LineKind, string[]>>> = {
   },
   malice: {
     fr: { start: ['Installe-toi. À ton aise.', 'Prends ton temps. Ou pas.', 'Surveille bien ton tas.'], capture: ['Trop facile.', 'Comme c’est gentil.'], steal: ['Ni vu ni connu.', 'Fallait surveiller.'], burned: ['Joli. Pour cette fois.', 'Je m’en souviendrai.'], lost: ['On remet ça ?', 'Ça n’arrivera pas deux fois.'], won: ['Sans forcer.', 'Je m’y attendais.'] },
-    en: { start: ['Do sit down. Get comfy.', 'Take your time. Or don’t.', 'Do watch your pile.'], capture: ['Too easy.', 'How very kind.'], steal: ['Nobody saw that.', 'Should’ve watched it.'], burned: ['Nice. Just this once.', 'I’ll remember that.'], lost: ['Go again?', 'Won’t happen twice.'], won: ['Didn’t even try.', 'Saw that coming.'] },
+    en: { start: ['Do sit down. Get comfy.', 'Take your time. Or don’t.', 'Do watch your pile.'], capture: ['Too easy.', 'How very kind.'], steal: ['Nobody saw that.', 'Should’ve watched it.'], burned: ['Nice. I’ll allow it, once.', 'I’ll remember that.'], lost: ['Go again?', 'Won’t happen twice.'], won: ['Didn’t even try.', 'Saw that coming.'] },
   },
   legende: {
     fr: { start: ['Encore une ? Avec plaisir.', 'Je connais cette table.', 'Voyons ce que tu tentes.'], capture: ['Voilà.', 'Déjà vu.'], steal: ['Un classique.', 'Un tas, ça se garde.'], burned: ['Ah. Joli.', 'Ça faisait longtemps.'], lost: ['On apprend toujours.', 'Bien joué.'], won: ['Encore une.', 'Belle partie.'] },
