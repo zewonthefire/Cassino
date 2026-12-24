@@ -95,6 +95,7 @@ export function Recit({ told, places, t, width }: { told: Told[]; /** A line for
     const lines = at(size).map((i, n) => (i < 0 ? rows[n].widths.length - 1 : i));
     setPick((old) => (old.size === size && old.lines.join() === lines.join() ? old : { size, lines }));
   }, [key, width, fonts]);
+  const lineOf = (x: Told, n: number) => x.lines[Math.min(pick.lines[n] ?? 0, x.lines.length - 1)];
   return (
     <div className="phrase recit" ref={box}>
       <ol style={{ '--k': pick.size, '--places': places } as React.CSSProperties}>
@@ -102,8 +103,8 @@ export function Recit({ told, places, t, width }: { told: Told[]; /** A line for
           <li key={x.key} className={x.bad ? 'mal' : undefined}>
             <Face level={x.guest.level} colour={x.guest.colour} />
             <p>
-              {x.name && <span className="hors">{x.name} </span>}
-              <Rich text={x.lines[Math.min(pick.lines[n] ?? 0, x.lines.length - 1)]} t={t} />
+              {x.name && !lineOf(x, n).startsWith(x.name) && <span className="hors">{x.name} </span>}
+              <Rich text={lineOf(x, n)} t={t} />
             </p>
             <div className="essai" aria-hidden="true">
               {x.lines.map((l) => (

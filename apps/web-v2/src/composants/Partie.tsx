@@ -43,7 +43,9 @@ export interface PartieProps {
   onHome: () => void;
   onEnd: (g: Game) => void;
   /** Two people on one phone: what comes after the person's move, instead of a computer's turn. */
-  pass?: (g: Game) => void;
+  pass?: (g: Game, said: Quick | null) => void;
+  /** Two people on one phone: what the other one said during their turn. */
+  told?: Quick | null;
   onMoved?: (g: Game) => void;
 }
 
@@ -53,12 +55,12 @@ interface Screen {
   x: Shown;
 }
 /** What is in a bubble, and whose it is. */
-type Says = ({ kind: 'understood'; seat: number } | { kind: 'coup' | 'line' | 'cry' | 'announce'; i: number; seat: number } | { kind: 'start'; seat: number } | { kind: 'reply'; q: ReplyKind; pick: number; seat: number }) | null;
+type Says = ({ kind: 'dit'; q: Quick; seat: number } | { kind: 'understood'; seat: number } | { kind: 'coup' | 'line' | 'cry' | 'announce'; i: number; seat: number } | { kind: 'start'; seat: number } | { kind: 'reply'; q: ReplyKind; pick: number; seat: number }) | null;
 /** A sentence kept as a function, so that changing the language changes it too. */
 type Line = (lang: Settings['lang']) => string[];
 type Panel = 'menu' | 'journal' | 'rules' | 'counter' | { build: Build } | null;
 
-export function Partie({ game, fresh, speed, settings, setSettings, touches, answers, onHome, onEnd, pass, onMoved }: PartieProps) {
+export function Partie({ game, fresh, speed, settings, setSettings, touches, answers, onHome, onEnd, pass, told: saidBefore, onMoved }: PartieProps) {
   const t = TEXTS[settings.lang];
   const { help } = settings;
   const me = game.saved.seat;
@@ -102,6 +104,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const [order, setOrder] = useState<Order | null>(game.saved.order ?? null);
   /** How many times each kind of words was answered: the two answers take turns. */
   const told = useRef(new Map<ReplyKind, number>());
+  /** The yellow tabs were explained on this screen: a move played then settles it. */
+  const tabSeen = useRef(false);
+  /** Two people on one phone: said during this turn, read by the other one when the phone reaches them. */
+  const saying = useRef<Quick | null>(null);
   const quiet = useRef<ReturnType<typeof setTimeout>>(undefined);
   const answering = useRef<{ timer?: ReturnType<typeof setTimeout>; until: number }>({ until: 0 });
   /** The hand as it was when the person's last move began: its hole closes during the others' turn. */
@@ -260,8 +266,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     setOrder(g.saved.order ?? null);
     onMoved?.(g);
     if (g.test) return;
-    // Until the person plays, the game left on the home screen stays there. The last one stays until its score is seen.
-    if (begun(g)) saveGame(g.saved);
+    // The last one stays until its score is seen.
+    saveGame(g.saved);
     // A game that another level finished says nothing about this one.
     if (g.s.done && !g.saved.standIn && !g.saved.people) {
       const r = resultOf(g);
@@ -412,21 +418,29 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     stage.current = st;
     let live = true;
     const begin = async () => {
+      if (saidBefore) {
+        setSays({ kind: 'dit', q: saidBefore, seat: next });
+        // What was said is read before the move, that the big sentence tells anyway.
+        answering.current.until = Infinity;
+      }
       if (opening !== game) {
         setSay(() => ['']);
         await st.wait(500);
         await tell(opening, game);
       } else if (fresh && !game.log.length) {
-        setSays({ kind: 'start', seat: next });
-        setSay(() => ['Cassino 40']);
+        if (!pass) setSays({ kind: 'start', seat: next });
+        const first = game.s.toMove;
+        setSay((lang) => [TEXTS[lang].starts(first === me ? null : namesIn(lang).of(first))]);
         // The hand is drawn once its zone is measured, at the end of this same task.
         await null;
         refocus();
         await tellDeal(st, root.current!);
       } else if (game.log.length) {
         const i = game.log.map((e) => e.seat !== me).lastIndexOf(true);
-        if (i >= 0 && !round) setSays({ kind: 'coup', i, seat: game.log[i].seat });
+        if (i >= 0 && !round && !saidBefore) setSays({ kind: 'coup', i, seat: game.log[i].seat });
       }
+      // The hand must be there to receive the keyboard's focus.
+      await null;
       if (!live) return;
       if (game.s.toMove === me) {
         myTurn();
@@ -501,6 +515,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     if (pile >= 0 && !a.refusal && a.turn.touched.length > turn.touched.length) robbed.current = { seat: pile, at: performance.now() };
     take(a);
     if (a.refusal) shake(key);
+    // "Locked" is a word of the game: a touch on it says what it means.
+    const locked = key[0] === 'B' && a.turn.card === null && s.builds.some((b) => b.value === Number(key.slice(2)) && b.sets > 1);
+    if (locked && a.refusal?.why === 'noHand' && a.refusal.count === 1) setReply({ lines: t.refuse(s, a.refusal, names).map((x) => `${t.lockedWhy} ${x}`), no: true });
+    else if (locked && !a.refusal && a.turn.touched.length === 1) setReply({ lines: [`${t.lockedWhy} ${t.whichCard([])[1]}`], no: false });
   };
 
   // One list of drag callbacks, always the latest ones.
@@ -577,6 +595,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   if (advised) {
     const holds = (f: (typeof faces)[number]) => (f.button.kind === 'play' ? f.button.move === advised : f.button.moves.includes(advised));
     faces.sort((a, b) => Number(holds(b)) - Number(holds(a)));
+    // One answer in yellow: the hint's.
+    if (faces.some(holds)) for (const f of faces) f.strong = holds(f);
   }
   // A button whose words just changed ignores presses for 300 ms: a double tap must not play another move.
   const signature = faces.map((f) => f.label + f.button.key + turn.card + turn.touched.join()).join('|');
@@ -614,7 +634,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       return;
     }
     const before = truth.current;
-    if (newBuild && f.button.move.type === 'build') setSettings({ ...settings, buildTip: true });
+    const building = !!newBuild && f.button.move.type === 'build';
+    if (building || (tabSeen.current && !settings.tabTip)) setSettings({ ...settings, buildTip: settings.buildTip || building, tabTip: settings.tabTip || tabSeen.current });
     const after = playOn(before, f.button.move);
     // The keyboard's focus goes to the neighbour of the card that leaves.
     const cards = [...hand.current!.querySelectorAll<HTMLElement>('[data-hand]')];
@@ -639,7 +660,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     else if (pass) {
       // Time to see one's own move land, then the phone changes hands.
       await stage.current!.wait(700);
-      pass(after);
+      pass(after, saying.current);
     } else await theirTurns();
   };
   // Until the first build is played, a note on the table says what building is and the risk, where the build will
@@ -749,14 +770,18 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   /** With several others, the moves of the round, one line each: written as they come, and there until the first touch. */
   const recap: Told[] =
     !round || frozen || screen.g.s.done || !(phase === 'moving' || resting) || coming ? []
-      : [...roundOf(screen.g.log, me, s.deal), ...(falling ? [falling] : [])].map((e) => ({ key: String(screen.g.log.indexOf(e)), guest: guests[e.seat]!, name: names.of(e.seat), lines: t.did(e.before, e.move, names), bad: harm(e, me) > 0 }));
+      : [...roundOf(screen.g.log, me, s.deal), ...(falling ? [falling] : [])].map((e) => ({ key: String(screen.g.log.indexOf(e)), guest: guests[e.seat]!, name: names.of(e.seat), lines: [...(begun(screen.g) ? [] : [`${names.of(e.seat)} ${t.did(e.before, e.move, names)[0]}`]), ...t.did(e.before, e.move, names)], bad: harm(e, me) > 0 }));
   if (recap.length && slow !== null) recap.push({ key: 'pense', guest: guests[slow]!, name: '', lines: t.thinking(names.of(slow)), bad: false });
   // What there is to say besides stands on the table, at the place of the person's next build; else over the moves.
   const tip = resting && recap.length && aside ? aside(settings.lang) : null;
   const tipOnTable = !!tip && !s.builds.some((b) => b.owner === me) && !losses.some((l) => l.from === me);
   const listed = recap.length > 0 && (!tip || tipOnTable);
+  // What the yellow tabs mean, once: over the first cards of the first game, until the person plays.
+  const tabNote = resting && help && !settings.tabTip && !tip && !losses.length && !s.builds.some((b) => b.owner === me || b.owner === partner) && [...(tabs?.values() ?? [])].some((x) => x.take) ? t.tabTip : null;
+  if (tabNote) tabSeen.current = true;
+  const note = newBuild && !losses.some((l) => l.from === me) ? t.buildNote(s, newBuild, !pass && whyOf(position!, newBuild).risk?.kind !== 'card') : tipOnTable ? tip!.at(-1)! : tabNote;
   const roundSaid = () => t.round([...(aside ? [aside(settings.lang)[0]] : []), ...since.map((e) => `${names.of(e.seat)} ${t.did(e.before, e.move, names)[0]}`)]);
-  const heard = coming ? t.arriving(names.of(slow), null) : !round || (mine && !resting) || frozen ? lines[0] : resting ? roundSaid() : phase === 'moving' && aside ? aside(settings.lang)[0] : '';
+  const heard = coming ? t.arriving(names.of(slow), null) : !round || (mine && !resting) || frozen ? [lines[0], ...(newBuild && note ? [note] : [])].join(' ') : resting ? roundSaid() : phase === 'moving' && aside ? aside(settings.lang)[0] : '';
 
   /** A pile on screen: without the cards the move being told already took, nor those of the turn being composed. */
   const pileOf = (seat: number): PileView => {
@@ -779,8 +804,9 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   let bubble = '';
   const speaker = says ? levels[says.seat] : '';
-  // People speak for themselves.
-  if (!speaker) bubble = '';
+  if (says?.kind === 'dit') bubble = t.quick[says.q];
+  // Two people: each move is announced by whoever played it, with their own face. The rest they say themselves.
+  else if (!speaker && !(pass && says?.kind === 'coup')) bubble = '';
   else if (says?.kind === 'start') bubble = linesOf(speaker, settings.lang, 'start')[game.saved.seed % 3];
   else if (says?.kind === 'understood') bubble = t.understood;
   else if (says?.kind === 'reply') bubble = repliesOf(speaker, settings.lang, says.q, says.seat === partner)[says.pick];
@@ -797,6 +823,11 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     clearTimeout(a.timer);
     if (settings.sound && (q === 'haibo' || q === 'ebanah')) shout(q, settings.lang);
     setWords({ quick: q });
+    if (pass) {
+      saying.current = q;
+      a.timer = setTimeout(() => setWords(null), 1400 / speed);
+      return;
+    }
     // One answer: whoever played last, else the player on the right.
     const lastSeat = truth.current.log.at(-1)?.seat;
     const seat = lastSeat === undefined || lastSeat === me ? next : lastSeat;
@@ -822,7 +853,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     truth.current = { ...truth.current, saved: { ...truth.current.saved, order: next } };
     // Whoever is thinking starts again with what was just said.
     ahead.current = null;
-    if (begun(truth.current) && !truth.current.test) saveGame(truth.current.saved);
+    if (!truth.current.test) saveGame(truth.current.saved);
     setWords({ order: next });
     a.timer = setTimeout(() => {
       setWords(null);
@@ -844,7 +875,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   let sheet: ReactNode = null;
   if (panel === 'menu')
     sheet = (
-      <Menu t={t} settings={settings} setSettings={setSettings} onOpen={setPanel} onQuit={onHome} counter={!pass} preset={game.saved.preset} kept={!game.test && begun(screen.g)} />
+      <Menu t={t} settings={settings} setSettings={setSettings} onOpen={setPanel} onQuit={onHome} counter={!pass} preset={game.saved.preset} kept={!game.test} />
     );
   else if (panel === 'journal') sheet = <Journal g={screen.g} me={me} t={t} names={names} />;
   else if (panel === 'rules') sheet = <Rules t={t} help={help} preset={game.saved.preset} players={players} />;
@@ -867,7 +898,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
         <section className="table" ref={table} aria-label={round ? t.tableRound : t.table} onClick={() => phase === 'moving' && stage.current?.hurry()}>
           {sizes.table.w > 0 && (
-            <Table x={screen.x} look={settings.table} seats={seats} size={sizes.table} t={t} stateOf={stateOf} onItem={onItem} onOpen={(build) => setPanel({ build })} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} note={newBuild && !losses.some((l) => l.from === me) ? t.buildNote(s, newBuild, !pass && whyOf(position!, newBuild).risk?.kind !== 'card') : tipOnTable ? tip!.at(-1)! : null} losses={losses} saidLoss={lossesSaid} />
+            <Table x={screen.x} look={settings.table} seats={seats} size={sizes.table} t={t} stateOf={stateOf} onItem={onItem} onOpen={(build) => setPanel({ build })} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} note={note} losses={losses} saidLoss={lossesSaid} />
           )}
           {shownCard !== null && (
             <span className="montre" style={{ left: shownCard.at.x, top: shownCard.at.y, '--cw': `${shownCard.at.w}px`, '--ch': `${shownCard.at.h}px` } as React.CSSProperties}>
@@ -877,9 +908,9 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
           {bigCry && <strong className="cri" aria-hidden="true">{t.cries.haibo}</strong>}
         </section>
 
-        {sizes.table.w > 0 && !pass && <Dire corner={tablePlan(sizes.table, screen.x).corner} onSay={talkNow} t={t} order={partner === null || s.done ? null : { now: order, fits: (o) => orderFits(o, truth.current.s, me), say: tellPartner }} />}
+        {sizes.table.w > 0 && <Dire corner={tablePlan(sizes.table, screen.x).corner} onSay={talkNow} t={t} order={partner === null || s.done ? null : { now: order, fits: (o) => orderFits(o, truth.current.s, me), say: tellPartner }} />}
 
-        <section className="main" ref={hand} aria-label={t.yourHand}>
+        <section className="main" ref={hand} aria-label={t.yourHand(s.hands[me].length)}>
           {sizes.hand.w > 0 && (
             <Hand places={places(screen.g, s, row)} size={sizes.hand} wide={wide} t={t} chosen={turn.card} possible={help && turn.card === null && turn.touched.length && view ? view.hand : null} tabs={turn.card === null && !turn.touched.length ? tabs : null} onCard={onHand} />
           )}
@@ -889,12 +920,12 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
           {words && <p className="bulle mienne">{'quick' in words ? t.quick[words.quick] : words.order ? t.order[words.order] : t.orderOff}</p>}
           <div className="tas" data-tas={me}>
             {myTop !== undefined ? (
-              <span className={cardClasses(myTop, 'dessus')} data-pris={`P:${myTop}`} role="img" aria-label={`${t.yourPile} : ${cardLabel(myTop, t, s.lastCapturer === me ? t.lastTaker : undefined)}`}>
+              <span className={cardClasses(myTop, 'dessus')} data-pris={`P:${myTop}`} role="img" aria-label={t.says(t.yourPile, cardLabel(myTop, t, s.lastCapturer === me ? t.lastTaker : undefined))}>
                 <CardFace c={myTop} body={false} />
                 {s.lastCapturer === me && <span className="derniere" data-ajuste>{t.lastTakerShort}</span>}
               </span>
             ) : (
-              <span className="vide" role="img" aria-label={`${t.yourPile} : ${t.emptyPile}`} />
+              <span className="vide" role="img" aria-label={t.says(t.yourPile, t.emptyPile)} />
             )}
             {gain?.seat === me && <Gain key={gain.id} n={gain.n} t={t} />}
           </div>
@@ -951,7 +982,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       </div>
       {/* Answers to what the person says, apart: the round is not read again when they go. */}
       <div className="hors" role="status">
-        {says && (says.kind === 'reply' || says.kind === 'understood') && bubble && `${names.of(says.seat)} : ${bubble}`}
+        {says && (says.kind === 'reply' || says.kind === 'understood') && bubble && t.says(names.of(says.seat), bubble)}
       </div>
     </div>
   );

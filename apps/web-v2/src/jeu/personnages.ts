@@ -129,7 +129,7 @@ export type LineKind = 'start' | 'capture' | 'steal' | 'burned' | 'lost' | 'won'
 const LINES: Record<Drawing, Record<Lang, Record<LineKind, string[]>>> = {
   nuage: {
     fr: { start: ['On joue à quoi, déjà ?', 'Je pose où, moi ?', 'C’est joli, les cartes.'], capture: ['Tiens, ça marche !', 'C’est pour moi, ça ?'], steal: ['J’ai volé, là ?', 'Oups. Je garde.'], burned: ['Hé, j’étais là !', 'C’est parti où ?'], lost: ['Déjà fini ?', 'C’était bien quand même.'], won: ['J’ai gagné ? Moi ?', 'Pas fait exprès !'] },
-    en: { start: ['What are we playing again?', 'Where do I put mine?', 'Pretty cards, aren’t they?'], capture: ['Oh, that works!', 'Is that mine?'], steal: ['Did I just steal?', 'Oops. Keeping it.'], burned: ['Hey, I was there!', 'Where did it go?'], lost: ['Is it over?', 'Still had fun.'], won: ['I won? Me?', 'Total accident!'] },
+    en: { start: ['What are we playing again?', 'Where do I put mine?', 'Pretty cards, aren’t they?'], capture: ['Oh, that works!', 'Is that mine?'], steal: ['Did I just steal?', 'Oops. Keeping it.'], burned: ['Hey, I was there!', 'Where did it go?'], lost: ['Is it over?', 'Still had fun.'], won: ['I won? Me?', 'Pure fluke!'] },
   },
   gourmand: {
     fr: { start: ['J’ai une petite faim.', 'On grignote une partie ?', 'Elle sent bon, cette table.'], capture: ['Miam.', 'Encore une bouchée !'], steal: ['Je goûte, c’est tout.', 'Ça allait refroidir.'], burned: ['Mon assiette !', 'J’avais pas fini !'], lost: ['J’ai encore faim.', 'Qui a tout mangé ?'], won: ['Quel festin !', 'Je me ressers.'] },

@@ -183,6 +183,27 @@ function told(position: string, keys: string[], lang: 'fr' | 'en' = 'fr') {
 }
 
 describe('what the reviewers of cycle 3 found', () => {
+  it('a card chosen first: what to touch is named, and that touch does it', () => {
+    let named = 0;
+    for (const position of ['repos', 'trois-joueurs', 'quatre-joueurs', 'deux-coups', 'vol']) {
+      const p = prepare(loadPosition(position)!.s);
+      for (const card of p.s.hands[p.s.toMove]) {
+        const { turn } = touchHand(p, EMPTY, card);
+        const [said] = composing(p, turn, read(p, turn), TEXTS.en, { me: p.s.toMove, of: () => 'Ada' }, { help: true });
+        for (const [, on, what] of said.matchAll(/(?:tap|, or) (\S+|(?:the|your) \d+) (to take it|to build \d+|to raise it to \d+)/g)) {
+          named++;
+          const build = /^(?:the|your) (\d+)$/.exec(on);
+          const key = build ? `B:${build[1]}` : `L:${p.s.loose.find((c) => cardName(c) === on)}`;
+          const a = touchItem(p, turn, key);
+          expect(a.refusal, `${position}: ${said}`).toBeUndefined();
+          const after = read(p, a.turn);
+          // A capture may have to take more: then the next card is asked for.
+          expect((what === 'to take it' ? after.pool : after.options).some((m) => (what === 'to take it' ? m.type === 'capture' : what.startsWith('to build') ? m.type === 'build' && what.endsWith(` ${m.value}`) : m.type === 'takeover' && what.endsWith(` ${m.value}`))), `${position}: ${said}`).toBe(true);
+        }
+      }
+    }
+    expect(named).toBeGreaterThan(5);
+  });
   it('a second steal is refused: only the move still ticked is named, whole', () => {
     const want = ['2♣ seul ne fait pas 9. Ton 9 prend 9♠ et 3♥ + 6♥ volé.', '2♣ seul ne fait pas 9.'];
     expect(told('vol', ['H:9D', 'L:9S', 'P:6H', 'P:2C']).said).toEqual(want);

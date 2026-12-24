@@ -122,6 +122,9 @@ export function Fin({ g: ended, t, speed, record, onAgain, onHome }: Props) {
   const worth = (cards: number[]) => cards.length + 3 * cards.reduce((n, c) => n + POINTS[c], 0);
   const best = g.log.filter((e) => e.seat === me && e.move.type === 'capture').sort((a, b) => worth(cardsOf(b.before, b.move)) - worth(cardsOf(a.before, a.move)))[0];
   const line = people || !(r.won || beaten) ? '' : linesOf(guest.level, t.lang, r.won ? 'lost' : 'won')[g.saved.seed % 2];
+  /** Two people: the winner has the last word, with the character whose face they chose. */
+  const winner = people && r.mine !== r.theirs ? (r.won ? face! : guest) : null;
+  const boast = winner && (winner.level[1] === '=' ? linesOf(winner.level.slice(2), t.lang, 'won') : t.pair.won)[g.saved.seed % 2];
   const score = record[recordKey(players, (p) => g.saved.levels[seatAt(p, me, players)])];
   const rivalNames = seats.length === 3 ? [names.of(seats[1]), names.of(seats[2])] : [names.of(against[0])];
   const mate = partner === null ? null : names.of(partner);
@@ -143,7 +146,7 @@ export function Fin({ g: ended, t, speed, record, onAgain, onHome }: Props) {
   result.current = [...lately, swept, `${verdict}.`, ...(players === 3 ? [t.rank(r, leaders)] : [])].filter(Boolean);
   return (
     <>
-      <main ref={root} className={`accueil fin${r.won ? ' gagne' : ''}${counting ? ' compte' : ''}`} inert={journal} style={{ '--coul': guest.colour } as CSSProperties}>
+      <main ref={root} className={`accueil fin${r.won ? ' victoire' : ''}${counting ? ' compte' : ''}`} inert={journal} style={{ '--coul': guest.colour } as CSSProperties}>
         <div className="barre">
           <button type="button" className="ico" onClick={onHome} aria-label={t.back}>
             <Icon name="back" />
@@ -169,6 +172,14 @@ export function Fin({ g: ended, t, speed, record, onAgain, onHome }: Props) {
         </h1>
         {players === 3 && <p className="rang-final">{t.rank(r, leaders)}</p>}
         {score?.beatenBy && score.beatenBy === g.saved.id && <p className="nouveau">{t.newBest(rivalNames, mate, r.mine)}</p>}
+        {boast && (
+          <p className="replique" style={{ '--coul': winner!.colour } as CSSProperties}>
+            <b>{winner!.name[t.lang]}</b>
+            <span className="bulle">
+              <Rich text={boast} t={t} />
+            </span>
+          </p>
+        )}
         {!people && (
           <p className="belle">
             <Rich text={best ? t.best(t.mine(best.before, best.move, names)[0]) : t.noBest} t={t} />

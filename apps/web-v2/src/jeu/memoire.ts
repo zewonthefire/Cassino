@@ -57,6 +57,8 @@ export interface Settings {
   /** Said once each: what counts with three players, whose build a partner's is. */
   threeTip: boolean;
   teamTip: boolean;
+  /** The yellow tabs were explained. */
+  tabTip: boolean;
 }
 
 /** A level this version does not have would never answer: the middle one takes its seat. */
@@ -70,7 +72,7 @@ export function loadSettings(): Settings {
   const { fast, ...old } = get<Partial<Settings> & { fast?: boolean }>('reglages') ?? {};
   if (fast && !old.pace) old.pace = 'fast';
   const browser: Lang = typeof navigator !== 'undefined' && /^fr/i.test(navigator.language) ? 'fr' : 'en';
-  const s: Settings = { lang: browser, level: 'rookie', players: 2, here: false, people: ['', ''], heads: ['', ''], others: {}, preset: 'khasino', table: 'grenadine', help: true, sound: true, pace: 'normal', buildTip: false, threeTip: false, teamTip: false, ...old };
+  const s: Settings = { lang: browser, level: 'rookie', players: 2, here: false, people: ['', ''], heads: ['', ''], others: {}, preset: 'khasino', table: 'grenadine', help: true, sound: true, pace: 'normal', buildTip: false, threeTip: false, teamTip: false, tabTip: false, ...old };
   const others = Object.fromEntries(Object.entries(s.others ?? {}).map(([k, v]) => [k, knownLevel(v)]));
   const people = [0, 1].map((i) => cleanName(s.people?.[i])) as [string, string];
   const heads = [0, 1].map((i) => ((LEVELS as readonly string[]).includes(s.heads?.[i]) ? s.heads[i] : '')) as [string, string];

@@ -10,7 +10,7 @@ npm install                              # once, at the root
 npm run dev -w @kassino/web-v2           # while working
 npm run build -w @kassino/web-v2         # writes apps/web-v2/dist, which works from any folder
 npx vitest run apps/web-v2               # tests
-node apps/web-v2/essais/mise-en-page.mjs # layout at eight window sizes and with larger text (build first)
+node apps/web-v2/essais/mise-en-page.mjs # layout at ten window sizes, and three with text at 130 % (build first)
 node apps/web-v2/essais/gestes.mjs       # drag, keyboard, resume, sheets, in a real browser (build first)
 ```
 
@@ -42,6 +42,7 @@ Positions:
 | `derniere-carte` | One card each: last capture, the table picked up, the score |
 | `reprise-montee` | The computer takes over your build of 7 |
 | `trois-joueurs` | Three players: a build on each side against you |
+| `trois-pagat` | Three players with the Pagat rules, where spades score too |
 | `quatre-joueurs` | Four players: your partner's build and a locked one against you |
 | `quatre-constructions` | Four players: every place taken, two builds summed up |
 | `perte-double` | Four players: a card is stolen from you, then your build is taken, in the same round |

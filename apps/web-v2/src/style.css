@@ -48,7 +48,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .carte.pts .tete { background: var(--encre); color: var(--papier); }
 .carte.pts.rouge .tete { background: var(--rouge); }
 .carte .nom { --nom: max(12px, calc(var(--cw) * 0.2)); font: 700 calc(var(--nom) / var(--z))/1 Rowdies, sans-serif; transform: rotate(-7deg); white-space: nowrap; align-self: start; margin-top: 12%; }
-.carte .plus { position: absolute; right: -4px; top: -7px; padding: 0 3px; border-radius: 3px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre); font: 700 calc(12px / var(--z))/1.25 Rowdies, sans-serif; z-index: 1; }
+.carte .plus { pointer-events: none; position: absolute; right: -4px; top: -7px; padding: 0 3px; border-radius: 3px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre); font: 700 calc(12px / var(--z))/1.25 Rowdies, sans-serif; z-index: 1; }
 .carte.rouge .plus { color: var(--rouge); }
 /* A possible target: yellow dashes. In the turn: ink frame, yellow edge, tick. The paper never changes. */
 .cible { outline: 3px dashed var(--jaune); outline-offset: 1.5px; }
@@ -57,7 +57,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 /* What a dragged card leaves: an opaque hollow, through which nothing shows. */
 .emportee.carte { background: var(--creux); box-shadow: none; outline: none; }
 .emportee > * { visibility: hidden; }
-.coche { position: absolute; right: -6px; top: -8px; width: 21px; height: 21px; border-radius: 50%; background: var(--encre); color: var(--jaune); box-shadow: 0 0 0 2px var(--jaune); display: grid; place-items: center; z-index: 5; }
+.coche { pointer-events: none; position: absolute; right: -6px; top: -8px; width: 21px; height: 21px; border-radius: 50%; background: var(--encre); color: var(--jaune); box-shadow: 0 0 0 2px var(--jaune); display: grid; place-items: center; z-index: 5; }
 .coche svg { width: 13px; height: 13px; stroke-width: 3.4; }
 .pastille { display: inline-flex; align-items: center; gap: 1px; background: var(--papier); color: var(--encre); border-radius: 3px; padding: 0 3px; font: 700 max(12px, 0.92em)/1.18 Rowdies, sans-serif; white-space: nowrap; vertical-align: baseline; }
 .pastille svg { width: 0.7em; height: 0.7em; }
@@ -164,6 +164,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .grand .court { display: inline; }
 .grand .court ~ .mots, .grand .mots { display: none; }
 .grand .ronde .comptes.eux li { font-size: calc(12.5px * var(--k, 1)); line-height: 1; height: 17px; display: grid; place-items: center; }
+.grand .ronde .comptes.eux li.mots { display: none; }
 .grand .moi.a4 .comptes:not(:has(.plein)) { display: flex; flex-wrap: wrap; gap: 0 4px; }
 .grand .moi.a4 .comptes li:not(.plein) { flex: none; font-size: calc(12px * var(--k, 1)); line-height: 17px; height: 17px; letter-spacing: -0.03em; }
 .grand .moi.a4 .comptes li:not(.plein):first-child { flex: 1 0 100%; }
@@ -173,8 +174,8 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .sens path { fill: none; stroke: var(--doux); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .nomme { font-weight: 700; font-size: calc(14px * var(--k, 1)); line-height: 16px; white-space: nowrap; }
 .fait .nomme { height: 16px; }
-.gauche .gain { left: 90%; }
-.droite .gain { left: 10%; }
+.gauche .gain { left: 62%; }
+.droite .gain { left: 38%; }
 .eux { text-align: center; }
 .ronde .comptes.eux li { font-size: calc(12px * var(--k, 1) / var(--z)); line-height: calc(13px / var(--z)); height: 13px; }
 .eux b, .moi.a4 .comptes b { font-weight: 800; }
@@ -197,8 +198,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .ronde .bulle::before { left: -8px; bottom: 18px; border: 6px solid transparent; border-right: 9px solid var(--coul); border-left: 0; }
 .ronde .bulle.de-droite::before { left: auto; right: -8px; border: 6px solid transparent; border-left: 9px solid var(--coul); border-right: 0; }
 
-.explique { padding: 2px 4px 2px 5px; letter-spacing: -0.015em; display: grid; align-items: center; border-left: 4px solid var(--papier); background: var(--piece); font-size: calc(14px * var(--k, 1)); line-height: 1.2; font-weight: 600; pointer-events: none; z-index: 8; }
-.gain { position: absolute; left: 50%; bottom: 2px; padding: 2px 6px; border-radius: 4px; background: var(--encre); box-shadow: 0 0 0 2px var(--papier); color: var(--papier); font: 700 calc(14px / var(--z))/1.2 Hanken, sans-serif; white-space: nowrap; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
+.explique { padding: 2px 3px 2px 5px; letter-spacing: -0.022em; display: grid; align-items: center; border-left: 4px solid var(--papier); background: var(--piece); font-size: calc(14px * var(--k, 1)); line-height: 1.2; font-weight: 600; pointer-events: none; z-index: 8; }
+/* On the edge of the table, under the pile: neither the name nor the points are hidden. */
+.gain { position: absolute; left: 50%; bottom: -13px; padding: 2px 6px; border-radius: 4px; background: var(--encre); box-shadow: 0 0 0 2px var(--papier); color: var(--papier); font: 700 calc(14px / var(--z))/1.2 Hanken, sans-serif; white-space: nowrap; z-index: 13; pointer-events: none; animation: gain 1.3s both; }
 /* The count of what was just taken stands where the label is. */
 .tas:has(.gain) .derniere { visibility: hidden; }
 @keyframes gain { 0% { opacity: 0; transform: translate(-50%, 10px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
@@ -463,7 +465,8 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .siege.moi { display: block; left: 50%; bottom: 4px; width: auto; transform: translateX(-50%); padding: 3px 12px; background: var(--papier); color: var(--encre); }
 .siege[aria-checked='true'] { background: var(--papier); color: var(--encre); }
 .siege:not([aria-checked='true']):not(.moi) > span:last-child { color: var(--papier); }
-.fiche h2 { font-size: 20px; }
+.fiche h2 { font-size: calc(20px * var(--k, 1)); }
+.reprise .fiche h2 { white-space: nowrap; }
 .fiche p { font-size: 14px; line-height: 1.4; }
 .fiche .btn { margin-top: 8px; }
 .choix { display: flex; gap: 3px; }
@@ -501,7 +504,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 /* A strong level still on its way: how far, under the word. */
 .btn.charge { position: relative; overflow: hidden; }
 .btn.charge span { display: block; line-height: 20px; }
-.btn.charge small { display: block; font: 600 13px/15px Hanken, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.btn.charge small { display: block; font: 600 calc(13px * var(--k, 1))/15px Hanken, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .btn.charge i { position: absolute; left: 0; bottom: 0; height: 5px; width: var(--part); background: currentColor; }
 .btn.charge i.sans { animation: passe 1.2s linear infinite; }
 @keyframes passe { from { left: -30%; } to { left: 100%; } }
@@ -509,26 +512,31 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .duo button { min-height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 650; white-space: nowrap; }
 .duo svg { width: 21px; height: 21px; }
 .titre { font: 700 17px/1 Rowdies, sans-serif; }
-.verdict { outline: none; font-size: 34px; letter-spacing: -0.015em; }
+.verdict { outline: none; font-size: calc(34px * var(--k, 1)); letter-spacing: -0.015em; }
 /* A win: the score climbs where the verdict lands. */
 .fin .verdict { position: relative; }
 .fin .verdict span { display: block; transform-origin: 0 60%; }
 .fin .verdict b { position: absolute; left: 0; top: 0; color: var(--jaune); font-variant-numeric: tabular-nums; }
-.fin.gagne .verdict span { color: var(--jaune); animation: tombe 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.fin.victoire .verdict span { color: var(--jaune); animation: tombe 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 .fin.compte .verdict span { opacity: 0; animation: none; }
 .fin.compte .scene .bulle { visibility: hidden; }
 @keyframes tombe { from { transform: scale(1.35); opacity: 0; } to { transform: none; opacity: 1; } }
 /* Whoever lost is not the picture of a win. */
-.fin.gagne .scene:not(.deux) .visage { width: min(calc(100cqh - 12px), 30cqw, 130px); height: min(calc(100cqh - 12px), 30cqw, 130px); }
+.fin.victoire .scene:not(.deux) .visage { width: min(calc(100cqh - 12px), 30cqw, 130px); height: min(calc(100cqh - 12px), 30cqw, 130px); }
 .pt .attend { visibility: hidden; }
 .passe { position: fixed; inset: 0; z-index: 30; }
+.replique { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; }
 .belle { font-size: 15px; line-height: 1.4; }
 .decompte { border-collapse: collapse; width: 100%; font-size: 14px; table-layout: fixed; }
 .decompte th, .decompte td { height: 27px; border-top: 1px solid var(--filet); font-weight: 550; padding: 0; text-align: center; }
-.decompte.trois tr > *, .decompte.trois tr > :first-child { width: 21%; text-align: left; }
-.decompte.trois tr > :first-child { width: 37%; }
+.decompte.trois tr > *, .decompte.trois tr > :first-child { width: 22%; text-align: left; }
+.decompte.trois tr > :first-child { width: 34%; }
 .decompte.trois td > div, .decompte.trois td:last-child > div { justify-content: flex-start; }
 .decompte.trois tr > :last-child { text-align: left; }
+.decompte.trois td > div { gap: 4px; }
+.decompte.trois td div > span:not(.pt) { min-width: 10px; }
+.decompte.trois .pt { gap: 1.5px; }
+.decompte.trois .pt i { width: 9px; height: 9px; }
 .rang-final { font: 700 19px/1.25 Rowdies, sans-serif; }
 .nouveau { font-weight: 700; font-size: 16px; color: var(--jaune); }
 .decompte thead th { white-space: nowrap; padding: 0 4px 0 0; font-size: calc(14px * var(--k, 1)); }
@@ -561,7 +569,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .btn.grand { height: 48px; }
   .choix .visage { width: 42px; height: 42px; }
   .decompte th, .decompte td { height: 24px; }
-  .verdict { font-size: 29px; }
+  .verdict { font-size: calc(29px * var(--k, 1)); }
 }
 
 /* ---------------------------------------------------------------- computer (same limits as isWide) */
@@ -728,11 +736,19 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .jeu:has(> .a4) .haut { grid-template-rows: 44px 63px; }
   .jeu:has(> .a4) { grid-template-rows: 111px minmax(0, 1fr) 48px 52px 108px !important; }
   .a4 .cote.droite { grid-column: 2; }
+  .haut.a3 .fait .points { --p: 10px; gap: 1px; }
+  .fait .points .pastille { padding: 0; gap: 0; }
+  .construction .nomme { letter-spacing: -0.07em; }
+  .actions.n3 .btn { --t: 10px; letter-spacing: -0.045em; }
+  .choix { gap: 1px; }
+  .choix .n { padding: 0; letter-spacing: -0.045em; }
+  .choix .essaie { margin-left: 7px; }
+  .choix .essaie::before { left: -5px; }
   .a4 .eux { grid-row: 2; grid-column: 1 / 3; display: flex; justify-content: center; gap: 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fin.gagne .verdict span { animation: none; }
+  .fin.victoire .verdict span { animation: none; }
   .gain, .cri { animation-name: fondu; }
   .btn.charge i.sans { animation: none; width: 100%; opacity: 0.4; }
   .gain { transform: translateX(-50%); }

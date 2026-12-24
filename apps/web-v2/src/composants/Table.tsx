@@ -70,7 +70,7 @@ export function Table({ x, look, seats, size, t, stateOf, onItem, onOpen, ghost,
         .map((b) => {
           const key = `B:${b.value}`;
           return (
-            <BuildView key={b.owner} b={b} p={plan.build(place(b.owner), b.cards.length)} seats={seats} t={t} state={stateOf(key)} label={`${t.buildName(b, nameOf(b.owner), players === 4 && b.owner !== me ? b.owner === seats.partner : undefined)} : ${b.cards.map((c) => cardLabel(c, t)).join(', ')}${said(key) ? `. ${said(key)}` : ''}`} onItem={() => onItem(key)} onOpen={() => onOpen(b)} />
+            <BuildView key={b.owner} b={b} p={plan.build(place(b.owner), b.cards.length)} seats={seats} t={t} state={stateOf(key)} label={t.says(t.buildName(b, nameOf(b.owner), players === 4 && b.owner !== me ? b.owner === seats.partner : undefined), `${b.cards.map((c) => cardLabel(c, t)).join(', ')}${said(key) ? `. ${said(key)}` : ''}`)} onItem={() => onItem(key)} onOpen={() => onOpen(b)} />
           );
         })}
       {traces.map((l) => (

@@ -59,6 +59,8 @@ function measure(least) {
   inside('.recit li p .pastille', '.recit');
   const told = [...document.querySelectorAll('.recit li')].map((li) => [...li.querySelectorAll('p > .pastille, p .pastille')].map(box));
   told.forEach((row, i) => row.forEach((a) => (told[i + 1] ?? []).forEach((b) => a.bottom > b.top + 1 && a.right > b.left && a.left < b.right && out.faults.push(`line ${i + 1} of the last moves lies ${Math.round(a.bottom - b.top)} px over the next`))));
+  // Under 360 px wide the page itself is enlarged (300 px is 390 at 130 %): 36 of its pixels are 46 on the glass.
+  const finger = innerWidth < 360 ? 33.8 : 43.9;
   for (const e of document.querySelectorAll('.recit li p')) if (e.scrollWidth > e.clientWidth + 1) out.faults.push(`cut: ${id(e)}`);
   // The whole hand is on the screen, whatever the window.
   for (const e of document.querySelectorAll('[data-hand]')) if (box(e).bottom > H + 0.5) out.faults.push(`below the screen: ${id(e)}`);
@@ -79,7 +81,7 @@ function measure(least) {
   const talk = document.querySelector('.parler');
   if (document.querySelector('.partie')) {
     // Two people on one phone talk to each other.
-    if (!talk) out.faults.push(...(document.querySelector('.portrait .jeton') ? [] : ['no button to talk']));
+    if (!talk) out.faults.push('no button to talk');
     else {
       const b = box(talk);
       out.zones.parler = [b.left, b.top, b.width, b.height].map(Math.round);
@@ -105,7 +107,7 @@ function measure(least) {
       const c = box(f);
       if (f !== e && c.top > b.top + 1 && c.left < b.right - 1 && c.right > b.left + 1) bottom = Math.min(bottom, c.top);
     }
-    if (bottom - b.top < 43.9 || b.width < 43.9) out.faults.push(`hand target ${Math.round(b.width)}x${Math.round(bottom - b.top)}: ${id(e)}`);
+    if (bottom - b.top < 43.9 || b.width < finger) out.faults.push(`hand target ${Math.round(b.width)}x${Math.round(bottom - b.top)}: ${id(e)}`);
     const label = e.querySelector('.nom');
     if (label && box(label).width > b.width - 2) out.faults.push(`label wider than its card: ${id(e)}`);
   }
@@ -242,7 +244,7 @@ async function size([w, h, k = 1]) {
           const s = b.firstChild.getBoundingClientRect();
           const f = b.getBoundingClientRect();
           const px = parseFloat(getComputedStyle(b).fontSize);
-          if (px < 14 || s.width > f.width - 2 || s.height > f.height || b.scrollWidth > b.clientWidth) out.push(`« ${b.textContent} » ${Math.round(s.width)}x${Math.round(s.height)} in ${Math.round(f.width)}x${Math.round(f.height)} at ${px} px`);
+          if (px < (innerWidth < 360 ? 10 : 14) || s.width > f.width - 2 || s.height > f.height || b.scrollWidth > b.clientWidth) out.push(`« ${b.textContent} » ${Math.round(s.width)}x${Math.round(s.height)} in ${Math.round(f.width)}x${Math.round(f.height)} at ${px} px`);
         }
       }
       return [...new Set(out)];

@@ -20,7 +20,7 @@ export const MAX_LINES = 3;
 /** Moves of the person between two lines, so that they stay rare. */
 const PAUSE = 2;
 
-/** `levels`: by seat, empty for a person. With two people on one phone nobody speaks. */
+/** `levels`: by seat, empty for a person. With two people on one phone no line is made up for them: their bubble tells their move, or what they said. */
 export function voices(log: readonly Entry[], me: number, levels: readonly string[]): Voice[] {
   const bots = levels.flatMap((l, seat) => (l ? [seat] : []));
   const people = levels.flatMap((l, seat) => (l ? [] : [seat]));

@@ -34,12 +34,12 @@ function Pile({ seat, view: { top, stolen }, name, state, last, gain, onItem, t 
   return (
     <div className="tas" data-tas={seat}>
       {top !== undefined ? (
-        <button type="button" className={cardClasses(top, `dessus${state === 'possible' ? ' cible' : ''}`)} data-item={`P:${top}`} data-rove="tas" onClick={() => onItem(`P:${top}`)} aria-label={`${t.theirPile(name)} : ${cardLabel(top, t, state === 'possible' ? t.state.possible : undefined)}`}>
+        <button type="button" className={cardClasses(top, `dessus${state === 'possible' ? ' cible' : ''}`)} data-item={`P:${top}`} data-rove="tas" onClick={() => onItem(`P:${top}`)} aria-label={t.says(t.theirPile(name), cardLabel(top, t, state === 'possible' ? t.state.possible : undefined))}>
           <CardFace c={top} body={false} />
           {last && <span className="derniere" data-ajuste>{t.lastTakerShort}</span>}
         </button>
       ) : (
-        <span className="vide" role="img" aria-label={`${t.theirPile(name)} : ${t.emptyPile}`} />
+        <span className="vide" role="img" aria-label={t.says(t.theirPile(name), t.emptyPile)} />
       )}
       {gain && <Gain key={gain.id} n={gain.n} t={t} />}
       {stolen.length > 0 && (

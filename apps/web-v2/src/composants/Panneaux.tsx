@@ -142,7 +142,7 @@ export function Counter({ s, me, t, names }: { s: State; me: number; t: Texts; n
   );
 }
 
-/** The rules drawn: one small picture and a few sentences for each thing a turn can do. On the home screen, `choose` picks the table's rules. */
+/** The rules drawn: one small picture and a few sentences for each thing a turn can do. How the other set of rules differs comes last; on the home screen, `choose` picks between them there. */
 export function Rules({ t, help, preset, players, choose }: { t: Texts; help: boolean; preset: Preset; /** The game in progress, or chosen: its rules come first. */ players: Players; choose?: (p: Preset) => void }) {
   const pic = (text: string) =>
     text.split(' ').map((x, i) => {
@@ -162,32 +162,6 @@ export function Rules({ t, help, preset, players, choose }: { t: Texts; help: bo
   const names: Preset[] = ['khasino', 'pagat'];
   return (
     <div className="regles">
-      <section className="reglage">
-        <h3>{t.presets.title}</h3>
-        {choose ? (
-          <div className="nombre deux" role="radiogroup" aria-label={t.presets.title}>
-            {names.map((x) => (
-              <button type="button" key={x} role="radio" aria-checked={x === preset} className={x === preset ? 'on' : ''} onClick={() => choose(x)}>
-                {t.presets.name[x]}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p>
-            <b>{t.presets.name[preset]}</b>
-          </p>
-        )}
-        {(choose || preset === 'pagat') && (
-          <>
-            <p>{t.presets.intro}</p>
-            <ul>
-              {t.presets.changes(factsFor('pagat')).map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
       {t.rulesList(factsFor(preset), players).map((r, i) => (
         <section key={r.title}>
           <h3>{r.title}</h3>
@@ -234,6 +208,32 @@ export function Rules({ t, help, preset, players, choose }: { t: Texts; help: bo
           </table>
         </section>
       )}
+      <section className="reglage">
+        <h3>{t.presets.title}</h3>
+        {choose ? (
+          <div className="nombre deux" role="radiogroup" aria-label={t.presets.title}>
+            {names.map((x) => (
+              <button type="button" key={x} role="radio" aria-checked={x === preset} className={x === preset ? 'on' : ''} onClick={() => choose(x)}>
+                {t.presets.name[x]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p>
+            <b>{t.presets.name[preset]}</b>
+          </p>
+        )}
+        {(choose || preset === 'pagat') && (
+          <>
+            <p>{t.presets.intro}</p>
+            <ul>
+              {t.presets.changes(factsFor('pagat')).map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
     </div>
   );
 }

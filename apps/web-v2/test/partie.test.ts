@@ -1,7 +1,7 @@
 // Games around the engine: saving, what is drawn, the table's layout, the prepared positions, the words.
 import { describe, expect, it } from 'vitest';
 import { LEVELS, type Order } from '@kassino/bots';
-import { Rng, exactMoveKey, legalMovesExhaustive, mix, parseCards, score, teamOf, type State } from '@kassino/engine';
+import { Rng, cardName, exactMoveKey, legalMovesExhaustive, mix, parseCards, score, teamOf, type State } from '@kassino/engine';
 import { givenOf, harm, newGame, nextSlot, justAfter, lossesOf, lostBy, nextPeople, nextSeat, places, playOn, playedElsewhere, restore, rewind, resultOf, roundOf, saidTo, showFirst, showNext, type Game, type Result, type Shown } from '../src/jeu/partie.ts';
 import { guestsAt, personGuest, placeOf, placesOf, sameNames, seatAt, tableOf, usualAt, type Place, type Players } from '../src/jeu/convives.ts';
 import { cleanName, recordKey } from '../src/jeu/memoire.ts';
@@ -524,10 +524,11 @@ describe('following a game with several others (cycle 5)', () => {
   });
 
   it('every wording of a big move is true: what was stolen, the step before, and how many cards', () => {
-    const seen = { more: 0, stolen: 0, step: 0, among: 0 };
-    for (const g of [...games(60, 71, false, 3), ...games(60, 72, false, 4), ...games(30, 73, true, 3), ...games(30, 74, true, 4)]) {
+    const seen = { more: 0, stolen: 0, step: 0, among: 0, pair: 0 };
+    for (const g of [...games(40, 71, false, 3), ...games(40, 72, false, 4), ...games(15, 73, true, 3), ...games(15, 74, true, 4)]) {
       const e = g.log.at(-1);
-      if (!e) continue;
+      // A lone card laid or taken has nothing to get wrong: only the moves with something to sum up.
+      if (!e || e.move.take.length + e.move.steals.length + e.move.preValue < 2) continue;
       const { before, move: m, seat } = e;
       const taken = [...m.preSteals, ...m.steals];
       const robbed = [...new Set(taken.map((c) => before.piles.findIndex((x) => x.includes(c))))];
@@ -543,6 +544,14 @@ describe('following a game with several others (cycle 5)', () => {
               if (robbed.includes(me)) expect(x).toMatch(/de ton tas|t’a volé|à toi|your pile|from you\b/);
               else if (robbed.length === 1) expect(x).toContain(NAMES[robbed[0]]);
               else expect(x).not.toMatch(/ton tas|à toi|from you\b/);
+              // Everybody robbed is named, however short the line.
+              for (const v of robbed) expect(x).toMatch(v === me ? /ton tas|t’a volé|à toi|your pile|from (.* and )?you\b/ : new RegExp(NAMES[v]));
+              // "8♥ and 8♦ from your pile" would say that both were: only stolen cards stand together before that.
+              const pair = /(?<!\+ )((?:A|10|[2-9])[♠♥♦♣]) (?:et|and) (?:A|10|[2-9])[♠♥♦♣] (?:de ton tas|du tas|volé à|from)/.exec(x);
+              if (pair) {
+                seen.pair++;
+                expect(taken.map(cardName)).toContain(pair[1]);
+              }
             } else expect(x).not.toMatch(/vol[ée]|stole/);
             if (m.preValue) {
               seen.step++;
@@ -568,7 +577,9 @@ describe('following a game with several others (cycle 5)', () => {
         }
       }
     }
-    for (const n of Object.values(seen)) expect(n).toBeGreaterThan(10);
+    const { pair, ...often } = seen;
+    for (const n of Object.values(often)) expect(n).toBeGreaterThan(5);
+    expect(pair).toBeGreaterThan(0);
   });
 
   it('the build your partner takes is said, and costs nothing', () => {

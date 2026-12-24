@@ -5,7 +5,7 @@ import { personAt } from '../jeu/convives.ts';
 import { modeOf, onOtherTab, type Settings } from '../jeu/memoire.ts';
 import { playedElsewhere, type Game } from '../jeu/partie.ts';
 import { useLayer } from '../jeu/retour.ts';
-import { TEXTS, type Texts } from '../textes.ts';
+import { TEXTS, type Quick, type Texts } from '../textes.ts';
 import { Face, Icon } from './dessins.tsx';
 import { Partie } from './Partie.tsx';
 
@@ -24,15 +24,15 @@ const GUARD = 600;
 
 export function Duo({ game, fresh, speed, settings, setSettings, onHome, onEnd }: Props) {
   /** `open`: the hand of the player whose turn it is may be drawn. */
-  const [at, setAt] = useState({ g: game, open: false, turn: 0 });
+  const [at, setAt] = useState<{ g: Game; open: boolean; turn: number; said: Quick | null }>({ g: game, open: false, turn: 0, said: null });
   const truth = useRef(game);
-  const pass = useCallback((g: Game) => setAt((x) => ({ g, open: false, turn: x.turn + 1 })), []);
+  const pass = useCallback((g: Game, said: Quick | null) => setAt((x) => ({ g, open: false, turn: x.turn + 1, said })), []);
   // The page left the screen, for a call or another app: whoever holds the phone next has to say who they are.
   useEffect(() => {
     const away = () => {
       if (document.visibilityState !== 'hidden') return;
       if (truth.current.s.done) onEnd(truth.current);
-      else setAt((x) => (x.open ? { g: truth.current, open: false, turn: x.turn + 1 } : x));
+      else setAt((x) => (x.open ? { ...x, g: truth.current, open: false, turn: x.turn + 1 } : x));
     };
     document.addEventListener('visibilitychange', away);
     return () => document.removeEventListener('visibilitychange', away);
@@ -44,7 +44,7 @@ export function Duo({ game, fresh, speed, settings, setSettings, onHome, onEnd }
   return (
     <Partie
       key={at.turn} game={{ ...at.g, saved: { ...at.g.saved, seat } }} fresh={fresh} speed={speed} settings={settings} setSettings={setSettings} onHome={onHome} onEnd={onEnd}
-      pass={pass} onMoved={(g) => (truth.current = g)}
+      pass={pass} told={at.said} onMoved={(g) => (truth.current = g)}
     />
   );
 }

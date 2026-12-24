@@ -1,8 +1,8 @@
 // The big sentence and the buttons while the person composes a turn. Pure: the texts decide the words,
 // this file decides what is worth saying.
-import { cardName, type Move } from '@kassino/engine';
+import { RANK, cardName, takeoverFrom, type Move } from '@kassino/engine';
 import type { Names, Texts } from '../textes.ts';
-import { buttonsFor, type Button, type Position, type Turn, type View } from './tour.ts';
+import { buttonsFor, read, touchItem, type Button, type Position, type Turn, type View } from './tour.ts';
 
 const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
@@ -40,6 +40,31 @@ export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts, told 
   return faces;
 }
 
+/** For each thing the card can do, one card or build that a single touch is enough for: tried before it is named. */
+function nearest(p: Position, turn: Turn, pool: readonly Move[], t: Texts): Parameters<Texts['touchNext']>[2] {
+  const { s } = p;
+  const build = (value: number) => s.builds.find((b) => b.value === value);
+  const named = (k: string) => (k[0] === 'B' ? t.itsBuild(Number(k.slice(2)), build(Number(k.slice(2)))!.owner === s.toMove) : cardName(Number(k.slice(2))));
+  const plain = pool.filter((m) => !m.preValue && !m.steals.length);
+  /** The build of that value first, then the card of that value, then any. */
+  const one = (type: Move['type'], also: (m: Move) => boolean = () => true): { on: string; value: number } | undefined => {
+    for (const m of plain.filter((x) => x.type === type && also(x))) {
+      const target = type === 'takeover' ? build(takeoverFrom(m)) : type === 'capture' ? build(m.value) : undefined;
+      const keys = [...(target ? [`B:${target.value}`] : []), ...[...m.take].sort((a, b) => Number(RANK[b] === m.value) - Number(RANK[a] === m.value)).map((c) => `L:${c}`)];
+      const on = keys.find((k) => {
+        const a = touchItem(p, turn, k);
+        return !a.refusal && read(p, a.turn).options.some((x) => x.type === type && x.value === m.value);
+      });
+      if (on) return { on: named(on), value: m.value };
+    }
+    return undefined;
+  };
+  // A capture may need everything it must take with it: touching its build or its card is still where it starts.
+  const first = plain.find((m) => m.type === 'capture' && (build(m.value) || m.take.some((c) => RANK[c] === m.value)));
+  const start = first && named(build(first.value) ? `B:${first.value}` : `L:${first.take.find((c) => RANK[c] === first.value)}`);
+  return { take: one('capture')?.on ?? start, build: one('build', (m) => m.take.length > 0 && !build(m.value)), raise: one('takeover') };
+}
+
 export function composing(p: Position, turn: Turn, view: View, t: Texts, names: Names, o: { help: boolean }): string[] {
   const mine = (v: number) => p.s.builds.some((b) => b.value === v && b.owner === p.s.toMove);
   const touched = turn.touched.map((k) => (k[0] === 'B' ? t.itsBuild(Number(k.slice(2)), mine(Number(k.slice(2)))) : cardName(Number(k.slice(2)))));
@@ -62,6 +87,7 @@ export function composing(p: Position, turn: Turn, view: View, t: Texts, names: 
   }
   if (touched.length) return t.goOn(card, touched);
   const has = (x: Move['type']) => view.pool.some((m) => m.type === x && !m.preValue);
-  const next = t.touchNext(card, { take: has('capture'), build: has('build'), raise: has('takeover'), lay: options.some((m) => m.type === 'discard') });
+  const lay = options.some((m) => m.type === 'discard');
+  const next = t.touchNext(card, { take: has('capture'), build: has('build'), raise: has('takeover'), lay }, nearest(p, turn, view.pool, t));
   return o.help ? next : next.slice(1);
 }

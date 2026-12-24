@@ -4,15 +4,15 @@ import { Accueil } from './composants/Accueil.tsx';
 import { Icon } from './composants/dessins.tsx';
 import { Rules, Sheet } from './composants/Panneaux.tsx';
 import { placeOf, placesOf, type Person, type Place, type Players } from './jeu/convives.ts';
-import { levelAt as levelOf, MODES, forgetGame, loadGame, loadRecord, loadSettings, modeChosen, onOtherTab, saveSettings, type Mode, type Settings } from './jeu/memoire.ts';
-import { begun, newGame, nextPeople, nextSeat, restore, type Game } from './jeu/partie.ts';
+import { levelAt as levelOf, MODES, forgetGame, loadGame, loadRecord, loadSettings, modeChosen, onOtherTab, saveGame, saveSettings, type Mode, type Settings } from './jeu/memoire.ts';
+import { newGame, nextPeople, nextSeat, restore, type Game } from './jeu/partie.ts';
 import { loadPosition } from './jeu/positions.ts';
 import { warmUp } from './jeu/reseau.ts';
 import { setSound } from './jeu/son.ts';
 import { knownTable } from './jeu/tables.ts';
 import { TEXTS } from './textes.ts';
 
-type Screen = { at: 'home' } | { at: 'game'; key: number; game: Game; fresh: boolean; touches?: string[]; answers?: ((m: Move) => boolean)[] } | { at: 'end'; game: Game };
+type Screen = { at: 'home'; /** From a game: the keyboard starts on the button that goes back to it. */ back?: true } | { at: 'game'; key: number; game: Game; fresh: boolean; touches?: string[]; answers?: ((m: Move) => boolean)[] } | { at: 'end'; game: Game };
 
 type Screens = typeof import('./ecrans.ts');
 const coming = import('./ecrans.ts');
@@ -49,7 +49,7 @@ function savedGame(mode: Mode): Game | null {
   if (!saved) return null;
   try {
     const g = restore(saved);
-    return begun(g) ? g : null;
+    return g;
   } catch {
     forgetGame(mode);
     return null;
@@ -83,13 +83,18 @@ export function App() {
   const mode = modeChosen(settings);
   const saved = useMemo(() => (screen.at === 'home' ? savedGame(mode) : null), [screen, mode]);
   const showEnd = useCallback((game: Game) => setScreen({ at: 'end', game }), []);
-  const goHome = useCallback(() => setScreen(home()), []);
+  const goHome = useCallback(() => setScreen(() => ({ ...home(), back: true }) as Screen), []);
   // Another tab played on: the home screen shows the game as it is now.
   useEffect(() => onOtherTab(null, () => setScreen((x) => (x.at === 'home' ? home() : x))), []);
   const levelAt = (p: Place) => levelOf(settings, p);
-  const play = (level: string | ((p: Place) => string), players: Players, seat?: number) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level, players, preset: settings.preset, seed, seat }), fresh: true });
+  // Kept from the deal: whoever closes before their first move finds the same hand again.
+  const deal = (game: Game) => {
+    saveGame(game.saved);
+    setScreen({ at: 'game', key: Date.now(), game, fresh: true });
+  };
+  const play = (level: string | ((p: Place) => string), players: Players, seat?: number) => deal(newGame({ level, players, preset: settings.preset, seed, seat }));
   // A network takes seconds to load on a slow line: it starts as soon as the character sits down.
-  const playHere = (people: Person[]) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level: '', preset: settings.preset, seed, seat: 0, people }), fresh: true });
+  const playHere = (people: Person[]) => deal(newGame({ level: '', preset: settings.preset, seed, seat: 0, people }));
   const waiting = saved ? [...new Set(saved.saved.levels)].join() : '';
   const chosen = [...new Set(placesOf(settings.players).slice(1).map(levelAt))].join();
   useEffect(() => {
@@ -104,7 +109,7 @@ export function App() {
     <>
       {screen.at === 'home' && (
         <div inert={rules}>
-          <Accueil settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : play(levelAt, settings.players))} onResume={() => saved && setScreen({ at: 'game', key: Date.now(), game: saved, fresh: false })} onRules={() => setRules(true)} />
+          <Accueil back={screen.back} settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : play(levelAt, settings.players))} onResume={() => saved && setScreen({ at: 'game', key: Date.now(), game: saved, fresh: false })} onRules={() => setRules(true)} />
         </div>
       )}
       {screen.at !== 'home' && (!screens || screens === 'failed') && (
