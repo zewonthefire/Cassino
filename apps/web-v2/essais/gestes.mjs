@@ -347,7 +347,7 @@ await Promise.all([
   step('what building is, said once per device, beside the sentence', async (h) => {
     await h.open('?position=deux-coups');
     await h.mine();
-    h.is(await h.page.locator('.explique').innerText(), /réserves[^]*Attention/, 'note');
+    h.is(await h.page.locator('.explique').innerText(), /réserves[^]*Un autre 10 peut tout prendre/, 'note');
     h.is(await h.say(), /^10 de trèfle/, 'sentence');
     await h.open('?position=deux-coups');
     await h.mine();
@@ -417,7 +417,12 @@ await Promise.all([
     await h.open('?graine=9&vitesse=4');
     await h.page.click('.nombre button:nth-child(4)');
     await h.page.fill('.prenoms input >> nth=0', 'Naledi');
-    await h.page.click('.btn.grand');
+    // Too soon: a second tap, meant for the button before. Within the page, so that a busy machine does not delay it.
+    await h.page.evaluate(async () => {
+      document.querySelector('.btn.grand').click();
+      while (!document.querySelector('.passage .btn')) await new Promise(requestAnimationFrame);
+      document.querySelector('.passage .btn').click();
+    });
     const closed = async (who, when) => {
       await h.page.waitForSelector('.passage');
       h.is(await h.page.locator('h1').innerText(), who, when);
@@ -429,8 +434,6 @@ await Promise.all([
       await h.mine();
     };
     await closed(/Naledi/, 'at the start');
-    // Too soon: a second tap meant for Confirm.
-    await h.page.evaluate(() => document.querySelector('.passage .btn').click());
     await itsMe();
     const first = await h.page.$$eval('[data-hand]', (x) => x.map((e) => e.dataset.hand));
     await h.play();

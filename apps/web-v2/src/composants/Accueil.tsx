@@ -71,8 +71,8 @@ function Around({ players, guests, at, onPick, t }: { players: Players; guests: 
 /** Two people on one phone: a token each, and a name if they like. */
 function People({ settings, setSettings, t }: { settings: Settings; setSettings: (s: Settings) => void; t: Texts }) {
   return (
-    <fieldset className="prenoms">
-      <legend>{t.pair.title}</legend>
+    <div className="prenoms" role="group" aria-labelledby="prenoms">
+      <p className="titre" id="prenoms">{t.pair.title}</p>
       {([1, 2] as const).map((n) => {
         const g = personGuest({ n, name: settings.people[n - 1] });
         const set = (name: string) => setSettings({ ...settings, people: settings.people.map((x, i) => (i === n - 1 ? name : x)) as [string, string] });
@@ -83,7 +83,7 @@ function People({ settings, setSettings, t }: { settings: Settings; setSettings:
           </label>
         );
       })}
-    </fieldset>
+    </div>
   );
 }
 
