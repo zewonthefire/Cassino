@@ -192,7 +192,6 @@
     .actions .option.longue .puce { font-size: 1.15em; padding: 0 5px; }
     .phrase { color: var(--papier); }
     .phrase p { font-family: var(--police-titre); font-weight: 400; }
-    .phrase .double { line-height: 15px; }
     .phrase .double .puce { line-height: 1; }
     .phrase .double .croix { width: 15px; height: 15px; vertical-align: top; }
     .phrase > .double { padding-bottom: 2px; }

@@ -183,9 +183,8 @@
     .phrase p { font-weight: 600; letter-spacing: -.1px; }
     .phrase .puce { box-shadow: 0 0 0 1.5px var(--papier-bord); }
     /* Two lines are taller than the strip: the sheet grows with them, the ink never lands on the mat. */
-    .phrase .double { line-height: 14.5px; }
-    .phrase .double .puce { padding-bottom: 0; font-size: 14px; line-height: 1; }
-    .phrase .double .croix { width: 14.5px; height: 14.5px; vertical-align: top; }
+    .phrase .double .puce { padding-bottom: 0; font-size: 1em; line-height: 1; }
+    .phrase .double .croix { width: 1em; height: 1em; vertical-align: top; }
     .phrase > .double { padding: 1px 6px 4px; border-radius: 5px; background: var(--grain), var(--papier); box-shadow: var(--tranche-ombre) var(--papier-tranche); }
     .phrase .croix { background: var(--rouge); color: var(--papier); }
     .lampe svg { position: relative; }
