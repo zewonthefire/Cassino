@@ -142,6 +142,11 @@ test('a network that does not fit the code is refused', () => {
   assert.throws(() => checkNetRules(trainedOn(rules), 'pagat'));
   // Same name, but one rule has changed since the training.
   assert.throws(() => checkNetRules(trainedOn({ ...rules, takeoverExtras: !rules.takeoverExtras }), 'khasino'), /takeoverExtras/);
+  // Trained before an option of RULES_SINCE_TRAINING existed: accepted. Trained with that option at another value: refused.
+  const { takeoverStealNeedsJoin, ...before } = rules;
+  assert.equal(takeoverStealNeedsJoin, true);
+  checkNetRules(trainedOn(before), 'khasino');
+  assert.throws(() => checkNetRules(trainedOn({ ...before, takeoverStealNeedsJoin: false }), 'khasino'), /takeoverStealNeedsJoin/);
 });
 
 test('the neural bot is the Master level and its experimental version, offered only where it has a network', () => {
@@ -186,7 +191,7 @@ function sameToSeat(s: State, seat: number, rng: Rng): State {
   return d;
 }
 
-for (const [name, opts] of [['', ',worlds=6'], [', looking ahead', ',worlds=3,look=4']]) test(`no leak: the real hidden cards do not change the move${name}`, () => {
+for (const [name, opts] of [['', ',worlds=6'], [', looking ahead', ',worlds=3,look=4'], [', kept tree', ',worlds=2,tree=60']]) test(`no leak: the real hidden cards do not change the move${name}`, () => {
   const bot = neural(opts);
   const rng = new Rng(77);
   const x = new Float32Array(NINPUTS), y = new Float32Array(NINPUTS);
@@ -219,8 +224,35 @@ for (const [name, opts] of [['', ',worlds=6'], [', looking ahead', ',worlds=3,lo
   assert.ok(changed > 250, `the hidden cards really differed (${changed})`);
 });
 
+test('the kept search tree: optimal when it reaches the end of the game, and never over its budget', () => {
+  let checked = 0;
+  for (let g = 0; g < 60; g++) {
+    const rng = new Rng(mix(9, g));
+    const s = newGame(rules, rng);
+    while (s.stock.length > 0 || s.hands[0].length + s.hands[1].length > 6) apply(s, rng.pick(legalMoves(s)));
+    const seat = s.toMove;
+    const moves = legalMoves(s);
+    const before = clone(s);
+    const bot = neural(',tree=1000000') as NeuralBot;
+    const m = bot.grow(s, seat, moves);
+    assert.deepEqual(s, before);
+    const truth = moves.map((k) => {
+      const c = clone(s);
+      apply(c, k);
+      return bot.exact.search(c, seat, -Infinity, Infinity);
+    });
+    assert.ok(Math.abs(truth[moves.indexOf(m)] - Math.max(...truth)) < 1e-9, `game ${g}`);
+    if (Math.max(...truth) > Math.min(...truth)) checked++;
+
+    const short = neural(',tree=40') as NeuralBot;
+    assert.ok(moves.includes(short.grow(s, seat, moves)));
+    assert.ok(short.visited <= 41);
+  }
+  assert.ok(checked > 20, `the choice mattered (${checked})`);
+});
+
 test('the neural bot plays legal moves in both deals, without touching the view', () => {
-  for (const opts of ['', ',worlds=2,top=99,depth=1', ',depth=6,nodes=50']) {
+  for (const opts of ['', ',worlds=2,top=99,depth=1', ',depth=6,nodes=50', ',worlds=2,tree=1', ',worlds=2,tree=80']) {
     const bot = neural(opts);
     const rng = new Rng(4);
     const s = newGame(rules, rng);

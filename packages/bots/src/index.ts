@@ -3,6 +3,7 @@ import { makeBot, type Bot, type BotSpec } from './bots.ts';
 import { weightsToArray } from './features.ts';
 import { masterNet } from './master.ts';
 import best from '../weights/best.json' with { type: 'json' };
+import best4 from '../weights/best4.json' with { type: 'json' };
 
 export * from './bots.ts';
 export * from './features.ts';
@@ -30,20 +31,26 @@ export function levelFor(level: Level, players: number, preset: string): Level {
 /** Weights tuned by self-play (apps/lab/weights/best.json, copied here as the shipped parameter file). */
 export const BEST_WEIGHTS: number[] = Array.from(weightsToArray((best as { weights: Record<string, number> }).weights));
 
+/**
+ * Regular's weights for four players, tuned in teams of two (apps/lab, `train --players 4`): it guards the whole team's
+ * points. Sharp and Master keep BEST_WEIGHTS: their playouts and network were made with those, and play worse with these.
+ */
+export const TEAM_WEIGHTS: number[] = Array.from(weightsToArray((best4 as { weights: Record<string, number> }).weights));
+
 /** The bot behind each level but those that need a network (masterSpec). Sharp settings are the lab's best trade-off: worlds 20, top 4, about 25 ms a move. */
-export function levelSpec(level: Exclude<Level, NetLevel>): BotSpec {
+export function levelSpec(level: Exclude<Level, NetLevel>, players = 2): BotSpec {
   switch (level) {
     case 'rookie':
       return { name: 'rookie', opts: {} };
     case 'casual':
       return { name: 'casual', opts: {} };
     case 'regular':
-      return { name: 'regular', opts: {}, weights: BEST_WEIGHTS };
+      return { name: 'regular', opts: {}, weights: players === 4 ? TEAM_WEIGHTS : BEST_WEIGHTS };
     case 'sharp':
       return { name: 'sharp', opts: { worlds: '20', top: '4' }, weights: BEST_WEIGHTS };
   }
 }
 
-export function levelBot(level: Exclude<Level, NetLevel>): Bot {
-  return makeBot(levelSpec(level));
+export function levelBot(level: Exclude<Level, NetLevel>, players = 2): Bot {
+  return makeBot(levelSpec(level, players));
 }

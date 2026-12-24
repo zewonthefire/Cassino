@@ -203,7 +203,7 @@ const norm = (s: State) =>
 
 describe('random games', () => {
   for (const players of [3, 4] as const) {
-    for (const preset of ['khasino', 'pagat']) {
+    for (const preset of ['khasino', 'khasino:stealFromView=0', 'pagat']) {
       it(`${players} players, ${preset}: fast moves are legal, 40 cards kept, game ends`, () => {
         for (let g = 0; g < 25; g++) {
           const rng = new Rng(700 + g);

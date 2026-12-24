@@ -127,19 +127,21 @@ test('augment: a stolen card equal to the build value joins with the played card
   assert.ok(builds.some((m) => m.card === parseCards('3H')[0] && sorted(m.take).join() === ids('5C').join()), '3 + 5 + stolen 8');
 });
 
-test('frozen case (b): a lone stolen 8 uncovers nothing; 5 + 3 is legal only if the 5 is on top', () => {
-  const pos = (rules: string, pile: string): State =>
-    position({ rules, hand: '3H 8C 8H', loose: '3D', builds: [{ value: 8, owner: 0, cards: '6D 2H' }], oppPile: pile });
+test('a lone stolen 8 uncovers the 5, which goes with a 3 of the table but never with the 3 played (before stealFromView: nothing)', () => {
+  const pos = (rules: string, pile: string, loose = '3D'): State =>
+    position({ rules, hand: '3H 8C 8H', loose, builds: [{ value: 8, owner: 0, cards: '6D 2H' }], oppPile: pile });
   const five = parseCards('5C')[0];
   const eight = parseCards('8S')[0];
-  const moves = legalMoves(pos('khasino', '5C 8S'));
+  assert.ok(legalMoves(pos('khasino', '5C 8S')).some((m) => m.steals.includes(five) && m.take.includes(parseCards('3D')[0])), 'the 5 with the 3 of the table');
+  assert.ok(legalMoves(pos('khasino', '5C 8S', '10D')).every((m) => !m.steals.includes(five) && !m.preSteals.includes(five)), 'no 3 on the table: the 5 stays');
+  const moves = legalMoves(pos('khasino:stealFromView=0', '5C 8S'));
   assert.ok(moves.every((m) => !m.steals.includes(five) && !m.preSteals.includes(five)), 'the 5 under a lone 8 is out of reach');
   assert.ok(moves.some((m) => m.type === 'build' && m.steals.length === 1 && m.steals[0] === eight && m.take.length === 0), 'lone 8 joining with the hand 8');
   assert.ok(moves.some((m) => m.type === 'capture' && m.value === 8 && m.steals[0] === eight), 'lone 8 onto the captured build');
   const top5 = legalMoves(pos('khasino', '8S 5C'));
   assert.ok(top5.some((m) => m.type === 'build' && m.card === parseCards('3H')[0] && m.steals[0] === five), '3 + stolen 5 when the 5 is on top');
   // stealChain=all: the lone 8 then 5 + 3 becomes legal (option only).
-  assert.ok(legalMoves(pos('khasino:stealChain=all', '5C 8S')).some((m) => m.steals.includes(five) || m.preSteals.includes(five)));
+  assert.ok(legalMoves(pos('khasino:stealFromView=0,stealChain=all', '5C 8S')).some((m) => m.steals.includes(five) || m.preSteals.includes(five)));
 });
 
 test('table sets may carry the stolen card into a build owned before the turn', () => {

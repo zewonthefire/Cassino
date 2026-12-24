@@ -4,7 +4,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeF
 import { join } from 'node:path';
 import { loadWeights } from './weights.ts';
 import type { BotSpec } from '../../../packages/bots/src/bots.ts';
-import { DEFAULT_ARRAY, FEATURES, NF, weightsToObject } from '../../../packages/bots/src/features.ts';
+import type { Players } from '../../../packages/bots/src/encoding.ts';
+import { DEFAULT_ARRAY, FEATURES, NF, activeFeatures, weightsToObject } from '../../../packages/bots/src/features.ts';
 import { addPair, emptyPair } from './match.ts';
 import type { PairResult } from './match.ts';
 import { Pool, chunk } from './pool.ts';
@@ -21,6 +22,8 @@ export interface TrainOptions {
   reportGames: number;
   threads: number;
   rules: string;
+  /** Default 2. */
+  players?: Players;
   seed: number;
   resume: boolean;
   from: string;
@@ -63,8 +66,8 @@ function writeJson(path: string, data: unknown): void {
 }
 
 /** Play A against B over the given decks on the pool, return A's aggregated result. */
-async function duel(pool: Pool, rules: string, a: BotSpec, b: BotSpec, decks: number[], seed: number, size = 10): Promise<PairResult> {
-  const jobs: Job[] = chunk(decks, size).map((ds, i) => ({ id: i, rules, a, b, decks: ds, seed }));
+async function duel(pool: Pool, rules: string, players: Players, a: BotSpec, b: BotSpec, decks: number[], seed: number, size = 10): Promise<PairResult> {
+  const jobs: Job[] = chunk(decks, size).map((ds, i) => ({ id: i, rules, players, a, b, decks: ds, seed }));
   const total = emptyPair();
   for (const r of await pool.runAll(jobs)) addPair(total, r);
   return total;
@@ -93,13 +96,13 @@ export async function train(o: TrainOptions): Promise<void> {
     if (o.from === 'default') mean = Array.from(DEFAULT_ARRAY);
     else if (o.from === 'zero') mean = new Array(NF).fill(0);
     else mean = loadWeights(o.from);
-    const s0 = ((o.sigma || 0.25) * norm) / Math.sqrt(NF);
+    const s0 = ((o.sigma || 0.25) * norm) / Math.sqrt(activeFeatures(o.players ?? 2));
     st = {
       version: 1,
       options: o,
       gen: 0,
       mean,
-      sigma: new Array(NF).fill(s0),
+      sigma: Array.from({ length: NF }, (_, i) => (i < activeFeatures(o.players ?? 2) ? s0 : 0)),
       norm,
       champion: mean.slice(),
       championGen: 0,
@@ -110,7 +113,9 @@ export async function train(o: TrainOptions): Promise<void> {
     writeFileSync(logPath, 'gen,best_fitness,mean_fitness,sigma,gate_winrate,promoted,champion_gen,wr_vs_default,wr_vs_casual,elapsed_s\n');
   }
   const opt = st.options;
-  const floor = (Math.min(0.02, (opt.sigma || 0.25) / 5) * st.norm) / Math.sqrt(NF);
+  const players = opt.players ?? 2;
+  const nf = activeFeatures(players);
+  const floor = (Math.min(0.02, (opt.sigma || 0.25) / 5) * st.norm) / Math.sqrt(nf);
   const extra: BotSpec[] = (opt.pool ?? []).map((f) => regular(f === 'default' ? Array.from(DEFAULT_ARRAY) : loadWeights(f)));
 
   const pool = new Pool(opt.threads);
@@ -125,7 +130,7 @@ export async function train(o: TrainOptions): Promise<void> {
   process.on('SIGTERM', onSig);
 
   const t0 = performance.now() - st.elapsed * 1000;
-  console.log(`Entraînement « ${opt.name} » : ${opt.generations} générations, population ${opt.pop}, ${opt.games} parties par candidat, ${opt.threads} threads, règles ${opt.rules}, graine ${opt.seed}.`);
+  console.log(`Entraînement « ${opt.name} » : ${opt.generations} générations, population ${opt.pop}, ${opt.games} parties par candidat, ${opt.threads} threads, ${players} joueurs, règles ${opt.rules}, graine ${opt.seed}.`);
   if (extra.length) console.log(`Adversaires fixes en plus : ${opt.pool.join(', ')}`);
   console.log('gen | fitness max / moy. | sigma  | barrière (vs champion)   | vs défaut | vs casual | temps');
   try {
@@ -137,7 +142,7 @@ export async function train(o: TrainOptions): Promise<void> {
       const half = Math.max(1, Math.floor(opt.pop / 2));
       const cands: number[][] = [];
       for (let k = 0; k < half; k++) {
-        const eps = Array.from({ length: NF }, () => rng.normal());
+        const eps = Array.from({ length: NF }, (_, i) => (i < nf ? rng.normal() : 0));
         cands.push(st.mean.map((m, i) => m + st.sigma[i] * eps[i]));
         cands.push(st.mean.map((m, i) => m - st.sigma[i] * eps[i]));
       }
@@ -151,7 +156,7 @@ export async function train(o: TrainOptions): Promise<void> {
         const decks = Array.from({ length: decksPerOpp }, (_, k) => mix(opt.seed, g, oi, k));
         for (let c = 0; c < cands.length; c++) {
           for (const ds of chunk(decks, 10)) {
-            jobs.push({ id: jobs.length, rules: opt.rules, a: regular(cands[c]), b: opp, decks: ds, seed: mix(opt.seed, g, oi) });
+            jobs.push({ id: jobs.length, rules: opt.rules, players, a: regular(cands[c]), b: opp, decks: ds, seed: mix(opt.seed, g, oi) });
             owner.push(c);
           }
         }
@@ -169,6 +174,7 @@ export async function train(o: TrainOptions): Promise<void> {
       const newMean = new Array(NF).fill(0);
       for (let e = 0; e < mu; e++) for (let i = 0; i < NF; i++) newMean[i] += (rw[e] / rs) * cands[idx[e]][i];
       const newSigma = st.sigma.map((s, i) => {
+        if (i >= nf) return 0;
         let v = 0;
         for (let e = 0; e < mu; e++) v += (rw[e] / rs) * (cands[idx[e]][i] - st.mean[i]) ** 2;
         return Math.max(floor, 0.6 * s + 0.4 * Math.sqrt(v));
@@ -178,7 +184,7 @@ export async function train(o: TrainOptions): Promise<void> {
 
       // 4. Gate: the new mean must beat the champion by more than 52 %.
       const gateDecks = Array.from({ length: Math.max(1, Math.round(opt.gateGames / 2)) }, (_, k) => mix(opt.seed, g, 0x6a7e, k));
-      const gate = await duel(pool, opt.rules, regular(mean), regular(st.champion), gateDecks, mix(opt.seed, g, 0x6a7));
+      const gate = await duel(pool, opt.rules, players, regular(mean), regular(st.champion), gateDecks, mix(opt.seed, g, 0x6a7));
       if (stop) break;
       const gwr = winRate(gate);
       const promoted = gwr > 0.52;
@@ -193,12 +199,12 @@ export async function train(o: TrainOptions): Promise<void> {
 
       // 5. Report: champion vs the hand-set defaults and vs casual.
       const repDecks = Array.from({ length: Math.max(1, Math.round(opt.reportGames / 2)) }, (_, k) => mix(opt.seed, g, 0x4e9, k));
-      const vsDef = await duel(pool, opt.rules, regular(champion), regular(Array.from(DEFAULT_ARRAY)), repDecks, mix(opt.seed, g, 1));
-      const vsCas = await duel(pool, opt.rules, regular(champion), CASUAL, repDecks, mix(opt.seed, g, 2));
+      const vsDef = await duel(pool, opt.rules, players, regular(champion), regular(Array.from(DEFAULT_ARRAY)), repDecks, mix(opt.seed, g, 1));
+      const vsCas = await duel(pool, opt.rules, players, regular(champion), CASUAL, repDecks, mix(opt.seed, g, 2));
       if (stop) break;
 
       const elapsed = (performance.now() - t0) / 1000;
-      const sigmaMean = newSigma.reduce((a, b) => a + b, 0) / NF;
+      const sigmaMean = newSigma.reduce((a, b) => a + b, 0) / nf;
       const meanFit = fit.reduce((a, b) => a + b, 0) / fit.length;
       st = { ...st, gen: g, mean, sigma: newSigma, champion, championGen, older, elapsed };
 
@@ -217,6 +223,7 @@ export async function train(o: TrainOptions): Promise<void> {
         vsDefault: winRate(vsDef),
         vsCasual: winRate(vsCas),
       });
+      writeJson(join(runDir, 'mean.json'), { name: opt.name, generation: g, players, rules: opt.rules, features: FEATURES, weights: weightsToObject(mean) });
       writeJson(statePath, st);
       appendFileSync(
         logPath,
