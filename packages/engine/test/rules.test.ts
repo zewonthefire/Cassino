@@ -141,8 +141,24 @@ describe('rulings from the rules document', () => {
     expect(sameCards(m!.take, '4C 9D')).toBe(true);
   });
 
-  it("take-over with a stolen card and a table set (Alex's game): their 7 + my 2 + stolen ace = 10, with the 10 on the table", () => {
+  it('Alex 2026-12-24: no stolen card in a take-over, only the card played and loose cards of the new value', () => {
+    // Their 7 + my 2 + the stolen ace = 10: forbidden.
     const s = position({ me: '2C 10S 4S', loose: '10C', builds: [{ value: 7, owner: 1, cards: '3H 4D' }], piles: ['9C', '5D AH'] });
+    // Their 7 + my 2 = 9 with the 9 on the table: allowed. The stolen 9, or the stolen 5 with the loose 4, cannot join.
+    const t = position({ me: '2C 9S', loose: '9C 4D', builds: [{ value: 7, owner: 1, cards: '3H 4H' }], piles: ['', '5D'] });
+    const u = position({ me: '2C 9S', loose: '9C', builds: [{ value: 7, owner: 1, cards: '3H 4H' }], piles: ['', '9D'] });
+    for (const gen of [legal, legalFast]) {
+      expect(gen(s).some((m) => m.type === 'takeover')).toBe(false);
+      for (const x of [t, u]) {
+        const tk = gen(x).filter((m) => m.type === 'takeover');
+        expect(tk.some((m) => m.value === 9 && sameCards(m.take, '9C'))).toBe(true);
+        expect(tk.every((m) => m.steals.length === 0 && m.preSteals.length === 0)).toBe(true);
+      }
+    }
+  });
+
+  it("option takeoverStealNeedsJoin off: take-over with a stolen card and a table set, their 7 + my 2 + stolen ace = 10, with the 10 on the table", () => {
+    const s = position({ me: '2C 10S 4S', loose: '10C', builds: [{ value: 7, owner: 1, cards: '3H 4D' }], piles: ['9C', '5D AH'], rules: 'khasino:takeoverStealNeedsJoin=0' });
     const ms = ofCard(legal(s), '2C').filter((m) => m.type === 'takeover');
     const full = ms.find((m) => m.value === 10 && sameCards(m.steals, 'AH') && sameCards(m.take, '10C'));
     expect(full).toBeDefined();

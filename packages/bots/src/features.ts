@@ -13,10 +13,17 @@ export const FEATURES = [
   'threat_cards', 'threat_points', 'threat_spades',
   'setup_cards', 'setup_points',
   'top_points', 'top_spade',
+  // Four players only (0 otherwise): what the whole team stands to lose or to collect before I play again.
+  'last_cards', 'last_points', 'last_spades',
+  'mate_cards', 'mate_points', 'mate_spades',
+  'risk_cards', 'risk_points', 'raise_points',
+  'team_top_points', 'team_top_spades',
 ] as const;
 
 export type FeatureName = (typeof FEATURES)[number];
 export const NF = FEATURES.length;
+/** The features that can differ from 0 with this number of players: the team's come last. */
+export const activeFeatures = (players: number): number => (players === 4 ? NF : FEATURES.indexOf('last_cards'));
 const F: Record<string, number> = {};
 FEATURES.forEach((n, i) => (F[n] = i));
 
@@ -31,6 +38,10 @@ export const DEFAULT_WEIGHTS: Record<FeatureName, number> = {
   threat_cards: -0.8, threat_points: -2.2, threat_spades: -0.5,
   setup_cards: 0.25, setup_points: 0.6,
   top_points: -0.8, top_spade: -0.3,
+  last_cards: 0, last_points: 0, last_spades: 0,
+  mate_cards: 0, mate_points: 0, mate_spades: 0,
+  risk_cards: 0, risk_points: 0, raise_points: 0,
+  team_top_points: 0, team_top_spades: 0,
 };
 
 export function weightsToArray(w: Partial<Record<string, number>>): Float64Array {
@@ -51,6 +62,8 @@ export const DEFAULT_ARRAY = weightsToArray(DEFAULT_WEIGHTS);
 export interface Ctx {
   seat: number;
   p: Float64Array;
+  /** Four players: the same for the player before me, for my partner, and for either opponent. */
+  team?: { last: Float64Array; mate: Float64Array; either: Float64Array };
 }
 
 export function makeCtx(s: State, seat: number): Ctx {
@@ -68,10 +81,32 @@ export function makeCtx(s: State, seat: number): Ctx {
     }
   }
   // The threat comes from the next player, an opponent in every mode.
-  const h = s.hands[(seat + 1) % s.hands.length].length;
+  const p = holds(k, U, s.hands[(seat + 1) % s.hands.length].length);
+  if (s.hands.length !== 4) return { seat, p };
+  const [next, mate, last] = [1, 2, 3].map((d) => s.hands[(seat + d) % 4].length);
+  // A build's owner keeps a card of its value: the partner's is not in an opponent's hand, nor the reverse.
+  const theirs = k.slice(), ours = k.slice();
+  let away = 0, kept = 0;
+  for (const b of s.builds) {
+    if (b.owner === (seat + 2) % 4 && k[b.value]) {
+      theirs[b.value]--;
+      away++;
+    } else if (b.owner !== seat && b.owner !== (seat + 2) % 4 && k[b.value]) {
+      ours[b.value]--;
+      kept++;
+    }
+  }
+  return {
+    seat, p,
+    team: { last: holds(theirs, U - away, last), mate: holds(ours, U - kept, mate), either: holds(theirs, U - away, next + last) },
+  };
+}
+
+/** For each value, the chance that h of the U unseen cards hold at least one of it, k[t] being unseen. */
+function holds(k: Int32Array, U: number, h: number): Float64Array {
   const p = new Float64Array(11);
   for (let t = 1; t <= 10; t++) {
-    if (k[t] === 0 || h === 0) continue;
+    if (k[t] <= 0 || h === 0) continue;
     // Every unseen card is in that hand. An empty stock is not enough with three or four players.
     if (h >= U) {
       p[t] = 1;
@@ -81,7 +116,30 @@ export function makeCtx(s: State, seat: number): Ctx {
     for (let i = 0; i < h; i++) q *= Math.max(0, U - k[t] - i) / (U - i);
     p[t] = 1 - q;
   }
-  return { seat, p };
+  return p;
+}
+
+/**
+ * Four players: chance that an opponent can capture the partner's build of value v, from what `seat` knows. The
+ * partner holds one card of that value; the others not seen may be in any hidden hand. 0 when all four are placed.
+ */
+export function partnerBuildRisk(s: State, seat: number, partner: number, v: number): number {
+  let free = 3; // four cards of the value, one of them in the partner's hand
+  const count = (cards: number[]): void => {
+    for (const c of cards) if (RANK[c] === v) free--;
+  };
+  count(s.hands[seat]);
+  count(s.loose);
+  for (const b of s.builds) count(b.cards);
+  for (const pile of s.piles) count(pile);
+  let theirs = 0, hidden = s.stock.length - 1;
+  for (let q = 0; q < s.hands.length; q++) {
+    if (q === seat) continue;
+    hidden += s.hands[q].length;
+    if (q !== partner) theirs += s.hands[q].length;
+  }
+  if (free <= 0 || theirs === 0 || hidden <= 0) return 0;
+  return 1 - Math.max(0, 1 - theirs / hidden) ** free;
 }
 
 interface LightBuild {
@@ -157,6 +215,7 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
   // --- resulting builds and loose cards
   const builds: LightBuild[] = [];
   let own: LightBuild | undefined;
+  let toPartner: number[] | undefined;
   for (const b of s.builds) {
     const lb = { value: b.value, owner: b.owner, cards: b.cards, sets: b.sets };
     if (b.owner === me) own = lb;
@@ -198,16 +257,19 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
     for (let i = 0; i < builds.length; i++) {
       const b = builds[i];
       if (b.value !== m.value) continue;
+      // The partner's build comes to the team anyway: taking it only gains what an opponent could have captured.
+      const partners = b.owner !== me && teamOf(s, b.owner) === myTeam;
+      const share = partners ? partnerBuildRisk(s, me, b.owner, b.value) : 1;
       for (const c of b.cards) {
-        cards++;
-        spades += SPADE[c];
-        points += POINTS[c];
+        cards += share;
+        spades += share * SPADE[c];
+        points += share * POINTS[c];
         consider(c);
       }
       if (b.owner === me) {
         out[F.cap_own_build] = 1;
         own = undefined;
-      } else out[F.cap_opp_build] = 1;
+      } else if (!partners) out[F.cap_opp_build] = 1;
       builds.splice(i, 1);
       break;
     }
@@ -233,6 +295,7 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
     if (pb >= 0) {
       // Four players: sets added to the partner's build, which stays the partner's.
       const b = builds[pb];
+      toPartner = added;
       builds[pb] = { value: b.value, owner: b.owner, cards: b.cards.concat(added), sets: b.sets + m.sets };
       out[F.build_augment] = 1;
     } else if (own) {
@@ -300,6 +363,11 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
     if (own.sets >= 2 || own.value === 10) out[F.build_safe] = 1;
   }
 
+  if (toPartner) for (const c of toPartner) {
+    out[F.build_cards]++;
+    out[F.build_points] += POINTS[c];
+    out[F.build_spades] += SPADE[c];
+  }
   if (myTop >= 0) {
     out[F.top_points] = POINTS[myTop];
     out[F.top_spade] = SPADE[myTop];
@@ -343,6 +411,7 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
   out[F.threat_cards] = ec;
   out[F.threat_points] = ep;
   out[F.threat_spades] = es;
+  if (ctx.team) teamFeatures(s, me, ctx.team, builds, myTop, reach, out);
 
   // --- SETUP: my own best capture next turn on the resulting table
   let best = 0, bc = 0, bp = 0;
@@ -362,6 +431,49 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
   }
   out[F.setup_cards] = bc;
   out[F.setup_points] = bp;
+}
+
+/** Expected capture of the player `who` from the current table gains (GC, GP, GS), added to `out` from index `at`. */
+function expected(p: Float64Array, who: number, out: Float64Array, at: number): void {
+  const order = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].sort((a, b) => GC[b] + 3 * GP[b] + GS[b] - (GC[a] + 3 * GP[a] + GS[a]) || a - b);
+  let remaining = 1;
+  for (const t of order) {
+    if (GC[t] === 0) continue;
+    const w = remaining * (BV[t] === who + 1 ? 1 : p[t]);
+    out[at] += w * GC[t];
+    out[at + 1] += w * GP[t];
+    out[at + 2] += w * GS[t];
+    remaining *= BV[t] === who + 1 ? 0 : 1 - p[t];
+    if (remaining <= 1e-6) break;
+  }
+}
+
+/** Four players: captures within reach of the last opponent and of my partner, and what our builds and pile tops risk. */
+function teamFeatures(s: State, me: number, p: NonNullable<Ctx['team']>, builds: LightBuild[], myTop: number, reach: number, out: Float64Array): void {
+  const mate = (me + 2) % 4;
+  expected(p.last, (me + 3) % 4, out, F.last_cards);
+  expected(p.mate, mate, out, F.mate_cards);
+  for (const b of builds) {
+    if (b.owner !== me && b.owner !== mate) continue;
+    let pts = 0;
+    for (const c of b.cards) pts += POINTS[c];
+    out[F.risk_cards] += p.either[b.value] * b.cards.length;
+    out[F.risk_points] += p.either[b.value] * pts;
+    if (b.sets < 2 && b.value < 10) out[F.raise_points] += pts;
+  }
+  // A pile top is in danger when a value an opponent may hold has a base on the table that the top can join.
+  const pile = s.piles[mate];
+  for (const top of [myTop, pile.length ? pile[pile.length - 1] : -1]) {
+    if (top < 0) continue;
+    const r = RANK[top];
+    let danger = 0;
+    for (let t = r; t <= 10; t++) {
+      const base = BV[t] !== 0 || HAS[t] === 1 || s.rules.directSteal;
+      if (base && (r === t || (reach >> (t - r)) & 1)) danger = Math.max(danger, p.either[t]);
+    }
+    out[F.team_top_points] += danger * POINTS[top];
+    out[F.team_top_spades] += danger * SPADE[top];
+  }
 }
 
 export function dot(w: ArrayLike<number>, f: ArrayLike<number>): number {

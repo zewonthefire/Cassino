@@ -78,7 +78,7 @@ Commandes :
       Affiche une partie coup par coup.
   ./kassino bench [--seconds 3]
       Mesure la vitesse (parties par seconde et par cœur).
-  ./kassino train --name run1 [--generations 40] [--pop 16] [--games 200] [--gate-games 1000]
+  ./kassino train --name run1 [--players 2|3|4] [--generations 40] [--pop 16] [--games 200] [--gate-games 1000]
                   [--threads N] [--resume] [--from default|zero|poids.json] [--rules khasino|pagat]
       Entraîne les poids du bot « regular » par auto-apprentissage (stratégie d'évolution).
       Options : --seed S, --sigma 0.25 (taille des essais), --pool a.json,b.json,default (adversaires fixes en plus)
@@ -232,6 +232,7 @@ async function cmdTrain(args: Args): Promise<void> {
     reportGames: num(args, 'report-games', 400),
     threads: num(args, 'threads', defaultThreads()),
     rules: str(args, 'rules', 'khasino'),
+    players: playersArg(args),
     seed: num(args, 'seed', 1),
     resume: args.resume === true,
     from: str(args, 'from', 'default'),
@@ -276,7 +277,7 @@ async function cmdGenerate(args: Args): Promise<void> {
 
 async function main(): Promise<void> {
   const { cmd, args } = parseArgs(process.argv.slice(2));
-  if (cmd !== 'duel' && cmd !== 'generate' && playersArg(args) !== 2) throw new Error(`${cmd} : deux joueurs seulement (--players sert à duel et generate)`);
+  if (!['duel', 'generate', 'train'].includes(cmd) && playersArg(args) !== 2) throw new Error(`${cmd} : deux joueurs seulement (--players sert à duel, generate et train)`);
   switch (cmd) {
     case 'arena':
       return cmdArena(args);

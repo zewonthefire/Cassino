@@ -6,12 +6,13 @@ import { fileURLToPath } from 'node:url';
 import type { BotSpec } from '../../../packages/bots/src/bots.ts';
 import { encodingFor, unpackInputs } from '../../../packages/bots/src/encoding.ts';
 import { weightsToArray } from '../../../packages/bots/src/features.ts';
+import { RULES_SINCE_TRAINING } from '../../../packages/bots/src/master.ts';
 import { NetEvaluator, parseNet } from '../../../packages/bots/src/net.ts';
 import type { Net, NetManifest } from '../../../packages/bots/src/net.ts';
 import { makeRules } from '../../../packages/engine/src/engine.ts';
 
-/** The weights shipped with the game, `weights=best` in a bot spec. */
-const SHIPPED = fileURLToPath(new URL('../../../packages/bots/weights/best.json', import.meta.url));
+/** The weights shipped with the game, `weights=best` in a bot spec, or `weights=best4` for four players. */
+const shipped = (file: string): string => fileURLToPath(new URL(`../../../packages/bots/weights/${file}.json`, import.meta.url));
 
 /** Read a weights file: {"weights": {feature: value}} or {feature: value} or an array. */
 export function loadWeights(path: string): number[] {
@@ -62,7 +63,7 @@ export function checkNetRules(specs: BotSpec[], rules: string, players: number =
     if (!s.net) continue;
     if (s.net.players !== players) throw new Error(`Réseau entraîné à ${s.net.players} joueurs, la partie en a ${players} : il faut un autre réseau`);
     const had = s.net.ruleFlags ?? {};
-    const diff = [...new Set([...Object.keys(want), ...Object.keys(had)])].filter((k) => (had[k] ?? false) !== (want[k] ?? false));
+    const diff = [...new Set([...Object.keys(want), ...Object.keys(had)])].filter((k) => (had[k] ?? false) !== (want[k] ?? false) && !(had[k] === undefined && RULES_SINCE_TRAINING.includes(k)));
     if (diff.length) {
       throw new Error(`Réseau entraîné avec d'autres règles (${diff.map((k) => `${k} : ${had[k] ?? false} → ${want[k] ?? false}`).join(', ')}) : il faut le réentraîner`);
     }
@@ -73,7 +74,7 @@ export function checkNetRules(specs: BotSpec[], rules: string, players: number =
 export function resolveSpec(spec: BotSpec): BotSpec {
   const out = { ...spec };
   if (spec.opts.weights && spec.opts.weights !== 'default' && !spec.weights) {
-    out.weights = loadWeights(spec.opts.weights === 'best' ? SHIPPED : spec.opts.weights);
+    out.weights = loadWeights(['best', 'best4'].includes(spec.opts.weights) ? shipped(spec.opts.weights) : spec.opts.weights);
   }
   if (spec.opts.net && !spec.net) out.net = loadNet(spec.opts.net);
   return out;

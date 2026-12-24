@@ -25,13 +25,22 @@ export const MASTER_NETS: MasterNet[] = [
   { players: 4, preset: 'pagat', file: 'p4', worlds: 20, top: 4 },
 ];
 
+/**
+ * Rule options added since these networks were trained, which they still play: they change the moves on offer, not
+ * what a position is made of. Empty this list once the networks are trained again.
+ */
+export const RULES_SINCE_TRAINING: readonly string[] = ['takeoverStealNeedsJoin', 'stealFromView'];
+
 export function masterNet(players: number, preset: string): MasterNet | undefined {
   return MASTER_NETS.find((n) => n.players === players && n.preset === preset);
 }
 
-/** The experimental level: the same networks, looking a full round of moves ahead or more while cards are hidden. */
+/**
+ * The experimental level: the same networks, looking a full round of moves ahead while cards are hidden. Second deal
+ * of two players, where nothing is hidden: a much larger search.
+ */
 const DEEP: Record<MasterNet['players'], Record<string, string>> = {
-  2: { worlds: '40', top: '8', look: '4', depth: '6', nodes: '1500' },
+  2: { worlds: '40', top: '8', look: '4', tree: '4000' },
   3: { worlds: '40', top: '8', look: '3' },
   4: { worlds: '40', top: '8', look: '4' },
 };

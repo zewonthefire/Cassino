@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { RANK, SPADE, cardName, exactMoveKey, scoreDetail, teamOf, unseenCards, type Build, type Move, type State } from '@kassino/engine';
 import { useI18n } from '../i18n.ts';
 import { describeMove, explainMove, explainSelection, implicitItems, moveItems } from '../game/describe.ts';
@@ -715,7 +715,7 @@ function Pile({
           {bump.n > 0 ? `+${bump.n}` : `−${-bump.n}`}
         </span>
       )}
-      <div className="stack">
+      <div className="stack" style={{ '--n': shown.length } as CSSProperties}>
         {shown.length === 0 && <div className="card small placeholder" />}
         {shown.slice().reverse().map((c, i) => {
           const key = `P:${c}`;
@@ -732,7 +732,7 @@ function Pile({
               drop={droppable ? key : undefined}
               onPointerDown={interactive && onDragStart ? (e) => onDragStart(e, c) : undefined}
               over={over === key}
-              style={{ marginLeft: i ? 6 : 0, zIndex: i }}
+              style={{ zIndex: i }}
             />
           );
         })}

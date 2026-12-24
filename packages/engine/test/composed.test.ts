@@ -32,7 +32,8 @@ describe('composed turn T1: take over, steal, join your own build', () => {
   it('is legal for the person (exhaustive) and for the computer (fast generator)', () => {
     const s = t1();
     expect(legalMovesExhaustive(s).some(isT1)).toBe(true);
-    expect(legalMoves(s).some(isT1)).toBe(true);
+    // The computer steals all it can: here the 9♦ under the 9♥ too.
+    expect(legalMoves(s).some((m) => m.type === 'takeover' && m.steals[0] === parseCard('9H'))).toBe(true);
   });
 
   it('gives one locked 9-build: the raised 6, the stolen 9, then your old build; 9♠ stays in hand', () => {
@@ -51,9 +52,12 @@ describe('composed turn T1: take over, steal, join your own build', () => {
     expect(next.piles[1]).toEqual(c('9D'));
   });
 
-  it('the 9♦ under the stolen 9♥ cannot follow: a lone stolen card ends the steals', () => {
+  it('the 9♦ under the stolen 9♥ follows with stealFromView only', () => {
+    const takes9D = (s: State) => legalMovesExhaustive(s).some((m) => m.type === 'takeover' && m.steals.includes(parseCard('9D')));
     const s = t1();
-    expect(legalMovesExhaustive(s).some((m) => m.steals.includes(parseCard('9D')) || m.preSteals.includes(parseCard('9D')))).toBe(false);
+    expect(takes9D(s)).toBe(true);
+    s.rules = makeRules('khasino:stealFromView=0');
+    expect(takes9D(s)).toBe(false);
   });
 
   it('without a 9 in hand, no take-over to 9', () => {
