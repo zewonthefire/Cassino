@@ -42,10 +42,11 @@ export function Sheet({ title, head, kind = '', t, onClose, low, focus = 'button
   const box = useRef<HTMLDivElement>(null);
   const { W, H, z, grand } = useRoom();
   const [after] = useState(() => shown > 0);
+  // Read while drawing: once the page behind is `inert`, what opened the sheet has lost the focus already.
+  const [from] = useState(() => document.activeElement as HTMLElement | null);
   useLayer(onClose, true);
   useEffect(() => {
-    const from = document.activeElement as HTMLElement | null;
-    if (from && from !== document.body) opener = from;
+    if (from && from !== document.body && !from.closest('.feuille')) opener = from;
     shown++;
     box.current?.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
     return () => {
