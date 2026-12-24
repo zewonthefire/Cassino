@@ -265,7 +265,6 @@ export interface Texts {
   ghostHere: string;
   /** `ours`, at four: the build of the partner, or of an opponent. */
   buildName: (b: Build, owner: string | null, ours?: boolean) => string;
-  stolenTag: (card: string) => string;
   /** Several others: what was taken from your side since your last turn, and by whom. `partner`: it was your partner's, whose face stands beside. */
   lost: (l: Loss, by: string, partner: boolean) => string[];
   /** The same in the little room next to a pile, when there is more than one: without the names. */
@@ -358,8 +357,6 @@ export interface Texts {
   // sheets
   sound: string;
   pace: { title: string } & Record<Pace, string>;
-  on: string;
-  off: string;
   quit: string;
   quitNote: string;
   /** Before the person's first move there is nothing to come back to. */
@@ -533,7 +530,6 @@ const fr: Texts = {
   seeCards: (n) => `Voir les ${n} cartes`,
   ghostHere: 'Il ira ici',
   buildName: (b, o, ours) => `Construction de ${b.value}, ${o ? `à ${o}${ours === undefined ? '' : ours ? ', de ton équipe' : ', adversaire'}` : 'à toi'}${b.sets > 1 ? ', bloquée' : ''}, ${b.cards.length} ${b.cards.length > 1 ? 'cartes' : 'carte'}`,
-  stolenTag: (c) => `${c} volé`,
   lostShort: (b, c) => [...b.map((v) => `${v} pris`), ...(c.length ? [`${some(c, 2)} ${c.length > 1 ? 'volés' : 'volé'}`] : [])].join(', '),
   lost: (l, by, partner) => [
     ...(l.build === undefined ? [] : [l.ours ? `Ton ${l.build}, pris par ${by} pour vous deux` : `${partner ? 'Son' : 'Ton'} ${l.build}, ${l.raised ? 'repris' : 'pris'} par ${by}`]),
@@ -761,8 +757,6 @@ const fr: Texts = {
   changeOne: 'Changer de joueur',
   sound: 'Son',
   pace: { title: 'Vitesse', slow: 'Lente', normal: 'Normale', fast: 'Rapide' },
-  on: 'oui',
-  off: 'non',
   quit: 'Quitter la partie',
   quitNote: 'Elle t’attend sur l’accueil.',
   quitNothing: 'Rien à garder pour l’instant.',
@@ -1089,7 +1083,6 @@ const en: Texts = {
   seeCards: (n) => `See the ${n} cards`,
   ghostHere: 'It goes here',
   buildName: (b, o, ours) => `Build of ${b.value}, ${o ? `${o}’s${ours === undefined ? '' : ours ? ', your team' : ', opponents'}` : 'yours'}${b.sets > 1 ? ', locked' : ''}, ${b.cards.length} ${b.cards.length > 1 ? 'cards' : 'card'}`,
-  stolenTag: (c) => `${c} stolen`,
   lostShort: (b, c) => [...b.map((v) => `${v} taken`), ...(c.length ? [`${some(c, 2)} stolen`] : [])].join(', '),
   lost: (l, by, partner) => [
     ...(l.build === undefined ? [] : [l.ours ? `Your ${l.build}, taken by ${by} for the team` : `${partner ? 'Their' : 'Your'} ${l.build}, ${l.raised ? 'raised' : 'taken'} by ${by}`]),
@@ -1311,8 +1304,6 @@ const en: Texts = {
   changeOne: 'Change player',
   sound: 'Sound',
   pace: { title: 'Speed', slow: 'Slow', normal: 'Normal', fast: 'Fast' },
-  on: 'on',
-  off: 'off',
   quit: 'Leave the game',
   quitNote: 'It waits for you on the home screen.',
   quitNothing: 'Nothing to keep yet.',

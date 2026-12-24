@@ -59,6 +59,8 @@ export function watchTextSize(): void {
   const read = () => {
     texte = Math.max(1, probe.offsetHeight / 100);
     document.documentElement.style.setProperty('--z', String(texte));
+    // Large enough for words side by side to need two lines (css/pages.css, css/feuilles.css).
+    document.documentElement.classList.toggle('texte-agrandi', texte >= 1.15);
   };
   read();
   // Before the labels below measure themselves again.

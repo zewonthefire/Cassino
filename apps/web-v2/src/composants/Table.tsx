@@ -1,17 +1,16 @@
 // The play area: what can be taken, and nothing else. Loose cards at fixed places, one build on the side of its owner,
 // the cards you are stealing this turn on your own row, and what was taken from you, until you confirm.
 import type { Build } from '@kassino/engine';
-import { memo, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { placeOf, type Place, type Table as Seats } from '../jeu/convives.ts';
 import type { Loss, Shown } from '../jeu/partie.ts';
 import { ajuster, forme, menue, placeDe, placesPour, type Box, type Geometrie, type Occupe, type PoseLibre } from '../jeu/plan.ts';
 import { tenir } from '../jeu/ajuster.ts';
-import { useLayer } from '../jeu/retour.ts';
 import type { Etat } from '../jeu/scene.ts';
 import { useStyle } from '../styles/charger.ts';
 import { CH, pointsDe, type Style } from '../styles/contrat.ts';
 import type { Texts } from '../textes.ts';
-import { Card, Chip, Dessin, Icon, Marques, Pose, Rich, cardLabel, nomDe } from './dessins.tsx';
+import { Chip, Dessin, Marques, Pose, Rich, cardLabel, nomDe } from './dessins.tsx';
 import { campDe, cleDe } from './Sieges.tsx';
 
 export type ItemState = 'done' | 'possible' | '';
@@ -218,31 +217,3 @@ const BuildView = memo(
   (a, b) => (['b', 'low', 'seats', 't', 'state', 'takeable', 'label'] as const).every((k) => a[k] === b[k]) && a.box.x === b.box.x && a.box.y === b.box.y && a.box.w === b.box.w && a.box.h === b.box.h,
 );
 const sure = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** Every card of a build, over the table, without moving anything. */
-export function BuildSheet({ b, name, t, onClose }: { b: Build; name: string | null; t: Texts; onClose: () => void }): ReactNode {
-  useLayer(onClose, true);
-  const box = useRef<HTMLDivElement>(null);
-  // Closed, the focus goes back to where it was opened from.
-  const opener = useRef(document.activeElement as HTMLElement | null);
-  useEffect(() => {
-    box.current?.querySelector('button')?.focus({ preventScroll: true });
-    const from = opener.current;
-    return () => from?.focus({ preventScroll: true });
-  }, []);
-  return (
-    <div className="ouverte" role="dialog" aria-label={t.buildName(b, name)} ref={box}>
-      <header>
-        <b>{t.buildName(b, name)}</b>
-        <button type="button" className="ico" onClick={onClose} aria-label={t.close}>
-          <Icon name="croix" />
-        </button>
-      </header>
-      <div className="toutes">
-        {b.cards.map((c) => (
-          <Card key={c} c={c} t={t} />
-        ))}
-      </div>
-    </div>
-  );
-}

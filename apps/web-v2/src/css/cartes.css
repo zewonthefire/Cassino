@@ -20,9 +20,6 @@
 .puce.rouge { color: var(--rouge); }
 .puce svg { width: .72em; height: .72em; }
 .colle { white-space: nowrap; }
-/* A card at another size than its own, in the sheets and in the rules: the box gives its place. */
-.en-carte { position: relative; display: block; flex: none; }
-.en-carte > .carte { position: absolute; left: 0; top: 0; }
 
 /* Possible: dashes. Chosen: a full line and a tick. Can take, or can be taken: the tab. */
 .pose > .cible, .pose > .choix, .bloc > .cible, .bloc > .choix, .etui > .cible, .etui > .choix { position: absolute; inset: -8px; opacity: 0; pointer-events: none; transition: opacity var(--d-touche) linear; }

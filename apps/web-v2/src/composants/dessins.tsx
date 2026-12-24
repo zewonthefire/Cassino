@@ -85,15 +85,6 @@ export const Pose = memo(function Pose({ c, h = CH, menue, languette, possible, 
   );
 });
 
-/** A card nobody touches. `s`: how much it is reduced, the box takes that place. */
-export function Card({ c, t, s = 0.62, h = CH, className = '', ref }: { c: number; t: Texts; s?: number; h?: number; className?: string; ref?: Ref<HTMLSpanElement> }) {
-  return (
-    <span ref={ref} className={`en-carte ${className}`} style={{ width: CW * s, height: h * s }} role="img" aria-label={cardAloud(c, t)}>
-      <Dessin className="carte" style={{ height: h, transform: `scale(${s})` }} html={useStyle().recto(nomDe(c), h)} />
-    </span>
-  );
-}
-
 /** A small card in a sheet: its corner alone, large. `played`: the one that took the others. */
 export function Thumb({ c, t, played }: { c: number; t: Texts; played?: boolean }) {
   return (
@@ -114,17 +105,6 @@ export const Initiale = ({ cle, children }: { cle: Cle; children: string }) => (
     <text x="60" y="66" textAnchor="middle" fontSize="46" fontWeight="800" fill="var(--encre)">{children}</text>
   </svg>
 );
-
-/** A bust, in the pages around the game. */
-export function Face({ cle, initiale, mood = '', className = '' }: { cle: Cle; initiale?: string; mood?: Mood; className?: string }) {
-  const { perso } = useStyle();
-  const html = useMemo(() => perso(cle, HUMEURS[mood]), [perso, cle, mood]);
-  return (
-    <span className={`visage de-${cle} ${className}`} aria-hidden="true">
-      {initiale ? <Initiale cle={cle}>{initiale}</Initiale> : <Dessin html={html} />}
-    </span>
-  );
-}
 
 /** Whose: a small round picture, or the word for you. */
 export const Medal = ({ cle, initiale, t }: { cle: Cle; initiale?: string; t: Texts }) => {
