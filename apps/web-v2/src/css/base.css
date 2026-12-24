@@ -4,7 +4,7 @@
   /* How much the phone enlarges every text (src/jeu/ajuster.ts): what is drawn at a fixed size is divided by it. */
   --z: 1;
   /* Durations and curves, the same for the three looks (mouvement.md of the validated mock-up) */
-  --d-touche: 160ms; --d-leve: 180ms;
+  --d-touche: 160ms; --d-leve: 190ms;
   --glisse: cubic-bezier(.3, 0, .2, 1); --arrive: cubic-bezier(.2, .8, .2, 1); --rebond: cubic-bezier(.3, 1.5, .5, 1);
 }
 .sonde { position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none; font: 100px/1 sans-serif; }
