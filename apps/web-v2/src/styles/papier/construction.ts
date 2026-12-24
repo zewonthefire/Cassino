@@ -2,11 +2,12 @@
 // the little build that tells a move.
 import { CH, CW, pointsDe, type Bati, type Boite, type Camp, type Cle } from '../contrat.ts';
 import { etoiles, recto } from './carte.ts';
+import { portrait } from './bustes.ts';
 import { bordure, feuillet, sousBock } from './feuille.ts';
 
 export const PAQUET = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.200" y="1.200" width="9.300" height="11.200" rx="1.400" fill="none" stroke="currentColor" stroke-width="1.800"/><rect x="1.400" y="3.800" width="9.300" height="11.200" rx="1.400" fill="currentColor"/></svg>';
 /** Somebody's face in a medallion: the drawing of their bust, closer. */
-export const medaille = (perso: Cle, cl: string, toi: string) => (perso === 'moi' ? `<span class="medaille toi ${cl}">${toi}</span>` : `<span class="medaille de-${perso} ${cl}"><svg viewBox="8 8 84 84" aria-hidden="true"><use href="#vis-${perso}"/></svg></span>`);
+export const medaille = (perso: Cle, cl: string, toi: string) => (perso === 'moi' ? `<span class="medaille toi ${cl}">${toi}</span>` : `<span class="medaille de-${perso} ${cl}">${portrait(perso)}</span>`);
 
 /** A build: whose (medallion), its value, its cards, its stars at the corner. Locked, its VALUE is on a plate pinned at its
     four corners: it will not change any more. Nothing says "forbidden", since it can still be taken. */

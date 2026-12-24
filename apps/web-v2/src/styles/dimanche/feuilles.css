@@ -11,6 +11,7 @@
   .nombres b { font: 400 21px/1 var(--police-titre); }
   .nombres .etoile { color: var(--points-fond); }
   .ligne { font: 600 16px/18px var(--police); }
+  .ligne small { font-size: var(--petit, 14px); line-height: 16px; color: #5B4650; }
   .groupes li { border-radius: 11px; background: #E4EDF0; }
   /* A card seen small, its top half */
   .vignette { border-radius: 7px; box-shadow: 0 0 0 1px var(--papier-bord), 2px 3px 5px rgba(60, 30, 20, .22); }
@@ -44,7 +45,7 @@
   .journal .puce { background: #fff; box-shadow: 0 0 0 1px var(--papier-bord); margin: 0 1px; }
 
   /* To choose: pictures, segments, switches */
-  .vues button { font: var(--gras) 15px/18px var(--police); letter-spacing: -.01em; }
+  .vues button { font: var(--gras) 15px/18px var(--police); letter-spacing: -.4px; }
   .vue { border-radius: 11px; box-shadow: 0 0 0 1.5px rgba(51, 34, 43, .5); }
   .vues [aria-checked='true'] .vue { box-shadow: 0 0 0 2px var(--papier), 0 0 0 5.5px var(--dos); }
   .vues [aria-checked='true'] .vue::after { background: var(--dos) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.800l4 4L18 8.500' fill='none' stroke='%23FFFCF5' stroke-width='3.400' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); box-shadow: 0 0 0 1.5px var(--papier); }

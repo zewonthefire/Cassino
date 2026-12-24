@@ -45,8 +45,9 @@
   .page:not(.large) > footer { background: linear-gradient(transparent, var(--table-page) 22%); }
   .principal { padding: 3px 16px 5px; border-radius: 29px; background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: inset 0 -4px 0 var(--action-tranche); font: 400 21px/24px var(--police-titre); }
   .principal small, .secondaire small { font: 600 15px/17px var(--police); }
-  .jauge { background: linear-gradient(var(--action-haut), var(--action-bas)); }
-  .principal[style*='--part'] { background: #F7ECD2; box-shadow: none; }
+  /* A strong level on its way: a light band moves over the lemon. */
+  .jauge { background: #FFF3CF; }
+  .principal[style*='--part'] { background: #F2B94F; box-shadow: none; }
   .principal[style*='--part']::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 -4px 0 var(--action-tranche); }
   .secondaire { padding: 2px 16px; border-radius: 26px; background: var(--table-page); color: var(--papier); box-shadow: inset 0 0 0 2px var(--papier); font: 400 18px/21px var(--police-titre); }
   .page.large .secondaire { background: var(--papier); color: var(--encre); box-shadow: inset 0 0 0 2px var(--encre); }
@@ -74,6 +75,7 @@
   .fin td .points { padding: 4px 5px; border-radius: 12px; }
   .fin tbody .puce { box-shadow: 0 0 0 1px var(--papier-bord); }
   .fin .jeton .qui { padding: 0; background: none; color: var(--encre); }
+  .fin .trois tbody th { letter-spacing: -.025em; }
   .belle { font: 600 16px/24px var(--police); color: var(--sur); }
 
   /* Computer: the scene on the left, the choices on the right, on the wall */
