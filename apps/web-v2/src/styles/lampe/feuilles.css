@@ -74,7 +74,4 @@
   .fleche-image { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 24'%3E%3Cpath d='M3 12h18M14 5l7 7-7 7' fill='none' stroke='%23FFF8EC' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   .place-vide { border-radius: 9px; border: 2.5px dashed var(--papier); opacity: .8; }
   .touches kbd { padding: 2px 7px 0; border-radius: 7px; background: var(--sable); font: var(--gras) 15px/22px var(--police); }
-
-  /* A computer */
-  .large :is(.vues button, .segments button, .repliques button, .nombres li, .ligne, .ligne small, .titre-joueur small, .a-qui, .mention, .consignes small, .quitter small, .bascule, .journal .dernier::before, .touches kbd) { font-size: 18px; line-height: 21px; }
 }
