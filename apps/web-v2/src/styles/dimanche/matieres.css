@@ -160,7 +160,7 @@
     .nom .allumee { padding: 1px 6px; border-radius: 7px; background: var(--action); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre), 2px 4px 6px rgba(50, 10, 22, .3); }
     .nom.serre span { letter-spacing: -.04em; }
     .nom.serre .allumee { padding: 1px 4px; }
-    .nom .grande-etiquette { font: 400 17px/21px var(--police-titre); }
+    .nom .grande-etiquette { font-family: var(--police-titre); font-weight: 400; }
 
     /* What happened */
     .trace { color: var(--sur-etiquette); }
