@@ -36,17 +36,29 @@ async function step(name, run, options = {}) {
       await page.goto(base + query);
       await page.evaluate(() => document.fonts.ready);
     },
-    mine: () => page.waitForSelector('.ico[aria-disabled="false"]'),
+    mine: () => page.waitForSelector('.lampe[aria-disabled="false"]'),
     /** One move, the one the hint gives. */
     play: async () => {
       await page.waitForSelector('.voile', { state: 'detached' });
-      await page.waitForSelector('.ico[aria-disabled="false"]');
-      await page.click('.ico[aria-disabled="false"]');
+      await page.waitForSelector('.lampe[aria-disabled="false"]');
+      await page.click('.lampe[aria-disabled="false"]');
       await page.waitForSelector('.actions .btn:not(.repos)');
       await page.waitForTimeout(320);
       await page.click('.actions .btn');
     },
     say: () => page.locator('.lu').textContent(),
+    /** A line of the menu: Journal, Règles, Compteur. */
+    menu: async (line) => {
+      await page.click('.menu');
+      await page.click(`.liens >> text=${line}`);
+    },
+    /** Out of the game, by the menu. */
+    home: async () => {
+      await page.waitForSelector('.voile', { state: 'detached' });
+      await page.click('.menu');
+      await page.click('.quitter');
+      await page.waitForSelector('.accueil');
+    },
     buttons: () => page.$$eval('.actions .btn', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ').trim())),
     middle: async (sel) => {
       const b = await page.locator(sel).first().boundingBox();
@@ -123,7 +135,7 @@ await Promise.all([
     await drag(loose('3♥'), loose('9♠'));
     await drag(`[data-item="P:${card('6♥')}"]`, loose('9♠'));
     h.is(await h.say(), /6 de cœur/, 'sentence');
-    h.is(await h.page.locator('.volees .carte').count(), 1, 'stolen cards shown');
+    h.is(await h.page.locator('.prise').count(), 1, 'stolen cards shown');
   }, MOUSE),
   step('a tap right after a quick drag is not lost', async (h) => {
     await h.open('?position=repos');
@@ -178,9 +190,9 @@ await Promise.all([
     await h.page.keyboard.press('Tab');
     h.is(await at(), 'confirm', 'after the hand');
     for (let i = 0; i < 2; i++) await h.page.keyboard.press('Shift+Tab');
-    h.is(await at(), 'parler', 'before the hand');
+    h.is(await at(), 'rond parler', 'before the hand');
     await h.page.keyboard.press('Shift+Tab');
-    h.is(await at(), /^table .*cible/, 'a card that can be added');
+    h.is(await at(), /^table .*possible/, 'a card that can be added');
   }, MOUSE),
   step('an interrupted drag puts everything back', async (h) => {
     await h.open('?position=repos');
@@ -227,10 +239,10 @@ await Promise.all([
   }, MOUSE),
   step('leave and resume: same table, same hand', async (h) => {
     await h.open('?graine=123&vitesse=8');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     for (let i = 0; i < 4; i++) {
       await h.mine();
-      await h.page.click('.ico[aria-disabled="false"]');
+      await h.page.click('.lampe[aria-disabled="false"]');
       await h.page.waitForSelector('.actions .btn:not(.repos)');
       await h.page.waitForTimeout(120);
       await h.page.click('.actions .btn');
@@ -247,9 +259,9 @@ await Promise.all([
   }),
   step('leaving during the computer\u2019s move: the move is already saved', async (h) => {
     await h.open('?graine=123');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     await h.mine();
-    await h.page.click('.ico[aria-disabled="false"]');
+    await h.page.click('.lampe[aria-disabled="false"]');
     await h.page.waitForSelector('.actions .btn:not(.repos)');
     await h.page.waitForTimeout(320);
     await h.page.click('.actions .btn');
@@ -294,7 +306,7 @@ await Promise.all([
     await h.open('?position=grandes-constructions');
     await h.mine();
     h.is(await h.say(), /^Your turn/, 'sentence');
-    for (const open of ['.coin .ico[aria-label="Game log"]', '.construction .ouvrir', '.coin .ico[aria-label="Menu"]']) {
+    for (const open of ['.bloc .detail', '.menu', '.visage', '.etui.de-moi']) {
       await h.page.locator(open).first().click();
       await h.page.waitForSelector('.voile');
       await h.page.keyboard.press('Escape');
@@ -308,21 +320,21 @@ await Promise.all([
     await h.page.tap(loose('9♣'));
     h.is(await h.page.locator('.phrase > p .croix').count(), 1, 'cross');
     h.is(await h.buttons(), ['Valider : poser 7'], 'buttons');
-    h.is(await h.page.getAttribute('.actions .btn', 'class'), 'btn second', 'look');
+    h.is(await h.page.getAttribute('.actions .btn', 'class'), 'btn valider', 'look');
   }),
   step('a card that is already in the move is a yes, never a cross', async (h) => {
     for (const [query, card, other, want] of [['?position=repos', '8♣', '5♦', /^Oui : 8 de trèfle prend 5 de carreau/], ['?graine=12', '8♣', '8♠', /^Oui : 8 de trèfle prend/]]) {
       await h.open('');
       await h.page.evaluate(() => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ help: false })));
       await h.open(query);
-      if (query.includes('graine')) await h.page.click('.btn.grand');
+      if (query.includes('graine')) await h.page.click('.principal');
       await h.page.waitForSelector(loose(other));
       await h.page.waitForFunction(() => /À toi\./.test(document.querySelector('.lu').textContent));
       await h.page.tap(hand(card));
       await h.page.tap(loose(other));
       h.is(await h.say(), want, 'sentence');
       h.is(await h.page.locator('.phrase > p .croix').count(), 0, 'cross');
-      h.is(await h.page.locator('.points .pastille').count() > 0 || query.includes('graine'), true, 'scoring cards in sight without help');
+      h.is(await h.page.locator('.main .points, .libre .points').count() > 0 || query.includes('graine'), true, 'scoring cards in sight without help');
     }
   }),
   step('dragging a refused card prepares nothing, and the refusal stays', async (h) => {
@@ -337,17 +349,14 @@ await Promise.all([
   }),
   step('Escape closes any sheet and gives the focus back; the phone\u2019s back button closes the sheet, then the game', async (h) => {
     await h.open('');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     await h.mine();
-    const menu = '.coin .ico[aria-label="Menu"]';
-    await h.page.click(menu);
-    await h.page.click('.ligne >> text=Règles');
+    await h.menu('Règles');
     await h.page.waitForSelector('.regles');
     await h.page.keyboard.press('Escape');
     await h.page.waitForSelector('.voile', { state: 'detached' });
     h.is(await h.page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Menu', 'focus');
-    await h.page.click(menu);
-    await h.page.click('.ligne >> text=Compteur');
+    await h.menu('Compteur');
     await h.page.waitForTimeout(150);
     await h.page.evaluate(() => history.back());
     await h.page.waitForSelector('.voile', { state: 'detached' });
@@ -366,10 +375,10 @@ await Promise.all([
     });
     await h.open('?position=repos');
     await h.mine();
-    await h.page.click('.coin .ico[aria-label="Menu"]');
+    await h.page.click('.menu');
     await h.page.keyboard.press('Escape');
     await h.page.waitForSelector('.voile', { state: 'detached' });
-    await h.page.click('.coin .ico[aria-label="Accueil"]');
+    await h.home();
     await h.page.waitForSelector('.accueil');
   }),
   step('what building is, said beside the sentence until a first build is confirmed', async (h) => {
@@ -392,10 +401,9 @@ await Promise.all([
     await h.page.click('text=Règles');
     await h.page.click('[role="radio"] >> text=Pagat');
     await h.page.keyboard.press('Escape');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     await h.mine();
-    await h.page.click('.coin .ico[aria-label="Menu"]');
-    await h.page.click('.ligne >> text=Règles');
+    await h.menu('Règles');
     h.is(await h.page.locator('.reglage').innerText(), /Pagat[^]*5 piques ou plus/, 'rules');
     await h.page.keyboard.press('Escape');
     h.is(await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).preset), 'pagat', 'saved rules');
@@ -405,7 +413,7 @@ await Promise.all([
       await h.page.setViewportSize({ width, height });
       for (const [players, seed] of [[2, 4], [3, 7], [4, 5]]) {
         await h.open(`?graine=${seed}&joueurs=${players}&vitesse=20`);
-        await h.page.click('.btn.grand');
+        await h.page.click('.principal');
         for (;;) {
           await h.mine();
           const n = await h.page.locator('[data-hand]').count();
@@ -417,7 +425,7 @@ await Promise.all([
               for (let y = r.top + 3; y < r.bottom - 2; y += 4)
                 for (let x = r.left + 3; x < r.right - 2; x += 3) {
                   // Covered by a card of the lower row: that one's own touch.
-                  if (cards.some((o) => o.el !== el && Number(o.el.style.zIndex) > Number(el.style.zIndex) && x > o.r.left - 1 && x < o.r.right + 1 && y > o.r.top - 1 && y < o.r.bottom + 1)) continue;
+                  if (cards.some((o) => o.el !== el && o.el.matches('.devant') && !el.matches('.devant') && x > o.r.left - 1 && x < o.r.right + 1 && y > o.r.top - 1 && y < o.r.bottom + 1)) continue;
                   const hit = document.elementFromPoint(x, y)?.closest('[data-hand]');
                   if (hit !== el) bad.push(`${el.getAttribute('aria-label')} (${Math.round(x)}, ${Math.round(y)}): ${hit?.getAttribute('aria-label') ?? 'nothing'}`);
                 }
@@ -433,32 +441,34 @@ await Promise.all([
     await h.open('?graine=9&vitesse=8');
     const at = () => h.page.evaluate(() => { const e = document.activeElement; return e.dataset.hand ? `hand, ${e.getAttribute('aria-description')}` : e.textContent; });
     await h.page.keyboard.press('Tab');
-    await h.page.focus('.btn.grand');
+    await h.page.focus('.principal');
     await h.page.keyboard.press('Enter');
     await h.mine();
     h.is(await h.page.getAttribute('section.main', 'aria-label'), 'Ta main : 10 cartes, flèches pour les autres', 'the hand');
     h.is(await at(), 'hand, carte 1 sur 10', 'new game');
-    await h.page.focus('.coin .ico[aria-label="Accueil"]');
+    await h.page.focus('.menu');
+    await h.page.keyboard.press('Enter');
+    await h.page.focus('.quitter');
     await h.page.keyboard.press('Enter');
     await h.page.waitForSelector('.accueil');
     h.is(await at(), 'Reprendre', 'home');
     await h.page.keyboard.press('Enter');
     await h.mine();
     h.is(await at(), 'hand, carte 1 sur 10', 'resumed');
-    await h.page.click('.coin .ico[aria-label="Accueil"]');
-    await h.page.focus('.nombre [aria-checked="true"]');
+    await h.home();
+    await h.page.focus('.joueurs [aria-checked="true"]');
     await h.page.keyboard.press('ArrowRight');
-    h.is(await h.page.locator('.nombre [aria-checked="true"]').innerText(), await at(), 'players');
+    h.is(await h.page.locator('.joueurs [aria-checked="true"]').innerText(), await at(), 'players');
     h.is(await at(), /3/, 'three players');
     await h.page.keyboard.press('ArrowLeft');
     await h.page.keyboard.press('ArrowLeft');
-    h.is(await h.page.locator('.nombre [aria-checked="true"]').innerText(), /deux ici/i, 'round the end');
+    h.is(await h.page.locator('.joueurs [aria-checked="true"]').innerText(), /deux ici/i, 'round the end');
   }),
   step('a touch on a locked build says what the word means; the yellow tabs are explained once', async (h) => {
     await h.open('?position=quatre-joueurs');
     await h.mine();
-    if (await h.page.locator('.construction.bloquee .prendre').count()) {
-      await h.page.click('.construction.bloquee .prendre');
+    if (await h.page.locator('.bloc.bloquee .prendre').count()) {
+      await h.page.click('.bloc.bloquee .prendre');
       h.is(await h.say(), /^Bloquée\s: on peut la prendre/, 'sentence');
     } else h.is('no locked build', '', 'position');
     await h.open('?position=repos&vitesse=8');
@@ -486,22 +496,22 @@ await Promise.all([
     await h.open('?position=repos');
     await h.mine();
     await h.page.tap(hand('7♥'));
-    const build = await h.middle('.construction');
+    const build = await h.middle('.bloc');
     await h.finger(build, { x: build.x + 20, y: build.y + 10 });
     h.is(await h.say(), /^(Oui : )?7 de cœur prend le 7 de Virgule/, 'build');
   }),
   step('a game is kept from the deal, and a new one says that it replaces the one that waits', async (h) => {
     await h.open('?graine=123&vitesse=8');
     h.is(await h.page.locator('text=Remplace la partie').count(), 0, 'nothing to replace');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     // Left while the cards are still being dealt.
     const kept = await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')));
     await h.open('?graine=9&vitesse=8');
     await h.page.click('text=Reprendre');
     await h.mine();
     h.is(await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).id), kept.id, 'the same game');
-    await h.page.click('.coin .ico[aria-label="Accueil"]');
-    h.is(await h.page.locator('.btn.grand.second').innerText(), /Nouvelle partie[^]*Remplace la partie en cours/, 'the button');
+    await h.home();
+    h.is(await h.page.locator('.secondaire').innerText(), /Nouvelle partie[^]*Remplace la partie en cours/, 'the button');
     await h.page.click('text=Nouvelle partie');
     await h.mine();
     h.is(await h.page.evaluate((id) => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).id !== id, kept.id), true, 'the new one');
@@ -509,7 +519,7 @@ await Promise.all([
   }),
   step('closed between the last card and the score: the score is shown on return', async (h) => {
     await h.open('?graine=5&vitesse=20');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     for (let i = 0; i < 20; i++) await h.play();
     await h.page.waitForFunction(() => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).moves.length === 40);
     const saved = await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie.2'));
@@ -522,13 +532,13 @@ await Promise.all([
   }),
   step('two people on one phone: no hand on the page before "It\u2019s me", after any interruption', async (h) => {
     await h.open('?graine=9&vitesse=4');
-    await h.page.click('.nombre button:nth-child(4)');
+    await h.page.click('.joueurs button:nth-child(4)');
     await h.page.fill('.prenoms input >> nth=0', 'Naledi');
     // Too soon: a second tap, meant for the button before. Within the page, so that a busy machine does not delay it.
     await h.page.evaluate(async () => {
-      document.querySelector('.btn.grand').click();
-      while (!document.querySelector('.passage .btn')) await new Promise(requestAnimationFrame);
-      document.querySelector('.passage .btn').click();
+      document.querySelector('.principal').click();
+      while (!document.querySelector('.passage .principal')) await new Promise(requestAnimationFrame);
+      document.querySelector('.passage .principal').click();
     });
     const closed = async (who, when) => {
       await h.page.waitForSelector('.passage');
@@ -561,7 +571,7 @@ await Promise.all([
     await itsMe();
     await h.page.goBack();
     await h.page.waitForSelector('.accueil');
-    h.is(await h.page.locator('.fiche h2').innerText(), 'Naledi contre Joueur 2', 'the saved game');
+    h.is(await h.page.locator('.reprise h2').innerText(), 'Naledi contre Joueur 2', 'the saved game');
     await h.page.reload();
     await h.page.click('text=Reprendre');
     await closed(/Joueur 2/, 'after resuming');
@@ -571,22 +581,22 @@ await Promise.all([
   }),
   step('four players: seats, characters, a few moves, then back to the same game', async (h) => {
     await h.open('?graine=12&vitesse=6');
-    await h.page.click('.nombre button:nth-child(3)');
-    h.is(await h.page.locator('button.siege').count(), 3, 'seats');
-    await h.page.click('.siege.face');
-    await h.page.click('.choix button:nth-child(4)');
-    h.is(await h.page.locator('.siege.face').getAttribute('aria-label'), /Ton partenaire : Malice, Redoutable/, 'partner');
-    h.is(await h.page.locator('.siege.gauche').getAttribute('aria-label'), /Gourmand, Détendu/, 'three different characters');
-    await h.page.click('.siege.gauche');
-    await h.page.click('.choix button:nth-child(4)');
-    h.is(await h.page.locator('.siege.gauche').getAttribute('aria-label'), /Malice bis/, 'the same character twice, when chosen');
-    await h.page.click('.btn.grand');
+    await h.page.click('.joueurs button:nth-child(3)');
+    h.is(await h.page.locator('button.convive').count(), 3, 'seats');
+    await h.page.click('.convive.face');
+    await h.page.click('.niveaux button:nth-child(4)');
+    h.is(await h.page.locator('.convive.face').getAttribute('aria-label'), /Ton partenaire : Malice, Redoutable/, 'partner');
+    h.is(await h.page.locator('.convive.gauche').getAttribute('aria-label'), /Gourmand, Détendu/, 'three different characters');
+    await h.page.click('.convive.gauche');
+    await h.page.click('.niveaux button:nth-child(4)');
+    h.is(await h.page.locator('.convive.gauche').getAttribute('aria-label'), /Malice bis/, 'the same character twice, when chosen');
+    await h.page.click('.principal');
     for (let i = 0; i < 3; i++) await h.play();
     await h.mine();
     const at = () => h.page.$$eval('[data-hand], [data-item], .comptes li, .nomme', (x) => x.map((e) => e.getAttribute('aria-label') ?? e.textContent).sort());
     const before = await at();
-    await h.page.click('.ico[aria-label="Accueil"]');
-    h.is(await h.page.locator('.fiche h2').innerText(), /Malice/, 'the saved table is named');
+    await h.home();
+    h.is(await h.page.locator('.reprise h2').innerText(), /Malice/, 'the saved table is named');
     await h.page.click('text=Reprendre');
     await h.mine();
     h.is(await at(), before, 'the table after resuming');
@@ -602,40 +612,40 @@ await Promise.all([
     await h.open('?position=perte-double&vitesse=3');
     await h.mine();
     h.is(await h.say(), /^À toi\..*Malice.*Nuage.*Gourmand/, 'voice, in the order of play');
-    const lost = () => h.page.$$eval('.trace > span > span', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ')));
-    const all = ['Ton 9, pris par Malice', '5 , volé par Gourmand'];
-    h.is(await lost(), all, 'what was lost, and to whom');
-    h.is(await h.page.locator('.moi .perte').count(), 0, 'my counts stay');
+    const read = (sel) => h.page.$$eval(sel, (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+    const lost = () => read('.empreinte, .volee');
+    h.is(await read('.trace'), ['1er a pris ton 9', '2e a posé 8', '3e t’a volé 5'], 'beside each one, what they did');
     await h.page.click(hand('2♦'));
-    h.is(await lost(), all, 'still there while composing');
+    h.is(await lost(), ['Ton 9, pris par Malice', '5 volé par Gourmand'], 'on the mat while composing: what was lost, and to whom');
     await h.page.waitForTimeout(320);
     await h.page.click('.actions .btn');
     h.is(await lost(), [], 'gone once confirmed');
   }),
   step('four players: the last moves stay written until a card is chosen, come back with it, and after a reload', async (h) => {
     await h.open('?graine=10&joueurs=4');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     await h.mine();
     await h.play();
-    const lines = () => h.page.$$eval('.recit li > p', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ')));
+    const lines = () => h.page.$$eval('.trace', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ')));
     // The first of the three is written, and the hand is already where it will be at the end of the round.
-    await h.page.waitForFunction(() => document.querySelectorAll('.recit li').length === 1);
+    await h.page.waitForFunction(() => document.querySelectorAll('.trace').length === 1);
     await h.page.waitForTimeout(500);
-    const places = () => h.page.$$eval('[data-hand], .recit li:first-child, .table', (x) => x.map((e) => [e.offsetLeft, e.offsetTop].join()));
+    const places = () => h.page.$$eval('[data-hand], .table, .etui', (x) => x.map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)].join(); }));
     const before = await places();
     await h.mine();
     const said = await lines();
     h.is(said.length, 3, 'a line for each of the others');
     h.is(await places(), before, 'nothing moved');
-    h.is(await h.buttons(), ['À toi : touche une carte'], 'the button says whose turn it is');
+    h.is(await h.page.locator('.phrase > p').innerText(), /^À toi\. Touche une carte\./, 'the sentence says whose turn it is');
     await h.page.keyboard.press('Tab');
     await h.page.keyboard.press('ArrowRight');
-    await h.page.click('[aria-label="Journal"]');
+    await h.menu('Journal');
+    await h.page.waitForSelector('.feuille.journal');
     await h.page.keyboard.press('Escape');
     await h.page.waitForSelector('.voile', { state: 'detached' });
     h.is(await lines(), said, 'neither the keyboard nor the log clears them');
     await h.page.click('[data-hand]');
-    h.is(await h.page.locator('.recit').count(), 0, 'a card is chosen');
+    h.is(await h.page.locator('.trace').count(), 0, 'a card is chosen');
     await h.page.keyboard.press('Escape');
     h.is(await lines(), said, 'back when the choice is cancelled');
     await h.page.reload();
@@ -645,13 +655,13 @@ await Promise.all([
   }),
   step('four players: every move is the last one written for 1.3 s at least, longer when the game is slow', async (h) => {
     await h.open('?graine=10&joueurs=4');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     await h.mine();
     const gaps = async () => {
       await h.page.evaluate(() => {
         window.at = [];
         const look = () => {
-          const n = document.querySelectorAll('.recit li').length;
+          const n = document.querySelectorAll('.trace').length;
           if (n && n !== window.last) window.at.push(performance.now());
           window.last = n;
           requestAnimationFrame(look);
@@ -666,8 +676,8 @@ await Promise.all([
     };
     const usual = await gaps();
     h.is(usual >= 1280, true, `${Math.round(usual)} ms`);
-    await h.page.click('[aria-label="Menu"]');
-    await h.page.click('text=lent');
+    await h.page.click('.menu');
+    await h.page.click('text=Lente');
     await h.page.keyboard.press('Escape');
     await h.page.waitForSelector('.voile', { state: 'detached' });
     const slow = await gaps();
@@ -675,60 +685,59 @@ await Promise.all([
   }),
   step('four players: an order to the partner is understood, heard by all, kept, and taken back', async (h) => {
     await h.open('?graine=10&joueurs=4');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     await h.mine();
     await h.play();
     await h.page.waitForTimeout(600);
     await h.mine();
     await h.page.click('.parler');
-    h.is(await h.page.locator('.consignes').innerText(), /adversaires aussi/, 'everybody hears');
-    h.is(await h.page.$$eval('.phrases button', (x) => x.every((e) => e.offsetHeight >= 44)), true, '44 px high');
+    h.is(await h.page.locator('.a-qui').innerText(), /Tout le monde entend/, 'everybody hears');
+    h.is(await h.page.$$eval('.feuille.messages button', (x) => x.every((e) => e.offsetHeight >= 44)), true, '44 px high');
     await h.page.click('text=Protège les points !');
-    await h.page.waitForSelector('.bulle.de-face');
-    h.is(await h.page.locator('.bulle.de-face').innerText(), 'Compris.', 'answer');
-    h.is(await h.page.locator('.consigne').innerText(), /Protège/, 'the order that holds');
-    h.is(await h.page.locator('.ico[aria-disabled="false"]').count(), 1, 'still my turn');
+    await h.page.waitForSelector('[data-bulle="face"]');
+    h.is(await h.page.locator('[data-bulle="face"]').innerText(), 'Compris.', 'answer');
+    h.is(await h.page.getAttribute('.parler', 'aria-label'), /Protège/, 'the order that holds');
+    h.is(await h.page.locator('.lampe[aria-disabled="false"]').count(), 1, 'still my turn');
     await h.play();
     await h.page.waitForTimeout(600);
     await h.mine();
-    h.is(await h.page.locator('.consigne').count(), 1, 'a round later');
+    h.is(await h.page.locator('.parler[aria-label*="Protège"]').count(), 1, 'a round later');
     await h.page.reload();
     await h.page.click('text=Reprendre');
     await h.mine();
-    h.is(await h.page.locator('.consigne').count(), 1, 'after a reload');
+    h.is(await h.page.locator('.parler[aria-label*="Protège"]').count(), 1, 'after a reload');
     await h.page.click('.parler');
     await h.page.click('text=Joue comme tu veux.');
-    await h.page.waitForFunction(() => !document.querySelector('.consigne'));
+    await h.page.waitForFunction(() => !document.querySelector('.parler[aria-label*="Protège"]'));
   }),
   step('one touch on the button that talks, one on the words: said, then answered with a face', async (h) => {
     await h.open('?position=repos');
     await h.mine();
-    const before = await h.page.locator('.portrait .visage').innerHTML();
+    h.is(await h.page.locator('.siege.emu').count(), 0, 'a calm face');
     await h.page.tap('.parler');
-    h.is(await h.page.locator('.phrases button').count(), 6, 'sentences');
-    h.is(await h.page.$$eval('.phrases button', (x) => x.every((e) => e.offsetHeight >= 44)), true, '44 px high');
+    h.is(await h.page.locator('.repliques button').count(), 6, 'sentences');
+    h.is(await h.page.$$eval('.feuille.messages button', (x) => x.every((e) => e.offsetHeight >= 44)), true, '44 px high');
     await h.page.tap('text=Haïbo !');
-    h.is(await h.page.locator('.phrases').count(), 0, 'closed');
+    h.is(await h.page.locator('.feuille.messages').count(), 0, 'closed');
     h.is(await h.page.locator('.mienne').innerText(), /Haïbo/, 'own words');
-    await h.page.waitForFunction(() => /dans les règles/.test(document.querySelector('.lui .bulle')?.textContent));
+    await h.page.waitForFunction(() => /dans les règles/.test(document.querySelector('[data-bulle="face"]')?.textContent));
     h.is(await h.page.locator('.mienne').count(), 0, 'own words gone');
-    h.is((await h.page.locator('.portrait .visage').innerHTML()) !== before, true, 'the face changes');
+    h.is(await h.page.locator('.siege.emu').count(), 1, 'the face changes');
   }),
   step('talking: a touch elsewhere or Escape closes, and plays nothing', async (h) => {
     await h.open('?position=repos');
     await h.mine();
     const said = await h.say();
     await h.page.tap('.parler');
-    const p = await h.middle(hand('9♦'));
-    await h.page.touchscreen.tap(p.x, p.y);
-    h.is(await h.page.locator('.phrases').count(), 0, 'closed by a touch');
+    await h.page.touchscreen.tap(200, 120);
+    h.is(await h.page.locator('.feuille.messages').count(), 0, 'closed by a touch');
     await h.page.waitForTimeout(150);
     await h.page.tap('.parler');
     await h.page.keyboard.press('Escape');
-    await h.page.waitForSelector('.phrases', { state: 'detached' });
+    await h.page.waitForSelector('.feuille.messages', { state: 'detached' });
     h.is(await h.say(), said, 'sentence');
     h.is(await h.page.locator('.dedans').count(), 0, 'cards in the turn');
-    h.is(await h.page.evaluate(() => document.activeElement.className), 'parler', 'focus');
+    h.is(await h.page.evaluate(() => document.activeElement.className), 'rond parler', 'focus');
   }),
   step('talking during the computer\u2019s move does not slow it down', async (h) => {
     const time = async (talk) => {
@@ -777,16 +786,16 @@ await Promise.all([
   }),
   step('the hand closes up during the computer’s move, never when the turn begins, never while a card is touched', async (h) => {
     await h.open('?graine=123&vitesse=4');
-    await h.page.click('.btn.grand');
-    const places = () => h.page.$$eval('.main > *', (x) => x.map((e) => [e.dataset.hand ?? 'hole', Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().top)].join(' ')));
+    await h.page.click('.principal');
+    const places = () => h.page.$$eval('[data-hand]', (x) => x.map((e) => [e.dataset.hand ?? 'hole', Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().top)].join(' ')));
     // Every place of every card, from the instant the turn begins to half a second later.
     await h.mine();
     await h.page.evaluate(() => {
       window.moved = [];
       let [was, since] = ['', 0];
       const look = () => {
-        const mine = !!document.querySelector('.ico[aria-disabled="false"]') && !document.querySelector('.main .dedans');
-        const at = [...document.querySelectorAll('.main > *')].map((e) => [e.dataset.hand, Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().top)]).join(' ');
+        const mine = !!document.querySelector('.lampe[aria-disabled="false"]') && !document.querySelector('.main .dedans');
+        const at = [...document.querySelectorAll('[data-hand]')].map((e) => [e.dataset.hand, Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().top)]).join(' ');
         if (!mine) since = 0;
         else {
           since ||= performance.now();
@@ -808,7 +817,7 @@ await Promise.all([
     h.is(await h.page.evaluate(() => window.moved.length), 0, 'moves of the hand at the start of a turn');
     // The sixth move is played while a finger rests on another card: nothing slides under it.
     const cards = await h.page.$$eval('[data-hand]', (x) => x.map((e) => e.dataset.hand));
-    await h.page.click('.ico[aria-disabled="false"]');
+    await h.page.click('.lampe[aria-disabled="false"]');
     await h.page.waitForSelector('.main .dedans');
     const gone = await h.page.getAttribute('.main .dedans', 'data-hand');
     const cdp = await h.context.newCDPSession(h.page);
@@ -827,15 +836,15 @@ await Promise.all([
     await h.open('');
     const first = await look();
     h.is(first[0], 'grenadine', 'first table');
-    await h.page.tap('.tables >> text=Tapis vert');
+    await h.page.tap('.vues.tables >> text=Tapis vert');
     const green = await look();
     h.is(green[0], 'vert', 'green table');
     h.is(green[1] !== first[1] && green[2] !== first[2], true, 'the room follows');
     await h.open('?position=repos');
     await h.mine();
     h.is((await look())[0], 'vert', 'kept');
-    await h.page.click('.coin .ico[aria-label="Menu"]');
-    await h.page.tap('.tables >> text=À l’ancienne');
+    await h.page.click('.menu');
+    await h.page.tap('.vues.tables >> text=À l’ancienne');
     h.is((await look())[0], 'ancienne', 'old table');
     await h.page.keyboard.press('Escape');
     // The closed sheet gives its entry of the history back: not while another address opens.
@@ -848,14 +857,14 @@ await Promise.all([
   }),
   step('two tabs: the one left behind goes home, where the game waits', async (h) => {
     await h.open('?graine=123&vitesse=8');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     await h.play();
     await h.mine();
     const other = await h.context.newPage();
     await other.goto(h.page.url().split('?')[0] + '?vitesse=8');
     await other.click('text=Reprendre');
-    await other.waitForSelector('.ico[aria-disabled="false"]');
-    await other.click('.ico[aria-disabled="false"]');
+    await other.waitForSelector('.lampe[aria-disabled="false"]');
+    await other.click('.lampe[aria-disabled="false"]');
     await other.waitForSelector('.actions .btn:not(.repos)');
     await other.waitForTimeout(320);
     await other.click('.actions .btn');
@@ -868,7 +877,7 @@ await Promise.all([
     await h.page.waitForTimeout(320);
     await h.page.tap('.actions .btn');
     await h.page.waitForSelector('.fin .verdict');
-    await h.page.tap('.btn.grand');
+    await h.page.tap('.principal');
     await h.mine();
     h.is(await h.page.locator('[data-hand]').count(), 10, 'cards in hand');
   }),
@@ -908,7 +917,7 @@ await Promise.all([
   step('the focus is never lost: first deal, second deal, a build closed, the result read out', async (h) => {
     const at = () => h.page.evaluate(() => { const e = document.activeElement; return e.dataset.hand ? 'hand' : e === document.body ? 'lost' : e.className; });
     await h.open('?graine=123&vitesse=20');
-    await h.page.focus('.btn.grand');
+    await h.page.focus('.principal');
     await h.page.keyboard.press('Enter');
     await h.mine();
     await h.page.waitForTimeout(100);
@@ -916,7 +925,7 @@ await Promise.all([
     for (let i = 0; i < 10; i++) {
       await h.page.waitForSelector('.voile', { state: 'detached' });
       await h.mine();
-      await h.page.focus('.ico[aria-disabled="false"]');
+      await h.page.focus('.lampe[aria-disabled="false"]');
       await h.page.keyboard.press('Enter');
       await h.page.waitForSelector('.actions .btn:not(.repos)');
       await h.page.waitForTimeout(320);
@@ -932,13 +941,13 @@ await Promise.all([
     h.is(/hand|btn/.test(await at()), true, `second deal, focus on ${await at()}`);
     await h.open('?position=grandes-constructions');
     await h.mine();
-    await h.page.focus('.construction .ouvrir');
+    await h.page.focus('.bloc .detail');
     await h.page.keyboard.press('Enter');
     await h.page.waitForSelector('[role="dialog"]');
     h.is(await h.page.evaluate(() => !!document.activeElement.closest('[role="dialog"]')), true, 'in the open build');
     await h.page.keyboard.press('Enter');
     await h.page.waitForSelector('[role="dialog"]', { state: 'detached' });
-    h.is(await at(), 'ouvrir', 'build closed');
+    h.is(await at(), 'detail', 'build closed');
     // Closing a sheet takes one step back in the history: done before another page is asked for.
     await h.page.waitForTimeout(250);
     await h.open('?position=derniere-carte&vitesse=8');
@@ -952,23 +961,24 @@ await Promise.all([
     h.is(await at(), /verdict/, 'the result');
     await h.page.waitForFunction(() => document.querySelector('.lu')?.textContent.length > 10);
   }, MOUSE),
-  step('my own capture: “last” comes back on my pile once the count is gone', async (h) => {
+  step('my own capture: the count jumps on my case, then the case says it was the last capture', async (h) => {
     await h.open('?position=vol');
     await h.mine();
     await h.page.waitForTimeout(320);
     await h.page.click('.actions .btn');
-    await h.page.waitForSelector('.moi .gain');
-    await h.page.waitForFunction(() => { const e = document.querySelector('.moi .derniere'); return e && !document.querySelector('.moi .gain') && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }); });
+    await h.page.waitForSelector('.plus:not(.sien)');
+    await h.page.waitForSelector('.plus:not(.sien)', { state: 'detached' });
+    h.is(await h.page.getAttribute('.etui.de-moi', 'aria-label'), /9 de carreau, Dernière prise/, 'said by my own case');
   }),
   step('a big build: a touch in its middle chooses it, only its small label opens it', async (h) => {
     await h.open('?position=grandes-constructions');
     await h.mine();
     await h.page.tap(hand('10♣'));
-    const b = await h.page.locator('.construction').last().boundingBox();
+    const b = await h.page.locator('.bloc').last().boundingBox();
     await h.page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
-    await h.page.waitForSelector('.construction .coche');
+    await h.page.waitForSelector('.bloc.dedans');
     h.is(await h.page.locator('[role="dialog"]').count(), 0, 'nothing opened');
-    const o = await h.page.locator('.construction .ouvrir').last().boundingBox();
+    const o = await h.page.locator('.bloc .detail').last().boundingBox();
     h.is(o.width >= 43.9 && o.width <= 60, true, `label ${o.width} wide`);
     await h.page.touchscreen.tap(o.x + o.width / 2, o.y + o.height / 2);
     await h.page.waitForSelector('[role="dialog"]');
@@ -982,9 +992,9 @@ await Promise.all([
     await going;
     // Slower still for the network of the strong level: it comes well after the first move.
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 80e3, uploadThroughput: 80e3 });
-    await h.page.click('.choix button:nth-child(5)');
-    await h.page.waitForFunction(() => /arrive : \d+ %/.test(document.querySelector('.btn.grand').innerText));
-    await h.page.click('.btn.grand');
+    await h.page.click('.niveaux button:nth-child(5)');
+    await h.page.waitForFunction(() => /arrive : \d+ %/.test(document.querySelector('.principal').innerText));
+    await h.page.click('.principal');
     await h.play();
     await h.page.waitForFunction(() => /arrive/.test(document.querySelector('.phrase').innerText));
     h.is(/\d/.test(await h.say()), false, 'a count read out at every step');
@@ -993,26 +1003,26 @@ await Promise.all([
   }),
   step('two people on one phone: nothing tells the other hand, the same name twice is refused, and a second tab is followed', async (h) => {
     await h.open('?graine=9&vitesse=8');
-    await h.page.click('.nombre button:nth-child(4)');
+    await h.page.click('.joueurs button:nth-child(4)');
     await h.page.fill('.prenoms input >> nth=0', 'Ana');
     await h.page.fill('.prenoms input >> nth=1', 'ana');
     await h.page.waitForSelector('.memes');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     h.is(await h.page.evaluate(() => document.activeElement.tagName), 'INPUT', 'a name to change');
     await h.page.fill('.prenoms input >> nth=1', '🦁 Leo');
     h.is(await h.page.locator('.prenoms svg text').nth(1).textContent(), '🦁', 'an emoji is one letter');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     const itsMe = async (page) => {
       await page.waitForSelector('.passage');
       await page.waitForTimeout(150);
       await page.click('text=C’est moi');
-      await page.waitForSelector('.ico[aria-disabled="false"]');
+      await page.waitForSelector('.lampe[aria-disabled="false"]');
     };
     await itsMe(h.page);
-    await h.page.click('.ico[aria-label="Menu"]');
-    h.is(await h.page.locator('.ligne', { hasText: 'Compteur' }).count(), 0, 'a card counter');
-    await h.page.click('.feuille .ico');
-    await h.page.click('.ico[aria-disabled="false"]');
+    await h.page.click('.menu');
+    h.is(await h.page.locator('.liens button', { hasText: 'Compteur' }).count(), 0, 'a card counter');
+    await h.page.click('.fermer');
+    await h.page.click('.lampe[aria-disabled="false"]');
     await h.page.waitForFunction(() => /Indice/.test(document.querySelector('.phrase').innerText));
     // The note on the table says every time that another card can take the build: it tells nothing.
     h.is(/isque/.test(await h.page.locator('.phrase > p').innerText()), false, 'a risk read in the other hand');
@@ -1023,7 +1033,7 @@ await Promise.all([
     await other.goto(h.page.url().split('?')[0] + '?vitesse=8');
     await other.click('text=Reprendre');
     await itsMe(other);
-    await other.click('.ico[aria-disabled="false"]');
+    await other.click('.lampe[aria-disabled="false"]');
     await other.waitForSelector('.actions .btn:not(.repos)');
     await other.waitForTimeout(320);
     await other.click('.actions .btn');
@@ -1034,7 +1044,7 @@ await Promise.all([
     while (g.log.length < 19) g = playOn(g, legalMovesExhaustive(g.s)[0]);
     await h.page.addInitScript((x) => localStorage.getItem(x[0]) || localStorage.setItem(...x), ['cassino40.v2.partie.ici', JSON.stringify(g.saved)]);
     await h.open('?vitesse=8');
-    await h.page.click('.nombre button:nth-child(4)');
+    await h.page.click('.joueurs button:nth-child(4)');
     await h.page.click('text=Reprendre');
     const itsMe = async () => {
       await h.page.waitForSelector('.passage');
@@ -1070,10 +1080,10 @@ await Promise.all([
     await h.open('?vitesse=8');
     const seats = [];
     for (let i = 0; i < 4; i++) {
-      await h.page.locator('.accueil .btn.grand', { hasText: i ? 'Nouvelle partie' : '' }).last().click();
+      await h.page.locator('.accueil .principal', { hasText: i ? 'Nouvelle partie' : '' }).last().click();
       await h.mine();
       seats.push(await seat());
-      await h.page.click('.ico[aria-label="Accueil"]');
+      await h.home();
       await h.page.waitForSelector('.accueil');
     }
     h.is(seats.map((x) => (x + seats[0]) % 2), [0, 1, 0, 1], 'openers');
@@ -1081,13 +1091,13 @@ await Promise.all([
     await h.page.evaluate((x) => { localStorage.setItem('cassino40.v2.partie.2', x); localStorage.setItem('cassino40.v2.ouvre.2', '0'); }, JSON.stringify(g.saved));
     await h.page.reload();
     await h.page.waitForSelector('.fin:not(.compte) .verdict');
-    await h.page.locator('.fin .btn.grand').first().click();
+    await h.page.locator('.fin .principal').first().click();
     await h.mine();
     h.is(await seat(), 1, 'after a game the person opened');
   }),
   step('two people on one phone: the log of a finished game names them both', async (h) => {
     await openWith(h, ended({ level: '', seat: 0, people: [{ n: 1, name: 'Naledi' }, { n: 2, name: '' }] }));
-    await h.page.click('.ico[aria-label="Journal"]');
+    await h.page.click('button[aria-label="Journal"]');
     const lines = await h.page.$$eval('.journal li:not(.donne)', (x) => x.map((e) => e.innerText));
     h.is(lines.length, 40, 'moves');
     h.is(lines.filter((x) => /\b(Tu|ton|ta)\b/.test(x)).length, 0, 'lines that say “tu”');
@@ -1122,20 +1132,22 @@ await Promise.all([
         await h.page.waitForTimeout(450);
         h.is(await wide(), '', `${players} players at ${width}`);
         h.is(await h.page.locator('.verdict').innerText(), /gagne/, 'verdict');
-        if (players === 2) h.is(await h.page.locator('.btn.grand.second').innerText(), 'Jouer contre Gourmand', 'next character');
+        if (players === 2) h.is(await h.page.locator('.secondaire').innerText(), 'Jouer contre Gourmand', 'next character');
       }
     }
   }),
   step('four players: whose move it is is marked, and no bubble stands before the partner', async (h) => {
     await h.open('?graine=12&joueurs=4');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     await h.page.evaluate(() => {
       window.seen = { acting: new Set(), over: [] };
       const look = () => {
-        const name = document.querySelector('.joue .nomme')?.textContent;
+        const name = document.querySelector('.assis .nom.vif .allumee')?.textContent;
         if (name) window.seen.acting.add(name);
-        for (const e of document.querySelectorAll('.haut .bulle')) for (const f of document.querySelectorAll('.haut .visage, .haut .tas .carte, .haut .tas .vide, .table .carte, .construction')) {
-          const [a, b] = [e.getBoundingClientRect(), f.getBoundingClientRect()];
+        for (const e of document.querySelectorAll('.bulle:not(.mienne)')) for (const f of document.querySelectorAll('.siege, .etui, .libre, .bloc')) {
+          const [a, c] = [e.getBoundingClientRect(), f.getBoundingClientRect()];
+          // Of somebody, the head.
+          const b = f.matches('.siege') ? { left: c.left + c.width * 0.28, right: c.right - c.width * 0.28, top: c.top, bottom: c.top + c.height * 0.72 } : c;
           if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) window.seen.over.push(`${e.innerText} over ${f.className}`);
         }
         requestAnimationFrame(look);
@@ -1150,7 +1162,7 @@ await Promise.all([
     await h.mine();
     h.is(await h.page.evaluate(() => window.seen.acting.size), 3, 'players marked in turn');
     h.is(await h.page.evaluate(() => [...new Set(window.seen.over)]), [], 'bubbles');
-    h.is(await h.page.locator('.joue').count(), 0, 'nobody is marked in my turn');
+    h.is(await h.page.locator('.assis .nom.vif').count(), 0, 'nobody is marked in my turn');
   }),
   step('four players: advice about the partner is read aloud too', async (h) => {
     await h.open('?position=quatre-joueurs');
@@ -1167,8 +1179,8 @@ await Promise.all([
       await h.mine();
       await h.page.click(hand('9♦'));
       for (const x of cards) await h.page.click(x.endsWith('P') ? `[data-item="P:${card(x.slice(0, -2))}"]` : loose(x));
-      h.is(await h.page.locator('.volees .carte').count(), stolen, 'stolen cards');
-      const hidden = await h.page.$$eval('.volees .carte', (all) => all.filter((e) => {
+      h.is(await h.page.locator('.prise').count(), stolen, 'stolen cards');
+      const hidden = await h.page.$$eval('.prise', (all) => all.filter((e) => {
         const r = e.getBoundingClientRect();
         // The middle of the rank, in the corner of the card.
         return r.left < 0 || r.right > innerWidth || document.elementFromPoint(r.left + 14, r.top + 14)?.closest('.carte') !== e;
@@ -1179,38 +1191,38 @@ await Promise.all([
   }, { viewport: { width: 360, height: 560 } }),
   step('one game waits for each way of playing', async (h) => {
     await h.open('?graine=123&vitesse=8');
-    const mode = (n) => h.page.click(`.nombre button:nth-child(${n})`);
+    const mode = (n) => h.page.click(`.joueurs button:nth-child(${n})`);
     await mode(3);
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     await h.play();
     await h.mine();
-    await h.page.click('.coin .ico[aria-label="Accueil"]');
+    await h.home();
     const four = await h.page.locator('.fiche').innerText();
     h.is(four, /Reprendre/, 'the game of four');
     await mode(4);
     h.is(await h.page.locator('text=Reprendre').count(), 0, 'nothing waits on this phone for two');
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     await h.page.waitForTimeout(250);
-    await h.page.click('.passage .btn');
+    await h.page.click('.passage .principal');
     await h.play();
     await h.page.waitForSelector('.passage');
     await h.page.goBack();
     await h.page.waitForSelector('.accueil');
-    h.is(await h.page.locator('.fiche h2').innerText(), 'Joueur 1 contre Joueur 2', 'the game of two');
+    h.is(await h.page.locator('.reprise h2').innerText(), 'Joueur 1 contre Joueur 2', 'the game of two');
     await mode(3);
     h.is(await h.page.locator('.fiche').innerText(), four, 'the game of four is still there');
   }),
   step('two people on one phone: each chooses a face, never the same one, and « It’s me » is not where the phone is held', async (h) => {
     await h.open('?vitesse=8');
-    await h.page.click('.nombre button:nth-child(4)');
+    await h.page.click('.joueurs button:nth-child(4)');
     const faces = () => h.page.$$eval('.personne button', (x) => x.map((e) => e.ariaLabel));
     h.is(await faces(), ['Changer la tête de Joueur 1', 'Changer la tête de Joueur 2'], 'plain tokens');
     for (const n of [1, 2]) await h.page.click(`.personne:nth-of-type(${n}) button`);
     const [a, b] = await faces();
     h.is(a.split(', ')[1] && b.split(', ')[1] && a.split(', ')[1] !== b.split(', ')[1], true, `two faces, ${a} / ${b}`);
-    await h.page.click('.btn.grand');
+    await h.page.click('.principal');
     await h.page.waitForSelector('.passage .visage');
-    const at = await h.middle('.passage .btn');
+    const at = await h.middle('.passage .principal');
     h.is(at.y < 664 * 0.75, true, `« It’s me » at ${Math.round(at.y)} of 664`);
   }),
   ...[2, 3, 4].map((players) =>
@@ -1219,9 +1231,9 @@ await Promise.all([
       await h.mine();
       const read = () => h.page.evaluate(() => {
         const e = document.activeElement;
-        return e === document.body ? '' : e.dataset.hand ? 'main' : e.closest('.tas') ? 'tas' : e.closest('.table [data-item]') ? 'table' : e.classList.contains('btn') ? 'valider' : e.ariaLabel ?? e.className;
+        return e === document.body ? '' : e.dataset.hand ? 'main' : e.matches('.etui') ? 'tas' : e.closest('.table [data-item]') ? 'table' : e.classList.contains('btn') ? 'valider' : e.ariaLabel ?? e.className;
       });
-      await h.page.focus('.coin .ico');
+      await h.page.focus('.menu');
       const seen = [];
       for (let i = 0; i < 25; i++) {
         await h.page.keyboard.press('Tab');
@@ -1247,7 +1259,7 @@ await Promise.all([
   step('several answers: the one the hint gave comes first, each with its own Tab stop', async (h) => {
     await h.open('?position=trois-coups');
     await h.mine();
-    await h.page.click('.ico[aria-disabled="false"]');
+    await h.page.click('.lampe[aria-disabled="false"]');
     await h.page.waitForTimeout(400);
     const said = await h.say();
     const [first] = await h.buttons();
@@ -1262,11 +1274,11 @@ await Promise.all([
     // Within the page, so that a busy machine does not come between the two taps.
     const tap = (times) => h.page.evaluate(async (n) => {
       for (let i = 0; i < n; i++) {
-        document.querySelector('.haut .tas [data-item]').click();
+        document.querySelector('.etui[data-item]').click();
         await new Promise(requestAnimationFrame);
       }
     }, times);
-    const stolen = () => h.page.locator('.volees .carte').count();
+    const stolen = () => h.page.locator('.prise').count();
     await tap(2);
     h.is(await stolen(), 1, 'after a double tap');
     await h.page.waitForTimeout(350);
@@ -1276,8 +1288,13 @@ await Promise.all([
   step('one opponent, a long theft: the cards lost stay named, my spades too, until I play', async (h) => {
     await h.open('?position=vols-subis&vitesse=8');
     await h.mine();
-    h.is((await h.page.locator('.trace').innerText()).replace(/\s+/g, ' '), /5.*9.*6.*volés par Virgule/, 'cards lost');
-    h.is(await h.page.locator('.moi .comptes').innerText(), /piques?/, 'spades');
+    h.is(await h.page.locator('.trace').innerText(), 't’a volé 3 cartes', 'beside them');
+    await h.page.click('.etui.de-moi');
+    h.is(await h.page.locator('.feuille').innerText(), /piques?/i, 'spades');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    await h.page.click('[data-hand]');
+    h.is((await h.page.locator('.volee').innerText()).replace(/\s+/g, ' '), /5.*9.*6.*volés par Virgule/, 'cards lost, on the mat while composing');
   }),
   step('four players: closed by the last cards, the result tells the last moves', async (h) => {
     await openWith(h, ended({ level: 'regular', preset: 'khasino', players: 4, seat: 0 }));

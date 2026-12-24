@@ -233,7 +233,7 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
   g.valider = { x: c + ew / 2 + L(12, 14, 20), y: moiY + eh - L(54, 54, 64), w: 0, h: L(52, 52, 56) }; g.valider.w = grand ? 200 : W - g.valider.x - L(10, 14);
   g.message = { x: grand ? zx : L(0, 6), y: moiY + eh - L(51, 51, 60) };
   // Several possible moves: the first one stands where Confirm does, the others in place of the bubble and your name. Your case stays in sight.
-  const lo = (g.etuis.moi.x - 6 - L(3, 6, 0) - 7 - (grand ? zx + 60 : 0)) / 2; g.choix = [0, 1].map((i) => ({ x: (grand ? zx + 60 : L(3, 6)) + i * (lo + 7), y: moiY + eh - L(64, 66, 68), w: lo, h: L(62, 64, 66) }));
+  const lo = (g.etuis.moi.x - 6 - L(3, 6, 0) - 8 - (grand ? zx + 60 : 0)) / 2; g.choix = [0, 1].map((i) => ({ x: (grand ? zx + 60 : L(3, 6)) + i * (lo + 8), y: moiY + eh - L(64, 66, 74), w: lo, h: L(62, 64, 72) }));
   g.feuille = { x: grand ? zx : 0, y: g.phrase.y - L(6, 10), w: grand ? zw : W, h: H - g.phrase.y + L(6, 10) };
   g.menu = { x: grand ? gx0 : L(0, 8), y: haut + L(2, 10) };
   g.indice = { x: grand ? W - gx0 - 92 : W - L(seul ? 64 : 74, 72), y: haut + L(-6, -2), w: L(72, 72, 88), h: L(48, 52, 64) };

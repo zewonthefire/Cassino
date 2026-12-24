@@ -58,6 +58,12 @@ export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts, told 
   return faces;
 }
 
+/** The same words in the small frame of a second or third answer: a move in two steps is said shorter, and written tighter (`long`). */
+export function inShort(drawn: readonly Piece[]): { pieces: Piece[]; long: boolean } {
+  const pieces = drawn.map((x) => (typeof x === 'string' ? x.replace(/, (puis|then) /, ' + ') : x));
+  return { pieces, long: pieces.some((x) => typeof x === 'string' && x.includes(' + ')) };
+}
+
 /** For each thing the card can do, one card or build that a single touch is enough for: tried before it is named. */
 function nearest(p: Position, turn: Turn, pool: readonly Move[], t: Texts): Parameters<Texts['touchNext']>[2] {
   const { s } = p;

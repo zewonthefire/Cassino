@@ -200,7 +200,8 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
 /** "+3" on a case, for as long as it takes to read it. */
 function Plus({ g, ecart: { seat, text, of }, own, seats, place }: { g: Geometrie; ecart: Ecart; own: boolean; seats: Table; place: Place }) {
   const e = g.etuis[place];
-  const left = place === 'droite' || place === 'moi';
+  // On the side where nothing is written: past the case of who sits across come the lamp and its word.
+  const left = place !== 'gauche';
   return (
     <span className={`plus${own ? '' : ' sien'} de-${cleDe(seats, of)}`} style={{ top: e.y + 4, ...(left ? { right: g.W - e.x - 3 } : { left: e.x + g.etui.w - 3 }) }} aria-hidden="true">
       {text}

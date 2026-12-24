@@ -33,7 +33,7 @@ function put(name: string, value: unknown): void {
 }
 
 export type Pace = 'slow' | 'normal' | 'fast';
-export const PACES: Record<Pace, number> = { slow: 1 / 1.55, normal: 1, fast: 1 / 0.64 };
+export const PACES: Record<Pace, number> = { slow: 1 / 1.62, normal: 1, fast: 1 / 0.64 };
 
 export interface Settings {
   lang: Lang;
