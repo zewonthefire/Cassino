@@ -20,7 +20,8 @@ function lines() {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const e = n.parentElement;
-    if (!n.data.trim() || e.closest('svg, .lu, .bloc') || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    // A full stop alone is too thin to look under: the words beside it are read.
+    if (!/[\p{L}\p{N}]/u.test(n.data) || e.closest('svg, .lu, .bloc') || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
     // Faint on purpose: what cannot be used now, a card already seen.
     let shown = 1;
     for (let up = e; up; up = up.parentElement) shown *= Number(getComputedStyle(up).opacity);

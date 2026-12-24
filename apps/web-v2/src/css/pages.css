@@ -94,9 +94,10 @@ html.texte-agrandi .page:not(.large) { .scene > .bulle { padding-left: 8px; padd
 /* Three columns: the names shrink together, down to 14 px, then take two lines. */
 .fin .trois { table-layout: fixed; width: calc(100% + 8px); margin: 0 -4px; }
 .fin .trois thead td { width: 39.5%; }
-.fin .trois tbody th { text-align: left; padding: 0 0 0 2px; }
+:root .fin .trois tbody th { text-align: left; padding: 0 0 0 2px; letter-spacing: -.2px; }
+:root .fin .trois tbody .puce { padding-left: 4px; padding-right: 3px; }
 html:not(.texte-agrandi) .fin .trois tbody th { white-space: nowrap; }
-.fin .trois tbody td { width: auto; padding-left: 2px; padding-right: 2px; }
+:root .fin .trois tbody td { width: auto; padding-left: 2px; padding-right: 2px; }
 :root .fin .trois .jeton .qui { padding: 0 2px; font-size: calc(var(--moyen) * var(--k, 1)); }
 /* The count: a line at a time; what it leads to comes last. */
 .fin tbody tr, .fin .apres { opacity: 1; transition: opacity 160ms linear; }
