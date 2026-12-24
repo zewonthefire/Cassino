@@ -11,7 +11,7 @@ import { NetEvaluator, parseNet } from '../../../packages/bots/src/net.ts';
 import type { Net, NetManifest } from '../../../packages/bots/src/net.ts';
 import { makeRules } from '../../../packages/engine/src/engine.ts';
 
-/** The weights shipped with the game, `weights=best` in a bot spec, or `weights=best4` for four players. */
+/** The weights shipped with the game, `weights=best` in a bot spec, or for example `weights=regular-d4` for Regular's own at four players. */
 const shipped = (file: string): string => fileURLToPath(new URL(`../../../packages/bots/weights/${file}.json`, import.meta.url));
 
 /** Read a weights file: {"weights": {feature: value}} or {feature: value} or an array. */
@@ -74,7 +74,7 @@ export function checkNetRules(specs: BotSpec[], rules: string, players: number =
 export function resolveSpec(spec: BotSpec): BotSpec {
   const out = { ...spec };
   if (spec.opts.weights && spec.opts.weights !== 'default' && !spec.weights) {
-    out.weights = loadWeights(['best', 'best4'].includes(spec.opts.weights) ? shipped(spec.opts.weights) : spec.opts.weights);
+    out.weights = loadWeights(/^(best|regular-[dp][234])$/.test(spec.opts.weights) ? shipped(spec.opts.weights) : spec.opts.weights);
   }
   if (spec.opts.net && !spec.net) out.net = loadNet(spec.opts.net);
   return out;

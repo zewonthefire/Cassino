@@ -29,7 +29,7 @@ export const MASTER_NETS: MasterNet[] = [
  * Rule options added since these networks were trained, which they still play: they change the moves on offer, not
  * what a position is made of. Empty this list once the networks are trained again.
  */
-export const RULES_SINCE_TRAINING: readonly string[] = ['takeoverStealNeedsJoin', 'stealFromView'];
+export const RULES_SINCE_TRAINING: readonly string[] = [];
 
 export function masterNet(players: number, preset: string): MasterNet | undefined {
   return MASTER_NETS.find((n) => n.players === players && n.preset === preset);

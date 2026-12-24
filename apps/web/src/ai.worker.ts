@@ -60,7 +60,7 @@ async function think({ id, view, seat, level, seed, said }: AiRequest): Promise<
     if (net) return { id, move: makeBot(masterSpec(entry, net, BEST_WEIGHTS, level === 'deep')).choose(view, seat, rng, said), level };
     level = 'sharp';
   }
-  return { id, move: levelBot(level, view.hands.length).choose(view, seat, rng, said), level };
+  return { id, move: levelBot(level, view.hands.length, view.rules.preset).choose(view, seat, rng, said), level };
 }
 
 self.onmessage = async (e: MessageEvent<AiRequest>) => {

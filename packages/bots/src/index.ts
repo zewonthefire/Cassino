@@ -3,7 +3,9 @@ import { makeBot, type Bot, type BotSpec } from './bots.ts';
 import { weightsToArray } from './features.ts';
 import { masterNet } from './master.ts';
 import best from '../weights/best.json' with { type: 'json' };
-import best4 from '../weights/best4.json' with { type: 'json' };
+import d3 from '../weights/regular-d3.json' with { type: 'json' };
+import d4 from '../weights/regular-d4.json' with { type: 'json' };
+import p4 from '../weights/regular-p4.json' with { type: 'json' };
 
 export * from './bots.ts';
 export * from './features.ts';
@@ -29,29 +31,32 @@ export function levelFor(level: Level, players: number, preset: string): Level {
   return levelsFor(players, preset).includes(level) ? level : 'sharp';
 }
 
-/** Weights tuned by self-play (apps/lab/weights/best.json, copied here as the shipped parameter file). */
-export const BEST_WEIGHTS: number[] = Array.from(weightsToArray((best as { weights: Record<string, number> }).weights));
+const array = (file: { weights: Record<string, number> }): number[] => Array.from(weightsToArray(file.weights));
+
+/** Weights tuned by self-play with two players (apps/lab/weights/best.json, copied here as the shipped parameter file). */
+export const BEST_WEIGHTS: number[] = array(best);
 
 /**
- * Regular's weights for four players, tuned in teams of two (apps/lab, `train --players 4`): it guards the whole team's
- * points. Sharp and Master keep BEST_WEIGHTS: their playouts and network were made with those, and play worse with these.
+ * Regular's own weights for some games, tuned with that many players (apps/lab, retrain.sh); BEST_WEIGHTS elsewhere.
+ * Sharp and Master keep BEST_WEIGHTS everywhere: with these as playouts, or as the training games of a network, they
+ * play worse.
  */
-export const TEAM_WEIGHTS: number[] = Array.from(weightsToArray((best4 as { weights: Record<string, number> }).weights));
+export const REGULAR_WEIGHTS: Record<string, number[]> = { 'khasino 3': array(d3), 'khasino 4': array(d4), 'pagat 4': array(p4) };
 
 /** The bot behind each level but those that need a network (masterSpec). Sharp settings are the lab's best trade-off: worlds 20, top 4, about 25 ms a move. */
-export function levelSpec(level: Exclude<Level, NetLevel>, players = 2): BotSpec {
+export function levelSpec(level: Exclude<Level, NetLevel>, players = 2, preset = 'khasino'): BotSpec {
   switch (level) {
     case 'rookie':
       return { name: 'rookie', opts: {} };
     case 'casual':
       return { name: 'casual', opts: {} };
     case 'regular':
-      return { name: 'regular', opts: {}, weights: players === 4 ? TEAM_WEIGHTS : BEST_WEIGHTS };
+      return { name: 'regular', opts: {}, weights: REGULAR_WEIGHTS[`${preset} ${players}`] ?? BEST_WEIGHTS };
     case 'sharp':
       return { name: 'sharp', opts: { worlds: '20', top: '4' }, weights: BEST_WEIGHTS };
   }
 }
 
-export function levelBot(level: Exclude<Level, NetLevel>, players = 2): Bot {
-  return makeBot(levelSpec(level, players));
+export function levelBot(level: Exclude<Level, NetLevel>, players = 2, preset = 'khasino'): Bot {
+  return makeBot(levelSpec(level, players, preset));
 }

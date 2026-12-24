@@ -19,7 +19,7 @@ function answerHere(id: number): void {
   pending.delete(id);
   const { view, seat, seed, said } = p.req;
   const level = needsNet(p.req.level) ? 'sharp' : p.req.level;
-  p.done({ move: levelBot(level, view.hands.length).choose(view, seat, new Rng(seed), said), level });
+  p.done({ move: levelBot(level, view.hands.length, view.rules.preset).choose(view, seat, new Rng(seed), said), level });
 }
 
 function getWorker(): Worker {
