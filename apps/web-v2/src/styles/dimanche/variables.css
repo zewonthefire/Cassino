@@ -31,6 +31,10 @@
   --eteint: #4E1826; --eteint-texte: #F0D2CF; /* a button with nothing to do yet */
   --etiquette: #FFFCF5; --sur-etiquette: #33222B; /* behind names and traces: a paper label */
   --doux: #F0D2CF; /* quiet text on the table */
+  /* The pages and the sheets around the game */
+  --panneau: var(--papier); --sur-panneau: #47333D; --sur-panneau-doux: #5B4650; /* a panel on a page, its words, its quiet words */
+  --papier-creux: #E4EDF0; --encre-douce: #5B4650; /* a row set in a sheet of paper; quiet words on both */
+  --attente: #F2B94F; --attente-clair: #FFF3CF; /* the main button while a strong level is on its way: what is left, what is there */
   /* The light on whoever plays: red, green, blue, since the round spots are drawn once */
   --lumiere: 255, 212, 94; --lueur: 255, 226, 178;
   --penombre: rgba(40, 60, 62, 0); --penombre-bord: rgba(40, 60, 62, 0); /* in daylight the others stay clear */

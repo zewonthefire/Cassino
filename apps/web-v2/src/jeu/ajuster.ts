@@ -2,7 +2,7 @@
 // The style sheets multiply the size of these labels by --k.
 import { useEffect, useLayoutEffect, type RefObject } from 'react';
 
-/** Never under 14 px, nor under its own size when that is smaller. */
+/** Never under 14 px on the glass, nor under its own size when that is smaller. */
 const LEAST = 14;
 
 function fits(el: HTMLElement, range: Range): boolean {
@@ -13,10 +13,13 @@ function fits(el: HTMLElement, range: Range): boolean {
   const h = el.clientHeight - parseFloat(look.paddingTop) - parseFloat(look.paddingBottom);
   // On one line, the letters count, not the empty space the typeface keeps above and below them.
   const tall = look.whiteSpace === 'nowrap' ? parseFloat(look.fontSize) : a.height;
-  return a.width <= w + 0.5 && tall <= h + 0.5;
+  return a.width <= w + 0.5 && (tall <= h + 0.5 || el.dataset.pousse !== undefined);
 }
 
-/** Every element marked data-ajuste under `root`. Labels side by side share a name, and one size: they shrink together. */
+/**
+ * Every element marked data-ajuste under `root`. Labels side by side share a name, and one size: they shrink together.
+ * data-pousse: the box grows downwards with its text, only the width counts.
+ */
 function fitLabels(root: HTMLElement): void {
   const range = document.createRange();
   const groups = new Map<string, HTMLElement[]>();
@@ -26,7 +29,7 @@ function fitLabels(root: HTMLElement): void {
     el.style.removeProperty('--k');
   });
   for (const all of groups.values()) {
-    const least = Math.min(1, Math.max(...all.map((el) => LEAST / parseFloat(getComputedStyle(el).fontSize))));
+    const least = Math.min(1, Math.max(...all.map((el) => LEAST / ((el.currentCSSZoom ?? 1) * parseFloat(getComputedStyle(el).fontSize)))));
     for (let k = 1; k > least && !all.every((el) => fits(el, range)); ) {
       k = Math.max(least, k - 0.05);
       for (const el of all) el.style.setProperty('--k', k.toFixed(3));

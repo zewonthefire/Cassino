@@ -1,6 +1,7 @@
 // Two people, one phone. Between two turns nothing of either hand is on the page: a screen asks to pass the
 // phone, and the next hand is only drawn once its owner has said "It's me". Then the last move is told again.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFit } from '../jeu/ajuster.ts';
 import { personAt } from '../jeu/convives.ts';
 import { modeOf, onOtherTab, type Settings } from '../jeu/memoire.ts';
 import { playedElsewhere, sinceMine, type Game } from '../jeu/partie.ts';
@@ -54,6 +55,8 @@ export function Duo({ game, fresh, speed, settings, setSettings, onHome, onEnd }
 function Pass({ g, seat, t, table, speed, onHome, onMe }: { g: Game; seat: number; t: Texts; table: TableLook; speed: number; onHome: () => void; onMe: () => void }) {
   useLayer(onHome, false);
   const room = useRoom();
+  const root = useRef<HTMLElement>(null);
+  useFit(root);
   const title = useRef<HTMLHeadingElement>(null);
   const since = useRef(0);
   useEffect(() => {
@@ -64,7 +67,7 @@ function Pass({ g, seat, t, table, speed, onHome, onMe }: { g: Game; seat: numbe
   const other = personAt(g.saved, 1 - seat);
   const moves = sinceMine(g, seat);
   return (
-    <main {...pageIn(room, 'passage')}>
+    <main ref={root} {...pageIn(room, 'passage')}>
       <header className="haut-page">
         <button type="button" className="rond" onClick={onHome} aria-label={t.back}>
           <Icon name="retour" />
