@@ -1,0 +1,6 @@
+2026-12-24 05:36:02 d2 : réglages de regular
+RÉSULTAT regular:weights=runs/retrain-2/d2.weights.json contre regular:weights=best : 50.9 % [50.1 – 51.6] de victoires, écart +0.07 [-0.02 ; +0.16] points par partie (10000 parties, IC 95 % par paire miroir)
+2026-12-24 05:44:51 d2 : réseau
+RÉSULTAT neural:net=runs/nn/d2-2/train/net.json,worlds=20,top=4,weights=runs/retrain-2/d2.weights.json contre neural:net=weights/neural-d2.json,worlds=20,top=4,weights=best : 51.7 % [50.5 – 53.0] de victoires, écart +0.29 [+0.16 ; +0.43] points par partie (4000 parties, IC 95 % par paire miroir)
+RÉSULTAT neural:net=runs/nn/d2-2/train/net.json,worlds=20,top=4,weights=best contre neural:net=weights/neural-d2.json,worlds=20,top=4,weights=best : 51.4 % [50.2 – 52.7] de victoires, écart +0.26 [+0.12 ; +0.40] points par partie (4000 parties, IC 95 % par paire miroir)
+2026-12-24 06:00:57 d2 : terminé
