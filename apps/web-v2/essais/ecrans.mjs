@@ -78,6 +78,8 @@ export const PAGES = {
   messages: sheet('repos', talk),
   'messages à 4': sheet('quatre-joueurs', talk),
   construction: sheet('quatre-constructions', (page) => page.evaluate(() => document.querySelector('.bloc .detail').click())),
+  'un joueur': sheet('quatre-joueurs', (page) => page.click('[data-siege="gauche"] .visage')),
+  'un joueur à 2': sheet('vols-en-chaine', (page) => page.click('[data-siege="face"] .visage')),
 };
 
 /** Brings one of them up, as a phone or a computer that has kept what `kept` says. `before`: once the page is there, before anything opens. */

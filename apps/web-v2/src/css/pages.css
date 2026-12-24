@@ -72,6 +72,8 @@ html.texte-agrandi .page:not(.large) { .scene > .bulle { padding-left: 8px; padd
 .personne input { flex: 1; min-width: 0; width: 100%; min-height: 52px; border: 0; user-select: text; -webkit-user-select: text; }
 .memes { margin-top: 11px; }
 .passage .milieu { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; padding-bottom: 60px; text-align: center; }
+/* On a phone "It's me" stays in the upper three quarters: whoever hands it over holds the bottom. */
+.passage:not(.large) .milieu { padding-bottom: min(120px, 17vh); }
 .passage h1 { overflow-wrap: anywhere; }
 .passage p { max-width: 330px; }
 .passage .principal { width: 240px; margin-top: 8px; }
