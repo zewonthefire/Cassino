@@ -18,7 +18,7 @@ function trous() {
   const trou = (d: string, t: number, haut: number, teinte: string, id: string) => { const u = (1 - t) * 50, v = u * haut; return `<g transform="translate(${u} ${v}) scale(${t})"><path d="${d}" fill="#fff" opacity="${t < 1 ? 0.3 : 1}" transform="translate(1.6 2.8)"/><clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})"><path d="${d}" fill="${melange(teinte, '#1A0512', 0.55)}"/><path d="${d}" fill="${teinte}" transform="translate(3.6 5.2)"/></g></g>`; };
   let css = '';
   for (const [e, d] of Object.entries(ENSEIGNES) as [Enseigne, string][]) for (const eteint of [false, true]) for (const points of [false, true]) {
-    const rouge = '♥♦'.includes(e), c = rouge ? (eteint ? '#690B0B' : '#A8271D') : '#33182A', haut = e === '♥' ? 0.92 : e === '♦' ? 1 : 1.05;
+    const rouge = '♥♦'.includes(e), c = rouge ? (eteint ? '#690B0B' : '#A1231A') : '#33182A', haut = e === '♥' ? 0.92 : e === '♦' ? 1 : 1.05;
     const corps = points ? trou(d, 1, 1, melange(c, '#FFFFFF', rouge ? 0.17 : 0.24), 'a') + trou(d, 0.66, haut, c, 'b') + trou(d, 0.34, haut, melange(c, '#14040E', 0.5), 'c') : trou(d, 1, 1, c, 'a');
     css += `[data-style='papier'] ${eteint ? '.eteinte ' : ''}.trou.${LETTRE[e]}${points ? '.creuse' : ''}{background-image:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 103 104">${corps}</svg>`)}")}\n`;
   }
