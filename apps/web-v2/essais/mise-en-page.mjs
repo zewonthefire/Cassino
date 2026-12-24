@@ -1,8 +1,8 @@
-// Layout check in a real browser, at eight window sizes, a phone's page enlarged by 130 %, a large window, then text alone enlarged by 130 %. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`.
-//   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots] [one size, as 360x560]
-// Fails when something overflows, when the table, the hand or Confirm moves between two states, when a target
-// is too small, when a sentence, a button or a card label is cut, or when a button of any move of thirty whole
-// games does not hold in its frame at 14 px, in either language.
+// Layout check of the game in a real browser: ten window sizes, a phone's page enlarged by 130 %, a large window, then text alone enlarged by 130 %. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`. The pages around the game have pages.mjs.
+//   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots, or -] [sizes, as 360x560,1280x800, or -] [look, as papier]
+// Fails when something overflows or covers something else, when the board, the hand or Confirm moves between two states,
+// when a finger finds less than 48 px, when a sentence, a button or a label is cut or under 14 px, or when a button of
+// any move of thirty-six whole games does not hold in its frame, in either language.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -10,9 +10,10 @@ import { serve } from './serveur.mjs';
 import { rowsOfButtons } from './boutons.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [412, 915], [1024, 640], [1280, 610], [1280, 800]];
-const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'trois-pagat', 'quatre-joueurs', 'quatre-constructions', 'perte-double', 'pertes-et-points', 'main-13', 'passage'];
+const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [390, 844], [412, 915], [768, 1024], [1024, 640], [1280, 610], [1280, 800]];
+const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'trois-pagat', 'quatre-joueurs', 'quatre-constructions', 'table-pleine', 'cinquieme-carte', 'sixieme-carte', 'perte-double', 'pertes-et-points', 'vols-en-chaine', 'vols-subis', 'vols-a-trois', 'main-13', 'passage'];
 const shots = process.argv[2] === '-' ? undefined : process.argv[2];
+const style = process.argv[4] ?? 'lampe';
 if (shots) mkdirSync(shots, { recursive: true });
 
 const { base, close } = await serve();
@@ -24,130 +25,159 @@ const check = (ok, where, text) => {
   if (!ok) problems.push(`${where}: ${text}`);
 };
 
-/** Runs in the page: boxes of the fixed zones, and everything that is too small, cut or outside. */
+/** Runs in the page: boxes of the fixed zones, and everything that is too small, cut, covered or outside. */
 function measure(least) {
-  const out = { zones: { mode: document.querySelector('.ronde')?.className ?? 'two' }, faults: [] };
+  const jeu = document.querySelector('.jeu');
+  const out = { zones: { mode: document.querySelectorAll('.siege').length }, faults: [] };
   const W = document.documentElement.clientWidth;
   const H = window.innerHeight;
   const box = (e) => e.getBoundingClientRect();
-  // A refused card shakes for a moment: look at where it rests.
-  for (const a of document.getAnimations()) if (a instanceof CSSAnimation && a.effect.getComputedTiming().iterations !== Infinity) a.finish();
-  const id = (e) => `${e.className || e.tagName} « ${(e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 40)} »`;
-  const d = document.documentElement;
-  if (d.scrollWidth > W || d.scrollHeight > H) out.faults.push(`page ${d.scrollWidth}x${d.scrollHeight} in ${W}x${H}`);
-  for (const [name, sel] of [['table', '.table'], ['main', '.main'], ['valider', '.actions'], ['phrase', '.phrase']]) {
-    const e = document.querySelector(sel);
-    if (e) out.zones[name] = Object.fromEntries(['left', 'top', 'width', 'height'].map((k) => [k, Math.round(box(e)[k] * 10) / 10]));
+  // Fades are over; what jumps for a second on a case or a token is looked at while it is there.
+  for (const a of document.getAnimations()) {
+    if (a.animationName === 'saute') {
+      a.pause();
+      a.currentTime = a.effect.getComputedTiming().duration * 0.6;
+    } else if (a.effect.getComputedTiming().iterations !== Infinity) a.finish();
   }
-  const seen = [...document.querySelectorAll('button, [role="switch"], .phrase p, .comptes li, .bulle, .derniere')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.calque'));
-  for (const e of seen) {
-    const b = box(e);
-    if (!b.width) continue;
-    if (b.left < -0.5 || b.right > W + 0.5 || b.top < -0.5 || (b.bottom > H + 0.5 && document.querySelector('.partie'))) out.faults.push(`outside the window: ${id(e)}`);
-    if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && !e.matches('.carte, .construction button')) out.faults.push(`cut: ${id(e)}`);
-  }
-  // Text inside its own frame, up to a pixel.
-  const inside = (sel, frame) => {
-    for (const e of [...document.querySelectorAll(sel)].filter((x) => x.checkVisibility({ visibilityProperty: true }))) {
-      const b = box(e);
-      const f = box(e.closest(frame));
-      if (b.width && (b.left < f.left - 1 || b.right > f.right + 1 || b.top < f.top - 1 || b.bottom > f.bottom + 1)) out.faults.push(`spills out of ${frame}: ${id(e)}`);
-    }
+  const id = (e) => `${e.getAttribute?.('class') || e.tagName} « ${(e.getAttribute?.('aria-label') ?? e.textContent).trim().slice(0, 40)} »`;
+  const fault = (x) => out.faults.push(x);
+  const shown = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('.calque, .essai');
+  const all = (sel) => [...document.querySelectorAll(sel)].filter(shown);
+  const meet = (a, b, air = 1) => a.left < b.right - air && b.left < a.right - air && a.top < b.bottom - air && b.top < a.bottom - air;
+  /** The letters themselves, without the box around them. */
+  const letters = (e) => {
+    const r = document.createRange();
+    r.selectNodeContents(e);
+    return r.getBoundingClientRect();
   };
-  inside('.phrase p', '.phrase');
-  // The last moves: no card of one line over the next, nothing cut at the edge.
-  inside('.recit li p .pastille', '.recit');
-  const told = [...document.querySelectorAll('.recit li')].map((li) => [...li.querySelectorAll('p > .pastille, p .pastille')].map(box));
-  told.forEach((row, i) => row.forEach((a) => (told[i + 1] ?? []).forEach((b) => a.bottom > b.top + 1 && a.right > b.left && a.left < b.right && out.faults.push(`line ${i + 1} of the last moves lies ${Math.round(a.bottom - b.top)} px over the next`))));
-  // Under 360 px wide the page itself is enlarged (300 px is 390 at 130 %): 36 of its pixels are 46 on the glass.
-  const finger = innerWidth < 360 ? 33.8 : 43.9;
-  for (const e of document.querySelectorAll('.recit li p')) if (e.scrollWidth > e.clientWidth + 1) out.faults.push(`cut: ${id(e)}`);
-  // The whole hand is on the screen, whatever the window.
-  for (const e of document.querySelectorAll('[data-hand]')) if (box(e).bottom > H + 0.5) out.faults.push(`below the screen: ${id(e)}`);
-  // Nothing to read is smaller than 12 px (9.2 on a page the browser enlarges by 130 %, which is 12 on the glass); the figures drawn on cards have their own size.
-  for (const e of document.querySelectorAll('.accueil *, .partie *, .passage *')) {
-    if (e.closest('.carte, svg, .calque, .lu, .essai, .objet') || !e.checkVisibility({ visibilityProperty: true })) continue;
-    if ([...e.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < least) out.faults.push(`${getComputedStyle(e).fontSize} text: ${id(e)}`);
+  const d = document.documentElement;
+  if (d.scrollWidth > W || d.scrollHeight > H) fault(`page ${d.scrollWidth}x${d.scrollHeight} in ${W}x${H}`);
+  if (!jeu) return out;
+  const z = box(jeu).width / jeu.offsetWidth;
+
+  // Nothing that stands moves between two states: the board, the hand, the sentence, the yellow button.
+  for (const [name, sel] of [['table', '.table'], ['main', 'section.main'], ['phrase', '.phrase'], ['valider', '.valider, .option.premiere'], ['menu', '.rond'], ['parler', '.parler']]) {
+    const e = document.querySelector(sel);
+    if (e) out.zones[name] = ['left', 'top', 'width', 'height'].map((k) => Math.round(box(e)[k] * 10) / 10);
   }
-  inside('.btn > span', '.btn');
-  inside('.construction .valeur b, .construction .valeur small, .construction .resume > span', '.construction');
-  inside('.construction .valeur small', '.valeur');
-  inside('.construction .nomme', '.construction');
-  inside('.fait > *, .fait .pastille', '.fait');
-  inside('.siege span', '.siege');
-  inside('.choix .n', 'button');
-  inside('.explique, .explique > span, .trace', '.table');
-  // The button that talks: always there, never over a card or a build, nor under one.
-  const talk = document.querySelector('.parler');
-  if (document.querySelector('.partie')) {
-    // Two people on one phone talk to each other.
-    if (!talk) out.faults.push('no button to talk');
-    else {
-      const b = box(talk);
-      out.zones.parler = [b.left, b.top, b.width, b.height].map(Math.round);
-      if (b.width < 44 || b.height < 44) out.faults.push(`button to talk ${b.width}x${b.height}`);
-      for (const e of document.querySelectorAll('.table .carte[data-item], .construction, .explique, .trace')) {
-        const c = box(e);
-        if (c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top) out.faults.push(`${id(e)} meets the button to talk`);
-      }
-      for (const e of document.querySelectorAll('.objet')) {
-        if (getComputedStyle(e).pointerEvents !== 'none') out.faults.push('the glass or the ashtray can be touched');
-      }
-    }
-  }
-  inside('.explique > span', '.explique');
-  inside('.infos > *, .infos .points > *', '.infos');
-  inside('.moi > *', '.moi');
-  // The visible part of a hand card: what lies below the next row is not a target.
-  const hand = [...document.querySelectorAll('[data-hand]')];
-  for (const e of hand) {
+
+  // On the screen, whole.
+  for (const e of all('.jeu button, .phrase p, .bulle, .trace, .nom span, .nom-lampe, .jeton .qui, .gain, .plus, .etui, .table, [data-hand]')) {
     const b = box(e);
-    let bottom = b.bottom;
-    for (const f of hand) {
-      const c = box(f);
-      if (f !== e && c.top > b.top + 1 && c.left < b.right - 1 && c.right > b.left + 1) bottom = Math.min(bottom, c.top);
-    }
-    if (bottom - b.top < 43.9 || b.width < finger) out.faults.push(`hand target ${Math.round(b.width)}x${Math.round(bottom - b.top)}: ${id(e)}`);
-    const label = e.querySelector('.nom');
-    if (label && box(label).width > b.width - 2) out.faults.push(`label wider than its card: ${id(e)}`);
+    if (b.width && !e.closest('.siege') && (b.left < -0.5 || b.right > W + 0.5 || b.top < -0.5 || b.bottom > H + 0.5)) fault(`outside the window: ${id(e)}`);
   }
-  for (const e of document.querySelectorAll('.actions .btn, .ico')) if (e.checkVisibility() && (box(e).height < 44 || box(e).width < 44)) out.faults.push(`target ${Math.round(box(e).width)}x${Math.round(box(e).height)}: ${id(e)}`);
-  // A point the card is worth never hides the tab that says it can take.
-  for (const e of document.querySelectorAll('.main .plus')) for (const f of document.querySelectorAll('.main .langu')) {
-    const [b, c] = [box(e), box(f)];
-    if (b.left < c.right && b.right > c.left && b.top < c.bottom && b.bottom > c.top) out.faults.push(`${id(e.closest('[data-hand]'))}: its points hide a tab`);
-  }
-  const answers = [...document.querySelectorAll('.actions.n3 .btn')].map(box);
-  for (let i = 1; i < answers.length; i++) if (answers[i].left - answers[i - 1].right < 11.9) out.faults.push(`${answers[i].left - answers[i - 1].right} px between two answers`);
-  // Loose cards and builds stay inside the table and never cover the rank of another.
-  const table = document.querySelector('.table');
-  if (table) {
-    const t = box(table);
-    const items = [...table.querySelectorAll('.carte[data-item], .construction')];
-    for (const e of items) {
-      const b = box(e);
-      if (b.left < t.left || b.right > t.right || b.top < t.top || b.bottom > t.bottom) out.faults.push(`out of the table: ${id(e)}`);
-      for (const f of items) {
-        const c = box(f);
-        if (f === e || c.top < b.top) continue;
-        const over = Math.min(b.right, c.right) - Math.max(b.left, c.left) > 1 && c.top < b.top + 25 && c.bottom > b.top;
-        if (over) out.faults.push(`${id(f)} covers ${id(e)}`);
-      }
+  // Letters inside their own frame, up to a pixel.
+  for (const [sel, frame] of [['.phrase p', '.phrase'], ['.valider > span', '.valider'], ['.option', '.option'], ['.empreinte > span', '.empreinte'], ['.explique > span', '.explique'], ['.nombre', '.etui'], ['.valeur', '.valeur'], ['.jeton .chiffre', '.jeton'], ['.volee > span', '.volee'], ['.bulle', '.bulle'], ['.trace > span', '.trace']]) {
+    for (const e of all(sel)) {
+      const b = letters(e);
+      const f = box(e.closest(frame));
+      // The sentence has the space around it when it takes two lines.
+      const air = frame === '.phrase' ? 4 : 1;
+      if (b.width && (b.left < f.left - 1 || b.right > f.right + 1 || b.top < f.top - air || b.bottom > f.bottom + air)) fault(`spills out of ${frame}: ${id(e)} ${Math.round(b.width)}x${Math.round(b.height)} in ${Math.round(f.width)}x${Math.round(f.height)}`);
     }
   }
+  // Nothing to read is smaller than 14 px on the glass; the figures drawn on cards have their own size.
+  for (const e of all('.jeu *')) {
+    if (e.closest('.carte, .petite, svg')) continue;
+    const px = parseFloat(getComputedStyle(e).fontSize) * z;
+    if ([...e.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim()) && px < least) fault(`${px.toFixed(1)} px text: ${id(e)}`);
+  }
+
+  // Words stay clear of each other, of the cases and of the rank that shows above a case. A bubble covers no face.
+  const words = all('.nom.vif .allumee, .nom:not(.vif) > :first-child, .nom-lampe, .jeton, .trace, .bulle, .phrase p');
+  const gone = all('.gain, .plus');
+  const cases = all('.etui');
+  // The rank and the suit of the top card, seen above the front of its case.
+  const ranks = [...document.querySelectorAll('.pile[data-tas] .coin')].filter(shown);
+  words.forEach((a, i) => {
+    for (const b of words.slice(i + 1)) if (meet(box(a), box(b))) fault(`${id(a)} over ${id(b)}`);
+    for (const b of [...cases, ...ranks]) if (meet(box(a), box(b), 2)) fault(`${id(a)} over ${b.matches('.coin') ? 'the top card of' : ''} ${id(b)}`);
+  });
+  for (const a of gone) for (const b of all('.nom.vif .allumee, .nom:not(.vif) > :first-child, .nom-lampe, .jeton .qui, .trace, .bulle')) if (meet(box(a), box(b), 2)) fault(`${id(a)} jumps over ${id(b)}`);
+  for (const a of all('.bulle')) for (const e of document.querySelectorAll('.siege')) {
+    const b = box(e);
+    const head = { left: b.left + b.width * 0.28, right: b.right - b.width * 0.28, top: b.top + b.height * 0.06, bottom: b.top + b.height * 0.72 };
+    if (meet(box(a), head)) fault(`${id(a)} covers a face`);
+  }
+
+  // The board: everything on it, inside; no card or build over the rank or the value of another one.
+  const board = box(document.querySelector('.table'));
+  const items = all('.libre, .bloc, .fantome, .prise, .volee, .empreinte, .explique');
+  const head = (e) => {
+    const b = box(e);
+    // A build has its value on the left; words count whole.
+    return e.matches('.volee, .empreinte, .explique') ? b : e.matches('.bloc') ? box(e.querySelector('.valeur')) : { left: b.left, right: b.left + b.width * 0.7, top: b.top, bottom: b.top + b.height * 0.36 };
+  };
+  for (const e of items) {
+    const b = box(e);
+    if (b.left < board.left - 1 || b.right > board.right + 1 || b.top < board.top - 1 || b.bottom > board.bottom + 1) fault(`out of the board: ${id(e)}`);
+    for (const f of items) {
+      if (f === e || (e.matches('.explique') && f.matches('.libre, .bloc'))) continue;
+      const apart = e.matches('.libre, .bloc, .fantome') && f.matches('.libre, .bloc');
+      // What you steal may lie on the cards of your build, or on the one stolen before: never on a rank.
+      if (apart ? meet(b, box(f)) : meet(b, head(f)) && !(e.matches('.prise') && f.matches('.prise') && box(e).left < box(f).left)) fault(`${id(e)} covers ${id(f)}`);
+    }
+  }
+
+  // What a finger finds: from the middle of each target, how far it goes on being the one touched.
+  const reach = (e) => {
+    const b = box(e);
+    const mine = (x, y) => {
+      const at = x > 0 && x < W && y > 0 && y < H ? document.elementFromPoint(x, y) : null;
+      return !!at && (at === e || e.contains(at));
+    };
+    // The next card of a hand covers the right of this one, the row below its bottom: start where it shows.
+    let best = [0, 0];
+    for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.25], [0.25, 0.5], [0.5, 0.25], [0.3, 0.15]]) {
+      const [x, y] = [b.left + b.width * fx, b.top + b.height * fy];
+      if (!mine(x, y)) continue;
+      const go = (dx, dy) => {
+        let n = 0;
+        while (n < 120 && mine(x + dx * (n + 1), y + dy * (n + 1))) n++;
+        return n;
+      };
+      const at = [go(-1, 0) + go(1, 0) + 1, go(0, -1) + go(0, 1) + 1];
+      if (Math.min(...at) > Math.min(...best)) best = at;
+    }
+    return best;
+  };
+  // Under 360 px wide the page itself is enlarged (300 px is 390 at 130 %): 37 of its pixels are 48 on the glass.
+  const finger = W < 360 ? 36 : 47;
+  for (const e of document.querySelector('[inert]') ? [] : all('.libre, .bloc .prendre, .bloc .detail, button.etui, .valider, .option, .rond, .lampe, .prise, [data-hand]')) {
+    const [w, h] = reach(e);
+    // A card of the hand: 44 px in sight at least.
+    const need = e.dataset.hand !== undefined ? (W < 360 ? 33.8 : 43) : e.matches('.prise') ? 16 : finger;
+    // Over the value of a build is the button that opens it: both are measured, the rest of the build across.
+    if (w < need || h < Math.min(need, e.matches('.detail') ? 40 : need)) fault(`target ${w}x${h}: ${id(e)}`);
+  }
+  // The star of a point never hides the tab that says it can take, and shows even when the next card covers this one.
+  for (const e of all('[data-hand] .recto:not(.eteinte) .points')) {
+    const b = box(e);
+    const card = e.closest('[data-hand]');
+    const tab = card.querySelector('.languette.active');
+    if (tab && meet(b, box(tab))) fault(`${id(card)}: its star hides the tab`);
+    const next = card.nextElementSibling;
+    if (next?.matches('[data-hand]') && meet(b, box(next), 6)) fault(`${id(card)}: its star is under the next card`);
+  }
+  for (const e of all('.objet')) if (getComputedStyle(e).pointerEvents !== 'none') fault('the glass or the ashtray can be touched');
+  if (!document.querySelector('.parler') && !document.querySelector('.option')) fault('no button to talk');
+  const answers = all('.option').map(box);
+  for (const [i, a] of answers.entries()) for (const b of answers.slice(i + 1)) if (Math.max(b.left - a.right, a.left - b.right) < 7.9 * Math.min(1, z)) fault(`${(Math.max(b.left - a.right, a.left - b.right)).toFixed(1)} px between two answers`);
   return out;
 }
 
-/** In the page: every text size of the style sheet, the ranks of the cards too, and the line heights in pixels, multiplied the way a phone enlarges text. */
+/** In the page: every text size of the style sheets, the ranks of the cards too, and the line heights in pixels, multiplied the way a phone enlarges text. */
 function enlarge(k) {
+  const times = (x) => `calc(${k} * ${x})`;
   const go = (rules) => {
     for (const x of rules) {
       if (x.cssRules?.length) go(x.cssRules);
       if (!x.style) continue;
-      if (/px/.test(x.style.lineHeight)) x.style.lineHeight = `calc(${k} * ${x.style.lineHeight})`;
       const raw = x.style.getPropertyValue('font');
-      if (raw.includes('var(')) x.style.setProperty('font', raw.replace('calc(', `calc(${k} * `));
-      else if (x.style.fontSize && !/em|%/.test(x.style.fontSize)) x.style.fontSize = `calc(${k} * ${x.style.fontSize})`;
+      // "800 37px/38px var(--police)", "700 var(--petit)/1.2 var(--police)", "700 calc(…)/1 var(--police)"
+      if (raw) x.style.setProperty('font', raw.replace(/^((?:var\([^)]*\)|\w+) )((?:calc|var)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|[\d.]+px)(\s*\/\s*[\d.]+px)?/, (_, weight, size, line) => `${weight}${times(size)}${line ? ` / ${times(line.replace(/[\s/]/g, ''))}` : ''}`), x.style.getPropertyPriority('font'));
+      else if (x.style.fontSize && !/em|%/.test(x.style.fontSize)) x.style.fontSize = times(x.style.fontSize);
+      if (!raw && /px/.test(x.style.lineHeight)) x.style.lineHeight = times(x.style.lineHeight);
     }
   };
   for (const s of document.styleSheets) go(s.cssRules);
@@ -162,53 +192,34 @@ async function size([w, h, k = 1]) {
   const where = (s) => `${w}x${h}${k === 1 ? '' : ` text x${k}`} ${s}`;
   page.on('pageerror', (e) => problems.push(where(e.message)));
   page.on('console', (m) => m.type() === 'error' && problems.push(where(m.text())));
-  /** One set of places for the game of two, one when more play: the last moves may take more room. */
+  /** One set of places for each number of players. */
   const known = {};
   const look = async (name) => {
-    const { zones: z, faults } = await page.evaluate(measure, w < 360 ? 9.2 : 11.99);
+    const { zones: z, faults } = await page.evaluate(measure, w < 360 ? 10.7 : 13.95);
     check(!faults.length, where(name), faults.join('; '));
     if (z.table) {
-      const mode = z.mode;
-      const zones = (known[mode] ??= z);
-      if (!z.parler) z.parler = zones.parler;
+      const zones = (known[z.mode] ??= z);
+      // The bubble gives its place to the answers.
+      z.parler ??= zones.parler;
       check(JSON.stringify(z) === JSON.stringify(zones), where(name), `moved: ${JSON.stringify(z)} instead of ${JSON.stringify(zones)}`);
     }
     if (shots) await page.screenshot({ path: join(shots, `${w}x${h}${k === 1 ? '' : '-grand'}-${name}.jpg`), type: 'jpeg', quality: 80 });
   };
-  const mine = () => page.waitForSelector('.ico[aria-disabled="false"]');
+  const mine = () => page.waitForSelector('.lampe[aria-disabled="false"]');
 
-  await page.goto(base);
-  await page.waitForSelector('.accueil');
-  await page.evaluate(() => document.fonts.ready);
-  if (k !== 1) await page.evaluate(enlarge, k);
-  await look('accueil');
   for (const lang of ['fr', 'en']) {
-    for (const n of [2, 3, 4]) {
-      await page.click(`.nombre button:nth-child(${n - 1})`);
-      // The longest names: the same character everywhere.
-      for (const place of ['droite', 'gauche', 'face']) {
-        const seat = page.locator(`button.siege.${place}`);
-        if (await seat.count()) await seat.click();
-        await page.click(`.choix button:nth-child(${n === 3 ? 2 : 3})`);
-      }
-      await look(`accueil-${n}-${lang}`);
-    }
-    await page.click('.nombre button:nth-child(4)');
-    await look(`accueil-ici-${lang}`);
-    await page.click('.langue');
-  }
-  for (const lang of ['fr', 'en']) {
-    if (lang === 'en') await page.evaluate(() => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ ...JSON.parse(localStorage.getItem('cassino40.v2.reglages')), lang: 'en' })));
+    await page.goto(base);
+    await page.evaluate((l) => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ ...JSON.parse(localStorage.getItem('cassino40.v2.reglages') ?? '{}'), lang: l })), lang);
     for (const p of POSITIONS) {
-      await page.goto(`${base}?position=${p}&vitesse=20`);
+      await page.goto(`${base}?position=${p}&vitesse=20&style=${style}`);
+      await page.waitForSelector('.jeu, .passage');
+      await page.evaluate(() => document.fonts.ready);
+      if (k !== 1) await page.evaluate(enlarge, k);
       if (p === 'passage') {
-        if (k !== 1) await page.evaluate(enlarge, k);
-        await look(`${p}-ecran-${lang}`);
-        check(!(await page.locator('[data-hand]').count()), where(p), 'a hand is on the page before "It\u2019s me"');
-        await page.click('.passage .btn');
+        check(!(await page.locator('[data-hand]').count()), where(p), 'a hand is on the page before "It’s me"');
+        await page.click('.passage .btn, .passage .principal');
       }
       await mine();
-      if (k !== 1 && p !== 'passage') await page.evaluate(enlarge, k);
       await page.waitForTimeout(80);
       await look(`${p}-${lang}`);
       // Every hand card in turn, then the first table card: the longest sentences and buttons.
@@ -218,34 +229,30 @@ async function size([w, h, k = 1]) {
           if (e.getAttribute('aria-pressed') !== 'true') e.click();
         }, card);
         await look(`${p}-${lang}-main${card}`);
-        await page.evaluate(() => document.querySelector('.table [data-item]:not(.dedans), .construction .prendre')?.click());
+        await page.evaluate(() => (document.querySelector('.libre:not(.dedans), .bloc .prendre')?.click()));
         await look(`${p}-${lang}-main${card}-table`);
       }
     }
   }
-  // Every row of buttons the moves of whole games can ask for, measured in the real frame.
+  // Every row of buttons the moves of whole games can ask for, measured in the real frames.
   if (k === 1) {
+    await page.goto(`${base}?position=trois-coups&vitesse=20&style=${style}`);
+    await page.waitForSelector('.option:nth-child(3)');
     const cut = await page.evaluate((rows) => {
       const zone = document.querySelector('.actions');
+      const frames = [...zone.children];
+      const z = document.querySelector('.jeu').getBoundingClientRect().width / document.querySelector('.jeu').offsetWidth;
       const out = [];
-      for (const labels of rows) {
-        zone.className = `actions n${labels.length}`;
-        zone.replaceChildren(
-          ...labels.map((x) => {
-            const b = document.createElement('button');
-            b.className = 'btn';
-            const s = document.createElement('span');
-            s.textContent = x.replace(/([♠♥♦♣])/g, ' $1').replace(/ ([!?:;])/g, '\u00a0$1');
-            b.append(s);
-            return b;
-          }),
-        );
-        for (const b of zone.children) {
-          const s = b.firstChild.getBoundingClientRect();
-          const f = b.getBoundingClientRect();
-          const px = parseFloat(getComputedStyle(b).fontSize);
-          if (px < (innerWidth < 360 ? 10 : 14) || s.width > f.width - 2 || s.height > f.height || b.scrollWidth > b.clientWidth) out.push(`« ${b.textContent} » ${Math.round(s.width)}x${Math.round(s.height)} in ${Math.round(f.width)}x${Math.round(f.height)} at ${px} px`);
-        }
+      const letters = document.createRange();
+      const thing = (x) => (typeof x === 'string' ? `<span>${x}</span>` : 'card' in x ? `<span class="puce noire">10<svg viewBox="0 0 40 40"></svg></span>` : `<span class="mini"><b>${x.build}</b></span>`);
+      for (const row of rows) for (const [i, pieces] of row.entries()) {
+        const b = frames[row.length === 1 ? 0 : i];
+        b.innerHTML = pieces.map(thing).join('');
+        letters.selectNodeContents(b);
+        const s = letters.getBoundingClientRect();
+        const f = b.getBoundingClientRect();
+        const px = Math.min(...[b, ...b.children].map((x) => parseFloat(getComputedStyle(x).fontSize))) * z;
+        if (px < (innerWidth < 360 ? 10.7 : 13.95) || s.width > f.width - 2 || s.height > f.height) out.push(`« ${b.textContent} » ${Math.round(s.width)}x${Math.round(s.height)} in ${Math.round(f.width)}x${Math.round(f.height)} at ${px.toFixed(1)} px`);
       }
       return [...new Set(out)];
     }, buttons);
@@ -253,8 +260,11 @@ async function size([w, h, k = 1]) {
   }
   await context.close();
 }
-const all = [...SIZES, [300, 511], [1440, 900], [360, 560, 1.3], [360, 640, 1.3], [390, 664, 1.3]].filter((x) => !process.argv[3] || x.join('x') === process.argv[3]);
-for (let i = 0; i < all.length; i += 3) await Promise.all(all.slice(i, i + 3).map(size));
+const all = [...SIZES, [300, 511], [1440, 900], [360, 560, 1.3], [360, 640, 1.3], [390, 664, 1.3]].filter((x) => !process.argv[3] || process.argv[3] === '-' || process.argv[3].split(',').includes(x.join('x')));
+// Four at once, each taking the next size as soon as it is free.
+await Promise.all([0, 1, 2, 3].map(async () => {
+  for (let x; (x = all.shift()); ) await size(x);
+}));
 await browser.close();
 close();
 for (const p of problems) console.log(p);

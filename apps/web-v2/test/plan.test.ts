@@ -77,7 +77,7 @@ describe.each(cases)('%i x %i, %i players', (w, h, n) => {
       expect(px((CW + 2 * p.t) * p.s), `${k} cards, across`).toBeGreaterThanOrEqual(48);
       expect(px(CH * p.s), `${k} cards, down`).toBeGreaterThanOrEqual(43.9);
       // Baloo 2 writes a figure 0.63 as high as its size; the usual drawing has it at 37.
-      const small = menue(g, p.s);
+      const small = menue(g, p.s)?.rang ?? null;
       expect(px((small ? parseFloat(small) : 37) * p.s) * 0.63).toBeGreaterThanOrEqual(15.9);
     }
   });
@@ -121,6 +121,15 @@ describe.each(cases)('%i x %i, %i players', (w, h, n) => {
         expect(px(Math.min(a.h, below ? below.y - a.y : a.h)), `card ${i} of ${k}, down`).toBeGreaterThanOrEqual(43.9);
         expect(meets({ ...a, h: 10 }, cases.moi, -2), 'the case hides a card of the hand').toBe(false);
       });
+      // Whole cards, 48 px to touch with the space around them; the tallest phone has nothing left to cover.
+      const plan = g.main(k);
+      for (const p of plan) if (p.rang) expect(px(CW * p.s + 2 * p.t! * p.s), 'to touch, across').toBeGreaterThanOrEqual(46.9);
+      // Chosen in the upper row, a card shows whole; those that covered it go down under it, 48 px still in sight.
+      for (const p of plan) if (p.couvert) for (const q of plan) if (q.rang === 'bas' && Math.abs(q.x - p.x) < CW * p.s) {
+        const top = q.y + p.pousse!;
+        expect(px(top - (p.y - p.leve! + CH * p.s)), 'under the chosen card').toBeGreaterThanOrEqual(0);
+        expect(px(g.H - top), 'left on the screen').toBeGreaterThanOrEqual(47.9);
+      }
     }
   });
 

@@ -38,9 +38,9 @@
   .bloc .detail { position: absolute; left: -6px; top: 50%; width: 48px; height: 48px; margin-top: -24px; border-radius: 12px; z-index: 1; }
 
   /* What was taken from you, in its place and with a name, until you confirm. */
-  .empreinte { position: absolute; z-index: 4; left: 0; top: 0; display: grid; place-content: center; text-align: center; }
+  .empreinte { position: absolute; z-index: 4; left: 0; top: 0; display: grid; place-content: center; text-align: center; animation: paraitre 240ms linear; }
   .empreinte > span { white-space: nowrap; }
-  .volee { position: absolute; z-index: 10; left: 0; top: 0; white-space: nowrap; pointer-events: none; }
+  .volee { position: absolute; z-index: 10; left: 0; top: 0; white-space: nowrap; pointer-events: none; animation: paraitre 200ms linear; }
   /* Cards you are stealing this turn wait on your own row, with the colour of whoever they belonged to. */
   .prise { position: absolute; z-index: 10; left: 0; top: 0; touch-action: none; }
   /* A note on the board: what building is, what a partner's build is for. Over your own empty place. */

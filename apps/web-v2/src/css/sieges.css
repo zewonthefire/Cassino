@@ -1,24 +1,24 @@
 /* Who sits around the table: the bust, the name, the case of what they won, the trace of their last move, what they
    say. The person's own case and name follow the same rules. */
 :is(.jeu, .page, .feuille) {
-  .siege { position: absolute; z-index: 2; left: 0; top: 0; transform-origin: 50% 100%; }
+  .siege { position: absolute; z-index: 2; left: 0; top: 0; transform-origin: 50% 100%; transition: transform calc(130ms * var(--rythme)) var(--arrive); }
   .siege svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
   .corps { position: absolute; inset: 0; }
   .miroir { transform: scaleX(-1); }
   .siege .ombre { position: absolute; left: -4%; right: -4%; bottom: -27%; height: 52%; }
-  .siege .calme, .siege .humeur { transition: opacity 120ms linear; }
+  .siege .calme, .siege .humeur { transition: opacity var(--d-vite) linear; }
   .siege .humeur, .paupiere { opacity: 0; }
   .siege .calme, .siege .humeur { position: absolute; inset: 0; }
   .siege.emu .calme { opacity: 0; }
   .siege.emu .humeur { opacity: 1; }
-  .penombre { position: absolute; inset: -4% -4% -2%; opacity: 0; transition: opacity 320ms linear; }
+  .penombre { position: absolute; inset: -4% -4% -2%; opacity: 0; transition: opacity var(--d-nom) linear; }
   /* Their face opens their sheet: the whole bust can be touched. */
   .siege > button { position: absolute; inset: 0; border-radius: 40%; }
 
   /* A name, and the same one lit when it is their turn. Lit on whoever plays, in place of an arrow. */
   .nom { position: absolute; z-index: 10; display: grid; transform: translate(-50%, 0); font-weight: var(--gras); line-height: 18px; white-space: nowrap; pointer-events: none; }
   .nom.cale { transform: none; justify-items: end; }
-  .nom span { grid-area: 1 / 1; padding: 0 5px; align-self: end; transition: opacity 320ms linear; }
+  .nom span { grid-area: 1 / 1; padding: 0 5px; align-self: end; transition: opacity var(--d-nom) linear; }
   .nom .allumee { justify-self: center; margin: -1px; padding: 1px 7px; opacity: 0; }
   .nom.cale .allumee { justify-self: end; }
   .nom.vif .allumee { opacity: 1; }
@@ -43,9 +43,10 @@
   .etui .choix > i { right: -10px; top: -10px; width: 26px; height: 26px; }
   /* « +3 », « −1 »: jumps on the case, then goes; the trace takes over. */
   .plus { position: absolute; z-index: 11; white-space: nowrap; pointer-events: none; animation: saute 1.26s both; }
+  .plus.sien { animation-duration: calc(720ms * var(--rythme)); }
 
   /* Each one's move since your last turn, beside them: its rank, a few words, a card. The latest one is light. */
-  .trace { position: absolute; z-index: 10; left: 0; top: 0; display: grid; font-weight: var(--gras); line-height: 1; white-space: nowrap; pointer-events: none; }
+  .trace { position: absolute; z-index: 10; left: 0; top: 0; display: grid; font-weight: var(--gras); line-height: 1; white-space: nowrap; pointer-events: none; animation: ecrit var(--d-vite) var(--arrive); }
   .trace > span { display: flex; align-items: center; gap: 4px; padding: 1px 6px 0 7px; }
   .trace > i { position: absolute; z-index: 1; left: -8px; top: calc(50% - 10px); height: 20px; padding: 0 5px; font-style: normal; text-align: center; }
   .trace.serree > span { gap: 2px; padding-right: 3px; letter-spacing: -.2px; }
@@ -54,7 +55,7 @@
   .mini b { position: absolute; inset: 0; display: grid; place-items: center; }
 
   /* What they say, next to them. */
-  .bulle { position: absolute; z-index: 11; left: 0; top: 0; width: max-content; pointer-events: none; }
+  .bulle { position: absolute; z-index: 11; left: 0; top: 0; width: max-content; pointer-events: none; animation: parle calc(110ms * var(--rythme)) var(--rebond); }
   .bulle::after { content: ''; position: absolute; border: 7px solid transparent; }
 
   /* The scores: a token each, or one per side, with its star and its name. */
@@ -65,13 +66,22 @@
   .jeton .points svg { width: 12px; height: 12px; }
   .jeton .qui { display: block; width: max-content; margin: 1px 0 0 50%; transform: translateX(-50%); }
   .gain { position: absolute; z-index: 11; left: 0; top: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap; pointer-events: none; animation: saute 1.5s both; }
+  .gain.sien { animation-duration: calc(900ms * var(--rythme)); }
+  .jeton.bat { animation: bat 100ms 90ms linear; }
 
   /* The lamp gives the hint, and says so. */
-  .lampe { position: absolute; z-index: 10; left: 0; top: 0; transform-origin: 50% -70px; transition: transform 480ms var(--glisse); }
+  .lampe { position: absolute; z-index: 10; left: 0; top: 0; transform-origin: 50% -70px; transition: transform var(--d-lumiere) var(--glisse); }
   .lampe svg { width: 100%; overflow: visible; }
   .lampe::before { content: ''; position: absolute; left: -45%; right: -45%; top: 20%; height: 150%; pointer-events: none; }
   .nom-lampe { position: absolute; z-index: 10; left: 0; top: 0; white-space: nowrap; pointer-events: none; }
   .lampe[aria-disabled='true'] { cursor: default; }
-  @media (prefers-reduced-motion: reduce) { .lueur, .lampe { transition: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .lueur, .lampe, .siege { transition: none; }
+    .trace, .bulle { animation-name: paraitre; }
+    .plus, .gain { animation-name: saute-calme; }
+    .jeton.bat { animation: none; }
+  }
 }
+@keyframes saute-calme { 0%, 100% { opacity: 0; } 8%, 88% { opacity: 1; } }
+@keyframes bat { 50% { scale: 1.2; } }
 @keyframes saute { 0% { transform: translateY(10px) scale(.6); opacity: 0; } 8% { opacity: 1; } 20% { transform: translateY(-2px) scale(1.2); } 45%, 88% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }

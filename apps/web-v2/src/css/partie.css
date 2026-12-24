@@ -7,7 +7,9 @@
 @media (max-height: 559px) { .partie { position: relative; inset: auto; overflow: visible; } }
 /* The place the game takes in the window; the game itself is drawn at its own size, then enlarged. */
 .cadre { position: relative; flex: none; overflow: hidden; }
-.jeu { --petit: 14px; --moyen: 15px; color: var(--papier); position: absolute; left: 0; top: 0; transform-origin: 0 0; isolation: isolate; contain: layout style; }
+/* `--rythme`: how long the others take, for the pace chosen; 1 is the usual one. The light goes to them fast, and settles on the person. */
+.jeu { --petit: 14px; --moyen: 15px; --d-lumiere: calc(210ms * var(--rythme)); --d-nom: calc(110ms * var(--rythme)); --d-vite: calc(100ms * var(--rythme)); color: var(--papier); position: absolute; left: 0; top: 0; transform-origin: 0 0; isolation: isolate; contain: layout style; }
+.jeu.a-moi { --d-lumiere: 520ms; --d-nom: 420ms; }
 .jeu.grand { --petit: 17.6px; --moyen: 18px; }
 /* A section of the document, with no box of its own: its parts are placed in the game. */
 .jeu :is(main, header, .scores, .assis, section.toi) { display: contents; }
@@ -17,8 +19,8 @@
   .plateau { z-index: 3; }
   /* The light: a round spot in a small picture, enlarged. Nothing is drawn again when it slides. */
   .lumiere { position: absolute; left: 0; top: 0; width: 200px; height: 200px; transform-origin: 0 0; pointer-events: none; }
-  .lueur { z-index: 1; transition: transform 480ms var(--glisse); }
-  .foyer { z-index: 2; opacity: 0; transition: opacity 320ms linear; }
+  .lueur { z-index: 1; transition: transform var(--d-lumiere) var(--glisse); }
+  .foyer { z-index: 2; opacity: 0; transition: opacity var(--d-nom) linear; }
   .foyer.vif { opacity: 1; }
 
   .place { position: absolute; left: 0; top: 0; }
@@ -50,7 +52,7 @@
   .calque.dedans-etuis { z-index: 7; }
 
   .calque .a-dos .flip { transform-style: preserve-3d; backface-visibility: visible; }
-  .calque .a-dos .recto { backface-visibility: hidden; }
+  .calque .a-dos :is(.recto, .verso) { backface-visibility: hidden; }
   .calque .a-dos .verso { transform: rotateY(180deg); }
   .vol-copie { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; outline: none; }
   /* A card on its way to a small place: its small drawing comes over the usual one. */
@@ -59,4 +61,7 @@
   /* What a dragged card leaves in the hand. */
   .emportee > .pose { visibility: hidden; }
 }
+/* What appears: a move told, beside whoever played it; what somebody says. */
+@keyframes ecrit { from { translate: 0 6px; opacity: 0; } }
+@keyframes parle { from { scale: .9; opacity: 0; } }
 @keyframes cri { 0% { transform: scale(.6) rotate(-5deg); opacity: 0; } 18% { transform: scale(1.08) rotate(-5deg); opacity: 1; } 30%, 80% { transform: scale(1) rotate(-5deg); opacity: 1; } 100% { transform: scale(1) rotate(-5deg); opacity: 0; } }
