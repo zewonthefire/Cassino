@@ -71,6 +71,8 @@
   .fin td .rien { font-weight: var(--gras); opacity: .8; }
   .fin td .points { padding: 4px 6px; }
   .fin .puce { box-shadow: 0 0 0 1.5px var(--papier-bord); }
+  /* Three names on a small phone: the narrower typeface. */
+  .fin .trois .jeton .qui { font-family: var(--police); font-weight: var(--gras); }
   .belle, .fin .bilan { font: var(--gras) 16px/24px var(--police); }
   .fin.basse .principal { font-size: 18px; line-height: 20px; }
   .fin.basse .secondaire { font-size: 17px; line-height: 19px; }

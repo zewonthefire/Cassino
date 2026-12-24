@@ -27,7 +27,8 @@ function measure() {
   const box = (e) => e.getBoundingClientRect();
   const words = (e) => `« ${(e.innerText ?? e.textContent).trim().replace(/\s+/g, ' ').slice(0, 50)} » ${e.className || e.tagName}`;
   const roll = root.querySelector('.corps-feuille') ?? root;
-  if (roll.scrollWidth > roll.clientWidth + 1) out.push(`scrolls sideways: ${roll.scrollWidth} in ${roll.clientWidth}`);
+  // What is drawn past the edge of a page is cut there: only a page that a finger can push sideways is a fault.
+  if (roll.scrollWidth > roll.clientWidth + 1 && !['hidden', 'clip'].includes(getComputedStyle(roll).overflowX)) out.push(`scrolls sideways: ${roll.scrollWidth} in ${roll.clientWidth}`);
   const seen = [];
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
