@@ -30,7 +30,7 @@ Pour les tests et la vérification des types (une seule fois : `npm install` à 
 ```bash
 export PATH="$HOME/.local/node/bin:$PATH"   # pour cette session de terminal seulement
 npm install                                 # à la racine du dépôt
-node --test test/*.test.ts                  # 81 tests (ou `npm run test:lab` à la racine)
+node --test test/*.test.ts                  # 83 tests (ou `npm run test:lab` à la racine)
 npx tsc --noEmit
 ```
 
@@ -249,7 +249,11 @@ Pour 3 ou 4 joueurs, ajouter `--players` aux trois commandes, et `--rules` à la
   0,020 ± 0,002 (4 joueurs).
 - `look=N` fait imaginer N coups de plus pendant que des cartes sont cachées : dans chaque répartition tirée au sort, les 3 meilleurs coups
   candidats sont suivis des réponses que le réseau préfère pour chaque joueur, parmi 3, puis le réseau juge la position. À 3 et 4 joueurs, N
-  est un multiple du nombre de joueurs. C'est le niveau expérimental du jeu (réglages dans `packages/bots/src/master.ts`).
+  est un multiple du nombre de joueurs.
+- `late=N` : quand il reste N cartes ou moins en tout dans les mains, tous les coups candidats sont suivis jusqu'à la fin de la partie.
+- `tree=N` remplace `depth` et `nodes` pour la deuxième donne à 2 joueurs, où tout est connu : la recherche garde son arbre d'une
+  profondeur à l'autre et s'arrête après N positions jugées par le réseau.
+- Le niveau expérimental du jeu combine ces trois options (réglages dans `packages/bots/src/master.ts`).
 - La cible est « victoire ou défaite, plus 0,05 × l'écart avec le meilleur des autres camps ». À 3 joueurs, elle vaut plus de 1 pour le
   premier seul, 0 pour les premiers à égalité, moins de −1 pour les autres : la maximiser revient à viser la première place.
 - Le réseau est refusé au chargement ou au lancement si le nombre de joueurs, l'encodage ou une règle diffère (même si le nom `khasino` est resté le même), ou si le calcul en TypeScript

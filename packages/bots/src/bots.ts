@@ -68,8 +68,6 @@ export function makeBot(spec: BotSpec): Bot {
         depth: Number(spec.opts.depth ?? 4),
         nodes: Number(spec.opts.nodes ?? 400),
         look: Number(spec.opts.look ?? 0),
-        finalists: Number(spec.opts.finalists ?? 3),
-        replies: Number(spec.opts.replies ?? 3),
         tree: Number(spec.opts.tree ?? 0),
         late: Number(spec.opts.late ?? 0),
       });
@@ -357,10 +355,6 @@ export interface NeuralOptions {
    * seen by the seat that has just moved). 0 = judge the candidate's own position.
    */
   look: number;
-  /** Looking ahead: candidates examined further. */
-  finalists: number;
-  /** Looking ahead: moves weighed at each imagined turn. */
-  replies: number;
   /**
    * Second deal of two players: with a number above 0, a search that keeps its tree from one depth to the next, with
    * at most this many positions judged by the network per decision. It replaces `depth` and `nodes`.
@@ -369,6 +363,10 @@ export interface NeuralOptions {
   /** While something is hidden: from this many cards left in all hands, imagine every candidate to the end of the game. */
   late: number;
 }
+
+/** Looking ahead: candidates examined further, and moves weighed at each imagined turn. */
+const FINALISTS = 3;
+const REPLIES = 3;
 
 /** A position of the kept search tree. `v` is its value for the bot as of the last visit, exact or a bound. */
 interface TreeNode {
@@ -453,7 +451,7 @@ export class NeuralBot implements Bot {
     if (!this.o.look && !late) return cand[order[0]];
 
     const look = late ? left : this.o.look;
-    const finalists = late ? order : order.slice(0, this.o.finalists);
+    const finalists = late ? order : order.slice(0, FINALISTS);
     const deep = new Float64Array(cand.length);
     for (const states of after) {
       for (const k of finalists) {
@@ -473,7 +471,7 @@ export class NeuralBot implements Bot {
     let best = moves[0];
     if (moves.length > 1) {
       const sc = this.regular.scoreMoves(s, moves, rng);
-      const idx = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]).slice(0, this.o.replies);
+      const idx = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]).slice(0, REPLIES);
       let top = -Infinity;
       for (const i of idx) {
         const c = clone(s);
@@ -533,7 +531,7 @@ export class NeuralBot implements Bot {
    * Same search as `lookahead`, one move deeper at each pass, but positions, their moves and the network's judgements
    * are kept between passes, and each pass tries first the moves that looked best in the one before.
    */
-  private grow(view: State, seat: number, ranked: Move[]): Move {
+  grow(view: State, seat: number, ranked: Move[]): Move {
     this.visited = 0;
     const kids = ranked.map((m) => freshNode(m));
     let best = kids[0];
@@ -565,7 +563,7 @@ export class NeuralBot implements Bot {
         n.fresh = false;
         n.done = s.done;
         n.v = n.leaf = this.value(s, seat);
-        if (depth === 0 || n.done) return n.v;
+        if (depth === 0 || n.done || this.visited > this.o.tree) return n.v;
       }
       n.s = s;
     }
