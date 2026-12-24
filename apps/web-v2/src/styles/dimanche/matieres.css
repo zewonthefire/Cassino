@@ -62,17 +62,8 @@
   .bloc .languette, .etui .languette { border-radius: 6px; }
   .visee > .pose > .cible, .visee > .cible { opacity: 1; border-color: var(--action); box-shadow: 0 0 0 1.8px var(--encre); }
 
-  .jeu {
-    /* People. Whoever plays has a lemon round behind them, sharp, like a plate on the wall; you, a pool of sun on the cloth. */
-    .siege .ombre { left: 2%; right: -6%; bottom: -13%; height: 32%; background: radial-gradient(closest-side, rgba(44, 7, 19, .6), rgba(44, 7, 19, .4) 55%, rgba(44, 7, 19, 0)); }
-    .penombre { display: none; }
-    .foyer { object-fit: none; object-position: 9999px 0; background: radial-gradient(circle closest-side, var(--action) 34%, var(--papier) 34.6%, var(--papier) 36.6%, rgba(74, 20, 32, .5) 37.2%, rgba(74, 20, 32, .5) 37.8%, transparent 38.4%); }
-    .foyer-moi { --x: 87.5px; --y: 74.5px; --rx: 8px; --ry: 13.6px; background: radial-gradient(ellipse var(--rx) var(--ry) at var(--x) var(--y), var(--action) 91%, var(--papier) 92.5%, var(--papier) 97.5%, transparent 100%), radial-gradient(circle closest-side, rgba(255, 236, 204, .42), rgba(255, 228, 190, .3) 34.6%, transparent 35.1%); }
-    .nom { color: var(--sur-etiquette); }
-    .nom span { letter-spacing: -.02em; border-radius: var(--rayon-etiquette); background: var(--etiquette); box-shadow: 2px 3px 5px rgba(50, 10, 22, .28); }
-    .nom .allumee { padding: 1px 6px; border-radius: 7px; background: var(--action); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre), 2px 4px 6px rgba(50, 10, 22, .3); }
-    .nom .grande-etiquette { font: 400 17px/21px var(--police-titre); }
-
+  /* What the pages and the sheets show too. */
+  :is(.jeu, .page, .feuille) {
     /* Builds: a plate, smooth for our side, scalloped for theirs */
     .bloc::before { inset: 6px 3px 0; border-radius: 22px; box-shadow: var(--ombre-levee); }
     .valeur { font: 400 32px/.9 var(--police-titre); }
@@ -107,6 +98,36 @@
     .nombre b { font-weight: 400; }
     .plus { padding: 0 8px; border-radius: 13px; background: var(--c); color: var(--encre); font: 400 18px/24px var(--police-titre); box-shadow: 0 0 0 2px var(--encre); }
 
+    .mini { margin: 0; }
+    .mini b { color: var(--encre); font: 400 16px/1 var(--police-titre); }
+    .jeton { color: var(--sur-etiquette); }
+    .jeton .chiffre { padding-bottom: .04em; font: 400 21px/36px var(--police-titre); color: var(--encre); }
+    .jeton .points { padding: 2px; border-radius: 9px; box-shadow: 0 0 0 1.5px var(--papier); }
+    .jeton .points svg { width: 12px; height: 12px; }
+    .jeton .qui { padding: 0 5px; border-radius: 5px; background: var(--etiquette); font: var(--gras) var(--moyen)/1.07 var(--police); }
+    .rond { background: radial-gradient(circle closest-side, var(--papier) 82%, rgba(255, 252, 245, 0) 85%); color: var(--encre); }
+    .rond.parler { background: none; }
+    .rond svg { width: 25px; height: 25px; }
+    .parler svg { width: 48px; height: 48px; }
+    .fond-bulle { fill: var(--papier); stroke: rgba(44, 8, 20, .35); stroke-width: 1; }
+    .points-bulle { fill: var(--encre); }
+    .trait-bulle { fill: none; stroke: var(--encre); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    .bulle { padding: 6px 13px 7px; border-radius: 15px; background: var(--papier); color: var(--encre); font: var(--gras) 16px/20px var(--police); box-shadow: 0 0 0 1.5px var(--encre), var(--ombre-levee); }
+    .bulle.gauche::after { left: -13px; top: 10px; border-right-color: var(--papier); filter: drop-shadow(-1.5px 0 0 var(--encre)); }
+    .bulle.droite::after { right: -13px; top: 10px; border-left-color: var(--papier); filter: drop-shadow(1.5px 0 0 var(--encre)); }
+  }
+
+  .jeu {
+    /* People. Whoever plays has a lemon round behind them, sharp, like a plate on the wall; you, a pool of sun on the cloth. */
+    .siege .ombre { left: 2%; right: -6%; bottom: -13%; height: 32%; background: radial-gradient(closest-side, rgba(44, 7, 19, .6), rgba(44, 7, 19, .4) 55%, rgba(44, 7, 19, 0)); }
+    .penombre { display: none; }
+    .foyer { object-fit: none; object-position: 9999px 0; background: radial-gradient(circle closest-side, var(--action) 34%, var(--papier) 34.6%, var(--papier) 36.6%, rgba(74, 20, 32, .5) 37.2%, rgba(74, 20, 32, .5) 37.8%, transparent 38.4%); }
+    .foyer-moi { --x: 87.5px; --y: 74.5px; --rx: 8px; --ry: 13.6px; background: radial-gradient(ellipse var(--rx) var(--ry) at var(--x) var(--y), var(--action) 91%, var(--papier) 92.5%, var(--papier) 97.5%, transparent 100%), radial-gradient(circle closest-side, rgba(255, 236, 204, .42), rgba(255, 228, 190, .3) 34.6%, transparent 35.1%); }
+    .nom { color: var(--sur-etiquette); }
+    .nom span { letter-spacing: -.02em; border-radius: var(--rayon-etiquette); background: var(--etiquette); box-shadow: 2px 3px 5px rgba(50, 10, 22, .28); }
+    .nom .allumee { padding: 1px 6px; border-radius: 7px; background: var(--action); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre), 2px 4px 6px rgba(50, 10, 22, .3); }
+    .nom .grande-etiquette { font: 400 17px/21px var(--police-titre); }
+
     /* What happened */
     .trace { color: var(--sur-etiquette); }
     .trace > span { gap: 3px; padding: 0 5px 0 6px; letter-spacing: -.015em; border-radius: var(--rayon-etiquette); background: #E3DAD3; box-shadow: 2px 3px 5px rgba(50, 10, 22, .28); }
@@ -115,19 +136,12 @@
     .trace > i { border-radius: 13px; background: var(--c); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre); font: var(--gras) var(--petit)/20px var(--police); }
     .trace .puce { padding: 0 3px 0 4px; border-radius: 4px; line-height: 1.3; font-size: 1.05em; box-shadow: 0 0 0 1px var(--papier-bord); }
     .trace .puce.cerclee { box-shadow: 0 0 0 2px var(--c), 0 0 0 3.5px var(--cb); margin: 0 2px 0 3px; }
-    .mini { margin: 0; }
-    .mini b { color: var(--encre); font: 400 16px/1 var(--police-titre); }
     .empreinte { border-radius: 22px; background: rgba(8, 22, 34, .5); box-shadow: inset 0 0 0 1.5px rgba(255, 243, 222, .38), inset 2px 3px 6px rgba(4, 12, 20, .6); color: #F6E9D3; font: var(--gras) var(--moyen)/1.14 var(--police); }
     .volee { padding: 2px 4px; letter-spacing: -.03em; border-radius: var(--rayon-etiquette); background: var(--c); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre); font: var(--gras) var(--petit)/1.12 var(--police); }
     .volee .puce { font-size: 1.07em; letter-spacing: 0; padding: 0 2px; margin: 0 2px 0 0; }
     .explique { padding: 1px 6px; border-radius: 15px; background: color-mix(in srgb, var(--zone-trait) 70%, transparent); color: #F6E9D3; font: var(--gras) calc(var(--moyen) * var(--k, 1))/1.14 var(--police); }
 
     /* Scores, buttons, words */
-    .jeton { color: var(--sur-etiquette); }
-    .jeton .chiffre { padding-bottom: .04em; font: 400 21px/36px var(--police-titre); color: var(--encre); }
-    .jeton .points { padding: 2px; border-radius: 9px; box-shadow: 0 0 0 1.5px var(--papier); }
-    .jeton .points svg { width: 12px; height: 12px; }
-    .jeton .qui { padding: 0 5px; border-radius: 5px; background: var(--etiquette); font: var(--gras) var(--moyen)/1.07 var(--police); }
     .valider > span { padding-bottom: 2px; font: 400 calc(21px * var(--k, 1))/1 var(--police-titre); }
     .eteint { background: var(--eteint); color: var(--eteint-texte); box-shadow: inset 0 0 0 1.5px rgba(255, 236, 226, .4); }
     .allume { background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
@@ -137,22 +151,12 @@
     .option.premiere { border-radius: var(--rayon-bouton); font: 400 18px/1.2 var(--police-titre); letter-spacing: 0; background: linear-gradient(var(--action-haut), var(--action-bas)); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
     .phrase { color: var(--papier); }
     .phrase p { font-family: var(--police-titre); font-weight: 400; }
-    .rond { background: radial-gradient(circle closest-side, var(--papier) 82%, rgba(255, 252, 245, 0) 85%); color: var(--encre); }
-    .rond.parler { background: none; }
-    .rond svg { width: 25px; height: 25px; }
-    .parler svg { width: 48px; height: 48px; }
-    .fond-bulle { fill: var(--papier); stroke: rgba(44, 8, 20, .35); stroke-width: 1; }
-    .points-bulle { fill: var(--encre); }
-    .trait-bulle { fill: none; stroke: var(--encre); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
     /* The lamp only lights up to show a move. */
     .lampe svg { position: relative; }
     .lampe.vive::before { left: -42%; right: -42%; top: -6%; height: 200%; background: radial-gradient(closest-side, var(--action) 34%, rgba(255, 212, 94, .55) 52%, rgba(255, 212, 94, 0)); }
     .lampe.vive .ampoule { fill: var(--action); }
     .lampe.coupee svg { opacity: .5; }
     .nom-lampe { padding: 0 4px; letter-spacing: -.02em; border-radius: 5px; background: var(--etiquette); color: var(--sur-etiquette); box-shadow: 1px 2px 4px rgba(40, 50, 50, .25); font: var(--gras) var(--petit)/1.25 var(--police); }
-    .bulle { padding: 6px 13px 7px; border-radius: 15px; background: var(--papier); color: var(--encre); font: var(--gras) 16px/20px var(--police); box-shadow: 0 0 0 1.5px var(--encre), var(--ombre-levee); }
-    .bulle.gauche::after { left: -13px; top: 10px; border-right-color: var(--papier); filter: drop-shadow(-1.5px 0 0 var(--encre)); }
-    .bulle.droite::after { right: -13px; top: 10px; border-left-color: var(--papier); filter: drop-shadow(1.5px 0 0 var(--encre)); }
     .gain { padding: 0 10px; border-radius: 16px; background: var(--points-fond); color: var(--points); font: 400 20px/29px var(--police-titre); box-shadow: 0 0 0 2px var(--points), var(--ombre-levee); }
     .gain svg { width: 17px; height: 17px; }
     .fantome::before { inset: 0; border-radius: 11px; opacity: .85; box-shadow: 0 0 0 3px var(--papier); }

@@ -1,0 +1,82 @@
+/* "Dimanche midi", the pages around the game: home, end, passing the phone. At the top, the light wall and the window;
+   below, the cloth goes on under what you choose. What you set is paper, and blue once chosen; the lemon is only for
+   playing. Places and sizes are in src/css/pages.css. */
+[data-style='dimanche'] {
+  /* `--sur`: words straight on the page, under the scene: on the cloth, or on the wall on a computer. */
+  .page { --sur: var(--papier); background: linear-gradient(115deg, var(--piece-haut), var(--piece-milieu) 45%, var(--piece)); color: var(--sur-piece); }
+  .page.large { --sur: var(--sur-piece); }
+  .haut-page h1 { font-family: var(--police-titre); font-weight: 400; }
+  .haut-page p { font: 400 19px/1 var(--police-titre); }
+  .contour { gap: 7px; padding: 0 16px 0 13px; border-radius: 24px; background: var(--papier); color: var(--encre); box-shadow: inset 0 0 0 1.5px var(--encre); font: var(--gras) 16px/1 var(--police); }
+
+  /* The small table, the window behind it. Under it the cloth goes down to the bottom: a plain shadow, which does not make the page any longer. */
+  .page { isolation: isolate; }
+  .scene { --table: var(--table-page); }
+  .page:not(.large) .scene::after { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: calc(100% - 1px); height: 1px; box-shadow: 0 1000px 0 1000px var(--table-page); }
+  .page:not(.large) .scene::before { content: ''; position: absolute; z-index: -1; left: -14px; right: -14px; bottom: 0; height: 24%; background: linear-gradient(transparent, var(--table-page)); clip-path: polygon(19px 0, calc(100% - 19px) 0, 100% 100%, 0 100%); }
+  .scene .decor { z-index: -2; }
+  .page:not(.large) .scene .decor { transform: scaleX(1.076); }
+  .halo-scene { z-index: -3; left: 50%; top: -3%; width: 330px; height: 64%; margin-left: -165px; border-radius: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 330 130' preserveAspectRatio='xMidYMin slice'%3E%3ClinearGradient id='c' x2='0' y2='1'%3E%3Cstop stop-color='%23CFE7F0'/%3E%3Cstop offset='1' stop-color='%23F9F6E6'/%3E%3C/linearGradient%3E%3Cpath d='M34 0h262v130H34z' fill='%23FFFDF6'/%3E%3Cpath d='M42 0h57v130H42zM107 0h54v130h-54zM169 0h54v130h-54zM231 0h57v130h-57z' fill='url(%23c)'/%3E%3Cpath d='M42 92q28-22 57-6v44H42zM107 88q26-14 54 2v40h-54zM169 92q26-20 54-8v46h-54zM231 82q30-10 57 10v38h-57z' fill='%23B4D3BD'/%3E%3Cpath d='M42 108q30-12 57 0v22H42zM107 104q28-8 54 4v22h-54zM169 108q30-10 54 0v22h-54zM231 102q28-6 57 8v20h-57z' fill='%239CC4A8'/%3E%3Cpath d='M6 0h40c4 48 0 90-10 130H10C16 90 12 44 6 0zM324 0h-40c-4 48 0 90 10 130h26c-6-40-2-86 4-130z' fill='%23F7F3E8'/%3E%3Cpath d='M20 0h7c3 50 2 90-3 130h-7c5-42 6-84 3-130zM310 0h-7c-3 50-2 90 3 130h7c-5-42-6-84-3-130z' fill='%23E3E2D6'/%3E%3C/svg%3E") 50% 0 / 100% auto no-repeat; }
+  .page.large .halo-scene { width: 470px; margin-left: -235px; }
+  .convive::before { left: 4%; right: -2%; bottom: 7px; height: 26px; background: radial-gradient(closest-side, rgba(44, 7, 19, .5), rgba(44, 7, 19, 0)); }
+  .convive.choisi::after { inset: -4px -4px -5px; border: 4px solid var(--dos); border-radius: 20px; box-shadow: 0 0 0 2px var(--papier), inset 0 0 0 1.5px var(--papier); }
+  .convive.absent .corps { opacity: .42; }
+  .etiquette { padding: 0 8px 1px; border-radius: var(--rayon-etiquette); background: var(--papier); color: var(--encre); box-shadow: 1px 2px 4px rgba(50, 10, 22, .3); font: var(--gras) 16px/20px var(--police); letter-spacing: -.01em; }
+  .scene > .toi { background: var(--moi-fonce); color: var(--papier); box-shadow: 0 0 0 1.5px var(--papier); }
+  .bulle.dite { padding: 6px 10px 7px; }
+  .bulle.dite.face::after { left: -13px; border-right-color: var(--papier); filter: drop-shadow(-1.5px 0 0 var(--encre)); }
+  .bulle.dite:is(.gauche, .droite)::after { left: auto; right: auto; top: auto; bottom: -13px; border-color: var(--papier) transparent transparent; filter: drop-shadow(0 1.5px 0 var(--encre)); }
+  .bulle.dite.gauche::after { left: 30px; }
+  .bulle.dite.droite::after { right: 30px; }
+
+  /* What you choose */
+  .fiche { padding: 11px 15px 13px; border-radius: 16px; background: var(--papier); color: var(--encre); box-shadow: 3px 4px 8px rgba(44, 8, 20, .28); }
+  .fiche h2 { font: 400 20px/24px var(--police-titre); }
+  .fiche h2 small { font: 600 16px/18px var(--police); color: #5B4650; }
+  .fiche p { font: 500 16px/21px var(--police); color: #47333D; }
+  .page .segments, .page .bascule { background: var(--papier); color: var(--encre); }
+  .niveaux button { border-radius: 14px; background: var(--papier); color: var(--encre); font: var(--gras) 15px/1 var(--police); letter-spacing: -.02em; }
+  .niveaux [aria-checked='true'] { background: var(--moi-fonce); color: var(--papier); box-shadow: 0 0 0 2px var(--papier); }
+  .deux-choix h2 { font: 400 17px/1.2 var(--police-titre); color: var(--sur); }
+  .page .vues button { color: var(--sur); }
+  .page .vues [aria-checked='true'] .vue { box-shadow: 0 0 0 2px var(--papier), 0 0 0 5px var(--dos), 0 0 0 6.5px var(--papier); }
+
+  /* The main button, always in sight */
+  .page:not(.large) > footer { background: linear-gradient(transparent, var(--table-page) 22%); }
+  .principal { padding: 3px 16px 5px; border-radius: 29px; background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: inset 0 -4px 0 var(--action-tranche); font: 400 21px/24px var(--police-titre); }
+  .principal small, .secondaire small { font: 600 15px/17px var(--police); }
+  .jauge { background: linear-gradient(var(--action-haut), var(--action-bas)); }
+  .principal[style*='--part'] { background: #F7ECD2; box-shadow: none; }
+  .principal[style*='--part']::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 -4px 0 var(--action-tranche); }
+  .secondaire { padding: 2px 16px; border-radius: 26px; background: var(--table-page); color: var(--papier); box-shadow: inset 0 0 0 2px var(--papier); font: 400 18px/21px var(--police-titre); }
+  .page.large .secondaire { background: var(--papier); color: var(--encre); box-shadow: inset 0 0 0 2px var(--encre); }
+
+  /* Two people: their sheet lies at the edge of the cloth */
+  .prenoms { position: relative; }
+  .page:not(.large) .prenoms::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: 56%; height: 1px; box-shadow: 0 1000px 0 1000px var(--table-page), 0 995px 0 1000px var(--table-tranche); }
+  .tete .medaille { border-width: 3px; }
+  .personne input { border: 0; border-radius: 14px; background: #E4EDF0; box-shadow: inset 0 0 0 1.5px #7E99A6; color: var(--encre); font: 400 20px/1 var(--police-titre); }
+  .personne input::placeholder { color: #4C4550; opacity: 1; }
+  .passage .milieu { color: var(--sur); }
+  .passage h1 { font: 400 28px/32px var(--police-titre); }
+  .passage p { font: 500 18px/24px var(--police); }
+
+  /* The end: the count is a paper bill with a torn edge, lying on the cloth */
+  .verdict { font: 400 30px/34px var(--police-titre); color: var(--sur); }
+  .rang-final { font: 600 17px/20px var(--police); color: var(--sur); }
+  .fin .cote-choix { filter: drop-shadow(3px 4px 3px rgba(44, 8, 20, .3)); }
+  .fin table { font: 600 17px/20px var(--police); background: var(--papier); color: var(--encre); border-radius: 6px 6px 0 0; border-bottom: 7px solid var(--papier); -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / 12px 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / 12px 100%; }
+  .fin tbody tr { border-top: 1.5px dashed #B9A6A4; }
+  .fin tbody th { font-weight: 600; }
+  .fin thead th { padding: 8px 0 7px; }
+  .fin td span { font: 400 19px/1 var(--police-titre); }
+  .fin td .rien { font: 600 19px/1 var(--police); }
+  .fin td .points { padding: 4px 5px; border-radius: 12px; }
+  .fin tbody .puce { box-shadow: 0 0 0 1px var(--papier-bord); }
+  .fin .jeton .qui { padding: 0; background: none; color: var(--encre); }
+  .belle { font: 600 16px/24px var(--police); color: var(--sur); }
+
+  /* Computer: the scene on the left, the choices on the right, on the wall */
+  .page.large > footer { background: none; }
+  .page.large :is(.segments, .bascule, .niveaux button:not([aria-checked='true'])) { box-shadow: 0 0 0 1px rgba(51, 34, 43, .22); }
+}

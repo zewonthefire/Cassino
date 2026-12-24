@@ -7,6 +7,13 @@ import type { Geometrie, Pose } from '../../jeu/plan.ts';
 const n1 = (v: number) => Math.round(v * 10) / 10;
 /** Linen: the cloth and the mat. */
 const LIN = '<pattern id="d-lin" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(2)"><path d="M0 1.250h3.200M2.500 3.750h2.500" stroke="var(--table-motif)" stroke-width=".8" opacity=".06"/><path d="M1.250 2.300v2.700M3.750 0v2.600" stroke="#1A0510" stroke-width=".8" opacity=".09"/></pattern>';
+/** The same materials seen from afar, for the small table of the pages. */
+const MOTIFS: Record<TableLook, (y: number) => string> = {
+  grenadine: () => '<pattern id="motif-table" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 1.250h3.200M2.500 3.750h2.500" stroke="#fff" stroke-width=".8" opacity=".07"/><path d="M1.250 2.300v2.700M3.750 0v2.600" stroke="#1A0510" stroke-width=".8" opacity=".09"/></pattern>',
+  vert: () => '<pattern id="motif-table" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M1 1.500l1.200.6M4.500 4l1-.8M2 5.500l.9.7M5.800 1l.6 1" stroke="#fff" stroke-width=".7" opacity=".1"/><path d="M3 3l.8.9M6 5.600l.7-.9" stroke="#04140D" stroke-width=".8" opacity=".16"/></pattern>',
+  ancienne: (y) => `<pattern id="motif-table" width="300" height="64" patternUnits="userSpaceOnUse" y="${y}"><path d="M0 10q75-6 150 0t150 0M0 22q75 5 150 0t150 0M0 43q75-5 150 0t150 0M0 55q75 6 150 0t150 0" fill="none" stroke="#1A0A04" stroke-width="1.200" opacity=".2"/><path d="M0 0h300M0 32h300M205 0v32M80 32v32" fill="none" stroke="#1A0A04" stroke-width="2" opacity=".45"/><path d="M0 1.700h300M0 33.700h300" stroke="#FFE3BC" stroke-width="1" opacity=".2"/></pattern>`,
+};
+export const motif = (choix: TableLook, _x: number, y: number) => MOTIFS[choix](y);
 export function decor(g: Geometrie, choix: TableLook) {
   const { W, H, grand, k } = g, { y: bordY, x1: loin, x2: pres, bas, r: rb } = g.table, epaule = grand ? g.table.epaule : Math.max(g.table.epaule, bordY + 64);
   type P = readonly number[];

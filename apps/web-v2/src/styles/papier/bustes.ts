@@ -1,152 +1,178 @@
-// The six players from the waist up, leaning on the table. Drawn for Cassino 40, after "La tablée".
-// Four moods: none (at rest), `joue` (eyes on the cards), `content`, `aie` (upset). Frame 120 x 112; the edge of the
-// table is near y = 92. The lamp hangs over the middle of the table: who sits across is lit from the front, the
-// others from the side of the table.
+// The six players from the waist up, cut out of overlapping sheets, with the cream paper left around them. Drawn for
+// Cassino 40. Everybody faces us and nobody is ever mirrored: the light always comes from the top left.
+// Drawn in a 100 x 124 frame, head near y = 50; `perso` places it in the common 120 x 112.
 import type { Cle, Humeur } from '../contrat.ts';
+import { melange } from './feuille.ts';
 
-const ENCRE = '#3A1F2C', PAPIER = '#FFF8EC';
+const PAPIER = '#FFF6E8', TRAIT = '#4A1F38';
 let suite = 0;
-const trait = (d: string, e = 3, c = ENCRE) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${e}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const chaise = (x: number, w: number) => `<path d="M${x} 112V70q0-20 20-20h${w - 40}q20 0 20 20v42z" fill="#6E4531"/><path d="M${x + 6} 112V72q0-15 15-15h${w - 42}q15 0 15 15v40z" fill="#5A3627"/>`;
-/** Five backs of cards held in a hand. */
-const main = (x: number, y: number, r: number, peau: string, ombre: string) => `<g transform="translate(${x} ${y}) rotate(${r})">${[-26, -13, 0, 13, 26].map((a) => `<g transform="rotate(${a} 0 16)"><rect x="-8" y="-14" width="16" height="23" rx="3" fill="${PAPIER}"/><rect x="-6" y="-12" width="12" height="19" rx="1.800" fill="#2F5566"/></g>`).join('')}
-<path d="M-12 11q-1-9 7-9 3-3 7 0 9-1 10 8 0 11-12 11T-12 11z" fill="${peau}"/><path d="M-4 3q-1 5 1 8M3 3q0 4 1 7" fill="none" stroke="${ombre}" stroke-width="1.800" stroke-linecap="round"/></g>`;
-
-function virgule(h: Humeur) {
-  const p = '#CDB9EC', o = '#AC92DA', ch = '#5E3C9A', cl = '#7A55B8', v = '#3F6D78', vo = '#30545F', id = `v${++suite}`;
-  const oeil = (x: number) => `<circle cx="${x}" cy="49" r="11" fill="${PAPIER}"/>`;
-  const yy = h === 'joue' ? 54.500 : h === 'content' ? 50 : h === 'aie' ? 49 : 52;
-  return `${chaise(18, 84)}
-<path d="M10 112c0-20 12-28 36-31h28c24 3 36 11 36 31z" fill="${v}"/>
-<path d="M50 70h20v14q-10 9-20 0z" fill="${o}"/><path d="M43 80l17 15 17-15 6 5-14 27H51L37 85z" fill="${PAPIER}"/>
-<path d="M27 50C23 18 41 6 60 6s37 12 33 44l-3 21q-1 4-6 4H36q-5 0-6-4z" fill="${ch}"/>
-<clipPath id="${id}"><rect x="34" y="20" width="52" height="60" rx="22"/></clipPath>
-<g clip-path="url(#${id})"><path d="M34 20h52v60H34z" fill="${p}"/><path d="M34 20h52v14q-26 10-52 0z" fill="${o}" opacity=".7"/><path d="M34 20h7q-4 30 7 60H34zM86 20h-7q4 30-7 60h14z" fill="${o}" opacity=".55"/></g>
-<path d="M32 44C31 22 44 13 58 13c1 13-9 24-26 31z" fill="${ch}"/><path d="M58 13c19-2 31 10 30 31-15-4-28-14-30-31z" fill="${ch}"/><path d="M40 27q7-9 15-10M66 18q10 3 15 12" fill="none" stroke="${cl}" stroke-width="3" stroke-linecap="round"/>
-${oeil(47)}${oeil(73)}<g fill="${ENCRE}"><circle cx="48" cy="${yy}" r="4.200"/><circle cx="72" cy="${yy}" r="4.200"/></g><g fill="#fff"><circle cx="49.500" cy="${yy - 1.600}" r="1.300"/><circle cx="73.500" cy="${yy - 1.600}" r="1.300"/></g>
-<g class="paupiere"><circle cx="47" cy="49" r="10.500" fill="${p}"/><circle cx="73" cy="49" r="10.500" fill="${p}"/>${trait('M40 51q7 5 14 0M66 51q7 5 14 0', 2.600)}</g>
-<circle cx="47" cy="49" r="11" fill="none" stroke="${ENCRE}" stroke-width="3"/><circle cx="73" cy="49" r="11" fill="none" stroke="${ENCRE}" stroke-width="3"/>${trait('M58 47q2-2 4 0', 2.800)}
-${h === 'content' ? trait('M50 68q10 9 20 0', 3) : h === 'joue' ? trait('M55 70h10', 3) : h === 'aie' ? `${trait('M51 72q5-5 9-2t9-2', 3)}${trait('M38 35q6-5 13-3M69 32q7-2 13 3', 2.800)}` : trait('M53 70q7 3 14 0', 3)}
-<path d="M60 88l-12-7q-3 7 0 14zM60 88l12-7q3 7 0 14z" fill="#C2473B"/><rect x="56.500" y="84" width="7" height="8" rx="3" fill="#97332B"/>
-<path d="M6 104q0-13 13-13l33 3q8 1 8 9t-8 9H14q-8 0-8-8z" fill="${v}"/><path d="M7 108q6 4 14 4h31q7 0 8-7-4 3-10 3z" fill="${vo}"/>
-<path d="M114 104q0-13-13-13l-27 3q-8 1-8 9t8 9h32q8 0 8-8z" fill="${v}"/><path d="M113 108q-6 4-14 4H74q-7 0-8-7 4 3 10 3z" fill="${vo}"/>`;
+/** While somebody is drawn, the outline of each piece is kept for the cream edge around them. */
+let contours: [d: string, transform: string][] | null = null;
+let repere = '';
+function papier(d: string, teinte: string, o: { ombre?: number; dx?: number; dy?: number; tranche?: number; clair?: number; dedans?: string } = {}) {
+  const id = `p-${++suite}`, { ombre = 0.2, dx = 1.3, dy = 2.4, tranche = 1.1, clair = 0.5 } = o;
+  contours?.push([d, repere]);
+  return (ombre ? `<path d="${d}" fill="#2A0A1C" opacity="${ombre}" transform="translate(${dx} ${dy})"/>` : '') +
+    `<path d="${d}" fill="${melange(teinte, '#3A1430', 0.3)}" transform="translate(${tranche * 0.5} ${tranche})"/>` +
+    `<path d="${d}" fill="${teinte}"/><clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${o.dedans ?? ''}` +
+    (clair ? `<path d="${d}" transform="translate(.5 .8)" fill="none" stroke="#fff" stroke-opacity="${clair}" stroke-width="1.1"/>` : '') + '</g>';
 }
+const trait = (d: string, w = 2.7, c = TRAIT) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const rond = (x: number, y: number, r: number, f: string, o = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${o}/>`;
 
-function gourmand(h: Humeur) {
-  const p = '#9CD0E2', o = '#74B3CB', b = '#E8704E', bo = '#C4533A', id = `g${++suite}`;
-  const bouche = h === 'aie' ? trait('M36 75q9-8 19-1', 3.200) : h === 'joue' ? trait('M36 70q9 7 19-1', 3.200)
-    : `<path d="M25 64q21 5 42 0-1 18-20 18-20 0-22-18z" fill="${ENCRE}"/><path d="M28 65.500q18 3.500 36 0l-1.500 5.500q-16 3-33 0z" fill="${PAPIER}"/><path d="M36 79q9-6 20 0-9 4.500-20 0z" fill="#D8604F"/>`;
-  const yeux = h === 'aie' || h === 'joue' ? `<circle cx="33" cy="54" r="7.500" fill="${PAPIER}"/><circle cx="59" cy="54" r="7.500" fill="${PAPIER}"/><circle cx="${h === 'aie' ? 30 : 34}" cy="${h === 'aie' ? 55 : 57}" r="4" fill="${ENCRE}"/><circle cx="${h === 'aie' ? 56 : 60}" cy="${h === 'aie' ? 55 : 57}" r="4" fill="${ENCRE}"/>${h === 'aie' ? trait('M24 45q5-5 11-3M55 42q7-2 11 3', 2.800) : ''}`
-    : h === 'content' ? `<circle cx="33" cy="53" r="8.500" fill="${PAPIER}"/><circle cx="59" cy="53" r="8.500" fill="${PAPIER}"/><circle cx="34" cy="52" r="5" fill="${ENCRE}"/><circle cx="60" cy="52" r="5" fill="${ENCRE}"/><circle cx="36" cy="50" r="1.900" fill="#fff"/><circle cx="62" cy="50" r="1.900" fill="#fff"/>`
-    : trait('M26 55q6-8 13 0', 3.400) + trait('M52 55q6-8 13 0', 3.400);
-  return `${chaise(24, 84)}
-<path d="M8 112c1-20 14-29 40-31h20c28 2 42 12 44 31z" fill="${PAPIER}"/><path d="M14 95h94M10 104h102" stroke="${b}" stroke-width="5"/>
-<path d="M46 72h24v13q-12 8-24 0z" fill="${o}"/>
-<clipPath id="${id}"><rect x="16" y="24" width="74" height="62" rx="29"/></clipPath>
-<g clip-path="url(#${id})"><path d="M16 24h74v62H16z" fill="${p}"/><path d="M90 24v62H52q28-8 26-34-1-14-4-20z" fill="${o}"/><path d="M16 38q30-8 74 6V24H16z" fill="${o}" opacity=".7"/></g>
-<circle cx="84" cy="61" r="6.500" fill="${o}"/>
-<path d="M15 45Q14 12 52 10q40-1 41 36-20-8-40-8-22 0-38 7z" fill="${b}"/><path d="M93 46Q92 16 62 11q17 11 18 30z" fill="${bo}"/><path d="M44 11q0-7 8-7t8 7z" fill="${bo}"/><path d="M20 38q3-19 22-24" fill="none" stroke="#FF9E73" stroke-width="4" stroke-linecap="round"/>
-<path d="M11 45q20-14 48-12 22 1 36 9 4 3 2 7-1 4-5 3-20-7-38-7-20 0-36 8-5 2-8-1-3-4 1-7z" fill="${b}"/><path d="M15 53q18-9 40-9 18 0 37 7-1 3-4 2-18-5-34-5-19 0-34 7-3 1-5-2z" fill="${bo}" opacity=".8"/>
-${yeux}<ellipse cx="22" cy="66" rx="4" ry="3" fill="#F0A48F" opacity=".75"/><ellipse cx="73" cy="66" rx="4.500" ry="3" fill="#E88F80" opacity=".6"/>${bouche}
-<path d="M4 105q0-10 11-11l40 2q8 1 8 8t-8 8H12q-8 0-8-7z" fill="${PAPIER}"/><path d="M40 95.500v16M29 95v17" stroke="${b}" stroke-width="5"/><path d="M4 106q3 6 10 6h41q6 0 8-5-4 2-9 2z" fill="#D9C3AE" opacity=".7"/>
-<path d="M112 104q-1-11-13-10l-24 3q-8 1-8 8t8 7h30q8 0 7-8z" fill="${PAPIER}"/><path d="M88 95.500v16M99 94.500v17" stroke="${b}" stroke-width="5"/>`;
-}
-
-function malice(h: Humeur) {
-  const p = '#F79A84', o = '#DC7565', c = '#8C2749', cl = '#AE3D60', cs = '#6E1B3A', r = '#4E3A6E', id = `m${++suite}`;
-  const bouche = h === 'content' ? `<path d="M55 67q12 4 24-5-1 14-12 15-9 0-12-10z" fill="${ENCRE}"/><path d="M57.500 68.300q10 2.500 19.500-3.500l-1 3.800q-8 4-17 2.200z" fill="${PAPIER}"/>` : h === 'joue' ? trait('M59 71q8 2 15-2', 3) : h === 'aie' ? trait('M59 72q8-6 16 0', 3) : trait('M57 69q10 6 20-4', 3);
-  const mi = h === 'content' ? 1 : 0, bas = h === 'joue' ? 2.500 : 0;
-  return `${chaise(12, 84)}
-<path d="M8 112c2-19 14-27 42-30h20c26 3 38 12 40 30z" fill="${r}"/>
-<path d="M22 46C24 18 40 7 60 7s37 12 40 40l5 36q1 6-5 5-8-2-11-9H33q-3 8-11 9-7 1-6-5z" fill="${c}"/><path d="M22 46l-6 37q-1 6 6 5 8-1 11-9V40z" fill="${cs}"/>
-<path d="M50 72h20v13q-10 9-20 0z" fill="${o}"/><path d="M44 82q16 14 32 0l6 3q-20 22-44 0z" fill="#6A5190"/>
-<clipPath id="${id}"><path d="M33 34q28-14 58 0l-2 24q-5 25-27 26-23-1-28-26z"/></clipPath>
-<g clip-path="url(#${id})"><path d="M30 20h64v66H30z" fill="${p}"/><path d="M30 20h14q-5 34 16 66H30z" fill="${o}"/><path d="M30 20h64v24q-30-8-64 2z" fill="${o}" opacity=".6"/></g>
-<path d="M30 44Q34 13 64 13q27 1 30 32-21-2-32-15-10 12-32 14z" fill="${c}"/><path d="M42 30q8-11 21-12" fill="none" stroke="${cl}" stroke-width="3" stroke-linecap="round"/><path d="M74 16q15 7 19 28l3 26" fill="none" stroke="#D65F78" stroke-width="4" stroke-linecap="round"/>
-${trait('M42 47q7-5 14-1', 3.200)}${trait(mi ? 'M70 41q8-4 14 3' : 'M70 44q8-4 14 2', 3.200)}
-<ellipse cx="51" cy="56" rx="6.500" ry="6.500" fill="${PAPIER}"/><ellipse cx="78" cy="55" rx="6.500" ry="6.500" fill="${PAPIER}"/>
-<circle cx="${54 - bas}" cy="${56.500 + bas}" r="3.700" fill="${ENCRE}"/><circle cx="${81 - bas}" cy="${55.500 + bas}" r="3.700" fill="${ENCRE}"/><circle cx="${55 - bas}" cy="${55 + bas}" r="1.200" fill="#fff"/><circle cx="${82 - bas}" cy="${54 + bas}" r="1.200" fill="#fff"/>
-<path d="M44 55q7-8 14.500-1l-.5-5-13 0zM71.500 54q6-8 13.500-1l0-5-13 0z" fill="${o}"/>${trait('M44.500 55q7-7 14-1M71.500 54q6-7 13.500-1', 2.400)}
-<g class="paupiere"><ellipse cx="51" cy="56" rx="7.200" ry="7.200" fill="${p}"/><ellipse cx="78" cy="55" rx="7.200" ry="7.200" fill="${p}"/>${trait('M45 57q6 5 12 0M72 56q6 5 12 0', 2.600)}</g>
-<ellipse cx="85" cy="65" rx="4" ry="3" fill="#FFC0A8" opacity=".8"/>${bouche}
-<path d="M40 73l4.500 6.500-4.500 6.500-4.500-6.500z" fill="${PAPIER}"/>
-<path d="M116 105q0-10-11-11l-40 2q-8 1-8 8t8 8h43q8 0 8-7z" fill="${r}"/><path d="M116 106q-3 6-10 6H65q-6 0-8-5 4 2 9 2z" fill="#3A2A54"/>
-<path d="M8 104q1-11 13-10l24 3q8 1 8 8t-8 7H15q-8 0-7-8z" fill="${r}"/>`;
-}
-
-function nuage(h: Humeur) {
-  const p = '#F9B9D6', o = '#E08DB6', ch = '#8C2F6B', cl = '#B8548F', v = '#3F82A8', vo = '#2F6787', id = `n${++suite}`;
-  const oeil = h === 'joue' ? [46, 57, 70, 57] : h === 'aie' ? [47, 55, 73, 55] : [51, 48, 77, 48];
-  const yeux = h === 'content' ? trait('M39 53q8-9 16 0', 3.400) + trait('M66 53q8-9 16 0', 3.400)
-    : `<circle cx="48" cy="52" r="10" fill="${PAPIER}"/><circle cx="74" cy="52" r="10" fill="${PAPIER}"/><circle cx="${oeil[0]}" cy="${oeil[1]}" r="4.800" fill="${ENCRE}"/><circle cx="${oeil[2]}" cy="${oeil[3]}" r="4.800" fill="${ENCRE}"/><circle cx="${oeil[0] + 1.600}" cy="${oeil[1] - 1.700}" r="1.500" fill="#fff"/><circle cx="${oeil[2] + 1.600}" cy="${oeil[3] - 1.700}" r="1.500" fill="#fff"/>${h === 'aie' ? trait('M36 40q6-6 13-4M73 36q7-2 13 4', 2.800) : ''}<g class="paupiere"><circle cx="48" cy="52" r="10.600" fill="${p}"/><circle cx="74" cy="52" r="10.600" fill="${p}"/>${trait('M40 54q8 5 16 0M66 54q8 5 16 0', 2.600)}</g>`;
-  const bouche = h === 'content' ? `<path d="M50 66q11 4 22 0 0 13-11 13T50 66z" fill="${ENCRE}"/><path d="M55 75q6-4 12 0-6 4-12 0z" fill="#E0708F"/>` : h === 'aie' ? trait('M52 74q4-5 8-1t9-1', 3) : h === 'joue' ? `${trait('M53 70q8 5 15 0', 3)}<path d="M62 72.500q5 0 6-2 1 6-3 6-3 0-3-4z" fill="#E0708F"/>` : `<ellipse cx="61" cy="71" rx="4.800" ry="4.200" fill="${ENCRE}"/>`;
-  return `${chaise(18, 84)}
-<path d="M10 112c0-20 12-28 36-31h28c24 3 36 11 36 31z" fill="${v}"/><path d="M49 70h22v14q-11 9-22 0z" fill="${o}"/><path d="M41 81q19 11 38 0l4 7q-23 14-46 0z" fill="#6FB0D2"/>
-<g transform="rotate(-6 60 52)"><circle cx="25" cy="56" r="7.500" fill="${o}"/><circle cx="96" cy="56" r="7.500" fill="${o}"/><circle cx="25.500" cy="56" r="3.600" fill="#C76F9C"/>
-<clipPath id="${id}"><rect x="27" y="18" width="67" height="65" rx="32"/></clipPath><g clip-path="url(#${id})"><path d="M27 18h67v65H27z" fill="${p}"/><path d="M27 18h67v26q-34-12-67 0z" fill="${o}" opacity=".6"/><path d="M94 18v65H60q32-14 28-52z" fill="${o}" opacity=".6"/></g>
-<ellipse cx="36" cy="66" rx="5" ry="3.600" fill="#F08BB6"/><ellipse cx="85" cy="66" rx="5" ry="3.600" fill="#EC83AF"/>${yeux}${bouche}
-<path d="M27 47a11 11 0 0 1-1-20 13 13 0 0 1 15-14 14 14 0 0 1 22-6 13 13 0 0 1 20 5 12 12 0 0 1 14 14 11 11 0 0 1 0 21q-5-7-12-7a9 9 0 0 1-15-3 9 9 0 0 1-15 0 9 9 0 0 1-15 3q-7 0-13 7z" fill="${ch}"/><path d="M34 27a9 9 0 0 1 11-7M52 16a10 10 0 0 1 13-3" fill="none" stroke="${cl}" stroke-width="3.500" stroke-linecap="round"/></g>
-<path d="M6 104q0-13 13-13l33 3q8 1 8 9t-8 9H14q-8 0-8-8z" fill="${v}"/><path d="M7 108q6 4 14 4h31q7 0 8-7-4 3-10 3z" fill="${vo}"/>
-<path d="M114 104q0-13-13-13l-27 3q-8 1-8 9t8 9h32q8 0 8-8z" fill="${v}"/><path d="M113 108q-6 4-14 4H74q-7 0-8-7 4 3 10 3z" fill="${vo}"/>`;
-}
-
-function legende(h: Humeur) {
-  const p = '#9BDACB', o = '#69B5A5', ch = '#F0E6EC', co = '#CDBCCB', v = '#1F5C62', vl = '#2F7A80', id = `l${++suite}`;
-  const ouverts = h === 'joue' || h === 'aie', y = h === 'joue' ? 57 : 54.500;
-  const yeux = ouverts ? `<ellipse cx="47" cy="54" rx="6.500" ry="5.600" fill="${PAPIER}"/><ellipse cx="73" cy="54" rx="6.500" ry="5.600" fill="${PAPIER}"/><circle cx="47" cy="${y}" r="3.500" fill="${ENCRE}"/><circle cx="73" cy="${y}" r="3.500" fill="${ENCRE}"/><path d="M39.500 53.500q7.500-8 15 0l0-6-15 0zM65.500 53.500q7.500-8 15 0l0-6-15 0z" fill="${o}"/>${trait('M40 53q7-7 14 0M66 53q7-7 14 0', 2.600)}`
-    : h === 'content' ? trait('M39 55q8-8 15 0M66 55q8-8 15 0', 3.200) : trait('M39 53q8 6 15 0M66 53q8 6 15 0', 3.200);
-  const sourcils = h === 'aie' ? 'M39 41q7-6 15-3M66 42q8-1 14 3' : 'M38 44q7-5 15-2M67 42q8-3 15 2';
-  const bouche = h === 'content' ? trait('M49 69q11 9 22 0', 3) : h === 'aie' ? trait('M52 73q8-5 16 0', 3) : trait(h === 'joue' ? 'M54 71h12' : 'M51 70q9 5 18 0', 3);
-  return `${chaise(18, 84)}
-<path d="M10 112c0-20 12-28 36-31h28c24 3 36 11 36 31z" fill="${v}"/><circle cx="60" cy="10" r="11.500" fill="${ch}"/><path d="M50 14q10 8 20 0" fill="none" stroke="${co}" stroke-width="3" stroke-linecap="round"/>
-<path d="M27 62C18 24 38 13 60 13s42 11 33 49q-3 12-10 10V44H37v28q-7 2-10-10z" fill="${ch}"/><path d="M27 62q3 12 10 10V44l-6-6q-7 12-4 24z" fill="${co}"/>
-<path d="M50 72h20v13q-10 9-20 0z" fill="${o}"/><path d="M36 82q24 18 48 0l9 6q-33 24-66 0z" fill="${vl}"/><path d="M36 85q24 17 48 0" fill="none" stroke="#8FD0C8" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round"/>
-<clipPath id="${id}"><rect x="33" y="24" width="54" height="58" rx="25"/></clipPath><g clip-path="url(#${id})"><path d="M33 24h54v58H33z" fill="${p}"/><path d="M33 24h54v18q-27-10-54 0z" fill="${o}" opacity=".6"/><path d="M33 24h9q-6 34 14 58H33zM87 24h-7q4 34-10 58h17z" fill="${o}" opacity=".5"/></g>
-<path d="M32 46q2-23 28-24 26 1 28 24-8-13-28-14-20 1-28 14z" fill="${ch}"/><path d="M40 30q8-9 20-9M66 17q10 2 16 10" fill="none" stroke="${co}" stroke-width="2.600" stroke-linecap="round"/>
-${yeux}${trait(sourcils, 3)}<path d="M37 61l4 2M83 61l-4 2M60 57v8" stroke="#3F9484" stroke-width="2.400" stroke-linecap="round" fill="none"/><ellipse cx="43" cy="67" rx="4.500" ry="3" fill="#F2A79B" opacity=".55"/><ellipse cx="77" cy="67" rx="4.500" ry="3" fill="#F2A79B" opacity=".55"/>${bouche}
-<circle cx="32" cy="70" r="4" fill="#F0C979"/><circle cx="88" cy="70" r="4" fill="#F0C979"/>
-<path d="M6 104q0-13 13-13l33 3q8 1 8 9t-8 9H14q-8 0-8-8z" fill="${v}"/><path d="M7 108q6 4 14 4h31q7 0 8-7-4 3-10 3z" fill="#174449"/>
-<path d="M114 104q0-13-13-13l-27 3q-8 1-8 9t8 9h32q8 0 8-8z" fill="${v}"/><path d="M113 108q-6 4-14 4H74q-7 0-8-7 4 3 10 3z" fill="#174449"/>`;
-}
-
-function enigme(h: Humeur) {
-  const p = '#D3E294', o = '#A9BB66', ch = '#56652A', cl = '#7E9044', v = '#47398A', vo = '#352A68', id = `e${++suite}`;
-  const [dx, dy] = h === 'joue' ? [0, 4] : h === 'content' ? [2, -1] : h === 'aie' ? [-2, 2] : [1, 0];
-  const sourcil = h === 'aie' ? 'M35 43q8 0 14 5' : h === 'content' ? 'M34 40q8-7 16-1' : 'M35 45q8-5 15-1';
-  const bouche = h === 'content' ? `<path d="M46 68q13 5 25-3-1 13-12 14-9 0-13-11z" fill="${ENCRE}"/><path d="M48.500 69q10 2.500 20-2l-1 3.500q-9 4-17.500 1.500z" fill="${PAPIER}"/>` : h === 'aie' ? trait('M50 75q8-7 17-1', 3) : trait(h === 'joue' ? 'M52 72q7-3 14 1' : 'M49 71q10 5 18-4', 3);
-  return `${chaise(18, 84)}
-<path d="M10 112c0-20 12-28 36-31h28c24 3 36 11 36 31z" fill="${v}"/><path d="M49 72h22v13q-11 9-22 0z" fill="${o}"/><path d="M40 80q20 12 40 0l5 8q-25 15-50 0z" fill="#C2473B"/><path d="M70 88l12 3-4 17-11-2z" fill="#A63A30"/>
-<circle cx="29" cy="56" r="7" fill="${o}"/><circle cx="91" cy="56" r="7" fill="${o}"/>
-<clipPath id="${id}"><path d="M31 46q0-28 29-28t29 28v9q0 27-29 29-29-2-29-29z"/></clipPath><g clip-path="url(#${id})"><path d="M30 16h60v70H30z" fill="${p}"/><path d="M30 16h60v28q-30-10-60 2z" fill="${o}" opacity=".6"/><path d="M30 16h10q-6 40 18 70H30z" fill="${o}" opacity=".55"/></g>
-<path d="M30 47Q28 16 60 16t30 31q-6-9-17-10-24-2-43 10z" fill="${ch}"/><path d="M60 20q-1-6 5-7 6-1 5.500-5-1-3.500-5.500-3-4 .5-4.500 4" fill="none" stroke="${ch}" stroke-width="5.500" stroke-linecap="round"/><path d="M40 28q8-7 18-7" fill="none" stroke="${cl}" stroke-width="3" stroke-linecap="round"/>
-<ellipse cx="45" cy="56" rx="7" ry="6.800" fill="${PAPIER}"/><circle cx="${45 + dx}" cy="${56 + dy * 0.7}" r="3.700" fill="${ENCRE}"/><circle cx="${46 + dx}" cy="${54.500 + dy * 0.7}" r="1.200" fill="#fff"/>
-<circle cx="74" cy="55" r="11" fill="${PAPIER}"/><circle cx="${74 + dx}" cy="${55 + dy}" r="4.800" fill="${ENCRE}"/><circle cx="${75.600 + dx}" cy="${53.300 + dy}" r="1.500" fill="#fff"/>
-<g class="paupiere"><ellipse cx="45" cy="56" rx="7.600" ry="7.400" fill="${p}"/><circle cx="74" cy="55" r="10.500" fill="${p}"/>${trait('M39 57q6 4 12 0M66 56q8 5 16 0', 2.600)}</g>
-<circle cx="74" cy="55" r="11.500" fill="none" stroke="#E3B04B" stroke-width="3.200"/><path d="M85 59q6 12 1 26" fill="none" stroke="#E3B04B" stroke-width="1.800"/>${trait(sourcil, 3)}
-<ellipse cx="40" cy="67" rx="4" ry="2.800" fill="#EFA788" opacity=".6"/>${bouche}
-<path d="M6 104q0-13 13-13l33 3q8 1 8 9t-8 9H14q-8 0-8-8z" fill="${v}"/><path d="M7 108q6 4 14 4h31q7 0 8-7-4 3-10 3z" fill="${vo}"/>
-<path d="M114 104q0-13-13-13l-27 3q-8 1-8 9t8 9h32q8 0 8-8z" fill="${v}"/><path d="M113 108q-6 4-14 4H74q-7 0-8-7 4 3 10 3z" fill="${vo}"/>`;
-}
-
-type Poing = readonly [x: number, y: number, tour: number, peau: string, ombre: string];
-/** Which way each one looks (they are mirrored to face the table), their fist and its cards. */
-const BUSTES: Record<string, { regard: 'face' | 'gauche' | 'droite'; dessin: (h: Humeur) => string; poing: Poing }> = {
-  virgule: { regard: 'face', dessin: virgule, poing: [84, 95, 5, '#CDB9EC', '#AC92DA'] },
-  gourmand: { regard: 'gauche', dessin: gourmand, poing: [52, 95, -6, '#9CD0E2', '#74B3CB'] },
-  malice: { regard: 'droite', dessin: malice, poing: [70, 95, 6, '#F79A84', '#DC7565'] },
-  nuage: { regard: 'face', dessin: nuage, poing: [82, 95, 6, '#F9B9D6', '#E08DB6'] },
-  legende: { regard: 'face', dessin: legende, poing: [38, 95, -5, '#9BDACB', '#69B5A5'] },
-  enigme: { regard: 'face', dessin: enigme, poing: [84, 95, 4, '#D3E294', '#A9BB66'] },
+/** Skin, then clothes. */
+const PERSOS: Record<string, readonly [string, string]> = {
+  gourmand: ['#9CD0E2', '#D9694A'], virgule: ['#CDB9EC', '#5A3C92'], malice: ['#F79A84', '#7A1F45'],
+  nuage: ['#F5B0CF', '#35789C'], legende: ['#98D5C6', '#1F5C62'], enigme: ['#D9DC88', '#47398A'],
 };
-/** `virgule-bis`, `virgule-ter`: the same drawing with another skin, the colour of their case and medallion. */
-export const buste = (cle: Cle) => BUSTES[cle.split('-')[0]] ?? BUSTES.enigme;
-const PEAUX: Record<string, readonly [string, string]> = { bis: ['#E3E2EA', '#B2B1C2'], ter: ['#F79A84', '#DC7565'], 'malice-ter': ['#9CD0E2', '#74B3CB'] };
-const teindre = (cle: Cle, svg: string) => {
-  const peau = PEAUX[cle] ?? PEAUX[cle.split('-')[1]];
-  const { poing } = buste(cle);
-  return peau ? svg.replaceAll(poing[3], peau[0]).replaceAll(poing[4], peau[1]) : svg;
+/** `virgule-bis`, `virgule-ter`: the same person in another paper, the colour of their box and medallion. */
+const PEAUX: Record<string, string> = { bis: '#E3E2EA', ter: '#F79A84', 'malice-ter': '#9CD0E2' };
+const peauDe = (cle: Cle) => PEAUX[cle] ?? PEAUX[cle.split('-')[1]] ?? PERSOS[cle.split('-')[0]][0];
+/** A fan of cards in hand, seen from the back. */
+function eventail(cx: number, cy: number) {
+  let g = '';
+  for (let i = 0; i < 5; i++) g += `<g transform="rotate(${(i - 2) * 15} ${cx} ${cy + 26})"><rect x="${cx - 9.5}" y="${cy - 15}" width="19" height="29" rx="3" fill="#A07A70" transform="translate(.5 .9)"/><rect x="${cx - 9.5}" y="${cy - 15}" width="19" height="29" rx="3" fill="${PAPIER}"/><rect x="${cx - 7.6}" y="${cy - 13}" width="15.2" height="25" rx="1.8" fill="#5C3A6B"/><path d="M${cx} ${cy - 11}l4 10-4 10-4-10z" fill="#8D7098"/></g>`;
+  return g;
+}
+/** Virgule's head is narrow: a little larger, around the chin. */
+const GRAND: Record<string, string> = { virgule: 'matrix(1.06 0 0 1.06 -3 -5)' };
+/** Everybody: the body and the forearms resting on the table, the head apart, the hands apart. `serre`: how much the arms are raised. */
+function decouper(cle: Cle, serre: number) {
+  contours = [];
+  repere = '';
+  const qui = cle.split('-')[0], habit = PERSOS[qui][1], peau = peauDe(cle), ombre = melange(peau, '#6A2A55', 0.34);
+  const mg = 'M-8 117C-10 104-4 94 7 93C20 93 33 101 42 107C46 110 45 118 39 120C24 125 6 125-3 122.5C-6 121.5-8 120-8 117Z';
+  const md = 'M108 117C110 104 104 94 93 93C80 93 67 101 58 107C54 110 55 118 61 120C76 125 94 125 103 122.5C106 121.5 108 120 108 117Z';
+  const mainG = 'M32 105C37 101 46 102 48.5 107C50.500 113 46 119 39 119C32 119 27 110 32 105Z', mainD = 'M68 105C63 101 54 102 51.5 107C49.500 113 54 119 61 119C68 119 73 110 68 105Z';
+  const T = (({ gourmand: 'M-4 118C-4 92 14 84 34 82H66C86 84 104 92 104 118Z', virgule: 'M2 118C2 94 18 87 36 84H64C82 87 98 94 98 118Z', malice: 'M0 118C1 95 16 88 35 84H65C84 88 99 95 100 118Z' } as Record<string, string>)[qui] ?? 'M0 118C0 94 16 87 35 84H65C84 87 100 94 100 118Z').replace(/118/g, String(118 - serre));
+  const cou = 'M40 72H60V88C54 94 46 94 40 88Z';
+  let tronc = papier(T, habit, { ombre: 0 }), tete = '', cheveuxAr = '';
+  if (qui === 'gourmand') {
+    tronc += papier('M36 81C42 88 58 88 64 81L69 86C60 97 40 97 31 86Z', melange(habit, '#FFFFFF', 0.2));
+    tete = papier('M14 52C14 34 26 26 40 26H60C74 26 86 34 86 52V56C86 72 76 82 60 82H40C24 82 14 72 14 56Z', peau, { dedans: `<path d="M8 40Q40 28 92 40V46Q50 38 8 54Z" fill="${ombre}" opacity=".5"/>` }) +
+      papier('M13 44C12 24 28 13 50 13C72 13 88 24 87 44C76 39 62 37 50 37C38 37 24 39 13 44Z', habit) +
+      papier('M10 45C22 34 44 31 60 33C68 34 73 37 71 41C52 38 34 41 18 50C12 52 7 49 10 45Z', melange(habit, '#7A1F1A', 0.3)) + rond(50, 13.5, 3.4, melange(habit, '#7A1F1A', 0.3));
+  }
+  const grand = GRAND[qui] ?? '';
+  if (qui === 'virgule') {
+    tronc += papier('M36 84L50 98L64 84L70 88L56 112H44L30 88Z', PAPIER, { ombre: 0.14 }) + papier('M50 95L38 88.5C36 88 35.5 89 35.5 90V101C35.500 102.5 36.5 103 38 102.3L50 97L62 102.3C63.500 103 64.5 102.5 64.5 101V90C64.500 89 64 88 62 88.5Z', '#D9694A');
+    repere = grand;
+    cheveuxAr = papier('M22 52C17 18 33 9 51 9C71 9 84 20 79 52C78 60 77 65 76 69C60 74 38 74 24 69C23 64 22 58 22 52Z', '#5A3C92');
+    tete = papier('M27 40C27 29 35 22 45 22H55C66 22 73 29 73 40V62C73 75 64 83 50 83C36 83 27 75 27 62Z', peau, { dedans: `<path d="M20 34Q42 40 50 26Q60 42 80 40V46Q58 46 51 33Q42 46 20 46Z" fill="${ombre}" opacity=".5"/>` }) +
+      papier('M25 42C24 24 34 15 49 14.5C66 13 76 22 76 39C64 40 55 35 50 25C45 35 37 40 25 42Z', '#6C4BA8');
+  }
+  if (qui === 'malice') {
+    tronc += papier('M34 85L50 104L66 85L72 88L56 113H44L28 88Z', melange(habit, '#F79A84', 0.36));
+    cheveuxAr = papier('M17 34C23 14 36 7 50 7C65 7 77 14 83 34C85 48 88 62 96 77C86 80 77 76 73 66H27C23 76 14 80 4 77C12 62 15 48 17 34Z', '#6E1B40');
+    tete = papier('M23 40C24 30 34 25 50 25C66 25 76 30 77 40L75 58C72 76 62 84 50 84C38 84 28 76 25 58Z', peau, { dedans: `<path d="M18 36Q44 40 51 27Q62 42 84 42V47Q60 48 52 34Q44 46 18 46Z" fill="${ombre}" opacity=".5"/>` }) +
+      papier('M20 38C22 20 35 11 52 11C70 11 80 21 81 40C68 41 58 36 51 27C45 36 34 41 20 43C19 42 20 40 20 38Z', '#8A2650');
+  }
+  if (qui === 'nuage') {
+    tronc += papier('M33 81C42 90 58 90 67 81L73 88C60 101 40 101 27 88Z', '#7DB9DA');
+    cheveuxAr = papier('M9 57a8.500 8.5 0 1 1 17 0a8.500 8.5 0 1 1-17 0Z', melange(peau, '#6A2A55', 0.18)) + papier('M74 57a8.500 8.5 0 1 1 17 0a8.500 8.5 0 1 1-17 0Z', melange(peau, '#6A2A55', 0.18));
+    tete = papier('M17 53C17 34 31 24 50 24C69 24 83 34 83 53C83 72 69 84 50 84C31 84 17 72 17 53Z', peau, { dedans: `<path d="M10 36Q50 24 90 36V46Q74 44 71 45Q50 40 30 45Q24 44 10 52Z" fill="${ombre}" opacity=".5"/>` }) +
+      papier('M18 46A10 10 0 0 1 14 27A12 12 0 0 1 28 13A13 13 0 0 1 49 7A13 13 0 0 1 71 12A12 12 0 0 1 86 27A10 10 0 0 1 82 46Q78 40 71 40.5A9 9 0 0 1 57 37A9 9 0 0 1 43 37A9 9 0 0 1 29 40.5Q22 40 18 46Z', '#8C2F6B');
+  }
+  if (qui === 'legende') {
+    cheveuxAr = papier('M39.500 13a10.500 10.5 0 1 1 21 0a10.500 10.5 0 1 1-21 0Z', '#D9C8D9') + papier('M21 64C12 28 29 14 50 14C71 14 88 28 79 64C77 74 70 76 67 72H33C30 76 23 74 21 64Z', '#C9B5CB');
+    tronc += papier('M27 84C40 95 60 95 73 84L83 91C66 107 34 107 17 91Z', '#3B8A8C');
+    tete = papier('M25 46C25 32 35 25 50 25C65 25 75 32 75 46V60C75 76 64 84 50 84C36 84 25 76 25 60Z', peau, { dedans: `<path d="M18 38Q50 24 82 38V50Q66 38 50 38Q34 38 18 50Z" fill="${ombre}" opacity=".5"/>` }) +
+      papier('M23 47C23 28 34 19 50 19C66 19 77 28 77 47C70 37 61 33 50 33C39 33 30 37 23 47Z', '#E9DDE8') + rond(23.5, 71, 3.8, '#D9A441') + rond(76.5, 71, 3.8, '#D9A441');
+  }
+  if (qui === 'enigme') {
+    tronc += papier('M30 82C42 92 58 92 70 82L75 89C60 102 40 102 25 89Z', '#C2473B') + papier('M60 90L71 93L67 110L57 108Z', '#A63A30', { ombre: 0.14 });
+    cheveuxAr = papier('M12.500 57a7.500 7.5 0 1 1 15 0a7.500 7.5 0 1 1-15 0Z', melange(peau, '#6A2A55', 0.18)) + papier('M72.500 57a7.500 7.5 0 1 1 15 0a7.500 7.5 0 1 1-15 0Z', melange(peau, '#6A2A55', 0.18));
+    tete = papier('M21 48C21 31 33 23 50 23C67 23 79 31 79 48V56C79 74 67 84 50 84C33 84 21 74 21 56Z', peau, { dedans: `<path d="M14 44Q40 32 86 42V49Q50 38 14 54Z" fill="${ombre}" opacity=".5"/>` }) +
+      papier('M19 49C16 29 29 18 47 17C44 10 52 10 53 7C54 4 49.5 4 48.5 7L44 5.5C45 0 53-1 56.5 3C60 8 54 12 55 16.5C72 18 83 29 81 49C75 41 66 39 56 38.5C40 37.5 28 41 19 49Z', '#56652A');
+  }
+  repere = `translate(0 ${-serre})`;
+  const manches = `<g transform="${repere}">${papier(mg, melange(habit, '#FFFFFF', 0.08)) + papier(md, melange(habit, '#FFFFFF', 0.08))}</g>`;
+  const mains = papier(mainG, peau) + papier(mainD, peau) + trait('M37.500 107.5q5 1 8.5 3M36.500 112q4 1 7 2.500', 1.3, ombre) + trait('M62.500 107.5q-5 1-8.5 3M63.500 112q-4 1-7 2.500', 1.3, ombre);
+  const tours = contours;
+  contours = null;
+  const r = { tronc: tronc + papier(cou, melange(peau, '#6A2A55', 0.22), { ombre: 0.16 }), manches, mains, tete: `<g transform="${grand}">${cheveuxAr + tete}</g>` };
+  const tour = (k: number, o: string) => `<g ${o} stroke-width="${k}" stroke-linejoin="round">${tours.map(([d, x]) => `<path d="${d}" transform="${x}"/>`).join('')}</g>`;
+  /** The cream paper left around the cutting. */
+  const lisere = tour(6, `fill="#2A0716" stroke="#2A0716" opacity=".3" transform="translate(2.5 4)"`) + tour(6, `fill="#C9A894" stroke="#C9A894" transform="translate(.6 1.3)"`) + tour(5, `fill="${PAPIER}" stroke="${PAPIER}"`);
+  return { ...r, lisere };
+}
+/** Moods: none (at rest), `joue` (eyes on the cards), `content`, `aie` (loses something). Only the features change. */
+function traits(qui: string, h: Humeur) {
+  const oeil = (x: number, y: number, r = 3.7) => rond(x, y, r, TRAIT) + rond(x - 1.2, y - 1.4, 1.15, '#fff');
+  const joues = (c: string, x1: number, x2: number, y = 65, o = 0.75) => rond(x1, y, 4.8, c, `opacity="${o}"`) + rond(x2, y, 4.8, c, `opacity="${o}"`);
+  const rire = (x1: number, x2: number, y: number, b: number) => { const m = (x1 + x2) / 2, w = x2 - x1; return `<path d="M${x1} ${y}Q${m} ${y + 4} ${x2} ${y}Q${x2 - w * 0.08} ${b} ${m} ${b}Q${x1 + w * 0.08} ${b} ${x1} ${y}Z" fill="${TRAIT}"/><path d="M${x1 + 2.500} ${y + 1.300}Q${m} ${y + 4.700} ${x2 - 2.500} ${y + 1.300}L${x2 - 4} ${y + 5}Q${m} ${y + 7.500} ${x1 + 4} ${y + 5}Z" fill="${PAPIER}"/>`; };
+  if (qui === 'gourmand') return joues('#F2A79A', 24, 76) + (
+    h === 'content' ? trait('M28 56q6.500-8 13 0', 3) + trait('M59 56q6.500-8 13 0', 3) + `<path d="M28 62.5C28 61.5 29 61 30 61H70C71 61 72 61.5 72 62.5C70 74 62 80 50 80S30 74 28 62.5Z" fill="${TRAIT}"/><path d="M32 61H68L66.500 66H33.500Z" fill="${PAPIER}"/><path d="M39 76.5C42 71.5 58 71.5 61 76.5C58 79 54 80 50 80S42 79 39 76.5Z" fill="#E77A6C"/>`
+    : h === 'aie' ? oeil(35, 55, 4.2) + oeil(65, 55, 4.2) + trait('M28 47q6-4 11-1', 2.4) + trait('M61 46q6-3 11 1', 2.4) + `<path d="M43 71a7 6 0 1 1 14 0a7 6 0 1 1-14 0Z" fill="${TRAIT}"/>`
+    : h === 'joue' ? `<ellipse cx="35" cy="55" rx="7" ry="6.500" fill="${PAPIER}"/><ellipse cx="65" cy="55" rx="7" ry="6.500" fill="${PAPIER}"/>` + rond(36, 57.5, 3.9, TRAIT) + rond(64, 57.5, 3.9, TRAIT) + trait('M40 70q10 6 20 0', 2.9)
+    : trait('M29 56q6-7 12 0') + trait('M59 56q6-7 12 0') + trait('M36 66q14 11 28 0', 2.9));
+  if (qui === 'virgule') {
+    const l = (y: number, dx: number) => `<circle cx="38.500" cy="52" r="10.200" fill="${PAPIER}" stroke="${TRAIT}" stroke-width="2.500"/><circle cx="61.500" cy="52" r="10.200" fill="${PAPIER}" stroke="${TRAIT}" stroke-width="2.500"/>${trait('M48.500 51q1.500-1.8 3 0', 2.4)}${rond(38.5 + dx, y, 3.6, TRAIT)}${rond(61.5 + dx, y, 3.6, TRAIT)}${rond(37.4 + dx, y - 1.3, 1.1, '#fff')}${rond(60.4 + dx, y - 1.3, 1.1, '#fff')}`;
+    return h === 'content' ? l(50.5, 0) + trait('M32 37.5q6-4 12-1.5M56 36q6-2.5 12 1.500', 2.4) + trait('M40 69q10 9 20 0', 2.8)
+      : h === 'aie' ? l(55.5, 0) + trait('M31 40q6-1 11-4M58 36q5 3 11 4', 2.4) + trait('M43 74q7-6 14 0', 2.8)
+      : h === 'joue' ? l(56, 0.5) + trait('M45 71h10', 2.8) : l(53, 0.5) + trait('M44 71.5q6 2 12 0');
+  }
+  if (qui === 'malice') {
+    const yeux = (dx: number, dy: number, r = 5.4) => `<ellipse cx="38" cy="54" rx="6.300" ry="${r}" fill="${PAPIER}"/><ellipse cx="62.500" cy="54" rx="6.300" ry="${r}" fill="${PAPIER}"/>${rond(38 + dx, 54 + dy, 3.2, TRAIT)}${rond(62.5 + dx, 54 + dy, 3.2, TRAIT)}${rond(37 + dx, 52.8 + dy, 1, '#fff')}${rond(61.5 + dx, 52.8 + dy, 1, '#fff')}`;
+    return h === 'content' ? yeux(-1.6, 0.8, 4.4) + trait('M30 44q8-2 14 4', 2.9) + trait('M57 47q6-6 14-5', 2.9) + `<path d="M37 66.5C46 71 57 70 65 64.5C63 74 57 78 50 78C43 78 38.5 73.5 37 66.5Z" fill="${TRAIT}"/><path d="M39.500 67.7C47 70.6 56 69.8 62.8 66.2L61.800 69.6C55 72.4 47 72.7 40.8 70.9Z" fill="${PAPIER}"/>`
+      : h === 'aie' ? yeux(0, 1.4, 6.6) + trait('M31 42q6-5 13-2', 2.9) + trait('M56 40q7-3 13 2', 2.9) + `<ellipse cx="50" cy="72" rx="4.600" ry="5.400" fill="${TRAIT}"/>`
+      : h === 'joue' ? yeux(1, 2.4) + trait('M31 46q6-4 13-1', 2.9) + trait('M56.500 44q7-3 13 2', 2.9) + trait('M43 71q8 2.5 14-1.500', 2.8)
+      : yeux(2, 0.4) + trait('M31 46q6-5 13-1', 2.9) + trait('M56.500 43q7-4 13 2', 2.9) + trait('M42 70q9 4.5 16-2.500', 2.8);
+  }
+  if (qui === 'nuage') {
+    const yeux = (dx: number, dy: number) => rond(36, 54, 9, PAPIER) + rond(64, 54, 9, PAPIER) + oeil(36 + dx, 54 + dy, 4.6) + oeil(64 + dx, 54 + dy, 4.6);
+    return joues('#EC7FAE', 24, 76, 67) + (h === 'content' ? trait('M28 55q8-9 16 0', 3) + trait('M56 55q8-9 16 0', 3) + rire(39, 61, 65, 79)
+      : h === 'aie' ? yeux(0, 1) + trait('M27 43q6-6 12-4M61 39q7-2 12 4', 2.6) + trait('M42 75q4-5 8-1t8-1', 2.8)
+      : h === 'joue' ? yeux(-1, 3.6) + trait('M43 70q7 5 14 0', 2.8) : yeux(1.5, -2) + `<ellipse cx="50" cy="71.500" rx="4.400" ry="4" fill="${TRAIT}"/>`);
+  }
+  if (qui === 'legende') {
+    const ouverts = (y: number) => `<ellipse cx="38" cy="54" rx="6.600" ry="5.600" fill="${PAPIER}"/><ellipse cx="62" cy="54" rx="6.600" ry="5.600" fill="${PAPIER}"/>${rond(38, y, 3.4, TRAIT)}${rond(62, y, 3.4, TRAIT)}`, rides = trait('M29 61.5l3.500 1.5M71 61.5l-3.5 1.500', 1.9, '#3F9484');
+    return rides + joues('#F2A79B', 35, 65, 67, 0.5) + (h === 'content' ? trait('M31 56q7-8 14 0M55 56q7-8 14 0', 3) + trait('M32 44q6-5 13-2M55 42q7-3 13 2', 2.7) + trait('M40 69q10 9 20 0', 2.8)
+      : h === 'aie' ? ouverts(54.5) + trait('M31 44q7-1 13-5M56 39q6 4 13 5', 2.7) + trait('M43 74q7-5 14 0', 2.8)
+      : h === 'joue' ? ouverts(56.5) + trait('M32 45q6-4 13-1M55 44q7-3 13 1', 2.7) + trait('M44 71h12', 2.8)
+      : trait('M31 54q7 6 14 0M55 54q7 6 14 0', 3) + trait('M32 45q6-5 13-2M55 43q7-3 13 2', 2.7) + trait('M42 70q8 5 16 0', 2.8));
+  }
+  // enigme: a questioning eyebrow, a monocle.
+  const [dx, dy] = h === 'joue' ? [-0.5, 3] : h === 'content' ? [1.5, -0.8] : h === 'aie' ? [-1.5, 1.5] : [1, 0];
+  return joues('#EFA788', 30, 71, 68, 0.6) + `<ellipse cx="36" cy="56" rx="6.600" ry="6.200" fill="${PAPIER}"/>` + oeil(36 + dx, 56 + dy * 0.7, 3.5) + rond(64, 55, 10.5, PAPIER) + oeil(64 + dx, 55 + dy, 4.3) + rond(64, 55, 11, 'none', 'stroke="#B98324" stroke-width="3"') + trait('M74 60q5 12 1 24', 1.8, '#B98324')
+    + trait(h === 'aie' ? 'M28 44q7 0 13 5' : h === 'content' ? 'M27 42q7-7 15-1' : 'M28 47q7-5 14-1', 2.9)
+    + (h === 'content' ? rire(37, 60, 68, 80) : h === 'aie' ? trait('M42 76q7-6 15-1', 2.8) : h === 'joue' ? trait('M43 73.5q7-2.5 13 1', 2.8) : trait('M40 72q9 5 17-3', 2.8));
+}
+/** Closed eyelids, for a blink. */
+function paupieres(cle: Cle) {
+  const qui = cle.split('-')[0], peau = peauDe(cle), ferme = (x1: number, x2: number, y: number, r: number, q = r) => `<ellipse cx="${x1}" cy="${y}" rx="${r}" ry="${q}" fill="${peau}"/><ellipse cx="${x2}" cy="${y}" rx="${r}" ry="${q}" fill="${peau}"/>${trait(`M${x1 - r * 0.7} ${y + 1.500}q${r * 0.7} 3 ${r * 1.4} 0M${x2 - r * 0.7} ${y + 1.500}q${r * 0.7} 3 ${r * 1.4} 0`, 2.4)}`;
+  return ({ virgule: ferme(38.5, 61.5, 52, 9), malice: ferme(38, 62.5, 54, 7, 6), nuage: ferme(36, 64, 54, 9.5), enigme: ferme(36, 64, 55.5, 7.6) } as Record<string, string>)[qui] ?? '';
+}
+
+/** Where the drawing starts in the common 120 x 112: left, top, and how much the arms are raised. */
+const CADRES: Record<string, readonly [number, number, number]> = {
+  nuage: [-10, 2, 6], gourmand: [-10, 5, 4], virgule: [-10, 1, 8], enigme: [-10, -2, 9], malice: [-10, 3, 6], legende: [-10, -1, 9],
 };
-/** The fist and its cards, apart: it only comes with the deal. */
-export const poing = (cle: Cle) => `<svg class="poing" viewBox="0 0 120 112" aria-hidden="true">${teindre(cle, main(...buste(cle).poing))}</svg>`;
-export const perso = (cle: Cle, humeur: Humeur) => `<svg class="buste ${humeur || 'calme'}" viewBox="0 0 120 112" aria-hidden="true"><g>${teindre(cle, buste(cle).dessin(humeur))}</g></svg>`;
-export const visages = () => `<svg class="visages" width="0" height="0" aria-hidden="true"><defs>${Object.keys(BUSTES).flatMap((p) => [p, `${p}-bis`, `${p}-ter`]).map((c) => `<g id="vis-${c}">${teindre(c, buste(c).dessin(''))}</g>`).join('')}</defs></svg>`;
+/** A key this look has a drawing for. */
+const connu = (cle: Cle) => (cle.split('-')[0] in CADRES ? cle : 'enigme');
+const cadre = (cle: Cle) => CADRES[cle.split('-')[0]];
+export const buste = (cle: Cle) => {
+  const [x, y, leve] = cadre(connu(cle));
+  return { regard: 'face', poing: [50 - x, 101 - leve - y] } as const;
+};
+const vue = (cle: Cle) => `viewBox="${cadre(cle)[0]} ${cadre(cle)[1]} 120 112" aria-hidden="true"`;
+const surTete = (cle: Cle, d: string) => `<g transform="${GRAND[cle.split('-')[0]] ?? ''}">${d}</g>`;
+const mains = (cle: Cle) => `<use href="#p-mains-${cle}" transform="translate(0 ${-cadre(cle)[2]})"/>`;
+
+let decoupes: string | undefined;
+/** The busts, cut once for the whole page. `p-corps-…`: without the features, reused by every mood; `vis-…`: the face at
+    rest, reused by the medallions. */
+export const visages = () => (decoupes ??= `<svg class="visages" width="0" height="0" aria-hidden="true"><defs>${Object.keys(CADRES).flatMap((p) => [p, `${p}-bis`, `${p}-ter`]).map((c) => {
+  const b = decouper(c, cadre(c)[2]);
+  return `<g id="p-corps-${c}">${b.lisere}${b.tronc}${b.tete}${b.manches}</g><g id="p-mains-${c}">${b.mains}</g><g id="vis-${c}"><use href="#p-corps-${c}"/>${surTete(c, traits(c.split('-')[0], ''))}</g>`;
+}).join('')}</defs></svg>`);
+/** Their hands and their cards, apart: the fan only comes with the deal. */
+export function poing(cle: Cle) {
+  const c = connu(cle);
+  return `<svg class="poing" ${vue(c)}><g transform="translate(0 ${-cadre(c)[2]})">${eventail(50, 101)}</g>${mains(c)}</svg>`;
+}
+/** A mood only draws the features again. */
+export function perso(cle: Cle, humeur: Humeur) {
+  const c = connu(cle);
+  return `<svg class="buste ${humeur || 'calme'}" ${vue(c)}><use href="#p-corps-${c}"/>${mains(c)}${surTete(c, traits(c.split('-')[0], humeur))}${humeur ? '' : `<g class="paupiere">${surTete(c, paupieres(c))}</g>`}</svg>`;
+}

@@ -1,4 +1,4 @@
-// "Théâtre de papier": PROVISIONAL, the drawings of Sous la lampe until its own come (see STYLES.md).
+// "Théâtre de papier": a little theatre cut out of paper, a curtain, a spotlight, everybody in overlapping sheets.
 import type { Style } from '../contrat.ts';
 import { enseigne, etoiles, recto, verso } from './carte.ts';
 import { buste, perso, poing, visages } from './bustes.ts';
@@ -8,10 +8,12 @@ import { BULLE, COCHE, bulleAvec, icone } from './icones.ts';
 import { LAMPE, decor, plateau, vignetteTable } from './table.ts';
 import './variables.css';
 import './matieres.css';
+import './pages.css';
+import './feuilles.css';
 
 const papier: Style = {
   nom: 'papier',
-  polices: ["600 16px 'Baloo 2'"],
+  polices: ["400 16px 'Papier Caprasimo'", "600 16px 'Papier Hanken'"],
   recto, verso, enseigne, etoiles,
   perso, poing, buste, visages,
   construction, medaille, mini, PAQUET,

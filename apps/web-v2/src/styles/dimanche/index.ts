@@ -8,6 +8,8 @@ import { BULLE, COCHE, bulleAvec, icone } from './icones.ts';
 import { LAMPE, decor, plateau, vignetteTable } from './table.ts';
 import './variables.css';
 import './matieres.css';
+import './pages.css';
+import './feuilles.css';
 
 const dimanche: Style = {
   nom: 'dimanche',

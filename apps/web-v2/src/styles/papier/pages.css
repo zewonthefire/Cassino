@@ -1,0 +1,73 @@
+/* "Théâtre de papier", the pages around the game: the same house, a curtain, a spotlight, and programme sheets. Places and
+   sizes are in src/css/pages.css. */
+[data-style='papier'] {
+  .page { position: relative; isolation: isolate; background: var(--grain), linear-gradient(var(--piece-milieu), var(--piece) 40%); color: var(--sur-piece); }
+  /* The curtain, held back on each side behind everything else: one cutting, turned over on the right. */
+  .page::before, .page::after { content: ''; position: absolute; z-index: -1; top: 0; width: 46%; height: 210px; pointer-events: none; background: var(--piece-haut); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 190%22 preserveAspectRatio=%22none%22%3E%3CclipPath id=%22r%22%3E%3Cpath d=%22M-4 -4H196C170 63 98 99 53 129C31 153 16 174 -4 190Z%22/%3E%3C/clipPath%3E%3Cpath d=%22M-4 -4H196C170 63 98 99 53 129C31 153 16 174 -4 190Z%22 fill-opacity=%22.5%22/%3E%3Cg clip-path=%22url%28%23r%29%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%2211%22%3E%3Cpath d=%22M172 -4C158 60 90 93 34 126S-20 195 -40 190%22/%3E%3Cpath d=%22M122 -4C108 60 63 93 24 126S-20 185 -40 190%22/%3E%3Cpath d=%22M71 -4C57 60 37 93 14 126S-20 174 -40 190%22/%3E%3Cpath d=%22M-4 -4H196C170 63 98 99 53 129C31 153 16 174 -4 190Z%22 stroke-width=%223%22/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 190%22 preserveAspectRatio=%22none%22%3E%3CclipPath id=%22r%22%3E%3Cpath d=%22M-4 -4H196C170 63 98 99 53 129C31 153 16 174 -4 190Z%22/%3E%3C/clipPath%3E%3Cpath d=%22M-4 -4H196C170 63 98 99 53 129C31 153 16 174 -4 190Z%22 fill-opacity=%22.5%22/%3E%3Cg clip-path=%22url%28%23r%29%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%2211%22%3E%3Cpath d=%22M172 -4C158 60 90 93 34 126S-20 195 -40 190%22/%3E%3Cpath d=%22M122 -4C108 60 63 93 24 126S-20 185 -40 190%22/%3E%3Cpath d=%22M71 -4C57 60 37 93 14 126S-20 174 -40 190%22/%3E%3Cpath d=%22M-4 -4H196C170 63 98 99 53 129C31 153 16 174 -4 190Z%22 stroke-width=%223%22/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+  .page::before { left: 0; }
+  .page::after { right: 0; transform: scaleX(-1); }
+  .page.large::before, .page.large::after { height: 330px; }
+  .haut-page h1 { font-family: var(--police-titre); font-weight: 400; }
+  .haut-page p { font: var(--gras) 19px/1 var(--police); }
+  .contour { gap: 8px; padding: 0 15px 0 12px; border-radius: 12px; color: var(--sur-piece); box-shadow: inset 0 0 0 2px rgba(255, 236, 214, .5); font: var(--gras) 16px/1 var(--police); }
+
+  /* The small table */
+  .halo-scene { left: 50%; top: 3%; width: 310px; height: 96%; margin-left: -155px; border-radius: 50%; background: rgba(255, 246, 232, .13); }
+  .convive::before { left: 6%; right: 6%; bottom: 6px; height: 30px; background: radial-gradient(closest-side, rgba(30, 8, 18, .45), rgba(30, 8, 18, 0)); }
+  .convive.choisi::after { inset: -4px -4px -5px; border: 4px solid var(--action); border-radius: 14px; box-shadow: 0 0 0 2px rgba(42, 7, 22, .5); }
+  .convive.absent .corps { opacity: .38; }
+  .etiquette { padding: 0 7px 2px; border-radius: 5px; background: var(--etiquette); color: var(--sur-etiquette); font: 400 16px/19px var(--police-titre); }
+  .scene > .toi { background: var(--moi); color: var(--encre); }
+  .bulle.dite.face::after { left: -12px; border-right-color: var(--papier); }
+  .bulle.dite:is(.gauche, .droite)::after { left: auto; right: auto; top: auto; bottom: -12px; border-color: var(--papier) transparent transparent; }
+  .bulle.dite.gauche::after { left: 30px; }
+  .bulle.dite.droite::after { right: 30px; }
+
+  /* What you choose: a programme sheet, buttons cut out of paper */
+  .fiche { padding: 10px 15px 13px; border-radius: 7px; background: var(--grain), var(--papier); color: var(--encre); box-shadow: var(--tranche-ombre) var(--papier-tranche), 2px 6px 9px var(--ombre); }
+  .fiche h2 { font: 400 20px/24px var(--police-titre); }
+  .fiche h2 small { font: var(--gras) 16px/18px var(--police); color: #6B4657; }
+  .fiche p { font: var(--gras) 16px/21px var(--police); color: #6B4657; }
+  .fiche .puce { box-shadow: 0 0 0 1.5px var(--papier-bord); }
+  .page .segments { background: var(--eteint); color: var(--eteint-texte); box-shadow: inset 1.5px 3px 0 rgba(20, 4, 12, .5); }
+  .niveaux button { border-radius: 8px; background: var(--etiquette); color: var(--sur-etiquette); box-shadow: var(--tranche-ombre) rgba(20, 4, 12, .6); font: var(--gras) 15px/1 var(--police); letter-spacing: -.4px; }
+  .niveaux [aria-checked='true'], .page .segments [aria-checked='true'] { background: var(--grain), var(--papier); color: var(--encre); box-shadow: var(--tranche-ombre) var(--papier-tranche); }
+  .niveaux [aria-checked='true'] .medaille { border-color: var(--encre); }
+  .page .vues button { color: var(--sur-piece); }
+  .page .vues [aria-checked='true'] .vue { box-shadow: 0 0 0 2px var(--piece), 0 0 0 5px var(--papier); }
+  .deux-choix h2 { font: 400 18px/1.2 var(--police-titre); }
+  .page .bascule { background: var(--etiquette); color: var(--sur-etiquette); }
+  .page .bascule i { background: #7C6470; }
+  .page .bascule[aria-checked='true'] i { background: var(--papier); }
+  .page .bascule[aria-checked='true'] i::after { background: var(--encre); }
+
+  /* The main button, always in sight */
+  .page:not(.large) > footer { background: linear-gradient(transparent, var(--piece) 22%); }
+  .principal { padding: 2px 16px 6px; border-radius: var(--rayon-bouton); background: var(--grain), var(--action); color: var(--encre); box-shadow: inset 0 -4px 0 var(--action-tranche), inset 1px 1.5px 0 rgba(255, 255, 255, .6); font: 400 21px/25px var(--police-titre); }
+  .principal small, .secondaire small { font: var(--gras) 15px/17px var(--police); }
+  .jauge { background: #FFF0C4; }
+  .principal[style*='--part'] { background: #F0B64C; }
+  .secondaire { padding: 1px 16px 3px; border-radius: var(--rayon-bouton); background: var(--piece); color: var(--sur-piece); box-shadow: inset 0 0 0 2px rgba(255, 236, 214, .55); font: 400 18px/22px var(--police-titre); }
+
+  /* Two people */
+  .tete .medaille { border-width: 3px; }
+  .personne input { border: 0; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 2px var(--papier-bord), inset 2px 4px 0 1px #EBD9C8; color: var(--encre); font: var(--gras) 20px/1 var(--police); }
+  .personne input::placeholder { color: #6B4657; opacity: 1; }
+  .passage h1 { font: 400 28px/32px var(--police-titre); }
+  .passage p { font: var(--gras) 18px/24px var(--police); }
+
+  /* The end */
+  .verdict { font: 400 30px/34px var(--police-titre); }
+  .rang-final { font: var(--gras) 17px/20px var(--police); }
+  .fin table { font: var(--gras) 17px/20px var(--police); }
+  .fin tbody { background: var(--grain), var(--papier); color: var(--encre); box-shadow: var(--tranche-ombre) var(--papier-tranche), 2px 6px 9px var(--ombre); }
+  .fin tbody tr + tr { border-top: 1.5px dashed #D9BFA9; }
+  .fin tbody th { font-weight: var(--gras); }
+  .fin td span { font: 400 19px/1 var(--police-titre); }
+  .fin td .rien { font-weight: var(--gras); opacity: .8; }
+  .fin td .points { padding: 4px 6px; }
+  .fin .puce { box-shadow: 0 0 0 1.5px var(--papier-bord); }
+  .belle { font: var(--gras) 16px/24px var(--police); }
+
+  .page.large > footer { background: none; }
+}
