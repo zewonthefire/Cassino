@@ -193,6 +193,7 @@
     .lampe.vive::before { left: 6%; right: -12%; top: 74%; height: 84%; clip-path: polygon(14% 0, 70% 0, 100% 100%, 0 100%); background: linear-gradient(rgba(255, 246, 232, .9), rgba(255, 246, 232, .25)); }
     .lampe.coupee svg { opacity: .5; }
     .nom-lampe { padding: 0 6px; border-radius: 5px; background: var(--etiquette); color: var(--sur-etiquette); font: 400 var(--petit)/1.25 var(--police-titre); }
+    .nom-lampe.serre { padding: 0 2px; letter-spacing: -.3px; }
     .gain { padding: 0 9px 2px; border-radius: 7px; background: var(--points-fond); color: var(--points); font: 400 20px/27px var(--police-titre); box-shadow: 0 0 0 2px var(--points), var(--ombre-levee); }
     .gain svg { width: 17px; height: 17px; margin-top: 1px; }
     .fantome::before { border-radius: 10px; box-shadow: 0 0 0 3px var(--papier); }

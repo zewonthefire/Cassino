@@ -185,9 +185,9 @@
     .option.premiere { border-radius: var(--rayon-bouton); font: 400 calc(18px * var(--k, 1))/1.2 var(--police-titre); letter-spacing: -.35px; background: linear-gradient(var(--action-haut), var(--action-bas)); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
     .option.premiere .puce, .valider .puce { font-size: 1.24em; padding: 1px 6px; }
     .option.premiere .mini { margin: 2px 3px; }
-    @media (max-width: 380px) { .option.premiere { gap: 6px; font-size: calc(16.5px * var(--k, 1)); } }
+    @media (max-width: 430px) { .option.premiere { gap: 6px; font-size: calc(16.5px * var(--k, 1)); } }
     /* Long words, on a phone 360 px wide: closer letters, a flatter small card. */
-    .actions .valider > .mots { letter-spacing: -.45px; }
+    .actions .valider > .mots { letter-spacing: -.6px; }
     .actions .option.longue { line-height: 1; font-weight: 600; letter-spacing: -.75px; word-spacing: -3px; }
     .actions .option.longue .puce { font-size: 1.15em; padding: 0 5px; }
     .phrase { color: var(--papier); }
