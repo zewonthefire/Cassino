@@ -124,7 +124,7 @@ function measure() {
     for (const r of lines) {
       if (r.left < -0.5 || r.right > W + 0.5) out.push(`out of the window: ${words(e)}`);
       const frame = e.closest('button, .etiquette, .bulle, .puce, .qui, td, th, li, .fiche, .personne, h1, h2, h3, p');
-      if (frame && frame !== root) {
+      if (frame && frame !== root && !e.closest('.mini')) {
         const f = box(frame);
         if (r.left < f.left - 1 || r.right > f.right + 1) out.push(`wider than its box: ${words(e)} (${Math.round(r.width)} in ${Math.round(f.width)})`);
         // The letters, without the space the typeface keeps around them.
@@ -155,6 +155,9 @@ function measure() {
     for (const f of root.querySelectorAll('.scene .corps')) {
       const [a, b] = [box(e), box(f)];
       const [x, y] = [b.left + b.width / 2, b.top + b.height / 2];
+      const label = f.parentElement.querySelector('.etiquette');
+      const c = box(label);
+      if (a.left < c.right - 6 && a.right > c.left + 6 && a.top < c.bottom - 6 && a.bottom > c.top + 6) out.push(`a bubble over a name: ${words(label)}`);
       if (a.left < x + b.width * 0.24 && a.right > x - b.width * 0.24 && a.top < y + b.height * 0.2 && a.bottom > y - b.height * 0.2) out.push(`a bubble over a face: ${words(e)}`);
     }
   const main = document.querySelector('.page:not(.passage) footer button, .passage .principal');

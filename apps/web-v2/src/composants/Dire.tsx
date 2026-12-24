@@ -6,7 +6,7 @@ import type { Guest } from '../jeu/convives.ts';
 import { forme, type Geometrie } from '../jeu/plan.ts';
 import { useStyle } from '../styles/charger.ts';
 import { QUICK, type Quick, type Texts } from '../textes.ts';
-import { Dessin, Icon, Medal } from './dessins.tsx';
+import { Dessin, Icon, Medal, Rich } from './dessins.tsx';
 import { Sheet } from './Panneaux.tsx';
 
 /** Four players: what can be asked of the computer partner. */
@@ -77,7 +77,7 @@ export function Dire({ g, hidden, onSay, order, t }: { g: Geometrie; /** Other b
                     onSay(q);
                   }}
                 >
-                  {t.quick[q]}
+                  <Rich text={t.quick[q]} t={t} />
                 </button>
               ))}
             </div>

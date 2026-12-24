@@ -107,7 +107,8 @@ export function Scene({ w, h, text, around, table, you, label }: { w: number; h:
   const at = { face: [c - B / 2, n > 1 ? 0 : h * 0.02], gauche: [Math.max(2, c - w * 0.46), h * 0.3], droite: [Math.min(w - B - 2, c + w * 0.46 - B), h * 0.3] } as const;
   const beside = around.gauche || around.droite;
   // The play area, under whoever sits across.
-  const zw = beside ? Math.min(230, at.droite[0] - at.gauche[0] - B - 16) : Math.min(w * 0.4, 230);
+  const large = text > 1.15; // names take more room, and what is said too
+  const zw = beside ? Math.min(230, (at.droite[0] - at.gauche[0] - B - 16) * (large ? 0.8 : 1)) : Math.min(w * 0.4, 230);
   const zh = h * (n > 1 ? 0.27 : 0.25);
   const zy = Math.max(h * (n > 1 ? 0.6 : 0.7), around.face ? at.face[1] + Bh + (around.face.under ? 38 * text : 21) : 0);
   const mine = you !== undefined && h > 170;
@@ -135,7 +136,7 @@ export function Scene({ w, h, text, around, table, you, label }: { w: number; h:
         const inside = (
           <>
             <span className={`corps${turned ? ' miroir' : ''}`}>{g.initiale ? <Initiale cle={g.cle}>{g.initiale}</Initiale> : <Dessin html={perso(g.cle, HUMEURS[g.mood ?? '']) + (g.cards === false ? '' : poing(g.cle))} />}</span>
-            <b className={`etiquette${g.under ? ' double' : ''}`}>
+            <b className={`etiquette${g.under ? ' double' : ''}`} data-ajuste="places">
               {g.name}
               {g.under && <small>{g.under}</small>}
             </b>
@@ -157,9 +158,9 @@ export function Scene({ w, h, text, around, table, you, label }: { w: number; h:
         if (!says) return null;
         const [x, y] = at[q];
         // Beside whoever sits across, above the others: never over a face.
-        const room = around.face ? c - B / 2 + 14 : w * 0.45;
+        const room = around.face ? c - B / 2 + 14 : w * (large ? 0.62 : 0.45);
         const style: CSSProperties =
-          q === 'gauche' ? { left: x, bottom: h - y + 4, maxWidth: around.face ? room - x : room } : q === 'droite' ? { right: w - x - B, bottom: h - y + 4, maxWidth: around.face ? room - (w - x - B) : room } : { left: x + B * 0.86, top: y + Bh * 0.2, maxWidth: w - x - B * 0.86 + (w > 500 ? 40 : -4) };
+          q === 'gauche' ? { left: x, bottom: h - y + 4, maxWidth: around.face ? room - x : room } : q === 'droite' ? { right: w - x - B, bottom: h - y + 4, maxWidth: around.face ? room - (w - x - B) : room } : { left: x + B * 0.86, ...(large ? { bottom: h - y - Bh + 6 } : { top: y + Bh * 0.2 }), maxWidth: w - x - B * 0.86 + (w > 500 ? 40 : -4) };
         return (
           <p key={q} className={`bulle dite ${q}`} style={style}>
             {says}

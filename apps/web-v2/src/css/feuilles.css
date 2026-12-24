@@ -17,6 +17,7 @@
 .titre-joueur small { display: block; }
 .titre-joueur .medaille { position: static; width: 42px; height: 42px; border-radius: 21px; flex: none; }
 .titre-joueur .mini { flex: none; transform: scale(1.4); margin: 0 6px; }
+.titre-joueur .mini b { font-size: calc(17px / var(--z)); }
 .nombres { display: flex; gap: 8px; margin: 2px 0 6px; }
 .nombres li { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; }
 .nombres svg { width: 16px; height: 16px; }
@@ -45,6 +46,7 @@
 .consignes b, .consignes small { display: block; }
 .repliques { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .repliques button { min-height: 48px; text-align: center; }
+html.texte-agrandi .repliques { grid-template-columns: 1fr 1fr; }
 
 /* Card counter */
 .mention { margin-bottom: 9px; }

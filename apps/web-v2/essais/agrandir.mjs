@@ -10,7 +10,7 @@ export function agrandir(k) {
       if (!depth && (c === ' ' || c === '/')) parts.push(c, '');
       else parts[parts.length - 1] += c;
     }
-    const at = parts.findIndex((p) => /^[\d.]+px$|^calc\(|^var\(--(petit|moyen|corps|rang)/.test(p));
+    const at = parts.findIndex((p) => /^[\d.]+px$|^calc\(|^var\(--(petit|moyen|corps|rang|nom)/.test(p));
     if (at < 0) return x;
     parts[at] = `calc(${k} * ${parts[at]})`;
     if (parts[at + 1] === '/' && /px/.test(parts[at + 2])) parts[at + 2] = `calc(${k} * ${parts[at + 2]})`;

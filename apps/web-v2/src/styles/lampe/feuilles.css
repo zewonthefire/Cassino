@@ -17,8 +17,9 @@
   .ligne small { font-size: var(--petit); line-height: 16px; color: var(--encre-douce); }
   .vignette { border-radius: 8px; box-shadow: 0 0 0 1px var(--papier-bord), 0 2px 5px rgba(60, 30, 20, .25); }
   .vignette .recto { border-radius: 14px; }
-  .vignette .coin { font-size: 44px; line-height: 40px; }
-  .vignette .coin .dix { font-size: 42px; margin: 0; }
+  /* A drawing: it does not grow with the phone's texts. */
+  .vignette .coin { font-size: calc(44px / var(--z)); line-height: calc(40px / var(--z)); }
+  .vignette .coin .dix { font-size: calc(42px / var(--z)); margin: 0; }
   .vignette .coin .points { border-radius: 11px; }
   .vignette.joueuse { box-shadow: 0 0 0 2.5px var(--encre), 0 2px 5px rgba(60, 30, 20, .25); }
   .groupes li { border-radius: 12px; background: var(--sable); }
