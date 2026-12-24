@@ -33,6 +33,8 @@ export interface Saved {
   /** Four players: what the person asked of their partner, as long as it holds. */
   order?: Order | null;
   preset: Preset;
+  /** Two players: the other one opens the second deal. Missing in games saved before that rule (see `restore`). */
+  alternate?: boolean;
   deck: number[];
   moves: Move[];
 }
@@ -69,17 +71,25 @@ export function newGame(o: { level: string | ((p: Place) => string); players?: P
   return restore(saved);
 }
 
+/** Moves in the first deal of two players. */
+const FIRST_DEAL = 20;
+
 /** Replays the saved moves one by one, without any animation. */
 export function restore(saved: Saved, from?: State): Game {
-  const start = from ?? dealFromDeck(makeRules(saved.preset), saved.deck, saved.players);
-  let game: Game = { saved: { ...saved, moves: [] }, start, test: !!from, s: start, shown: showFirst(start), log: [] };
+  // A game saved in its second deal, before the opener changed between deals, ends the way it began.
+  const alternate = saved.alternate ?? saved.moves.length < FIRST_DEAL;
+  const start = from ?? dealFromDeck({ ...makeRules(saved.preset), dealsAlternate: alternate }, saved.deck, saved.players);
+  let game: Game = { saved: { ...saved, alternate, moves: [] }, start, test: !!from, s: start, shown: showFirst(start), log: [] };
   for (const m of saved.moves) game = playOn(game, m);
   // What was asked of the partner may have been asked after the last move.
   return { ...game, saved: { ...game.saved, order: saved.order ?? null } };
 }
 
-/** The game as it was before its last move. */
-export const rewind = (g: Game): Game => restore({ ...g.saved, moves: g.saved.moves.slice(0, -1) }, g.test ? g.start : undefined);
+/** The game as it was before its last move, or its last `n`. */
+export const rewind = (g: Game, n = 1): Game => restore({ ...g.saved, moves: g.saved.moves.slice(0, g.saved.moves.length - n) }, g.test ? g.start : undefined);
+
+/** How many moves in a row the others have just played: two when the one who ended the first deal opens the second. */
+export const sinceMine = (g: Game, me: number): number => g.log.length - 1 - g.log.map((e) => e.seat === me).lastIndexOf(true);
 
 /** Plays a move after checking it against the engine's exhaustive list. */
 export function playOn(g: Game, move: Move): Game {
@@ -240,13 +250,16 @@ export function resultOf(g: Game): Result {
   return { mine, theirs, rank: 1 + others.filter((x) => x > mine).length, tied: others.includes(mine), won: mine > theirs, first: points.flatMap((x, seat) => (x === Math.max(mine, theirs) ? [seat] : [])) };
 }
 
-/** Two people on one phone: seat 0 leads, so whoever lost sits there next; after a draw nobody moves. */
-export function nextPeople(g: Game): Person[] {
-  const [a, b] = score(g.s);
-  return a > b ? [...g.saved.people!].reverse() : g.saved.people!;
-}
+/**
+ * With two players the opener changes from one game to the next, whoever won (Alex, 2026-12-24). `last`: what opened
+ * the last game dealt that way, the person's seat or the number of the one who led (see `openerOf`).
+ */
+export const openerOf = (g: Saved): number => (g.people ? g.people[0].n : g.seat);
+export const seatAfter = (last: number | null): number | undefined => (last === null ? undefined : 1 - last);
+/** Two people on one phone: seat 0 leads, and it goes to the one who did not lead the last game. */
+export const seated = (people: Person[], last: number | null): Person[] => (people[0].n === last ? [...people].reverse() : people);
 
-/** The winner deals, so the player on their right leads the next game; after a draw the same seat leads again. */
+/** Three or four players: the winner deals, so the player on their right leads the next game; after a draw the same seat leads again. */
 export function nextSeat(g: Game): number {
   const { seat: me, players: n } = g.saved;
   const { won, first } = resultOf(g);

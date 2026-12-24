@@ -10,7 +10,7 @@ import { useFit } from '../jeu/ajuster.ts';
 import { placeOf, seatAt, tableOf } from '../jeu/convives.ts';
 import { attachDrag } from '../jeu/glisser.ts';
 import { PACES, addResult, modeOf, onOtherTab, recordKey, saveGame, type Settings } from '../jeu/memoire.ts';
-import { begun, botSeed, givenOf, harm, justAfter, lossesOf, lostBy, nextSlot, places, playOn, playedElsewhere, resultOf, rewind, roundOf, saidTo, showNext, type Entry, type Game, type Loss, type Shown } from '../jeu/partie.ts';
+import { begun, botSeed, givenOf, harm, justAfter, lossesOf, lostBy, nextSlot, places, playOn, playedElsewhere, resultOf, rewind, roundOf, saidTo, showNext, sinceMine, type Entry, type Game, type Loss, type Shown } from '../jeu/partie.ts';
 import { linesOf, repliesOf, type Mood, type ReplyKind } from '../jeu/personnages.ts';
 import { buttonFaces, composing } from '../jeu/phrase.ts';
 import { isWide, showAt, type Box } from '../jeu/plan.ts';
@@ -76,8 +76,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const names = useMemo(() => namesIn(settings.lang), [namesIn, settings.lang]);
 
   const truth = useRef(game);
-  /** One phone for two: the screen opens before the other's last move, and tells it again. */
-  const [opening] = useState(() => (pass && game.log.length ? rewind(game) : game));
+  /** One phone for two: the screen opens before what the other has just played, and tells it again. */
+  const [opening] = useState(() => (pass && sinceMine(game, me) ? rewind(game, sinceMine(game, me)) : game));
   const [screen, setScreen] = useState<Screen>({ g: opening, x: opening.shown });
   const [phase, setPhase] = useState<'mine' | 'moving'>('moving');
   const [turn, setTurn] = useState<Turn>(EMPTY);
@@ -250,7 +250,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       return;
     }
     if (after.s.deal !== mid.deal) {
-      setSay((lang) => TEXTS[lang].secondDeal);
+      const first = after.s.toMove;
+      setSay((lang) => TEXTS[lang].secondDeal(first === me ? null : namesIn(lang).of(first)));
       await st.wait(500);
       flushSync(() => setScreen({ g: after, x: after.shown }));
       refocus();
@@ -426,7 +427,11 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       if (opening !== game) {
         setSay(() => ['']);
         await st.wait(500);
-        await tell(opening, game);
+        for (let g = opening; g.log.length < game.log.length; ) {
+          const after = g.log.length + 1 === game.log.length ? game : playOn(g, game.log[g.log.length].move);
+          await tell(g, after);
+          g = after;
+        }
       } else if (fresh && !game.log.length) {
         if (!pass) setSays({ kind: 'start', seat: next });
         const first = game.s.toMove;
@@ -657,6 +662,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     });
     await tell(before, after);
     if (after.s.done) onEnd(after);
+    // The last card of the first deal, then the first one of the second: the turn stays here.
+    else if (after.s.toMove === me) myTurn();
     else if (pass) {
       // Time to see one's own move land, then the phone changes hands.
       await stage.current!.wait(700);

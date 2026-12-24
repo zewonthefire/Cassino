@@ -317,6 +317,31 @@ describe('scoring (R19)', () => {
   });
 });
 
+describe('who opens a deal', () => {
+  const openers = (rules: string, players: 2 | 3 | 4 = 2) => {
+    const s = newGame(makeRules(rules), new Rng(4), players);
+    const out = [s.toMove];
+    const played = s.hands.map(() => 0);
+    while (!s.done) {
+      const deal = s.deal;
+      played[s.toMove]++;
+      apply(s, legal(s)[0]);
+      if (s.deal !== deal) out.push(s.toMove);
+    }
+    return { out, played };
+  };
+
+  it('Alex 2026-12-24: with two players, the other one opens the second deal', () => {
+    for (const rules of ['khasino', 'pagat']) expect(openers(rules)).toEqual({ out: [0, 1], played: [20, 20] });
+    expect(openers('khasino:dealsAlternate=0').out).toEqual([0, 0]);
+  });
+
+  it('nothing changes with three and four players, who only play one deal', () => {
+    expect(openers('khasino', 3)).toEqual({ out: [0], played: [13, 13, 13] });
+    expect(openers('khasino', 4)).toEqual({ out: [0], played: [10, 10, 10, 10] });
+  });
+});
+
 describe('invariants over random games', () => {
   it('40 cards conserved, a legal move always exists, no build crosses a deal, moves apply cleanly', () => {
     for (let seed = 1; seed <= 300; seed++) {

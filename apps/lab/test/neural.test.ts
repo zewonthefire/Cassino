@@ -311,8 +311,9 @@ test('a recorded game: 39 positions, results from each seat', () => {
     assert.equal(view.getUint8(at + PLY_OFFSET), i + 1);
     assert.equal(view.getUint32(at + DECK_OFFSET, true), 1234);
     unpackInputs(view, at, x);
-    // Seat 0 plays the odd plies: after i + 1 plies, the mover is seat (i + 1) % 2.
-    const me = x[427] === 1 ? (i + 1) % 2 : i % 2;
+    // Seat 0 plays the odd plies of the first deal and the even ones of the second, that seat 1 opens (ply 21).
+    const mover = i + 1 < 20 ? (i + 1) % 2 : i % 2;
+    const me = x[427] === 1 ? mover : 1 - mover;
     const target = view.getFloat32(at + TARGET_OFFSET, true);
     signs.add(Math.sign(target) * (me === 0 ? 1 : -1));
     assert.ok(Math.abs(target) > 1 && Math.abs(target) <= 1.56);

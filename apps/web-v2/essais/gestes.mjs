@@ -1029,6 +1029,62 @@ await Promise.all([
     await other.click('.actions .btn');
     await h.page.waitForSelector('text=Reprendre');
   }),
+  step('two people on one phone: whoever ends the first deal opens the second without passing, and both moves are told', async (h) => {
+    let g = newGame({ level: '', seat: 0, seed: 4, people: [{ n: 1, name: 'Naledi' }, { n: 2, name: 'Leo' }] });
+    while (g.log.length < 19) g = playOn(g, legalMovesExhaustive(g.s)[0]);
+    await h.page.addInitScript((x) => localStorage.getItem(x[0]) || localStorage.setItem(...x), ['cassino40.v2.partie.ici', JSON.stringify(g.saved)]);
+    await h.open('?vitesse=8');
+    await h.page.click('.nombre button:nth-child(4)');
+    await h.page.click('text=Reprendre');
+    const itsMe = async () => {
+      await h.page.waitForSelector('.passage');
+      await h.page.waitForTimeout(150);
+      await h.page.click('text=C’est moi');
+      await h.mine();
+    };
+    await itsMe();
+    await h.play();
+    await h.page.waitForFunction(() => document.querySelectorAll('[data-hand]').length === 10);
+    await h.mine();
+    h.is(await h.page.locator('.passage').count(), 0, 'the phone changes hands');
+    // Another app, then back: still the same person.
+    await h.page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await h.page.waitForSelector('.passage');
+    h.is(await h.page.locator('.passage').innerText(), /Leo[^]*tu commences la deuxième donne/, 'the same person again');
+    await h.page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }));
+    await itsMe();
+    await h.play();
+    await h.page.waitForSelector('.passage');
+    h.is(await h.page.locator('.passage').innerText(), /Naledi[^]*Leo vient de jouer deux fois/, 'then the other one');
+    await itsMe();
+    h.is(await h.page.locator('[data-hand]').count(), 10, 'cards in hand');
+    await h.play();
+    await h.page.waitForSelector('.passage');
+    h.is(await h.page.locator('.passage').innerText(), /Leo[^]*Naledi vient de jouer\./, 'one move each again');
+  }),
+  step('two players: the other one opens the next game, from its end and from the home screen', async (h) => {
+    const seat = () => h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).seat);
+    await h.open('?vitesse=8');
+    const seats = [];
+    for (let i = 0; i < 4; i++) {
+      await h.page.locator('.accueil .btn.grand', { hasText: i ? 'Nouvelle partie' : '' }).last().click();
+      await h.mine();
+      seats.push(await seat());
+      await h.page.click('.ico[aria-label="Accueil"]');
+      await h.page.waitForSelector('.accueil');
+    }
+    h.is(seats.map((x) => (x + seats[0]) % 2), [0, 1, 0, 1], 'openers');
+    const g = ended({ level: 'rookie', seat: 0 });
+    await h.page.evaluate((x) => { localStorage.setItem('cassino40.v2.partie.2', x); localStorage.setItem('cassino40.v2.ouvre.2', '0'); }, JSON.stringify(g.saved));
+    await h.page.reload();
+    await h.page.waitForSelector('.fin:not(.compte) .verdict');
+    await h.page.locator('.fin .btn.grand').first().click();
+    await h.mine();
+    h.is(await seat(), 1, 'after a game the person opened');
+  }),
   step('two people on one phone: the log of a finished game names them both', async (h) => {
     await openWith(h, ended({ level: '', seat: 0, people: [{ n: 1, name: 'Naledi' }, { n: 2, name: '' }] }));
     await h.page.click('.ico[aria-label="Journal"]');

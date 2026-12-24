@@ -29,8 +29,8 @@ const FIXTURE: Record<Players, string> = { 2: at('./fixtures/tiny-net.json'), 3:
 const R1 = at('../weights/neural-r1.json');
 const MULTI = [3, 4] as const;
 const RULES = ['khasino', 'pagat'] as const;
-/** Before Alex's rules of 2026-12-22 (declareBuild) and 2026-12-24 (takeoverStealNeedsJoin, stealFromView): the rules of r1, of the test networks and of the reference hashes. */
-const OLD = 'khasino:declareBuild=0,takeoverStealNeedsJoin=0,stealFromView=0';
+/** Before Alex's rules of 2026-12-22 (declareBuild) and 2026-12-24 (takeoverStealNeedsJoin, stealFromView, dealsAlternate): the rules of r1, of the test networks and of the reference hashes. */
+const OLD = 'khasino:declareBuild=0,takeoverStealNeedsJoin=0,stealFromView=0,dealsAlternate=0';
 const sha = (x: string | Uint8Array): string => createHash('sha256').update(x).digest('hex');
 const spec = (text: string) => resolveSpec(parseSpec(text));
 const neural = (players: Players, opts = ''): Bot => makeBot(spec(`neural:net=${FIXTURE[players]},weights=best${opts}`));
@@ -81,9 +81,9 @@ test('two players: shards, duels and the moves of r1 are those of the code that 
   for (const rules of RULES) {
     const dir = tempDir(t);
     const out = join(dir, 'g'), file = join(dir, 'd.jsonl');
-    await quiet(() => generate({ out, bots, games: 20, shardGames: 10, eps: 0.1, rules: rules === 'khasino' ? OLD : rules, seed: 9, threads: 2 }));
+    await quiet(() => generate({ out, bots, games: 20, shardGames: 10, eps: 0.1, rules: rules === 'khasino' ? OLD : 'pagat:dealsAlternate=0', seed: 9, threads: 2 }));
     assert.deepEqual([0, 1].map((i) => sha(readFileSync(join(out, shardName(i))))), want[rules].shards, rules);
-    await quiet(() => duel({ bots, pairs: 12, rules: rules === 'khasino' ? OLD : rules, seed: 3, threads: 2, out: file }));
+    await quiet(() => duel({ bots, pairs: 12, rules: rules === 'khasino' ? OLD : 'pagat:dealsAlternate=0', seed: 3, threads: 2, out: file }));
     assert.equal(sha(readFileSync(file, 'utf8').split('\n').slice(1).filter(Boolean).sort().join('\n')), want[rules].duel, rules);
   }
   const pair = [makeBot(spec(`neural:net=${R1},worlds=5,weights=best`)), makeBot(spec('sharp:worlds=3,top=4,weights=best'))];

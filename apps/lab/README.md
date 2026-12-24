@@ -383,6 +383,9 @@ force/temps observé : `sharp:worlds=20,top=4` (ou 40 mondes avec 4 coups, non t
   joue la dernière carte de chaque donne, donc la dernière prise (qui emporte les cartes restantes) :
   avec de bons joueurs, c'est un vrai avantage structurel. À garder en tête pour l'équilibre du jeu
   (par exemple alterner qui commence, ou compter les parties par paires).
+- Depuis le 2026-12-24 (option `dealsAlternate`), celui qui n'a pas ouvert la première donne ouvre la deuxième. L'avantage
+  du 2e joueur dans une partie n'en disparaît pas : 56,7 % contre 53,4 % sans l'option (`regular` best contre lui-même,
+  40 000 parties chacune). C'est le jeu qui l'équilibre, en changeant aussi qui commence d'une partie à l'autre.
 - Entre bons joueurs, les constructions sont surtout ramassées par leur propriétaire (sharp : 4,4 contre
   0,9 par l'adversaire ; regular : 3,3 contre 2,1).
 

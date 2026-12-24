@@ -105,6 +105,9 @@ export function loadGame(mode: Mode): Saved | null {
   return { ...g, players: g.players ?? 2, teams, levels };
 }
 export const saveGame = (g: Saved) => put(`partie.${modeOf(g)}`, g);
+/** What opened the last game dealt this way (`openerOf`), finished or not: the next one is opened by the other. */
+export const loadOpener = (mode: Mode): number | null => get<number>(`ouvre.${mode}`);
+export const saveOpener = (mode: Mode, opener: number) => put(`ouvre.${mode}`, opener);
 export const forgetGame = (mode: Mode) => put(`partie.${mode}`, null);
 /** Another tab of the browser saved a game of this mode (any mode when null), or finished one. Returns the clean-up. */
 export function onOtherTab(mode: Mode | null, run: (g: Saved | null) => void): () => void {
