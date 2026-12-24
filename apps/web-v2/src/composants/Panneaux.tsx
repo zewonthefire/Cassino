@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { POINTS, RANK, parseCards, unseenCards, type Preset, type State } from '@kassino/engine';
 import { canSave, type Settings } from '../jeu/memoire.ts';
 import type { Game } from '../jeu/partie.ts';
+import { isWide } from '../jeu/plan.ts';
 import { factsFor } from '../jeu/regles.ts';
 import { useLayer } from '../jeu/retour.ts';
 import type { Names, Texts } from '../textes.ts';
@@ -196,6 +197,21 @@ export function Rules({ t, help, preset, choose }: { t: Texts; help: boolean; pr
           <p><span className="signe" />{t.tabs.none}</p>
           <p><span className="signe cible" />{t.tabs.dotted}</p>
           <p><span className="signe dedans" />{t.tabs.inTurn}</p>
+        </section>
+      )}
+      {isWide() && (
+        <section>
+          <h3>{t.keyboard.title}</h3>
+          <table className="touches">
+            <tbody>
+              {t.keyboard.list.map(([keys, what]) => (
+                <tr key={what}>
+                  <th scope="row">{keys.map((k, i) => <span key={k}>{i > 0 && k === '9' && '– '}<kbd>{k}</kbd></span>)}</th>
+                  <td>{what}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </section>
       )}
     </div>

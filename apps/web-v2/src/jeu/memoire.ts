@@ -35,6 +35,9 @@ export interface Settings {
   lang: Lang;
   level: string;
   players: Players;
+  /** Two people on this phone, and their names if they gave them. */
+  here: boolean;
+  people: [string, string];
   /** Places given to another character than the usual one, with three or four players. */
   others: Partial<Record<Place, string>>;
   /** The rules of the next game. */
@@ -54,11 +57,15 @@ export interface Settings {
 /** A level this version does not have would never answer: the middle one takes its seat. */
 export const knownLevel = (level: string): string => ((LEVELS as readonly string[]).includes(level) ? level : 'regular');
 
+/** A first name: one line, twelve letters at most, no card symbol that would be drawn as a card. */
+export const cleanName = (x: unknown): string => (typeof x === 'string' ? x.replace(/[♠♥♦♣@<>]/g, '').replace(/\s+/g, ' ').trimStart().slice(0, 12) : '');
+
 export function loadSettings(): Settings {
   const browser: Lang = typeof navigator !== 'undefined' && /^fr/i.test(navigator.language) ? 'fr' : 'en';
-  const s: Settings = { lang: browser, level: 'rookie', players: 2, others: {}, preset: 'khasino', table: 'grenadine', help: true, sound: true, fast: false, buildTip: false, threeTip: false, teamTip: false, ...get<Partial<Settings>>('reglages') };
+  const s: Settings = { lang: browser, level: 'rookie', players: 2, here: false, people: ['', ''], others: {}, preset: 'khasino', table: 'grenadine', help: true, sound: true, fast: false, buildTip: false, threeTip: false, teamTip: false, ...get<Partial<Settings>>('reglages') };
   const others = Object.fromEntries(Object.entries(s.others ?? {}).map(([k, v]) => [k, knownLevel(v)]));
-  return { ...s, level: knownLevel(s.level), players: ([2, 3, 4] as number[]).includes(s.players) ? s.players : 2, others, preset: s.preset === 'pagat' ? 'pagat' : 'khasino', table: knownTable(s.table) };
+  const people = [0, 1].map((i) => cleanName(s.people?.[i])) as [string, string];
+  return { ...s, people, here: s.here === true, level: knownLevel(s.level), players: ([2, 3, 4] as number[]).includes(s.players) ? s.players : 2, others, preset: s.preset === 'pagat' ? 'pagat' : 'khasino', table: knownTable(s.table) };
 }
 export const saveSettings = (s: Settings) => put('reglages', s);
 
@@ -69,7 +76,7 @@ export function loadGame(): Saved | null {
   const g = get<Older>('partie');
   if (!g || g.v !== 1 || !Array.isArray(g.moves) || g.deck?.length !== 40) return null;
   const teams = g.teams ?? [0, 1];
-  const levels = teams.map((_, seat) => (seat === g.seat ? '' : knownLevel(g.levels?.[seat] ?? g.level ?? '')));
+  const levels = teams.map((_, seat) => (g.people || seat === g.seat ? '' : knownLevel(g.levels?.[seat] ?? g.level ?? '')));
   return { ...g, players: g.players ?? 2, teams, levels };
 }
 export const saveGame = (g: Saved | null) => put('partie', g);

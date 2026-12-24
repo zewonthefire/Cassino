@@ -1,5 +1,6 @@
 // Test positions for the evaluators (?position=<name>). Never saved, never counted.
 import { RANK, exactMoveKey, legalMovesExhaustive, makeRules, parseCards, type Move, type State } from '@kassino/engine';
+import type { Person } from './convives.ts';
 
 export interface TestPosition {
   s: State;
@@ -9,6 +10,8 @@ export interface TestPosition {
   answers: ((m: Move) => boolean)[];
   /** By seat, with three or four players; empty for the person. */
   levels?: string[];
+  /** Two people on one phone. */
+  people?: Person[];
 }
 
 /** The move a prepared position asks of a computer: the biggest one that fits. */
@@ -100,7 +103,7 @@ function makeRound(o: Around): State {
 
 const REST: Setup = { me: 'AS 2D 3S 4C 5C 7H 8C 9D 10C 10D', opp: '7S', loose: '5D 9S 3H', builds: [{ value: 7, cards: '4H 3C' }], mine: '6S 8S 2H 6D 8D 4D AH AD 7C', theirs: '4S 5S 2S 10H 6C 2C 6H', oppCards: 9, deal: 2, last: 1 };
 
-const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answers?: ((m: Move) => boolean)[] }> = {
+const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answers?: ((m: Move) => boolean)[]; people?: Person[] }> = {
   /** Screen 2 of the mock-up: a build of 7 against you, three loose cards, ten cards in hand. */
   repos: { setup: REST },
   /** 9♦ on 9♠ is ready, and 3♥ with the stolen 6♥ could join. */
@@ -146,6 +149,8 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
     setup: { hands: ['AS 9D 2D 5C 8C', '9C', '8D', '10C'], size: [5, 6, 6, 6], loose: '10S 3H 2H', builds: [{ value: 9, seat: 0, cards: '5D 4D' }], piles: ['6S 8S 6D 5H', '4S 2S', 'AH', '7D 7S'], toMove: 1, last: 0, levels: ['', 'sharp', 'rookie', 'casual'] },
     answers: [(m) => m.type === 'capture' && m.value === 9 && !m.steals.length, (m) => m.type === 'discard' && RANK[m.card] === 8 && !m.preValue, (m) => m.type === 'capture' && m.value === 10 && m.steals.length === 1 && m.take.length > 1],
   },
+  /** Two people on one phone: the screen that asks to pass it. */
+  passage: { setup: { ...REST, last: 0 }, people: [{ n: 1, name: 'Naledi' }, { n: 2, name: '' }] },
   /** Three players, the very start: thirteen cards in hand, one on the table. */
   'main-13': {
     setup: { hands: ['AS AH 2S 3D 4C 5H 6S 7D 7C 8H 9S 10D 10H', '', ''], size: [13, 13, 13], loose: '9H', piles: ['', '', ''], last: -1, levels: ['', 'casual', 'master'] },
@@ -160,7 +165,7 @@ export function loadPosition(name: string): TestPosition | null {
   const around = 'hands' in x.setup;
   const s = around ? makeRound(x.setup as Around) : make(x.setup as Setup);
   const touches = (x.touches ?? []).map((k) => `${k[0]}:${parseCards(k.slice(2))[0]}`);
-  return { s, touches, answers: x.answers ?? [], levels: around ? (x.setup as Around).levels : undefined };
+  return { s, touches, answers: x.answers ?? [], levels: around ? (x.setup as Around).levels : x.people ? ['', ''] : undefined, people: x.people };
 }
 
 /** Problems of a test position, for the tests: 40 different cards, builds that add up, a value card for each owner. */

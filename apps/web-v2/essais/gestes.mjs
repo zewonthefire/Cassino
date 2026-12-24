@@ -114,6 +114,33 @@ await Promise.all([
     await h.finger(await h.middle(`[data-item="P:${card('6♥')}"]`), { x: to.x, y: to.y + 45 });
     h.is(await h.say(), /6 de cœur volé/, 'sentence');
   }),
+  step('keyboard shortcuts on a computer: a card by its value, Confirm, hint, rules, and nothing on a phone', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const chosen = () => h.page.$$eval('[data-hand][aria-pressed="true"]', (x) => x.map((e) => Number(e.dataset.hand)));
+    await h.page.keyboard.press('Digit5');
+    h.is(await chosen(), [card('5♣')], 'the 5');
+    await h.page.keyboard.press('Digit0');
+    const ten = await chosen();
+    await h.page.keyboard.press('Digit0');
+    h.is((await chosen())[0] !== ten[0], true, 'the other 10');
+    await h.page.keyboard.press('i');
+    await h.page.waitForFunction(() => /Indice/.test(document.querySelector('.lu').textContent));
+    await h.page.keyboard.press('r');
+    h.is(await h.page.locator('.touches tr').count(), 10, 'shortcuts listed in the Rules');
+    await h.page.keyboard.press('Digit5');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    await h.page.waitForTimeout(320);
+    const cards = await h.page.locator('[data-hand]').count();
+    await h.page.keyboard.press('v');
+    await h.page.waitForFunction((n) => document.querySelectorAll('[data-hand]').length === n - 1, cards);
+    await h.page.setViewportSize({ width: 390, height: 664 });
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.keyboard.press('Digit5');
+    h.is(await chosen(), [], 'on a phone');
+  }, MOUSE),
   step('Tab goes from the table to the hand, then to Confirm', async (h) => {
     await h.open('?position=repos');
     await h.mine();
@@ -385,6 +412,52 @@ await Promise.all([
     await h.page.evaluate((x) => localStorage.setItem('cassino40.v2.partie', x), saved);
     await h.open('');
     await h.page.waitForSelector('.fin .verdict');
+  }),
+  step('two people on one phone: no hand on the page before "It\u2019s me", after any interruption', async (h) => {
+    await h.open('?graine=9&vitesse=4');
+    await h.page.click('.nombre button:nth-child(4)');
+    await h.page.fill('.prenoms input >> nth=0', 'Naledi');
+    await h.page.click('.btn.grand');
+    const closed = async (who, when) => {
+      await h.page.waitForSelector('.passage');
+      h.is(await h.page.locator('h1').innerText(), who, when);
+      h.is(await h.page.locator('[data-hand], .carte').count(), 0, `cards on the page, ${when}`);
+    };
+    const itsMe = async () => {
+      await h.page.waitForTimeout(250);
+      await h.page.click('text=C’est moi');
+      await h.mine();
+    };
+    await closed(/Naledi/, 'at the start');
+    // Too soon: a second tap meant for Confirm.
+    await h.page.evaluate(() => document.querySelector('.passage .btn').click());
+    await itsMe();
+    const first = await h.page.$$eval('[data-hand]', (x) => x.map((e) => e.dataset.hand));
+    await h.play();
+    await closed(/Joueur 2/, 'after a move');
+    await h.page.setViewportSize({ width: 664, height: 390 });
+    await h.page.setViewportSize({ width: 390, height: 664 });
+    await closed(/Joueur 2/, 'after turning the phone');
+    await itsMe();
+    h.is(await h.say(), /^Naledi a /, 'the last move is told');
+    const second = await h.page.$$eval('[data-hand]', (x) => x.map((e) => e.dataset.hand));
+    h.is(second.some((c) => first.includes(c)), false, 'another hand');
+    // Another app, then back.
+    await h.page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await closed(/Joueur 2/, 'after leaving the page');
+    await itsMe();
+    await h.page.goBack();
+    await h.page.waitForSelector('.accueil');
+    h.is(await h.page.locator('.fiche h2').innerText(), 'Naledi contre Joueur 2', 'the saved game');
+    await h.page.reload();
+    await h.page.click('text=Reprendre');
+    await closed(/Joueur 2/, 'after resuming');
+    await itsMe();
+    await h.play();
+    await closed(/Naledi/, 'after the second move');
   }),
   step('four players: seats, characters, a few moves, then back to the same game', async (h) => {
     await h.open('?graine=12&vitesse=6');

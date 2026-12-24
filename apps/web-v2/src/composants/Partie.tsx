@@ -2,17 +2,17 @@
 // which catches up one move at a time through jeu/scene.ts.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { cardName, takeoverFrom, type Build, type Move, type State } from '@kassino/engine';
+import { RANK, cardName, takeoverFrom, type Build, type Move, type State } from '@kassino/engine';
 import type { Level } from '@kassino/bots';
 import { askBot, type BotMove } from '../../../web/src/game/ai.ts';
 import { useFit } from '../jeu/ajuster.ts';
 import { placeOf, seatAt, tableOf } from '../jeu/convives.ts';
 import { attachDrag } from '../jeu/glisser.ts';
 import { addResult, onOtherTab, recordKey, saveGame, type Settings } from '../jeu/memoire.ts';
-import { begun, botSeed, harm, justAfter, lossesOf, nextSlot, places, playOn, resultOf, roundOf, showNext, type Game, type Loss, type Shown } from '../jeu/partie.ts';
+import { begun, botSeed, harm, justAfter, lossesOf, nextSlot, places, playOn, resultOf, rewind, roundOf, showNext, type Game, type Loss, type Shown } from '../jeu/partie.ts';
 import { linesOf, repliesOf, type Mood, type ReplyKind } from '../jeu/personnages.ts';
 import { buttonFaces, composing } from '../jeu/phrase.ts';
-import { showAt, type Box } from '../jeu/plan.ts';
+import { isWide, showAt, type Box } from '../jeu/plan.ts';
 import { scripted } from '../jeu/positions.ts';
 import { useLayer } from '../jeu/retour.ts';
 import { DUEL, ROUND, Stage, tellDeal, tellMove, tellSweep } from '../jeu/scene.ts';
@@ -40,6 +40,9 @@ export interface PartieProps {
   answers?: ((m: Move) => boolean)[];
   onHome: () => void;
   onEnd: (g: Game) => void;
+  /** Two people on one phone: what comes after the person's move, instead of a computer's turn. */
+  pass?: (g: Game) => void;
+  onMoved?: (g: Game) => void;
 }
 
 /** What is on screen: the game up to the last move told, and the table as it stands at this beat. */
@@ -53,7 +56,7 @@ type Says = ({ kind: 'coup' | 'line' | 'cry' | 'announce'; i: number; seat: numb
 type Line = (lang: Settings['lang']) => string[];
 type Panel = 'menu' | 'journal' | 'rules' | 'counter' | { build: Build } | null;
 
-export function Partie({ game, fresh, speed, settings, setSettings, touches, answers, onHome, onEnd }: PartieProps) {
+export function Partie({ game, fresh, speed, settings, setSettings, touches, answers, onHome, onEnd, pass, onMoved }: PartieProps) {
   const t = TEXTS[settings.lang];
   const { help } = settings;
   const me = game.saved.seat;
@@ -69,7 +72,9 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const names = useMemo(() => namesIn(settings.lang), [namesIn, settings.lang]);
 
   const truth = useRef(game);
-  const [screen, setScreen] = useState<Screen>({ g: game, x: game.shown });
+  /** One phone for two: the screen opens before the other's last move, and tells it again. */
+  const [opening] = useState(() => (pass && game.log.length ? rewind(game) : game));
+  const [screen, setScreen] = useState<Screen>({ g: opening, x: opening.shown });
   const [phase, setPhase] = useState<'mine' | 'moving'>('moving');
   const [turn, setTurn] = useState<Turn>(EMPTY);
   /** Marks of the person's own move, kept on the table while it is told. */
@@ -224,11 +229,12 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   const keep = (g: Game) => {
     truth.current = g;
+    onMoved?.(g);
     if (g.test) return;
     // Until the person plays, the game left on the home screen stays there. The last one stays until its score is seen.
     if (begun(g)) saveGame(g.saved);
     // A game that another level finished says nothing about this one.
-    if (g.s.done && !g.saved.standIn) {
+    if (g.s.done && !g.saved.standIn && !g.saved.people) {
       const r = resultOf(g);
       addResult(recordKey(players, (p) => levels[seatAt(p, me, players)]), r.won, r.mine, g.saved.id);
     }
@@ -300,7 +306,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     return ahead.current.answer;
   };
   const thinkAhead = (g: Game) => {
-    if (!g.s.done && g.s.toMove !== me) void think(g);
+    if (!g.s.done && levels[g.s.toMove]) void think(g);
   };
 
   const theirTurns = useCallback(async (script: PartieProps['answers'] = []) => {
@@ -338,7 +344,11 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     stage.current = st;
     let live = true;
     const begin = async () => {
-      if (fresh && !game.log.length) {
+      if (opening !== game) {
+        setSay(() => ['']);
+        await st.wait(500);
+        await tell(opening, game);
+      } else if (fresh && !game.log.length) {
         setSays({ kind: 'start', seat: next });
         setSay(() => ['Cassino 40']);
         // The hand is drawn once its zone is measured, at the end of this same task.
@@ -540,7 +550,11 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     });
     await tell(before, after);
     if (after.s.done) onEnd(after);
-    else await theirTurns();
+    else if (pass) {
+      // Time to see one's own move land, then the phone changes hands.
+      await stage.current!.wait(700);
+      pass(after);
+    } else await theirTurns();
   };
   // The first time a build is offered, a note on the table says what building is, where the build will lie.
   const newBuild = help && view && turn.card !== null && !s.builds.some((b) => b.owner === me || b.owner === partner) ? view.options.find((m) => m.type === 'build') : undefined;
@@ -580,6 +594,34 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     e.preventDefault();
     all[(all.indexOf(at) + step + all.length) % all.length].focus();
   };
+  // Shortcuts of a real keyboard, on a computer only: they are listed in the Rules.
+  const shortcut = useRef<(e: KeyboardEvent) => void>(() => {});
+  shortcut.current = (e) => {
+    if (!wide || panel || e.ctrlKey || e.metaKey || e.altKey || root.current!.querySelector('.phrases')) return;
+    const rank = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
+    if (rank !== undefined) {
+      // The key's place, not its letter: 1 to 9 work without Shift on a French keyboard.
+      const same = s.hands[me].filter((c) => RANK[c] === (Number(rank) || 10)).sort((a, b) => a - b);
+      if (!same.length) return;
+      const card = same[(same.indexOf(turn.card ?? -1) + 1) % same.length];
+      if (card !== turn.card) onHand(card);
+      root.current!.querySelector<HTMLElement>(`[data-hand="${card}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    const key = e.key.toUpperCase();
+    if (key === t.keys.confirm) {
+      if (faces.length === 1) void confirm(faces[0]);
+      // Several moves: the choice stays the person's.
+      else root.current!.querySelector<HTMLElement>('.actions .btn')?.focus({ preventScroll: true });
+    } else if (key === t.keys.hint && help) void hint();
+    else if (key === t.keys.rules) setPanel('rules');
+    else if (key === t.keys.menu) setPanel('menu');
+  };
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => !e.repeat && shortcut.current(e);
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, []);
   // One Tab stop per group: the table, the hand, the buttons.
   useLayoutEffect(() => {
     for (const group of ['table', 'main', 'valider', 'dire']) {
@@ -632,7 +674,9 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   let bubble = '';
   const speaker = says ? levels[says.seat] : '';
-  if (says?.kind === 'start') bubble = linesOf(speaker, settings.lang, 'start')[game.saved.seed % 3];
+  // People speak for themselves.
+  if (!speaker) bubble = '';
+  else if (says?.kind === 'start') bubble = linesOf(speaker, settings.lang, 'start')[game.saved.seed % 3];
   else if (says?.kind === 'reply') bubble = repliesOf(speaker, settings.lang, says.q)[says.pick];
   else if (says) {
     const e = screen.g.log[says.i];
@@ -701,7 +745,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
           {bigCry && <strong className="cri" aria-hidden="true">{t.cries.haibo}</strong>}
         </section>
 
-        {sizes.table.w > 0 && <Dire corner={tablePlan(sizes.table, screen.x).corner} onSay={talkNow} t={t} />}
+        {sizes.table.w > 0 && !pass && <Dire corner={tablePlan(sizes.table, screen.x).corner} onSay={talkNow} t={t} />}
 
         <Phrase lines={lines} t={t} refused={refused} width={sizes.w} />
 
@@ -804,5 +848,3 @@ function useSizes(root: React.RefObject<HTMLElement | null>, table: React.RefObj
   }, [root, table, hand]);
   return sizes;
 }
-/** Same limits as the "large" rules of style.css. */
-export const isWide = () => typeof innerWidth !== 'undefined' && innerWidth >= 1000 && innerHeight >= 480;

@@ -3,7 +3,7 @@ import type { Texts } from '../textes.ts';
 import { Icon, Rich } from './dessins.tsx';
 
 /** Classes of style.css, from two large lines to three small ones. */
-const SIZES = ['', 'petite', 'menue'];
+const SIZES = ['', 'petite', 'menue', 'infime'];
 
 /** The big sentence: two lines at most, in a height that never changes. The longest wording that fits is kept. */
 export function Phrase({ lines: given, t, refused, width }: { lines: string[]; t: Texts; refused?: boolean; width: number }) {

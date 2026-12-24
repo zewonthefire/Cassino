@@ -45,6 +45,19 @@ export function guestsAt(players: Players, levelAt: (p: Place) => string): Guest
   return out;
 }
 
+/** Somebody playing on this same phone: their number, and their name if they gave one. */
+export interface Person {
+  n: 1 | 2;
+  name: string;
+}
+const PEOPLE_COLOURS = { 1: SEAT_COLOURS.droite, 2: SEAT_COLOURS.gauche };
+/** Drawn as a round token with their initial: `level` starts with "@" (see Face). */
+export function personGuest(p: Person): Guest {
+  const name = { fr: p.name || `Joueur ${p.n}`, en: p.name || `Player ${p.n}` };
+  return { place: 'face', level: `@${p.name ? p.name[0].toUpperCase() : p.n}`, name, colour: PEOPLE_COLOURS[p.n] };
+}
+export const personAt = (g: Pick<Saved, 'people'>, seat: number): Guest => personGuest(g.people![seat]);
+
 export interface Table {
   players: Players;
   me: number;
@@ -54,8 +67,9 @@ export interface Table {
   partner: number | null;
 }
 
-export function tableOf(g: Pick<Saved, 'players' | 'seat' | 'levels' | 'teams'>): Table {
+export function tableOf(g: Pick<Saved, 'players' | 'seat' | 'levels' | 'teams' | 'people'>): Table {
   const { players, seat: me } = g;
+  if (g.people) return { players, me, guests: g.people.map((_, seat) => (seat === me ? null : personAt(g, seat))), partner: null };
   const around = guestsAt(players, (p) => g.levels[seatAt(p, me, players)]);
   const guests = g.levels.map((_, seat) => around.find((x) => x.place === placeOf(seat, me, players)) ?? null);
   const partner = g.teams.findIndex((team, seat) => seat !== me && team === g.teams[me]);

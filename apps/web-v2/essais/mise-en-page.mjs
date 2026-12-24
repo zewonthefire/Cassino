@@ -1,4 +1,4 @@
-// Layout check in a real browser, at seven window sizes, then with text enlarged by 130 % on the narrowest phone. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`.
+// Layout check in a real browser, at eight window sizes, then with text enlarged by 130 % on the narrowest phone. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`.
 //   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots] [one size, as 360x560]
 // Fails when something overflows, when the table, the hand or Confirm moves between two states, when a target
 // is too small, when a sentence, a button or a card label is cut, or when a button of any move of thirty whole
@@ -10,8 +10,8 @@ import { serve } from './serveur.mjs';
 import { rowsOfButtons } from './boutons.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [412, 915], [1280, 610], [1280, 800]];
-const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'quatre-joueurs', 'quatre-constructions', 'perte-double', 'main-13'];
+const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [412, 915], [1024, 640], [1280, 610], [1280, 800]];
+const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'quatre-joueurs', 'quatre-constructions', 'perte-double', 'main-13', 'passage'];
 const shots = process.argv[2] === '-' ? undefined : process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 
@@ -56,7 +56,7 @@ function measure() {
   };
   inside('.phrase p', '.phrase');
   // Nothing to read is smaller than 12 px; the figures drawn on cards have their own size.
-  for (const e of document.querySelectorAll('.accueil *, .partie *')) {
+  for (const e of document.querySelectorAll('.accueil *, .partie *, .passage *')) {
     if (e.closest('.carte, svg, .calque, .lu, .essai, .objet') || !e.checkVisibility({ visibilityProperty: true })) continue;
     if ([...e.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 11.99) out.faults.push(`${getComputedStyle(e).fontSize} text: ${id(e)}`);
   }
@@ -70,7 +70,8 @@ function measure() {
   // The button that talks: always there, never over a card or a build, nor under one.
   const talk = document.querySelector('.parler');
   if (document.querySelector('.partie')) {
-    if (!talk) out.faults.push('no button to talk');
+    // Two people on one phone talk to each other.
+    if (!talk) out.faults.push(...(document.querySelector('.portrait .jeton') ? [] : ['no button to talk']));
     else {
       const b = box(talk);
       out.zones.parler = [b.left, b.top, b.width, b.height].map(Math.round);
@@ -149,6 +150,7 @@ async function size([w, h, k = 1]) {
     check(!faults.length, where(name), faults.join('; '));
     if (Object.keys(z).length) {
       zones ??= z;
+      if (!z.parler) z.parler = zones.parler;
       check(JSON.stringify(z) === JSON.stringify(zones), where(name), `moved: ${JSON.stringify(z)} instead of ${JSON.stringify(zones)}`);
     }
     if (shots) await page.screenshot({ path: join(shots, `${w}x${h}${k === 1 ? '' : '-grand'}-${name}.jpg`), type: 'jpeg', quality: 80 });
@@ -171,14 +173,22 @@ async function size([w, h, k = 1]) {
       }
       await look(`accueil-${n}-${lang}`);
     }
+    await page.click('.nombre button:nth-child(4)');
+    await look(`accueil-ici-${lang}`);
     await page.click('.langue');
   }
   for (const lang of ['fr', 'en']) {
     if (lang === 'en') await page.evaluate(() => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ ...JSON.parse(localStorage.getItem('cassino40.v2.reglages')), lang: 'en' })));
     for (const p of POSITIONS) {
       await page.goto(`${base}?position=${p}&vitesse=20`);
+      if (p === 'passage') {
+        if (k !== 1) await page.evaluate(enlarge, k);
+        await look(`${p}-ecran-${lang}`);
+        check(!(await page.locator('[data-hand]').count()), where(p), 'a hand is on the page before "It\u2019s me"');
+        await page.click('.passage .btn');
+      }
       await mine();
-      if (k !== 1) await page.evaluate(enlarge, k);
+      if (k !== 1 && p !== 'passage') await page.evaluate(enlarge, k);
       await page.waitForTimeout(80);
       await look(`${p}-${lang}`);
       // Every hand card in turn, then the first table card: the longest sentences and buttons.

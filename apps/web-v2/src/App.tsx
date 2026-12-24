@@ -2,12 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'reac
 import type { Move } from '@kassino/engine';
 import { Accueil } from './composants/Accueil.tsx';
 import { Icon } from './composants/dessins.tsx';
+import { Duo } from './composants/Duo.tsx';
 import { Fin } from './composants/Fin.tsx';
 import { Rules, Sheet } from './composants/Panneaux.tsx';
 import { Partie } from './composants/Partie.tsx';
-import { placeOf, placesOf, type Place, type Players } from './jeu/convives.ts';
+import { placeOf, placesOf, type Person, type Place, type Players } from './jeu/convives.ts';
 import { loadGame, loadRecord, loadSettings, onOtherTab, saveGame, saveSettings, type Settings } from './jeu/memoire.ts';
-import { begun, newGame, nextSeat, restore, type Game } from './jeu/partie.ts';
+import { begun, newGame, nextPeople, nextSeat, restore, type Game } from './jeu/partie.ts';
 import { loadPosition } from './jeu/positions.ts';
 import { warmUp } from './jeu/reseau.ts';
 import { setSound } from './jeu/son.ts';
@@ -30,7 +31,7 @@ function firstScreen(settings: Settings): Screen {
   if (!p) return home();
   const levels = p.levels ?? ['', settings.level === 'rookie' ? 'regular' : settings.level];
   const players = levels.length as Players;
-  return { at: 'game', key: 0, game: restore({ v: 1, players, teams: p.s.teams ?? [0, 1], seed: seed ?? 1, seat: 0, levels, preset: 'khasino', deck: [], moves: [] }, p.s), fresh: false, touches: p.touches, answers: p.answers };
+  return { at: 'game', key: 0, game: restore({ v: 1, players, teams: p.s.teams ?? [0, 1], seed: seed ?? 1, seat: 0, levels, preset: 'khasino', deck: [], moves: [], ...(p.people && { people: p.people }) }, p.s), fresh: false, touches: p.touches, answers: p.answers };
 }
 
 /** The saved game, if it still replays: a rule change may have made one of its moves illegal. */
@@ -53,7 +54,7 @@ function home(): Screen {
 }
 
 export function App() {
-  const [settings, setSettings] = useState(() => ({ ...loadSettings(), ...(query.has('table') && { table: knownTable(query.get('table')) }), ...(playersAsked && { players: playersAsked }) }));
+  const [settings, setSettings] = useState(() => ({ ...loadSettings(), ...(query.has('table') && { table: knownTable(query.get('table')) }), ...(playersAsked && { players: playersAsked, here: false }) }));
   const [screen, setScreen] = useState<Screen>(() => firstScreen(settings));
   const [rules, setRules] = useState(false);
   const t = TEXTS[settings.lang];
@@ -70,30 +71,35 @@ export function App() {
   }, [settings.table]);
 
   const saved = useMemo(() => (screen.at === 'home' ? savedGame() : null), [screen]);
+  const showEnd = useCallback((game: Game) => setScreen({ at: 'end', game }), []);
   const goHome = useCallback(() => setScreen(home()), []);
   // Another tab played on: the home screen shows the game as it is now.
   useEffect(() => onOtherTab(() => setScreen((x) => (x.at === 'home' ? home() : x))), []);
   const levelAt = (p: Place) => (settings.players === 2 ? settings.level : (settings.others[p] ?? settings.level));
   const play = (level: string | ((p: Place) => string), players: Players, seat?: number) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level, players, preset: settings.preset, seed, seat }), fresh: true });
   // A network takes seconds to load on a slow line: it starts as soon as the character sits down.
+  const playHere = (people: Person[]) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level: '', preset: settings.preset, seed, seat: 0, people }), fresh: true });
   const waiting = saved ? [...new Set(saved.saved.levels)].join() : '';
   const chosen = [...new Set(placesOf(settings.players).slice(1).map(levelAt))].join();
   useEffect(() => {
     if (screen.at !== 'home') return;
     if (saved) for (const l of waiting.split(',').filter(Boolean)) warmUp(l, saved.saved.players, saved.saved.preset);
-    for (const l of chosen.split(',')) warmUp(l, settings.players, settings.preset);
+    if (!settings.here) for (const l of chosen.split(',')) warmUp(l, settings.players, settings.preset);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen.at, waiting, chosen, settings.players, settings.preset]);
+  }, [screen.at, waiting, chosen, settings.players, settings.here, settings.preset]);
 
   return (
     <>
       {screen.at === 'home' && (
         <div inert={rules}>
-          <Accueil settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => play(levelAt, settings.players)} onResume={() => saved && setScreen({ at: 'game', key: Date.now(), game: saved, fresh: false })} onRules={() => setRules(true)} />
+          <Accueil settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim() }))) : play(levelAt, settings.players))} onResume={() => saved && setScreen({ at: 'game', key: Date.now(), game: saved, fresh: false })} onRules={() => setRules(true)} />
         </div>
       )}
-      {screen.at === 'game' && (
-        <Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answers={screen.answers} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={(game) => setScreen({ at: 'end', game })} />
+      {screen.at === 'game' && screen.game.saved.people && (
+        <Duo key={screen.key} game={screen.game} fresh={screen.fresh} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={showEnd} />
+      )}
+      {screen.at === 'game' && !screen.game.saved.people && (
+        <Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answers={screen.answers} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={showEnd} />
       )}
       {screen.at === 'end' && (
         <Fin
@@ -102,6 +108,7 @@ export function App() {
           record={loadRecord()}
           onHome={() => setScreen({ at: 'home' })}
           onAgain={(level) => {
+            if (screen.game.saved.people) return playHere(nextPeople(screen.game));
             const { players, seat, levels } = screen.game.saved;
             if (level) setSettings({ ...settings, level });
             // The same people keep their places around the person, whoever leads.

@@ -110,7 +110,16 @@ export interface Texts {
   lastMove: (sentence: string) => string;
   players: string;
   modes: { two: string; three: string; four: string; here: string };
-  soon: string;
+  /** Two people on one phone. */
+  pair: { title: string; about: string; name: (n: number) => string; newGame: string };
+  facingPair: (a: string, b: string) => string;
+  resumePair: (deal: number, a: string, x: number, b: string, y: number) => string;
+  passTo: (name: string) => string;
+  /** Under it: who just played, and that the move will be shown. */
+  passAfter: (name: string) => string;
+  passFirst: string;
+  itsMe: string;
+  verdictPair: (first: string, a: number, b: number) => string;
   tables: { title: string } & Record<TableLook, string>;
   opponent: string;
   rules: string;
@@ -237,6 +246,9 @@ export interface Texts {
   /** One section per picture of Panneaux.tsx, for the rules in use. */
   rulesList: (rules: Facts) => { title: string; text: string; lines?: string[] }[];
   presets: { title: string; name: Record<Preset, string>; intro: string; changes: (rules: Facts) => string[] };
+  /** One letter each, on a computer. */
+  keys: { confirm: string; hint: string; rules: string; menu: string };
+  keyboard: { title: string; list: [keys: string[], what: string][] };
   suits: string[];
   ace: string;
 }
@@ -275,7 +287,14 @@ const fr: Texts = {
   lastMove: (x) => `Dernier coup : ${x}`,
   players: 'Joueurs',
   modes: { two: '2', three: '3', four: '4, en équipe', here: 'À deux ici' },
-  soon: 'bientôt',
+  pair: { title: 'Vos prénoms, si vous voulez', about: 'Un seul téléphone. Vous vous le passez à chaque tour : personne ne voit la main de l’autre.', name: (n) => `Joueur ${n}`, newGame: 'Nouvelle partie à deux ici' },
+  facingPair: (a, b) => `${a} contre ${b}`,
+  resumePair: (d, a, x, b, y) => `Donne ${d} sur 2. ${a} : ${fr.cards(x)}. ${b} : ${fr.cards(y)}.`,
+  passTo: (n) => `Passe le téléphone à ${n}`,
+  passAfter: (n) => `${n} vient de jouer. Son coup te sera montré d’abord.`,
+  passFirst: 'La partie commence par toi.',
+  itsMe: 'C’est moi',
+  verdictPair: (n, a, b) => (a === b ? `Égalité, ${a} partout` : `${n} gagne ${a} à ${b}`),
   tables: { title: 'La table', grenadine: 'Grenadine', vert: 'Tapis vert', ancienne: 'À l’ancienne' },
   opponent: 'Adversaire',
   rules: 'Règles',
@@ -558,6 +577,22 @@ const fr: Texts = {
         rules.fiveSpades && '5 piques ou plus valent 1 point, au lieu de 2 pour le plus de piques.',
       ].filter((x) => x !== false),
   },
+  keys: { confirm: 'V', hint: 'I', rules: 'R', menu: 'M' },
+  keyboard: {
+    title: 'Au clavier',
+    list: [
+      [['1', '9'], 'Choisir la carte de cette valeur. Encore : la suivante.'],
+      [['0'], 'Choisir un 10.'],
+      [['Tab'], 'Passer de la table à la main, puis à Valider.'],
+      [['←', '→'], 'Aller d’une carte à l’autre.'],
+      [['Entrée'], 'Toucher la carte ou le bouton.'],
+      [['V'], 'Valider.'],
+      [['Échap'], 'Annuler le coup préparé.'],
+      [['I'], 'Demander un indice.'],
+      [['R'], 'Ouvrir les règles.'],
+      [['M'], 'Ouvrir le menu.'],
+    ],
+  },
   suits: ['pique', 'cœur', 'carreau', 'trèfle'],
   ace: 'as',
 };
@@ -637,7 +672,14 @@ const en: Texts = {
   lastMove: (x) => `Last move: ${x}`,
   players: 'Players',
   modes: { two: '2', three: '3', four: '4, in teams', here: 'Same phone' },
-  soon: 'soon',
+  pair: { title: 'Your names, if you like', about: 'One phone. You pass it on after each turn, so nobody sees the other’s hand.', name: (n) => `Player ${n}`, newGame: 'New game on this phone' },
+  facingPair: (a, b) => `${a} against ${b}`,
+  resumePair: (d, a, x, b, y) => `Deal ${d} of 2. ${a}: ${en.cards(x)}. ${b}: ${en.cards(y)}.`,
+  passTo: (n) => `Pass the phone to ${n}`,
+  passAfter: (n) => `${n} just played. You will see that move first.`,
+  passFirst: 'You start this game.',
+  itsMe: 'It’s me',
+  verdictPair: (n, a, b) => (a === b ? `A draw, ${a} each` : `${n} wins ${a} to ${b}`),
   tables: { title: 'Table', grenadine: 'Grenadine', vert: 'Green baize', ancienne: 'Old school' },
   opponent: 'Opponent',
   rules: 'Rules',
@@ -918,6 +960,22 @@ const en: Texts = {
         !rules.cardOnTop && 'The smallest card captured ends on top of the pile, not the one that captured.',
         rules.fiveSpades && '5 spades or more score 1 point, instead of 2 for most spades.',
       ].filter((x) => x !== false),
+  },
+  keys: { confirm: 'C', hint: 'H', rules: 'R', menu: 'M' },
+  keyboard: {
+    title: 'With the keyboard',
+    list: [
+      [['1', '9'], 'Choose the card of that value. Again: the next one.'],
+      [['0'], 'Choose a 10.'],
+      [['Tab'], 'Go from the table to your hand, then to Confirm.'],
+      [['←', '→'], 'Go from card to card.'],
+      [['Enter'], 'Touch the card or the button.'],
+      [['C'], 'Confirm.'],
+      [['Esc'], 'Cancel the move you prepared.'],
+      [['H'], 'Ask for a hint.'],
+      [['R'], 'Open the rules.'],
+      [['M'], 'Open the menu.'],
+    ],
   },
   suits: ['spades', 'hearts', 'diamonds', 'clubs'],
   ace: 'ace',

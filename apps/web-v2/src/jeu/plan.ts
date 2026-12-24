@@ -2,6 +2,9 @@
 // so a card never changes place. Pure function, tested without a browser (test/partie.test.ts).
 import type { Place } from './convives.ts';
 
+/** A computer's window: same limits as the "large" rules of style.css. */
+export const isWide = () => typeof innerWidth !== 'undefined' && innerWidth >= 1024 && innerHeight >= 480;
+
 export interface Box {
   x: number;
   y: number;
@@ -175,7 +178,9 @@ function round(W: number, H: number, most: number): TablePlan {
   const corner: Box = { x: EDGE, y: H - EDGE - CORNER, w: CORNER, h: CORNER };
   const bh = H < 236 ? 52 : H < 290 ? 64 : H < 400 ? 72 : 84;
   const gap = 6;
-  const half = (W - 2 * PAD - 8) / 2;
+  // On a wide table the four places stay close to the middle.
+  const half = Math.min((W - 2 * PAD - 8) / 2, 380);
+  const edge = (W - 2 * half - 8) / 2;
   const looseTop = PAD + 2 * bh + gap + AIR;
   const room = H - PAD - looseTop;
   // A second row of loose cards when it keeps its height; the corner then only takes a place of the lower one.
@@ -193,9 +198,9 @@ function round(W: number, H: number, most: number): TablePlan {
   const x0 = left + (free - (cols * cw + (cols - 1) * air)) / 2;
   const place = (i: number): Box => ({ x: x0 + (i % cols) * (cw + air), y: top + Math.floor(i / cols) * step, w: cw, h: ch });
   const cells = Array.from({ length: cols * rows }, (_, i) => place(i)).filter((b) => !meets(b, corner, 2));
-  const head = bh < 60 ? 42 : bh < 80 ? 48 : 56;
+  const head = wide ? 70 : bh < 60 ? 42 : bh < 80 ? 48 : 56;
   const title = bh < 60 ? 14 : 16;
-  const at = (p: Place): Box => ({ x: PAD + SPOTS[p][0] * (half + 8), y: PAD + SPOTS[p][1] * (bh + gap), w: half, h: bh });
+  const at = (p: Place): Box => ({ x: edge + SPOTS[p][0] * (half + 8), y: PAD + SPOTS[p][1] * (bh + gap), w: half, h: bh });
   const card = { w: Math.round((bh - 10 - title) * 0.74), h: bh - 10 - title };
   return {
     cols,

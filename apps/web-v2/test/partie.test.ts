@@ -1,9 +1,9 @@
 // Games around the engine: saving, what is drawn, the table's layout, the prepared positions, the words.
 import { describe, expect, it } from 'vitest';
 import { Rng, exactMoveKey, legalMovesExhaustive, mix, score, teamOf, type State } from '@kassino/engine';
-import { ONE_ROW, newGame, nextSlot, justAfter, lossesOf, nextSeat, places, playOn, restore, resultOf, roundOf, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
+import { ONE_ROW, newGame, nextSlot, justAfter, lossesOf, nextPeople, nextSeat, places, playOn, restore, rewind, resultOf, roundOf, showFirst, showNext, type Game, type Shown } from '../src/jeu/partie.ts';
 import { guestsAt, placeOf, placesOf, seatAt, tableOf, type Place, type Players } from '../src/jeu/convives.ts';
-import { recordKey } from '../src/jeu/memoire.ts';
+import { cleanName, recordKey } from '../src/jeu/memoire.ts';
 import { linesOf } from '../src/jeu/personnages.ts';
 import { planTable, showAt, type Box } from '../src/jeu/plan.ts';
 import { POSITION_NAMES, flaws, loadPosition } from '../src/jeu/positions.ts';
@@ -275,6 +275,24 @@ describe('around the table', () => {
       expect(new Set(guests.map((g) => g.name.en)).size).toBe(3);
     }
     expect(guestsAt(3, () => 'regular').map((g) => g.name)).toEqual([{ fr: 'Virgule', en: 'Digit' }, { fr: 'Virgule bis', en: 'Digit II' }]);
+  });
+
+  it('two people on one phone: names, the move before, and who leads next', () => {
+    const people = [{ n: 1 as const, name: 'Naledi' }, { n: 2 as const, name: '' }];
+    let g = newGame({ level: '', people, seat: 0, seed: 8 });
+    expect(g.saved.levels).toEqual(['', '']);
+    expect(tableOf(g.saved).guests[1]?.name).toEqual({ fr: 'Joueur 2', en: 'Player 2' });
+    expect(tableOf({ ...g.saved, seat: 1 }).guests[0]?.name.fr).toBe('Naledi');
+    while (!g.s.done) {
+      const before = g;
+      g = playOn(g, legalMovesExhaustive(g.s)[0]);
+      expect(rewind(g).s).toEqual(before.s);
+      expect(rewind(g).shown).toEqual(before.shown);
+    }
+    expect(voices(g.log, 0, g.saved.levels).every((v) => !v.line && !v.cry && !v.slap)).toBe(true);
+    const [a, b] = score(g.s);
+    expect(nextPeople(g)[0].n).toBe(a > b ? 2 : 1);
+    expect(['  Léa  Marie-Louise', 'A♠ <b>', 7].map(cleanName)).toEqual(['Léa Marie-Lo', 'A b', '']);
   });
 
   it('keeps one record per table, whichever side the opponents sit on', () => {

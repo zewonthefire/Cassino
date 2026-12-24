@@ -2,14 +2,15 @@
 
 A new interface for the same game: the rules (`packages/engine`) and the computer players (`packages/bots`) are
 shared with `apps/web`, which stays as it is. This version plays with two, three or four players,
-you against the computers, with a computer partner across the table at four.
+you against the computers, with a computer partner across the table at four; or two people passing one
+phone.
 
 ```
 npm install                              # once, at the root
 npm run dev -w @kassino/web-v2           # while working
 npm run build -w @kassino/web-v2         # writes apps/web-v2/dist, which works from any folder
 npx vitest run apps/web-v2               # tests
-node apps/web-v2/essais/mise-en-page.mjs # layout at seven window sizes and with larger text (build first)
+node apps/web-v2/essais/mise-en-page.mjs # layout at eight window sizes and with larger text (build first)
 node apps/web-v2/essais/gestes.mjs       # drag, keyboard, resume, sheets, in a real browser (build first)
 ```
 
@@ -44,6 +45,7 @@ Positions:
 | `quatre-joueurs` | Four players: your partner's build and a locked one against you |
 | `quatre-constructions` | Four players: every place taken, two builds summed up |
 | `perte-double` | Four players: a card is stolen from you, then your build is taken, in the same round |
+| `passage` | Two people on one phone: the screen between two turns |
 | `main-13` | Three players: a full hand of 13 cards |
 
 ## Layout of the code
@@ -59,6 +61,7 @@ Positions:
 | `src/jeu/retour.ts` | What Escape and the phone's back button close |
 | `src/jeu/ajuster.ts` | Labels that get smaller when the phone enlarges text |
 | `src/jeu/tables.ts`, `src/composants/Tapis.tsx` | The three tables; their colours are in `src/style.css`, their contrasts in `test/couleurs.test.ts` |
+| `src/composants/Duo.tsx` | Two people on one phone: no hand is on the page before "It's me" |
 | `src/composants/Dire.tsx` | The button that talks |
 | `src/jeu/glisser.ts`, `son.ts`, `voix.ts`, `personnages.ts` | Dragging, sounds, table talk, characters |
 | `src/jeu/positions.ts` | The prepared tables above |

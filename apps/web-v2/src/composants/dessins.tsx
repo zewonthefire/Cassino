@@ -103,6 +103,16 @@ export function Card({ c, t, className, style, body, ref }: { c: number; t: Text
 
 /** `colour`: another skin, for a character who sits twice at the same table. */
 export function Face({ level, mood = '', colour, className = '' }: { level: string; mood?: Mood; colour?: string; className?: string }) {
+  // A person on this phone: a round token with their initial.
+  if (level[0] === '@')
+    return (
+      <span className={`visage jeton ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46" fill={colour} stroke="var(--encre)" strokeWidth="4" />
+          <text x="50" y="68" textAnchor="middle" fill="var(--encre)">{level.slice(1)}</text>
+        </svg>
+      </span>
+    );
   const p = personaOf(level);
   // Drawings from personnages.ts, never text from outside.
   return <span className={`visage ${className}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: faceSvg(p.drawing, mood, colour ?? p.colour) }} />;

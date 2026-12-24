@@ -1,7 +1,7 @@
 // One game: its deal, its moves, what is saved, and what is shown on the table. Pure logic, no React.
 import { POINTS, Rng, apply, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, opponentsOf, score, takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
 import type { Preset } from '@kassino/engine';
-import { placeOf, type Place, type Players } from './convives.ts';
+import { placeOf, type Person, type Place, type Players } from './convives.ts';
 
 export interface Entry {
   seat: number;
@@ -20,8 +20,10 @@ export interface Saved {
   teams: number[];
   /** The person's seat; seat 0 leads. */
   seat: number;
-  /** The level of each seat; empty for the person's. */
+  /** The level of each seat; empty for a person. */
   levels: string[];
+  /** Two people on one phone, by seat. `seat` is then whoever holds it. */
+  people?: Person[];
   /** A level could not load and another one played for it: the game does not count. */
   standIn?: boolean;
   preset: Preset;
@@ -52,12 +54,12 @@ export const freshSeed = () => (Math.random() * 2 ** 32) >>> 0;
 const TEAMS: Record<Players, number[]> = { 2: [0, 1], 3: [0, 1, 2], 4: [0, 1, 0, 1] };
 
 /** `level`: one for everybody, or one for each place around the table. */
-export function newGame(o: { level: string | ((p: Place) => string); players?: Players; preset?: Preset; seed?: number; seat?: number }): Game {
+export function newGame(o: { level: string | ((p: Place) => string); players?: Players; preset?: Preset; seed?: number; seat?: number; people?: Person[] }): Game {
   const seed = o.seed ?? freshSeed();
   const players = o.players ?? 2;
   const seat = o.seat ?? (players === 2 ? (seed & 1 ? 0 : 1) : seed % players);
-  const levels = TEAMS[players].map((_, x) => (x === seat ? '' : typeof o.level === 'string' ? o.level : o.level(placeOf(x, seat, players))));
-  const saved: Saved = { v: 1, id: `${Date.now().toString(36)}${freshSeed().toString(36)}`, players, teams: TEAMS[players], seed, seat, levels, preset: o.preset ?? 'khasino', deck: new Rng(seed).shuffle(fullDeck()), moves: [] };
+  const levels = TEAMS[players].map((_, x) => (o.people || x === seat ? '' : typeof o.level === 'string' ? o.level : o.level(placeOf(x, seat, players))));
+  const saved: Saved = { v: 1, id: `${Date.now().toString(36)}${freshSeed().toString(36)}`, players, teams: TEAMS[players], seed, seat, levels, preset: o.preset ?? 'khasino', deck: new Rng(seed).shuffle(fullDeck()), moves: [], ...(o.people && { people: o.people }) };
   return restore(saved);
 }
 
@@ -68,6 +70,9 @@ export function restore(saved: Saved, from?: State): Game {
   for (const m of saved.moves) game = playOn(game, m);
   return game;
 }
+
+/** The game as it was before its last move. */
+export const rewind = (g: Game): Game => restore({ ...g.saved, moves: g.saved.moves.slice(0, -1) }, g.test ? g.start : undefined);
 
 /** Plays a move after checking it against the engine's exhaustive list. */
 export function playOn(g: Game, move: Move): Game {
@@ -187,8 +192,8 @@ export function harm(e: Entry, me: number): number {
 
 /** The seats that play against the person. */
 export const rivals = (g: Game): number[] => opponentsOf(g.s, g.saved.seat);
-/** The person made at least one move: before that there is nothing to come back to. */
-export const begun = (g: Game): boolean => g.log.some((e) => e.seat === g.saved.seat);
+/** A person made at least one move: before that there is nothing to come back to. */
+export const begun = (g: Game): boolean => g.log.some((e) => !g.saved.levels[e.seat]);
 
 export interface Result {
   mine: number;
@@ -208,6 +213,12 @@ export function resultOf(g: Game): Result {
   const mine = points[g.saved.seat];
   const theirs = Math.max(...others);
   return { mine, theirs, rank: 1 + others.filter((x) => x > mine).length, tied: others.includes(mine), won: mine > theirs, first: points.flatMap((x, seat) => (x === Math.max(mine, theirs) ? [seat] : [])) };
+}
+
+/** Two people on one phone: seat 0 leads, so whoever lost sits there next; after a draw nobody moves. */
+export function nextPeople(g: Game): Person[] {
+  const [a, b] = score(g.s);
+  return a > b ? [...g.saved.people!].reverse() : g.saved.people!;
 }
 
 /** The winner deals, so the player on their right leads the next game; after a draw the same seat leads again. */

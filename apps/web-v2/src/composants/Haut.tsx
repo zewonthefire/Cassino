@@ -142,17 +142,18 @@ export function Haut(p: HautProps) {
         {left}
         <div className="lui">
           <div className="portrait">
-            <Face level={g.level} mood={p.mood(seat)} />
+            <Face level={g.level} colour={g.colour} mood={p.mood(seat)} />
             <b>{g.name[t.lang]}</b>
           </div>
           <div className="infos">
             <p className="niveau" data-ajuste>
-              {personaOf(g.level).level[t.lang]} · {t.dealOf(s.deal)}
+              {g.level[0] !== '@' && `${personaOf(g.level).level[t.lang]} · `}
+              {t.dealOf(s.deal)}
               {s.rules.preset === 'pagat' && ' · Pagat'}
             </p>
             <div className="dire">
               {p.bubble && (
-                <p className="bulle">
+                <p className="bulle" data-ajuste>
                   <Rich text={p.bubble.text} t={t} />
                 </p>
               )}

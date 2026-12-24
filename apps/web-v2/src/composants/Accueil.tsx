@@ -2,8 +2,8 @@ import { levelsFor } from '@kassino/bots';
 import type { Preset } from '@kassino/engine';
 import { useRef, useState, type CSSProperties } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
-import { guestsAt, seatAt, tableOf, type Guest, type Place, type Players } from '../jeu/convives.ts';
-import { canSave, recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
+import { guestsAt, personAt, personGuest, seatAt, tableOf, type Guest, type Place, type Players } from '../jeu/convives.ts';
+import { canSave, cleanName, recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
 import { rivals, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
 import { sideOf } from './Haut.tsx';
@@ -68,6 +68,25 @@ function Around({ players, guests, at, onPick, t }: { players: Players; guests: 
   );
 }
 
+/** Two people on one phone: a token each, and a name if they like. */
+function People({ settings, setSettings, t }: { settings: Settings; setSettings: (s: Settings) => void; t: Texts }) {
+  return (
+    <fieldset className="prenoms">
+      <legend>{t.pair.title}</legend>
+      {([1, 2] as const).map((n) => {
+        const g = personGuest({ n, name: settings.people[n - 1] });
+        const set = (name: string) => setSettings({ ...settings, people: settings.people.map((x, i) => (i === n - 1 ? name : x)) as [string, string] });
+        return (
+          <label key={n}>
+            <Face level={g.level} colour={g.colour} />
+            <input type="text" value={settings.people[n - 1]} placeholder={t.pair.name(n)} aria-label={t.pair.name(n)} maxLength={12} autoComplete="off" autoCapitalize="words" spellCheck={false} enterKeyHint="done" onChange={(e) => set(cleanName(e.target.value))} onBlur={(e) => set(cleanName(e.target.value).trim())} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
 interface Props {
   settings: Settings;
   setSettings: (s: Settings) => void;
@@ -83,7 +102,7 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
   useFit(root);
   const t = TEXTS[settings.lang];
   const lang = settings.lang;
-  const { players } = settings;
+  const { players, here } = settings;
   const round = players > 2;
   // The place whose character is being chosen, with three or four players.
   const [spot, setSpot] = useState<Place>('droite');
@@ -95,7 +114,9 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
   const kept = saved ? tableOf(saved.saved) : null;
   const seat = saved?.saved.seat ?? 0;
   const names: Names = { me: seat, of: (x) => kept?.guests[x]?.name[lang] ?? '' };
-  const theirLast = saved?.log.filter((e) => e.seat !== seat).at(-1);
+  const two = saved?.saved.people;
+  // Two people: whose move it was says nothing to whoever picks the phone up.
+  const theirLast = two ? undefined : saved?.log.filter((e) => e.seat !== seat).at(-1);
   const them = saved ? rivals(saved) : [];
   const speaker = theirLast ? kept!.guests[theirLast.seat]! : saved ? kept!.guests[them[0]]! : chosen;
   const score = record[recordKey(players, levelAt)];
@@ -103,6 +124,7 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
   const about = () => {
     if (!saved) return '';
     const { s } = saved;
+    if (two) return t.resumePair(s.deal, personAt(saved.saved, 0).name[lang], s.piles[0].length, personAt(saved.saved, 1).name[lang], s.piles[1].length);
     if (kept!.players === 2) return t.resumeAt(s.deal, s.piles[seat].length, s.piles[them[0]].length);
     if (kept!.players === 4) return t.resumeFour(sideOf(s, seat).cards, sideOf(s, them[0]).cards);
     return t.resumeThree([seat, seatAt('gauche', seat, 3), seatAt('droite', seat, 3)].map((x) => [x === seat ? null : names.of(x), sideOf(s, x).points]));
@@ -119,7 +141,9 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
       <p className="but">
         <b>{t.subtitle}.</b> {canSave() ? t.goal : t.notKept}
       </p>
-      {round ? (
+      {here ? (
+        <People settings={settings} setSettings={setSettings} t={t} />
+      ) : round ? (
         <Around players={players} guests={guests} at={at} onPick={setSpot} t={t} />
       ) : (
         <div className="scene">
@@ -131,9 +155,9 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
       )}
       {saved && kept ? (
         <div className="fiche">
-          <h2>{t.facing(kept.players, them.map(names.of), kept.partner === null ? null : names.of(kept.partner))}</h2>
+          <h2>{two ? t.facingPair(personAt(saved.saved, 0).name[lang], personAt(saved.saved, 1).name[lang]) : t.facing(kept.players, them.map(names.of), kept.partner === null ? null : names.of(kept.partner))}</h2>
           <p>{about()}</p>
-          {theirLast && !round && (
+          {theirLast && !round && !here && (
             <p>
               <Rich text={t.lastMove(t.theirs(theirLast.before, theirLast.move, names)[1])} t={t} />
             </p>
@@ -141,6 +165,11 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
           <button type="button" className="btn grand" data-ajuste onClick={onResume}>
             {canSave() ? t.resume : t.resumeOld}
           </button>
+        </div>
+      ) : here ? (
+        <div className="fiche">
+          <h2>{t.modes.here}</h2>
+          <p>{t.pair.about}</p>
         </div>
       ) : (
         <div className="fiche">
@@ -154,21 +183,20 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
           {round && score && <p className="bilan">{t.recordAgainst(guests.filter((g) => g.place !== 'face').map((g) => g.name[lang]), players === 4 ? guests.find((g) => g.place === 'face')!.name[lang] : null, score.won, score.played)}</p>}
         </div>
       )}
-      <Picker preset={settings.preset} players={players} level={chosen.level} onPick={pick} record={record} t={t} />
+      {!here && <Picker preset={settings.preset} players={players} level={chosen.level} onPick={pick} record={record} t={t} />}
       <div className="nombre" role="radiogroup" aria-label={t.players}>
         {([2, 3, 4] as const).map((n) => (
-          <button type="button" key={n} role="radio" aria-checked={n === players} className={n === players ? 'on' : ''} onClick={() => setSettings({ ...settings, players: n })}>
+          <button type="button" key={n} role="radio" aria-checked={!here && n === players} className={!here && n === players ? 'on' : ''} onClick={() => setSettings({ ...settings, players: n, here: false })}>
             <span data-ajuste="joueurs">{n === 2 ? t.modes.two : n === 3 ? t.modes.three : t.modes.four}</span>
           </button>
         ))}
-        <button type="button" role="radio" aria-checked="false" aria-disabled="true">
+        <button type="button" role="radio" aria-checked={here} className={here ? 'on' : ''} onClick={() => setSettings({ ...settings, players: 2, here: true })}>
           <span data-ajuste="joueurs">{t.modes.here}</span>
-          <small data-ajuste>{t.soon}</small>
         </button>
       </div>
       <TablePicker look={settings.table} onPick={(table) => setSettings({ ...settings, table })} t={t} />
       <button type="button" data-ajuste className={`btn grand${saved ? ' second' : ''}`} onClick={onPlay}>
-        {saved ? t.newGameWith(players, [chosen.name[lang]]) : t.play}
+        {saved && here ? t.pair.newGame : saved ? t.newGameWith(players, [chosen.name[lang]]) : t.play}
       </button>
       <div className="duo">
         <button type="button" onClick={onRules}>

@@ -18,7 +18,7 @@ export function planHand(W: number, H: number, n: number, wide: boolean): HandPl
   const h = H - top - 8;
   const two = !wide && n > 5;
   const per = two ? Math.ceil(n / 2) : n;
-  const gap = wide ? 8 : 5;
+  const gap = wide && W > 800 ? 8 : 5;
   const w = Math.min(wide ? 88 : 78, Math.floor((W - 2 * pad - gap * (Math.max(per, 5) - 1)) / Math.max(per, 5)));
   const band = 44;
   const cards = Array.from({ length: n }, (_, i) => {
@@ -56,7 +56,7 @@ export function Hand({ places, size, wide, t, chosen, possible, tabs, onCard }: 
         const tab = tabs?.get(c);
         const state = c === chosen ? t.state.chosen : possible?.has(c) ? t.state.possible : tab ? [tab.take && t.state.canTake, tab.build && t.state.canBuild].filter(Boolean).join(', ') || t.state.onlyLay : undefined;
         return (
-          <button type="button" key={c} data-hand={c} data-rove="main" className={cardClasses(c, `${plan.short ? 'courte ' : ''}${plan.short && !p.back && p.h < 70 ? 'basse ' : ''}${c === chosen ? 'dedans' : ''} ${possible?.has(c) ? 'cible' : ''}`)} style={style} aria-pressed={c === chosen} aria-label={cardLabel(c, t, state)} onClick={() => onCard(c)}>
+          <button type="button" key={c} data-hand={c} data-rove="main" className={cardClasses(c, `${plan.short ? 'courte ' : ''}${!plan.short && p.w < 58 ? 'mince ' : ''}${plan.short && !p.back && p.h < 70 ? 'basse ' : ''}${c === chosen ? 'dedans' : ''} ${possible?.has(c) ? 'cible' : ''}`)} style={style} aria-pressed={c === chosen} aria-label={cardLabel(c, t, state)} onClick={() => onCard(c)}>
             <CardFace c={c} />
             {tab?.take && c !== chosen && <span className="langu" aria-hidden="true" />}
             {c === chosen && <Tick />}
