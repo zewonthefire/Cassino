@@ -84,6 +84,29 @@ export function makeCtx(s: State, seat: number): Ctx {
   return { seat, p };
 }
 
+/**
+ * Four players: chance that an opponent can capture the partner's build of value v, from what `seat` knows. The
+ * partner holds one card of that value; the others not seen may be in any hidden hand. 0 when all four are placed.
+ */
+export function partnerBuildRisk(s: State, seat: number, partner: number, v: number): number {
+  let free = 3; // four cards of the value, one of them in the partner's hand
+  const count = (cards: number[]): void => {
+    for (const c of cards) if (RANK[c] === v) free--;
+  };
+  count(s.hands[seat]);
+  count(s.loose);
+  for (const b of s.builds) count(b.cards);
+  for (const pile of s.piles) count(pile);
+  let theirs = 0, hidden = s.stock.length - 1;
+  for (let q = 0; q < s.hands.length; q++) {
+    if (q === seat) continue;
+    hidden += s.hands[q].length;
+    if (q !== partner) theirs += s.hands[q].length;
+  }
+  if (free <= 0 || theirs === 0 || hidden <= 0) return 0;
+  return 1 - Math.max(0, 1 - theirs / hidden) ** free;
+}
+
 interface LightBuild {
   value: number;
   owner: number;
@@ -157,6 +180,7 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
   // --- resulting builds and loose cards
   const builds: LightBuild[] = [];
   let own: LightBuild | undefined;
+  let toPartner: number[] | undefined;
   for (const b of s.builds) {
     const lb = { value: b.value, owner: b.owner, cards: b.cards, sets: b.sets };
     if (b.owner === me) own = lb;
@@ -198,16 +222,19 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
     for (let i = 0; i < builds.length; i++) {
       const b = builds[i];
       if (b.value !== m.value) continue;
+      // The partner's build comes to the team anyway: taking it only gains what an opponent could have captured.
+      const partners = b.owner !== me && teamOf(s, b.owner) === myTeam;
+      const share = partners ? partnerBuildRisk(s, me, b.owner, b.value) : 1;
       for (const c of b.cards) {
-        cards++;
-        spades += SPADE[c];
-        points += POINTS[c];
+        cards += share;
+        spades += share * SPADE[c];
+        points += share * POINTS[c];
         consider(c);
       }
       if (b.owner === me) {
         out[F.cap_own_build] = 1;
         own = undefined;
-      } else out[F.cap_opp_build] = 1;
+      } else if (!partners) out[F.cap_opp_build] = 1;
       builds.splice(i, 1);
       break;
     }
@@ -233,6 +260,7 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
     if (pb >= 0) {
       // Four players: sets added to the partner's build, which stays the partner's.
       const b = builds[pb];
+      toPartner = added;
       builds[pb] = { value: b.value, owner: b.owner, cards: b.cards.concat(added), sets: b.sets + m.sets };
       out[F.build_augment] = 1;
     } else if (own) {
@@ -300,6 +328,11 @@ export function features(s: State, m: Move, ctx: Ctx | null, out: Float64Array):
     if (own.sets >= 2 || own.value === 10) out[F.build_safe] = 1;
   }
 
+  if (toPartner) for (const c of toPartner) {
+    out[F.build_cards]++;
+    out[F.build_points] += POINTS[c];
+    out[F.build_spades] += SPADE[c];
+  }
   if (myTop >= 0) {
     out[F.top_points] = POINTS[myTop];
     out[F.top_spade] = SPADE[myTop];

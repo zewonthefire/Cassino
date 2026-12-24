@@ -3,7 +3,7 @@
 import { POINTS, RANK, SPADE } from '../../engine/src/cards.ts';
 import { apply, clone, determinize, legalMoves, score, teamOf } from '../../engine/src/engine.ts';
 import type { Move, State } from '../../engine/src/engine.ts';
-import { DEFAULT_ARRAY, NF, dot, features, makeCtx } from './features.ts';
+import { DEFAULT_ARRAY, NF, dot, features, makeCtx, partnerBuildRisk } from './features.ts';
 import { encodingFor } from './encoding.ts';
 import type { Encoding } from './encoding.ts';
 import { NetEvaluator } from './net.ts';
@@ -104,7 +104,7 @@ function cardValue(c: number): number {
 export class RookieBot implements Bot {
   name = 'rookie';
   choose(view: State, _seat: number, rng: Rng): Move {
-    const moves = legalMoves(view);
+    const moves = leavePartnerBuild(view, legalMoves(view));
     const captures = moves.filter((m) => m.type === 'capture' && (m.pre.length === 0 && m.preSteals.length === 0));
     const noticed: Move[] = [];
     for (const m of captures) {
@@ -131,7 +131,7 @@ export class RookieBot implements Bot {
 export class CasualBot implements Bot {
   name = 'casual';
   choose(view: State, _seat: number, rng: Rng): Move {
-    const moves = legalMoves(view);
+    const moves = leavePartnerBuild(view, legalMoves(view));
     let best: Move | undefined;
     let bestV = -1;
     for (const m of moves) {
@@ -161,6 +161,18 @@ export class CasualBot implements Bot {
 
 const FBUF = new Float64Array(NF);
 
+/**
+ * Four players: leave the partner's build alone when no opponent can capture it or take it over. The partner will
+ * collect it, and my card of that value stays useful. Drops those captures, unless there is nothing else to play.
+ */
+export function leavePartnerBuild(view: State, moves: Move[]): Move[] {
+  const me = view.toMove;
+  const pb = view.builds.find((b) => b.owner !== me && teamOf(view, b.owner) === teamOf(view, me));
+  if (!pb || (pb.sets < 2 && pb.value !== 10) || partnerBuildRisk(view, me, pb.owner, pb.value) > 0) return moves;
+  const kept = moves.filter((m) => m.type !== 'capture' || m.value !== pb.value);
+  return kept.length ? kept : moves;
+}
+
 export class RegularBot implements Bot {
   name = 'regular';
   w: Float64Array;
@@ -182,7 +194,7 @@ export class RegularBot implements Bot {
   }
 
   choose(view: State, _seat: number, rng: Rng): Move {
-    const moves = legalMoves(view);
+    const moves = leavePartnerBuild(view, legalMoves(view));
     if (moves.length === 1) return moves[0];
     const sc = this.scoreMoves(view, moves, rng);
     let bi = 0;
@@ -285,7 +297,8 @@ export class SharpBot implements Bot {
       if (ok) return moves[best];
     }
 
-    const cand = idx.slice(0, Math.min(this.top, idx.length));
+    const left = new Set(leavePartnerBuild(view, moves));
+    const cand = idx.filter((i) => left.has(moves[i])).slice(0, this.top);
     const totals = new Float64Array(cand.length);
     for (let w = 0; w < this.worlds; w++) {
       const world = determinize(view, seat, rng);
@@ -427,7 +440,7 @@ export class NeuralBot implements Bot {
     if (moves.length === 1) return moves[0];
     const sc = this.regular.scoreMoves(view, moves, rng);
     const ranked = moves.map((_, i) => i).sort((a, b) => sc[b] - sc[a]).map((i) => moves[i]);
-    const cand = ranked.slice(0, Math.max(1, this.o.top));
+    const cand = leavePartnerBuild(view, ranked).slice(0, Math.max(1, this.o.top));
 
     const exact = exactEndgame(view, seat) ? this.solve(view, seat, ranked) : null;
     if (exact) return exact;
