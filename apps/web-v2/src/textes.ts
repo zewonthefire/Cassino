@@ -158,7 +158,10 @@ export interface Texts {
   resumePair: (deal: number, a: string, x: number, b: string, y: number) => string;
   passTo: (name: string) => string;
   /** Under it: who just played, and that the move will be shown. */
-  passAfter: (name: string) => string;
+  /** `moves`: how many the other has just played, 1 or 2. */
+  passAfter: (name: string, moves: number) => string;
+  /** The same person opens the second deal after ending the first. */
+  passAgain: string;
   passFirst: string;
   itsMe: string;
   verdictPair: (first: string, a: number, b: number) => string;
@@ -284,7 +287,8 @@ export interface Texts {
   /** Several opponents: the round read aloud in one go. */
   round: (sentences: string[]) => string;
   sweep: (name: string | null, n: number) => string[];
-  secondDeal: string[];
+  /** Who opens it; null is you. */
+  secondDeal: (name: string | null) => string[];
   // end
   over: string;
   /** `first`: whoever has the most points, the person apart. */
@@ -360,12 +364,12 @@ const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 /** The Rules sheet opens on the game in progress: how the cards are dealt, and who plays with whom. */
 const DEALS: Record<Lang, Record<Players, string>> = {
   fr: {
-    2: 'À deux, vous recevez 10 cartes chacun, deux fois ; la table reste en place entre les deux donnes.',
+    2: 'À deux, vous recevez 10 cartes chacun, deux fois ; la table reste en place entre les deux donnes. Celui qui n’a pas commencé la première commence la deuxième, et on alterne aussi d’une partie à l’autre.',
     3: 'À trois, chacun pour soi : 13 cartes chacun, une carte sur la table, une seule donne. On tourne vers la droite.',
     4: 'À quatre, deux équipes : ton partenaire est en face, et vos prises s’additionnent. 10 cartes chacun, une seule donne. On tourne vers la droite. Avec sa valeur en main, tu peux grossir la construction de ton partenaire, ou la prendre pour vous deux. Jamais changer sa valeur.',
   },
   en: {
-    2: 'With two players you each get 10 cards, twice; the table stays as it is between the two deals.',
+    2: 'With two players you each get 10 cards, twice; the table stays as it is between the two deals. Whoever did not start the first one starts the second, and you also take turns from one game to the next.',
     3: 'With three players, each alone: 13 cards each, one card on the table, one deal. Play goes to the right.',
     4: 'With four players, two teams: your partner sits across, and your captures add up. 10 cards each, one deal. Play goes to the right. Holding a card of its value, you can add to your partner’s build or take it for the team. You never change its value.',
   },
@@ -375,12 +379,12 @@ const plainSteals = (r: Facts) => !r.stealAlone && r.stealBase && r.stealNext &&
 /** The last section: what changes at the other tables. */
 const OTHERS: Record<Lang, Record<Players, (rules: Facts) => string>> = {
   fr: {
-    2: () => 'À deux : 10 cartes chacun, deux donnes. À la première, tu ne poses rien tant que tu as une construction.',
+    2: () => 'À deux : 10 cartes chacun, deux donnes, commencées par l’un puis par l’autre. À la première, tu ne poses rien tant que tu as une construction.',
     3: (r) => `À trois, chacun pour soi : 13 cartes chacun, une seule donne. Ni le nombre de cartes ni celui des piques ne ${r.fiveSpades ? 'donne 2 points, mais 5 piques ou plus valent 1 point' : 'compte : il y a 7 points à prendre'}.`,
     4: () => 'À quatre, deux équipes : ton partenaire est en face, vos prises s’additionnent. 10 cartes chacun, une seule donne.',
   },
   en: {
-    2: () => 'Two players: 10 cards each, two deals. In the first one you lay nothing while you have a build.',
+    2: () => 'Two players: 10 cards each, two deals, each started by a different player. In the first one you lay nothing while you have a build.',
     3: (r) => `Three players, each alone: 13 cards each, one deal. Neither most cards nor most spades ${r.fiveSpades ? 'score 2 points, but 5 spades or more score 1' : 'score: there are 7 points to win'}.`,
     4: () => 'Four players, two teams: your partner sits across, and your captures add up. 10 cards each, one deal.',
   },
@@ -409,7 +413,8 @@ const fr: Texts = {
   facingPair: (a, b) => `${a} contre ${b}`,
   resumePair: (d, a, x, b, y) => `Donne ${d} sur 2. ${a} : ${fr.cards(x)}. ${b} : ${fr.cards(y)}.`,
   passTo: (n) => `Passe le téléphone à ${n}`,
-  passAfter: (n) => `${n} vient de jouer. Son coup te sera montré d’abord.`,
+  passAfter: (n, k) => (k > 1 ? `${n} vient de jouer deux fois. Ses coups te seront montrés d’abord.` : `${n} vient de jouer. Son coup te sera montré d’abord.`),
+  passAgain: 'C’est encore à toi : tu commences la deuxième donne.',
   passFirst: 'La partie commence par toi.',
   itsMe: 'C’est moi',
   verdictPair: (n, a, b) => (a === b ? `Égalité, ${a} partout` : `${n} gagne ${a} à ${b}`),
@@ -661,7 +666,7 @@ const fr: Texts = {
   },
   round: (x) => ['À toi.', ...x].join(' '),
   sweep: (n, k) => [n ? `${n} a pris en dernier et ramasse ${k > 1 ? `les ${k} cartes` : 'la carte'} de la table.` : `Tu as pris en dernier : ${k > 1 ? `les ${k} cartes` : 'la carte'} de la table ${k > 1 ? 'sont' : 'est'} à toi.`],
-  secondDeal: ['Deuxième donne : dix nouvelles cartes chacun.'],
+  secondDeal: (n) => (n ? [`Deuxième donne : dix nouvelles cartes chacun. ${n} commence.`, `Deuxième donne. ${n} commence.`] : ['Deuxième donne : dix nouvelles cartes chacun. Tu commences.', 'Deuxième donne. Tu commences.']),
   over: 'Partie terminée',
   verdict: ({ mine: a, theirs: b, won, rank }, players, first) =>
     players === 3
@@ -947,7 +952,8 @@ const en: Texts = {
   facingPair: (a, b) => `${a} against ${b}`,
   resumePair: (d, a, x, b, y) => `Deal ${d} of 2. ${a}: ${en.cards(x)}. ${b}: ${en.cards(y)}.`,
   passTo: (n) => `Pass the phone to ${n}`,
-  passAfter: (n) => `${n} just played. You will see that move first.`,
+  passAfter: (n, k) => (k > 1 ? `${n} just played twice. You will see both moves first.` : `${n} just played. You will see that move first.`),
+  passAgain: 'Your turn again: you start the second deal.',
   passFirst: 'You start this game.',
   itsMe: 'It’s me',
   verdictPair: (n, a, b) => (a === b ? `A draw, ${a} each` : `${n} wins ${a} to ${b}`),
@@ -1193,7 +1199,7 @@ const en: Texts = {
   },
   round: (x) => ['Your turn.', ...x].join(' '),
   sweep: (n, k) => [n ? `${n} made the last capture and picks up ${k > 1 ? `the ${k} cards` : 'the card'} left on the table.` : `You made the last capture: ${k > 1 ? `the ${k} cards` : 'the card'} left on the table ${k > 1 ? 'are' : 'is'} yours.`],
-  secondDeal: ['Second deal: ten new cards each.'],
+  secondDeal: (n) => (n ? [`Second deal: ten new cards each. ${n} goes first.`, `Second deal. ${n} goes first.`] : ['Second deal: ten new cards each. You go first.', 'Second deal. You go first.']),
   over: 'Game over',
   verdict: ({ mine: a, theirs: b, won, rank }, players, first) =>
     players === 3

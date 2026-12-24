@@ -4,8 +4,8 @@ import { Accueil } from './composants/Accueil.tsx';
 import { Icon } from './composants/dessins.tsx';
 import { Rules, Sheet } from './composants/Panneaux.tsx';
 import { placeOf, placesOf, type Person, type Place, type Players } from './jeu/convives.ts';
-import { levelAt as levelOf, MODES, forgetGame, loadGame, loadRecord, loadSettings, modeChosen, onOtherTab, saveGame, saveSettings, type Mode, type Settings } from './jeu/memoire.ts';
-import { newGame, nextPeople, nextSeat, restore, type Game } from './jeu/partie.ts';
+import { levelAt as levelOf, MODES, modeOf, forgetGame, loadGame, loadOpener, loadRecord, loadSettings, modeChosen, onOtherTab, saveGame, saveOpener, saveSettings, type Mode, type Settings } from './jeu/memoire.ts';
+import { newGame, nextSeat, openerOf, restore, seatAfter, seated, type Game } from './jeu/partie.ts';
 import { loadPosition } from './jeu/positions.ts';
 import { warmUp } from './jeu/reseau.ts';
 import { setSound } from './jeu/son.ts';
@@ -90,11 +90,12 @@ export function App() {
   // Kept from the deal: whoever closes before their first move finds the same hand again.
   const deal = (game: Game) => {
     saveGame(game.saved);
+    if (game.saved.players === 2) saveOpener(modeOf(game.saved), openerOf(game.saved));
     setScreen({ at: 'game', key: Date.now(), game, fresh: true });
   };
-  const play = (level: string | ((p: Place) => string), players: Players, seat?: number) => deal(newGame({ level, players, preset: settings.preset, seed, seat }));
+  const play = (level: string | ((p: Place) => string), players: Players, seat?: number) => deal(newGame({ level, players, preset: settings.preset, seed, seat: players === 2 ? seatAfter(loadOpener('2')) : seat }));
   // A network takes seconds to load on a slow line: it starts as soon as the character sits down.
-  const playHere = (people: Person[]) => deal(newGame({ level: '', preset: settings.preset, seed, seat: 0, people }));
+  const playHere = (people: Person[]) => deal(newGame({ level: '', preset: settings.preset, seed, seat: 0, people: seated(people, loadOpener('ici')) }));
   const waiting = saved ? [...new Set(saved.saved.levels)].join() : '';
   const chosen = [...new Set(placesOf(settings.players).slice(1).map(levelAt))].join();
   useEffect(() => {
@@ -136,7 +137,7 @@ export function App() {
           record={loadRecord()}
           onHome={() => setScreen({ at: 'home' })}
           onAgain={(level) => {
-            if (screen.game.saved.people) return playHere(nextPeople(screen.game));
+            if (screen.game.saved.people) return playHere(screen.game.saved.people);
             const { players, seat, levels } = screen.game.saved;
             if (level) setSettings({ ...settings, level });
             // The same people keep their places around the person, whoever leads.

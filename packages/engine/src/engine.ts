@@ -81,6 +81,11 @@ export interface Rules {
    * With it, stealChain 'paired' and 'all' are the same. Not used with 'none'. Missing = false.
    */
   stealFromView?: boolean;
+  /**
+   * Two players (Alex, 2026-12-24): whoever did not open the first deal opens the second. Whoever plays the last card
+   * of the first deal therefore plays twice in a row. Missing = false: the same player opens both.
+   */
+  dealsAlternate?: boolean;
 }
 
 /** A stolen card that makes a set alone uncovers the next card of its pile. */
@@ -88,14 +93,14 @@ export const loneUncovers = (r: Rules): boolean => r.stealChain === 'all' || (r.
 
 export type StealChain = 'none' | 'paired' | 'all';
 
-export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'takeoverStealNeedsJoin', 'stealNoBase', 'stealOnCreateWithBase', 'pileKeepsOrder', 'threeWayMajorities', 'declareBuild', 'stealFromView'] as const;
+export const RULE_OPTIONS = ['spadesFivePlus', 'directSteal', 'stealChain', 'stealAloneNeedsJoin', 'stealOnCreate', 'takeoverExtras', 'takeoverStealNeedsJoin', 'stealNoBase', 'stealOnCreateWithBase', 'pileKeepsOrder', 'threeWayMajorities', 'declareBuild', 'stealFromView', 'dealsAlternate'] as const;
 
 /** "khasino", "pagat", optionally followed by overrides: "khasino:stealChain=none,stealOnCreate=1". */
 export function makeRules(text: string = 'khasino'): Rules {
   const [preset, extra] = text.split(':');
   let r: Rules;
-  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, takeoverStealNeedsJoin: true, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: true, declareBuild: true, stealFromView: true };
-  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, takeoverStealNeedsJoin: false, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: false, declareBuild: false, stealFromView: false };
+  if (preset === 'khasino') r = { preset: 'khasino', spadesFivePlus: false, directSteal: false, stealChain: 'paired', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: true, takeoverStealNeedsJoin: true, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: true, declareBuild: true, stealFromView: true, dealsAlternate: true };
+  else if (preset === 'pagat') r = { preset: 'pagat', spadesFivePlus: true, directSteal: true, stealChain: 'none', stealAloneNeedsJoin: true, stealOnCreate: false, takeoverExtras: false, takeoverStealNeedsJoin: false, stealNoBase: false, stealOnCreateWithBase: false, pileKeepsOrder: false, declareBuild: false, stealFromView: false, dealsAlternate: true };
   else throw new Error(`Règles inconnues : ${preset} (khasino ou pagat)`);
   if (extra) {
     for (const kv of extra.split(',')) {
@@ -1072,6 +1077,8 @@ export function apply(s: State, m: Move): void {
       for (let p = 0; p < s.hands.length; p++) s.hands[p] = s.stock.slice(p * 10, (p + 1) * 10);
       s.stock = s.stock.slice(s.hands.length * 10);
       s.deal++;
+      // Whoever played the last card is the one who did not open this deal.
+      if (s.rules.dealsAlternate) s.toMove = me;
     } else {
       if (s.loose.length && s.lastCapturer >= 0) {
         if (s.rules.pileKeepsOrder) for (const c of s.loose) s.piles[s.lastCapturer].push(c);

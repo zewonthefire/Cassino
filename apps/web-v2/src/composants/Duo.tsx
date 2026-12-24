@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { personAt } from '../jeu/convives.ts';
 import { modeOf, onOtherTab, type Settings } from '../jeu/memoire.ts';
-import { playedElsewhere, type Game } from '../jeu/partie.ts';
+import { playedElsewhere, sinceMine, type Game } from '../jeu/partie.ts';
 import { useLayer } from '../jeu/retour.ts';
 import { TEXTS, type Quick, type Texts } from '../textes.ts';
 import { Face, Icon } from './dessins.tsx';
@@ -59,6 +59,7 @@ function Pass({ g, seat, t, speed, onHome, onMe }: { g: Game; seat: number; t: T
   }, []);
   const person = personAt(g.saved, seat);
   const other = personAt(g.saved, 1 - seat);
+  const moves = sinceMine(g, seat);
   return (
     <main className="passage" style={{ '--coul': person.colour } as React.CSSProperties}>
       <button type="button" className="ico" onClick={onHome} aria-label={t.back}>
@@ -67,7 +68,7 @@ function Pass({ g, seat, t, speed, onHome, onMe }: { g: Game; seat: number; t: T
       <div className="milieu">
         <Face level={person.level} colour={person.colour} />
         <h1 tabIndex={-1} ref={title}>{t.passTo(person.name[t.lang])}</h1>
-        <p>{g.log.length ? t.passAfter(other.name[t.lang]) : t.passFirst}</p>
+        <p>{!g.log.length ? t.passFirst : moves ? t.passAfter(other.name[t.lang], moves) : t.passAgain}</p>
         {/* In the middle, never at the bottom: whoever hands the phone over holds it there. */}
         <button type="button" className="btn grand" onClick={() => performance.now() - since.current > GUARD / speed && onMe()}>
           {t.itsMe}

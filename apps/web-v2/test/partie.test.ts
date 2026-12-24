@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS, type Order } from '@kassino/bots';
 import { Rng, cardName, exactMoveKey, legalMovesExhaustive, mix, parseCards, score, teamOf, type State } from '@kassino/engine';
-import { givenOf, harm, newGame, nextSlot, justAfter, lossesOf, lostBy, nextPeople, nextSeat, places, playOn, playedElsewhere, restore, rewind, resultOf, roundOf, saidTo, showFirst, showNext, type Game, type Result, type Shown } from '../src/jeu/partie.ts';
+import { givenOf, harm, newGame, nextSlot, justAfter, lossesOf, lostBy, nextSeat, openerOf, places, playOn, playedElsewhere, restore, rewind, resultOf, roundOf, saidTo, seatAfter, seated, showFirst, showNext, sinceMine, type Game, type Result, type Shown } from '../src/jeu/partie.ts';
 import { guestsAt, personGuest, placeOf, placesOf, sameNames, seatAt, tableOf, usualAt, type Place, type Players } from '../src/jeu/convives.ts';
 import { cleanName, recordKey } from '../src/jeu/memoire.ts';
 import { linesOf, repliesOf, type ReplyKind } from '../src/jeu/personnages.ts';
@@ -279,9 +279,44 @@ describe('around the table', () => {
       expect(rewind(g).shown).toEqual(before.shown);
     }
     expect(voices(g.log, 0, g.saved.levels).every((v) => !v.line && !v.cry && !v.slap)).toBe(true);
-    const [a, b] = score(g.s);
-    expect(nextPeople(g)[0].n).toBe(a > b ? 2 : 1);
+    // Whoever won, the other one opens the next game, and the one after goes back to the first.
+    const second = newGame({ level: '', people: seated(people, openerOf(g.saved)), seat: 0 });
+    expect(second.saved.people!.map((p) => p.n)).toEqual([2, 1]);
+    expect(seated(second.saved.people!, openerOf(second.saved)).map((p) => p.n)).toEqual([1, 2]);
+    expect(seated(people, null)).toEqual(people);
     expect(['  Léa  Marie-Louise', 'A♠ <b>', 7].map(cleanName)).toEqual(['Léa Marie-Lo', 'A b', '']);
+  });
+
+  it('two players: the other one opens the second deal, then the next game', () => {
+    let g = newGame({ level: 'regular', seed: 5, seat: 0 });
+    while (g.s.deal === 1) g = playOn(g, legalMovesExhaustive(g.s)[0]);
+    expect(g.log.length).toBe(20);
+    expect([g.log[0].seat, g.log[19].seat, g.s.toMove]).toEqual([0, 1, 1]);
+    g = playOn(g, legalMovesExhaustive(g.s)[0]);
+    // Two moves in a row: both are told again to whoever was waiting.
+    expect([sinceMine(g, 0), sinceMine(g, 1)]).toEqual([2, 0]);
+    expect(rewind(g, 2).s).toEqual(g.log[19].before);
+    expect(restore(JSON.parse(JSON.stringify(g.saved))).s).toEqual(g.s);
+    expect(seatAfter(openerOf(g.saved))).toBe(1);
+    expect(seatAfter(1)).toBe(0);
+    expect(seatAfter(null)).toBeUndefined();
+  });
+
+  it('a game saved in its second deal before the opener changed is still there, and ends as it began', () => {
+    const { alternate, ...before } = newGame({ level: 'regular', seed: 5, seat: 0 }).saved;
+    expect(alternate).toBe(true);
+    let g = restore({ ...before, alternate: false });
+    const old = (n: number) => {
+      while (g.log.length < n) g = playOn(g, legalMovesExhaustive(g.s)[0]);
+      const { alternate: _, ...saved } = g.saved;
+      return saved;
+    };
+    // Still in the first deal: today's rule. In the second one: the same player opened both, down to a move taken back.
+    expect(restore(old(19)).saved.alternate).toBe(true);
+    const at = restore(old(25));
+    expect(at.s).toEqual(g.s);
+    expect(at.log[20].seat).toBe(0);
+    expect(rewind(at, 6).saved.alternate).toBe(false);
   });
 
   it('keeps one record per table, whichever side the opponents sit on', () => {
