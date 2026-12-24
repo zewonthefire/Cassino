@@ -23,7 +23,7 @@ result() { grep -h 'RÉSULTAT' "$1" | tail -1 | tee -a "$OUT/bilan.txt" || true;
 for mode in $MODES; do
   players="${mode:1:1}" ; rules=khasino ; [ "${mode:0:1}" = p ] && rules=pagat
   w="w$TAG-$mode" ; start="weights/start-$mode.json" ; [ -f "$start" ] || start=../../packages/bots/weights/best.json
-  old=best ; [ "$players" = 4 ] && old=best4
+  old=best ; [ -f "../../packages/bots/weights/regular-$mode.json" ] && old="regular-$mode"
 
   # 1. Réglages de regular pour ce mode. La moyenne de la dernière génération sert de résultat.
   if [ ! -f "$OUT/$mode.weights.json" ]; then
@@ -39,23 +39,22 @@ for mode in $MODES; do
     result "$OUT/$mode.regular.txt" ; touch "$OUT/$mode.regular.done"
   fi
 
-  # 2. Réseau : parties jouées avec ces réglages, puis entraînement sur la carte graphique.
+  # 2. Réseau : parties jouées avec best, puis entraînement sur la carte graphique. Avec les parties des réglages affinés,
+  #    le réseau à 3 joueurs était moins bon que l'ancien (31,0 % contre 33,9 % avec best, part normale 33,3 %).
   net="runs/nn/$mode-$TAG/train/net.json"
   if [ ! -f "$OUT/$mode.net.done" ]; then
     say "$mode : réseau"
-    nn/iterate.sh --name "$mode-$TAG" --players "$players" --rules "$rules" --weights "$OUT/$mode.weights.json" --games "$GAMES" --epochs 6 --batch 8192 \
+    nn/iterate.sh --name "$mode-$TAG" --players "$players" --rules "$rules" --weights best --games "$GAMES" --epochs 6 --batch 8192 \
       --pairs "$PAIRS" --regular-pairs 500 8>&-
     touch "$OUT/$mode.net.done"
   fi
 
-  # 3. Contre le réseau d'avant, avec les nouveaux réglages puis avec les anciens pour choisir les candidats.
-  for weights in "$OUT/$mode.weights.json" best; do
-    name="$mode.net-$(basename "$weights" .json)"
-    [ -f "$OUT/$name.done" ] && continue
-    ./kassino duel --players "$players" --rules "$rules" --pairs "$PAIRS" --seed "82$players" --out "$OUT/$name.jsonl" \
-      --bots "neural:net=$net,worlds=20,top=4,weights=$weights,neural:net=weights/neural-$mode.json,worlds=20,top=4,weights=best" 8>&- > "$OUT/$name.txt"
-    result "$OUT/$name.txt" ; touch "$OUT/$name.done"
-  done
+  # 3. Contre le réseau d'avant.
+  if [ ! -f "$OUT/$mode.net-best.done" ]; then
+    ./kassino duel --players "$players" --rules "$rules" --pairs "$PAIRS" --seed "82$players" --out "$OUT/$mode.net-best.jsonl" \
+      --bots "neural:net=$net,worlds=20,top=4,weights=best,neural:net=weights/neural-$mode.json,worlds=20,top=4,weights=best" 8>&- > "$OUT/$mode.net-best.txt"
+    result "$OUT/$mode.net-best.txt" ; touch "$OUT/$mode.net-best.done"
+  fi
   say "$mode : terminé"
 done
 say "tout est terminé"

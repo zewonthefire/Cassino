@@ -11,7 +11,7 @@ import type { State } from '../../../packages/engine/src/engine.ts';
 import { Rng, mix } from '../../../packages/engine/src/rng.ts';
 import { makeBot, outcome, parseSpec } from '../../../packages/bots/src/bots.ts';
 import type { Bot, NeuralBot } from '../../../packages/bots/src/bots.ts';
-import { BEST_WEIGHTS, LEVELS, MASTER_NETS, levelFor, levelsFor, masterSpec } from '../../../packages/bots/src/index.ts';
+import { BEST_WEIGHTS, LEVELS, MASTER_NETS, RULES_SINCE_TRAINING, levelFor, levelsFor, masterSpec } from '../../../packages/bots/src/index.ts';
 import {
   DECK_OFFSET, LOCATIONS, NBITS, NINPUTS, PLY_OFFSET, RECORD_BYTES, SCALARS, TARGET_OFFSET, encode, packRecord, unpackInputs,
 } from '../../../packages/bots/src/encoding.ts';
@@ -142,10 +142,11 @@ test('a network that does not fit the code is refused', () => {
   assert.throws(() => checkNetRules(trainedOn(rules), 'pagat'));
   // Same name, but one rule has changed since the training.
   assert.throws(() => checkNetRules(trainedOn({ ...rules, takeoverExtras: !rules.takeoverExtras }), 'khasino'), /takeoverExtras/);
-  // Trained before an option of RULES_SINCE_TRAINING existed: accepted. Trained with that option at another value: refused.
+  // Trained before an option existed: accepted only while that option is in RULES_SINCE_TRAINING.
   const { takeoverStealNeedsJoin, ...before } = rules;
   assert.equal(takeoverStealNeedsJoin, true);
-  checkNetRules(trainedOn(before), 'khasino');
+  if (RULES_SINCE_TRAINING.includes('takeoverStealNeedsJoin')) checkNetRules(trainedOn(before), 'khasino');
+  else assert.throws(() => checkNetRules(trainedOn(before), 'khasino'), /takeoverStealNeedsJoin/);
   assert.throws(() => checkNetRules(trainedOn({ ...before, takeoverStealNeedsJoin: false }), 'khasino'), /takeoverStealNeedsJoin/);
 });
 
