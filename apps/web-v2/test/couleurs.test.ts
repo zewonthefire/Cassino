@@ -80,6 +80,10 @@ describe.each(looks)('%s, table %s', (style, table) => {
   at(4.5, 'the sentence', all('papier'), lit);
   at(4.5, 'quiet text on the table', all('doux'), cloth);
   at(4.5, 'text on the room, quiet or not', all('sur-piece', 'sur-piece-doux'), room);
+  // Around the game. What is really drawn under each word of a page is measured by essais/contrastes.mjs.
+  at(4.5, 'words on a panel of a page', all('sur-panneau', 'sur-panneau-doux'), room.map((x) => over(c('panneau'), x)));
+  at(4.5, 'quiet words on a sheet, and on a row set in it', all('encre-douce', 'encre', 'rouge'), all('papier', 'papier-creux'));
+  at(4.5, 'the main button while a level is on its way', all('encre'), all('attente', 'attente-clair'));
   // Labels are see-through: at worst they lie over the round light behind a face, at its strongest (95 %).
   const bright = [...room, ...cloth].map((x) => over(c('lumiere'), x, 0.95));
   at(4.5, 'a name, a trace', all('sur-etiquette'), [...room, ...cloth, ...bright].map((x) => over(c('etiquette'), x)));

@@ -26,8 +26,8 @@
   /* What you choose: a programme sheet, buttons cut out of paper */
   .fiche { padding: 10px 15px 13px; border-radius: 7px; background: var(--grain), var(--papier); color: var(--encre); box-shadow: var(--tranche-ombre) var(--papier-tranche), 2px 6px 9px var(--ombre); }
   .fiche h2 { font: 400 20px/24px var(--police-titre); }
-  .fiche h2 small { font: var(--gras) 16px/18px var(--police); color: #6B4657; }
-  .fiche p { font: var(--gras) 16px/21px var(--police); color: #6B4657; }
+  .fiche h2 small { font: var(--gras) 16px/18px var(--police); color: var(--sur-panneau-doux); }
+  .fiche p { font: var(--gras) 16px/21px var(--police); color: var(--sur-panneau); }
   .fiche .puce { box-shadow: 0 0 0 1.5px var(--papier-bord); }
   .page .segments { background: var(--eteint); color: var(--eteint-texte); box-shadow: inset 1.5px 3px 0 rgba(20, 4, 12, .5); }
   .niveaux button { border-radius: 8px; background: var(--etiquette); color: var(--sur-etiquette); box-shadow: var(--tranche-ombre) rgba(20, 4, 12, .6); font: var(--gras) 15px/1 var(--police); letter-spacing: -.4px; }
@@ -45,8 +45,8 @@
   .page:not(.large) > footer { background: linear-gradient(transparent, var(--piece) 22%); }
   .principal { padding: 2px 16px 6px; border-radius: var(--rayon-bouton); background: var(--grain), var(--action); color: var(--encre); box-shadow: inset 0 -4px 0 var(--action-tranche), inset 1px 1.5px 0 rgba(255, 255, 255, .6); font: 400 21px/25px var(--police-titre); }
   .principal small, .secondaire small { font: var(--gras) 15px/17px var(--police); }
-  .jauge { background: #FFF0C4; }
-  .principal[style*='--part'] { background: #F0B64C; }
+  .jauge { background: var(--attente-clair); }
+  .principal[style*='--part'] { background: var(--attente); }
   .secondaire { padding: 1px 16px 3px; border-radius: var(--rayon-bouton); background: var(--piece); color: var(--sur-piece); box-shadow: inset 0 0 0 2px rgba(255, 236, 214, .55); font: 400 18px/22px var(--police-titre); }
 
   /* Two people */

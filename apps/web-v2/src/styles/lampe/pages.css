@@ -1,10 +1,10 @@
 /* "Sous la lampe": the pages around the game. A dim room, one lamp over a small table, quiet panels cut in the wall. */
 [data-style='lampe'] {
-  .page { --panneau: rgba(20, 8, 15, .38); --trait: rgba(255, 236, 214, .5); background: linear-gradient(var(--piece-haut), var(--piece-milieu) 34%, var(--piece)); }
+  .page { --trait: rgba(255, 236, 214, .5); background: linear-gradient(var(--piece-haut), var(--piece-milieu) 34%, var(--piece)); }
   .haut-page h1 { font: var(--tres-gras) 27px/1 var(--police); padding-top: 4px; }
   .haut-page p { font: var(--gras) 19px/1 var(--police); }
   .contour { padding: 0 15px 0 12px; border-radius: 24px; box-shadow: inset 0 0 0 2px var(--trait); font: var(--gras) 16px/1 var(--police); }
-  .but { font: 600 16px/21px var(--police); color: #F7E7D8; }
+  .but { font: 600 16px/21px var(--police); color: var(--sur-panneau); }
 
   /* The small table */
   .halo-scene { background: radial-gradient(closest-side, rgba(255, 200, 120, .42), rgba(255, 170, 90, 0)); }
@@ -20,9 +20,9 @@
   /* What is chosen */
   .fiche { padding: 11px 15px 12px; border-radius: 18px; background: var(--panneau); }
   .fiche h2 { font: var(--tres-gras) 20px/24px var(--police); }
-  .fiche h2 small { margin-left: 6px; font: 600 16px/18px var(--police); color: #F1D9C6; }
-  .fiche p { font: 600 16px/21px var(--police); color: #F7E7D8; }
-  .fiche .bilan { color: #F1D9C6; }
+  .fiche h2 small { margin-left: 6px; font: 600 16px/18px var(--police); color: var(--sur-panneau-doux); }
+  .fiche p { font: 600 16px/21px var(--police); color: var(--sur-panneau); }
+  .fiche .bilan { color: var(--sur-panneau-doux); }
   .page .segments { background: rgba(20, 8, 15, .45); }
   .page .segments [aria-checked='true'] { background: var(--papier); color: var(--encre); }
   .niveaux button { padding: 0 4px 0 5px; border-radius: 16px; background: var(--panneau); font: var(--gras) 15px/1 var(--police); letter-spacing: -.2px; }
@@ -39,8 +39,8 @@
   /* The buttons */
   .page > footer { background: linear-gradient(rgba(0, 0, 0, 0), var(--piece) 22%); }
   .principal { padding: 4px 16px 3px; border-radius: 28px; background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: inset 0 -4px 0 var(--action-tranche); font: var(--gras) 21px/24px var(--police); }
-  .principal.charge { background: #F0B64C; }
-  .jauge { background: #FFF0C4; }
+  .principal.charge { background: var(--attente); }
+  .jauge { background: var(--attente-clair); }
   .secondaire { padding: 3px 16px 1px; border-radius: 26px; background: var(--piece); box-shadow: inset 0 0 0 2px rgba(255, 236, 214, .55); font: var(--gras) 18px/21px var(--police); }
   .principal small, .secondaire small { font: 600 15px/17px var(--police); }
 
@@ -64,7 +64,7 @@
   .fin td .rien { opacity: .8; }
   .fin td .points { padding: 4px 6px; }
   .belle, .fin .bilan { font: 600 16px/24px var(--police); }
-  .fin .bilan { color: #F1D9C6; }
+  .fin .bilan { color: var(--sur-panneau-doux); }
   .fin.basse .principal { font-size: 18px; line-height: 20px; }
   .fin.basse .secondaire { font-size: 17px; line-height: 19px; }
 
