@@ -5,7 +5,8 @@
   .table > .repere, .main > .repere { position: absolute; }
   .libre, .main .carte { position: absolute; left: 0; top: 0; touch-action: none; }
   .libre { z-index: 7; }
-  .libre.choisie { z-index: 7; }
+  /* A narrow card is touched over 50 px: the empty space around it is its own, never its neighbour's. */
+  .libre::after { content: ''; position: absolute; inset: 0 var(--t, 0px); }
   .libre .pose { transform-origin: 50% 80%; }
   /* Where the card will lie: already there, half seen. */
   .fantome { position: absolute; z-index: 7; left: 0; top: 0; pointer-events: none; }
@@ -13,7 +14,7 @@
   .fantome::before { inset: 0; border-radius: 13px; opacity: .8; }
 
   .bloc { position: absolute; z-index: 5; left: 0; top: 0; display: block; touch-action: none; }
-  .bloc .prendre { position: absolute; inset: 0; width: 100%; border-radius: 15px; }
+  .bloc .prendre { position: absolute; inset: -2px 0; border-radius: 15px; } /* 44 px high on a small screen: 48 to touch, up to the middle of the gap */
   .bloc .carton { position: absolute; left: 0; top: 0; overflow: visible; }
   .bloc::before { content: ''; position: absolute; }
   .bloc > .cible, .bloc > .choix { inset: -5px -5px -8px; }
@@ -38,8 +39,8 @@
 
   /* What was taken from you, in its place and with a name, until you confirm. */
   .empreinte { position: absolute; z-index: 4; left: 0; top: 0; display: grid; place-content: center; text-align: center; }
-  .volees { position: absolute; z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none; }
-  .volee { white-space: nowrap; }
+  .empreinte > span { white-space: nowrap; }
+  .volee { position: absolute; z-index: 10; left: 0; top: 0; white-space: nowrap; pointer-events: none; }
   /* Cards you are stealing this turn wait on your own row, with the colour of whoever they belonged to. */
   .prise { position: absolute; z-index: 10; left: 0; top: 0; touch-action: none; }
   /* A note on the board: what building is, what a partner's build is for. Over your own empty place. */

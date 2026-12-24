@@ -389,6 +389,8 @@ describe('sentences and buttons', () => {
           for (const f of buttonFaces(p, turn, v, t)) {
             if (f.button.kind !== 'play' || f.button.move.type !== 'discard') continue;
             expect(f.label).toContain(cardName(f.button.move.card));
+            // Drawn as a verb and a small card, never as a bare verb.
+            expect(f.drawn).toEqual([expect.stringMatching(/\p{L}$/u), { card: m.card }]);
             expect(f.strong).toBe(p.moves.every((x) => x.card !== m.card || x.type === 'discard'));
           }
         }

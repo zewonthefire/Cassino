@@ -87,7 +87,7 @@
 .fin .jeton > .dessin > svg { margin: 0 auto; }
 .fin .jeton .qui { width: fit-content; max-width: 100%; margin: 1px auto 0; transform: none; }
 .fin .trois tbody th { text-align: left; padding-right: 0; }
-html:not(.grand) .fin .trois tbody th { white-space: nowrap; }
+html:not(.texte-agrandi) .fin .trois tbody th { white-space: nowrap; }
 .fin .trois tbody td { width: 20%; padding-left: 2px; padding-right: 2px; }
 /* The count: a line at a time; what it leads to comes last. */
 .fin tbody tr, .fin .apres { opacity: 1; transition: opacity 160ms linear; }

@@ -41,7 +41,7 @@ export function Phrase({ g, lines: given, t, refused }: { g: Geometrie; lines: s
   return (
     <div className="phrase" style={{ left: g.phrase.x, top: g.phrase.y, width: g.phrase.w, height: g.phrase.h, '--corps': `${usual}px` } as React.CSSProperties} aria-hidden="true">
       {/* A new sentence comes in while the old one goes. */}
-      <p key={line} className={`${refused ? 'refus' : ''}${pick.two ? ' double' : ''}`} style={{ fontSize: pick.size }}>
+      <p key={line} className={`${refused ? 'refus' : ''}${pick.two ? ' double' : ''}`} style={{ '--corps': `${pick.size}px` } as React.CSSProperties}>
         {cross}
         <Rich text={line} t={t} />
       </p>

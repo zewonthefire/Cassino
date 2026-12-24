@@ -74,13 +74,15 @@ describe.each(looks)('%s, table %s', (style, table) => {
   at(4.5, 'a count or a value on the colour of each person', all('encre'), all(...people));
   at(3, 'the colour of each person: their case on the cloth, their build on the board', all(...people), [...zone, ...cloth]);
 
-  // The light under the sentence never goes past 24 % (jeu/plan.ts, `lumieres`; composants/Fond.tsx, LUEUR).
-  const lit = [...cloth, ...cloth.map((x) => over(c('lueur'), x, 0.24))];
+  // The sentence lies where the cloth is already at its darkest (each look's table.ts, the last stop of the cloth), and
+  // the light under it never goes past 24 % (jeu/plan.ts, `lumieres`; composants/Fond.tsx, LUEUR).
+  const lit = [c('table-bas'), over(c('lueur'), c('table-bas'), 0.24)];
   at(4.5, 'the sentence', all('papier'), lit);
-  at(4.5, 'quiet text', all('doux'), [...room, ...cloth]);
+  at(4.5, 'quiet text on the table', all('doux'), cloth);
+  at(4.5, 'text on the room, quiet or not', all('sur-piece', 'sur-piece-doux'), room);
   // Labels are see-through: at worst they lie over the round light behind a face, at its strongest (95 %).
   const bright = [...room, ...cloth].map((x) => over(c('lumiere'), x, 0.95));
-  at(4.5, 'a name, a trace', all('papier'), [...room, ...cloth, ...bright].map((x) => over(c('etiquette'), x)));
+  at(4.5, 'a name, a trace', all('sur-etiquette'), [...room, ...cloth, ...bright].map((x) => over(c('etiquette'), x)));
 });
 
 it('a table this version does not know is the first one', () => {

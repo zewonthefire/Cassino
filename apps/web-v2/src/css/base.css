@@ -11,7 +11,7 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { height: 100%; }
 html { background: var(--piece); }
-body { background: var(--piece); color: var(--papier); font: 600 16px/1.2 var(--police, system-ui, sans-serif); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
+body { background: var(--piece); color: var(--sur-piece); font: 600 16px/1.2 var(--police, system-ui, sans-serif); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 button[aria-disabled='true'] { cursor: default; }
 :focus-visible { outline: 3px solid var(--papier); outline-offset: 3px; }

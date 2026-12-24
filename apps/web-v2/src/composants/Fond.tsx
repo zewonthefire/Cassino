@@ -43,7 +43,7 @@ export const Fond = memo(function Fond({ g, table, turn }: { g: Geometrie; table
       <Dessin className="fond" html={style.decor(g, table)} />
       <Tache className="lueur" colour="--lueur" stops={LUEUR} transform={flaque(g.lumieres[turn ?? 'centre'])} look={look} />
       {([...g.sieges, 'moi'] as const).map((q) => (
-        <Tache key={q} className={`foyer${turn === q ? ' vif' : ''}`} colour="--lumiere" stops={q === 'moi' ? FOYER_MOI : FOYER} transform={flaque(q === 'moi' ? g.foyers.moi : { ...g.foyers[q], rx: g.foyers.r, ry: g.foyers.r })} look={look} />
+        <Tache key={q} className={`foyer${q === 'moi' ? ' foyer-moi' : ''}${turn === q ? ' vif' : ''}`} colour="--lumiere" stops={q === 'moi' ? FOYER_MOI : FOYER} transform={flaque(q === 'moi' ? g.foyers.moi : { ...g.foyers[q], rx: g.foyers.r, ry: g.foyers.r })} look={look} />
       ))}
       <Dessin className="plateau" html={style.plateau(g, table)} />
     </>

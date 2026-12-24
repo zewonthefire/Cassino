@@ -13,7 +13,7 @@ import { PACES, addResult, modeOf, onOtherTab, recordKey, saveGame, type Setting
 import { begun, botSeed, givenOf, harm, justAfter, lossesOf, nextSlot, places, playOn, playedElsewhere, resultOf, rewind, roundOf, saidTo, showNext, sideOf, sinceMine, type Entry, type Game, type Loss, type Shown } from '../jeu/partie.ts';
 import { linesOf, repliesOf, type Mood, type ReplyKind } from '../jeu/personnages.ts';
 import { buttonFaces, composing } from '../jeu/phrase.ts';
-import { cadre, forme, geometrie, type Cadre, type Geometrie } from '../jeu/plan.ts';
+import { cadre, forme, geometrie, placesPour, type Cadre, type Geometrie } from '../jeu/plan.ts';
 import { scripted } from '../jeu/positions.ts';
 import { arrived, useLoad } from '../jeu/reseau.ts';
 import { useLayer } from '../jeu/retour.ts';
@@ -31,7 +31,7 @@ import { Haut, scoresOf, type Points } from './Haut.tsx';
 import { Hand } from './Main.tsx';
 import { BuildSheet, Counter, Journal, Menu, Rules, Sheet } from './Panneaux.tsx';
 import { Phrase } from './Phrase.tsx';
-import { Bulle, Sieges, campDe, cleDe, type Ecart, type PileView, type Trace } from './Sieges.tsx';
+import { Bulle, Pieces, Sieges, campDe, cleDe, type Ecart, type PileView, type Trace } from './Sieges.tsx';
 import { Table, cardsIn, rangees, type ItemState } from './Table.tsx';
 
 export interface PartieProps {
@@ -133,7 +133,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const style = useStyle();
   const frame = useCadre(root);
   const wide = frame.grand;
-  const g = useMemo(() => geometrie(frame.W, frame.H, players, frame.grand), [frame, players]);
+  const g = useMemo(() => geometrie(frame.W, frame.H, players, frame.grand, frame.z), [frame, players]);
   useFit(root);
   const now = useRef({ t, screen, g, style, turn, phase, settings, names, speed });
   now.current = { t, screen, g, style, turn, phase, settings, names, speed };
@@ -172,7 +172,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     // A move may grow the partner's build: it lies at the partner's place.
     const build = mid.builds.find((b) => (move.type === 'build' || move.type === 'takeover' ? b.value === move.value : b.owner === entry.seat));
     const settling = build && cardsIn(plan, midShown, build, look, place(build.owner));
-    const slot = rangees(plan, midShown).loose(nextSlot(before.shown, [...move.take, ...move.pre]));
+    const rows = rangees(plan, midShown);
+    const slot = rows.loose(Math.min(nextSlot(before.shown, [...move.take, ...move.pre]), rows.n - 1))!;
     await tellMove(st, {
       root: root.current!,
       g: plan,
@@ -184,6 +185,9 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       name: nomDe,
       from: (card) => ({ place: place(wasAt(card)), cle: cleDe(seats, wasAt(card)) }),
       peel: (c) => flushSync(() => setPeeled((old) => [...old, c])),
+      room: () => {
+        if (rows.n !== rangees(plan, before.shown).n) st.glide(root.current!, '.libre, .bloc.mienne', () => flushSync(() => setScreen({ g: before, x: { ...before.shown, most: midShown.most } })), 300);
+      },
       slot: () => slot,
       inBuild: (card) => settling?.(card) ?? slot,
       open: (value) => {
@@ -731,7 +735,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       const all = [...root.current!.querySelectorAll<HTMLElement>(`[data-rove="${group}"]`)];
       const on = all.find((x) => x === document.activeElement) ??
         // The table opens on the first card that can be added. The piles are apart: each has its own Tab stop.
-        (group === 'table' ? all.find((x) => x.classList.contains('cible')) : all.find((x) => x.tabIndex === 0)) ??
+        (group === 'table' ? all.find((x) => x.closest('.possible')) : all.find((x) => x.tabIndex === 0)) ??
         all[0];
       for (const x of all) x.tabIndex = x === on ? 0 : -1;
     }
@@ -752,12 +756,20 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const resting = mine && !reply && !composed;
   /** The moves of the others since the person's last one: written as they come, and there until the first touch. */
   const since = roundOf(screen.g.log, me, s.deal);
-  const written: Entry[] = frozen || screen.g.s.done || !(phase === 'moving' || resting) ? [] : [...since, ...(falling ? [falling] : [])];
-  // The same one may play twice in a row, at the change of deal: only their latest move is written here for now.
-  const traces: Trace[] = written.filter((e, i) => !written.slice(i + 1).some((x) => x.seat === e.seat)).map((e) => ({ seat: e.seat, pieces: t.trace(e.before, e.move, names) }));
   // Everything taken from the person's side since their last turn: marked in its place from the first touch until they confirm.
   const losses: Loss[] = mine ? since.flatMap((e) => [...lossesOf(e, me), ...givenOf(e, me)]) : [];
   const marked = resting ? [] : losses;
+  // On the person's row: the print of their build, and the cards that one player stole from them. With a full board, two
+  // thieves or not enough room, that move stays written beside whoever played it instead.
+  const thefts = marked.filter((l) => l.from === me && l.cards.length);
+  const crowded = g.pleine(placesPour(screen.x.most));
+  const theft = thefts.length && !crowded && thefts.every((l) => l.by === thefts[0].by) ? { by: thefts[0].by, cards: thefts.flatMap((l) => l.cards) } : null;
+  const [theftEnd, setTheftEnd] = useState<number | null>(null);
+  const untold = marked.filter((l) => l.from === me && (crowded || (l.cards.length && (!theft || theftEnd === null)))).map((l) => l.by);
+  const touching = mine && !resting;
+  const written: Entry[] = frozen || screen.g.s.done ? [] : touching ? since.filter((e) => untold.includes(e.seat)) : phase === 'moving' || resting ? [...since, ...(falling ? [falling] : [])] : [];
+  // The same one may play twice in a row, at the change of deal: only their latest move is written here for now.
+  const traces: Trace[] = written.filter((e, i) => !written.slice(i + 1).some((x) => x.seat === e.seat)).map((e) => ({ seat: e.seat, pieces: t.trace(e.before, e.move, names) }));
 
   // What there is to say besides stands on the board, at the place of the person's next build; else in the sentence.
   const tip = resting && round && aside ? aside(settings.lang) : null;
@@ -851,7 +863,6 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   /** The first button stands at the place of Confirm, the others over the person's name and bubble. */
   const spots = [g.valider, ...(faces.length > 2 ? g.choix : [g.choix[1]])];
-  const own = marked.filter((l) => l.from === me);
 
   let sheet: ReactNode = null;
   if (panel === 'menu')
@@ -873,11 +884,11 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
             {/* Before the table in the document: what just happened is read before the cards. */}
             <Phrase g={g} lines={lines} t={t} refused={refused} />
-            <Sieges g={g} seats={seats} t={t} acting={s.done ? null : acting} mood={moodOf} pile={pileOf} lastCapturer={s.lastCapturer} stateOf={stateOf} takeable={takeable} traces={bubble && says ? traces.filter((x) => x.seat !== says.seat) : traces} ecarts={gains.ecarts} losses={own.filter((l) => l.cards.length)} busy={faces.length > 1} onItem={onItem} />
+            <Sieges g={g} seats={seats} t={t} acting={s.done ? null : acting} mood={moodOf} pile={pileOf} lastCapturer={s.lastCapturer} stateOf={stateOf} takeable={takeable} traces={bubble && says ? traces.filter((x) => x.seat !== says.seat) : traces} ecarts={gains.ecarts} stay={touching} busy={faces.length > 1} onItem={onItem} />
 
             <section className="table" style={{ left: g.zone.x, top: g.zone.y, width: g.zone.w, height: g.zone.h }} aria-label={round ? t.tableRound : t.table} onClick={() => phase === 'moving' && stage.current?.hurry()}>
               <div className="repere" style={{ left: -g.zone.x, top: -g.zone.y }}>
-                <Table x={screen.x} g={g} seats={seats} t={t} stateOf={stateOf} takeable={takeable} dim={dimmed} onItem={onItem} onOpen={openBuild} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} stolen={stolen} losses={marked} note={note} />
+                <Table x={screen.x} g={g} seats={seats} t={t} stateOf={stateOf} takeable={takeable} dim={dimmed} onItem={onItem} onOpen={openBuild} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} stolen={stolen} losses={marked.filter((l) => l.build !== undefined)} theft={theft} theftEnd={theftEnd} onTheft={setTheftEnd} note={note} />
               </div>
             </section>
             {bigCry && <strong className="cri" style={{ left: 0, width: g.W, top: g.zone.y, height: g.zone.h }} aria-hidden="true">{t.cries.haibo}</strong>}
@@ -893,15 +904,16 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
             <div className={`actions n${Math.max(1, faces.length)}`}>
               {faces.length > 1 ? (
                 faces.map((f, i) => (
-                  <button type="button" key={f.button.key} className={`btn option${i ? '' : ' premiere'}`} style={{ transform: forme(spots[i]), width: spots[i].w, height: spots[i].h }} data-rove="valider" data-ajuste onClick={() => void confirm(f)}>
-                    <span><Rich text={f.label} t={t} /></span>
+                  <button type="button" key={f.button.key} className={`btn option${i ? '' : ' premiere'}`} style={{ transform: forme(spots[i]), width: spots[i].w, height: spots[i].h }} data-rove="valider" data-ajuste aria-label={f.label} onClick={() => void confirm(f)}>
+                    <Pieces pieces={f.drawn} seats={seats} t={t} />
                   </button>
                 ))
               ) : (
-                <button type="button" className={`btn valider${faces.length ? '' : ' repos'}`} style={{ transform: forme(g.valider), width: g.valider.w, height: g.valider.h }} data-rove="valider" aria-disabled={!faces.length} onClick={() => faces[0] && void confirm(faces[0])}>
+                <button type="button" className={`btn valider${faces.length ? '' : ' repos'}`} style={{ transform: forme(g.valider), width: g.valider.w, height: g.valider.h }} data-rove="valider" aria-label={faces[0]?.label ?? t.confirm} aria-disabled={!faces.length} onClick={() => faces[0] && void confirm(faces[0])}>
                   <span className="eteint" aria-hidden={!!faces.length}>{t.confirm}</span>
+                  {/* The sentence says what will be played; the button says it too when the card could do something else. */}
                   <span className={`allume${faces.length ? ' active' : ''}`} aria-hidden={!faces.length} data-ajuste>
-                    {faces[0] ? <Rich text={faces[0].label} t={t} /> : t.confirm}
+                    {faces[0] && !faces[0].strong ? <span className="dit"><Pieces pieces={faces[0].drawn} seats={seats} t={t} /></span> : t.confirm}
                   </span>
                 </button>
               )}

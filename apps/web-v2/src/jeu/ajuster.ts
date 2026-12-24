@@ -34,6 +34,21 @@ function fitLabels(root: HTMLElement): void {
   }
 }
 
+/** How much the phone enlarges every text. */
+let texte = 1;
+export const agrandi = () => texte;
+/**
+ * Letters in a place that cannot grow: from `usual` down to `least` pixels on the glass, until `fits`. The style sheet
+ * reads the size in `--corps`; the phone multiplies it again.
+ */
+export function tenir(el: HTMLElement, usual: number, least: number, fits: () => boolean): void {
+  const end = Math.min(usual, least / texte);
+  for (let size = usual; ; size = Math.max(end, size - 0.5)) {
+    el.style.setProperty('--corps', `${size}px`);
+    if (size === end || fits()) return;
+  }
+}
+
 /** The phone multiplies every text by this much; `--z` tells the style sheet, for what is drawn in a box that cannot grow. */
 export function watchTextSize(): void {
   const probe = document.createElement('i');
@@ -42,10 +57,10 @@ export function watchTextSize(): void {
   probe.textContent = 'M';
   document.body.append(probe);
   const read = () => {
-    const z = Math.max(1, probe.offsetHeight / 100);
-    document.documentElement.style.setProperty('--z', String(z));
-    // Large enough for words to give way to a figure and its drawing.
-    document.documentElement.classList.toggle('grand', z >= 1.15);
+    texte = Math.max(1, probe.offsetHeight / 100);
+    document.documentElement.style.setProperty('--z', String(texte));
+    // Large enough for words side by side to need two lines (css/pages.css, css/feuilles.css).
+    document.documentElement.classList.toggle('texte-agrandi', texte >= 1.15);
   };
   read();
   // Before the labels below measure themselves again.

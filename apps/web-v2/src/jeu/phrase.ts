@@ -1,7 +1,7 @@
 // The big sentence and the buttons while the person composes a turn. Pure: the texts decide the words,
 // this file decides what is worth saying.
 import { RANK, cardName, takeoverFrom, type Move } from '@kassino/engine';
-import type { Names, Texts } from '../textes.ts';
+import type { Names, Piece, Texts } from '../textes.ts';
 import { buttonsFor, read, touchItem, type Button, type Position, type Turn, type View } from './tour.ts';
 
 const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -9,8 +9,24 @@ const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 export interface ButtonFace {
   button: Button;
   label: string;
+  /** The same as it is drawn: a verb, then the thing, as a small card or a small build. */
+  drawn: Piece[];
   /** Yellow: the move is complete and chosen, or the only one. Otherwise an outline. */
   strong: boolean;
+}
+
+/** What the end of these words stands for: "construire 8", "poser 10♣", "prendre (3 cartes)", "prendre". */
+function drawn(words: string, m: Move, { s }: Position): Piece[] {
+  const [, verb, value, card, count] = /^(.*?)(?: (\d+)| ((?:A|\d+)[♠♥♦♣])| \((.*)\))?$/.exec(words)!;
+  if (value) return [verb, { build: Number(value), seat: s.builds.find((b) => b.value === m.value)?.owner ?? s.toMove }];
+  if (card) return [verb, { card: m.card }];
+  if (count) return [verb, count];
+  // One thing taken: it is shown.
+  const [one, more] = [...m.take, ...m.steals];
+  const block = m.type === 'capture' && s.builds.find((b) => b.value === m.value);
+  if (block && one === undefined) return [verb, { build: block.value, seat: block.owner }];
+  if (block || one === undefined || more !== undefined || m.type !== 'capture') return [verb];
+  return [verb, m.steals.length ? { card: one, from: s.piles.findIndex((p) => p.includes(one)) } : { card: one }];
 }
 
 /**
@@ -24,17 +40,19 @@ export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts, told 
     if (button.kind === 'ask') {
       const m = button.moves[0];
       const word = button.by === 'verb' ? t.verbOf(m.type) : button.by === 'value' ? t.verb(p.s, m, names) : t.verbOf('rest');
-      return { button, label: t.ask(word), strong: false };
+      return { button, label: t.ask(word), drawn: [t.ask(word)], strong: false };
     }
     const word = t.button(p.s, button.move, view.options);
     const lays = button.move.type === 'discard';
-    return { button, label: row.length > 1 ? capital(word) : view.full && !lays && !told ? t.confirm : t.confirmDo(word), strong: lays ? layOnly && !told : view.full || row.length > 1 };
+    return { button, label: row.length > 1 ? capital(word) : view.full && !lays && !told ? t.confirm : t.confirmDo(word), drawn: drawn(capital(word), button.move, p), strong: lays ? layOnly && !told : view.full || row.length > 1 };
   });
   // Same words for two moves: say how many cards each one uses.
   for (const f of faces) {
     if (f.button.kind === 'play' && faces.some((o) => o !== f && o.label === f.label)) {
       const m = f.button.move;
-      f.label += ` (${t.cards(1 + m.take.length + m.steals.length)})`;
+      const count = t.cards(1 + m.take.length + m.steals.length);
+      f.label += ` (${count})`;
+      f.drawn = [f.drawn[0], count];
     }
   }
   return faces;

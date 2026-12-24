@@ -70,7 +70,7 @@
 .vues [aria-checked='true'] .vue::after { content: ''; position: absolute; right: 4px; top: 4px; width: 24px; height: 24px; border-radius: 12px; }
 /* One line, down to 14 px; with enlarged texts, two lines rather than small letters. */
 .vues button > span:last-child { font-size: calc(1em * var(--k, 1)); white-space: nowrap; }
-html.grand .vues button > span:last-child { font-size: 1em; white-space: normal; }
+html.texte-agrandi .vues button > span:last-child { font-size: 1em; white-space: normal; }
 .paire { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 11px; }
 .bascule { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; width: 100%; }
 .bascule i { position: relative; flex: none; width: 48px; height: 28px; border-radius: 14px; }

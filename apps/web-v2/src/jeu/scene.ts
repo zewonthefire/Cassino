@@ -5,7 +5,7 @@ import { takeoverFrom, type Move } from '@kassino/engine';
 import { styleCourant } from '../styles/charger.ts';
 import { CH, CW, type Cle } from '../styles/contrat.ts';
 import type { Place } from './convives.ts';
-import type { Geometrie } from './plan.ts';
+import { menue, type Geometrie } from './plan.ts';
 import { play as sound, type Cue } from './son.ts';
 
 const never = new Promise<never>(() => {});
@@ -108,15 +108,26 @@ export class Stage {
     return { el: c, now };
   }
   /** A card that was not in the game yet. `back`: seen from behind; `ring`: whose pile it comes from. */
-  card(c: string, now: Etat, o: { back?: boolean; ring?: Cle; inside?: boolean } = {}): Copy {
+  card(c: string, now: Etat, o: { back?: boolean; ring?: Cle; inside?: boolean; small?: string | null } = {}): Copy {
     const el = document.createElement('div');
-    el.className = `carte vol-copie${o.ring ? ` cerclee de-${o.ring}` : ''}${o.back ? ' a-dos' : ''}`;
+    el.className = `carte vol-copie${o.ring ? ` cerclee de-${o.ring}` : ''}${o.back ? ' a-dos' : ''}${o.small ? ' menue' : ''}`;
+    if (o.small) el.style.setProperty('--rang', o.small);
     el.setAttribute('aria-hidden', 'true');
     const { recto, verso } = styleCourant();
-    el.innerHTML = `<span class="pose"><span class="flip">${recto(c)}${o.back ? verso() : ''}</span></span>`;
+    el.innerHTML = `<span class="pose"><span class="flip">${recto(c, undefined, undefined, o.small ? 'menue' : '')}${o.back ? verso() : ''}</span></span>`;
     el.style.transform = pose(now);
     (o.inside ? this.inside : this.layer).appendChild(el);
     return { el, now };
+  }
+  /** On its way to a small place: the small drawing comes over the usual one. */
+  shrink(c: Copy, name: string, small: string | null, delay = 0): void {
+    if (!small || c.el.classList.contains('menue') || c.el.querySelector('.fondu')) return;
+    c.el.style.setProperty('--rang', small);
+    const over = document.createElement('span');
+    over.className = 'fondu';
+    over.innerHTML = styleCourant().recto(name, undefined, undefined, 'menue');
+    c.el.querySelector('.pose')!.appendChild(over);
+    void this.run(over, [{ opacity: 0 }, { opacity: 1 }], 200, 'linear', delay);
   }
   /** Shows its face while it flies. */
   turn(c: Copy, ms: number, delay: number): void {
@@ -200,8 +211,10 @@ export interface MoveScene {
   from: (card: number) => { place: Place; cle: Cle };
   /** Takes a card off the top of a pile on screen, so that the one beneath shows. */
   peel: (card: number) => void;
+  /** The board makes room for one card more, while it falls: never before. */
+  room: () => void;
   /** Where a card laid will lie; where the cards of a build will. */
-  slot: () => Etat & { h: number };
+  slot: () => Etat;
   inBuild: (card: number) => Etat;
   /** The cards of a build on the table, at the places its drawing gives them. */
   open: (value: number) => { card: number; at: Etat }[];
@@ -283,7 +296,9 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
 
   // 2. The card: from the person's hand, or from the fist of whoever plays, turning over on its way.
   const start = mine ? q(root, `[data-hand="${m.card}"]`) : null;
-  const card = start ? stage.copy(start) : stage.card(o.name(m.card), o.fist, { back: true });
+  const ends = m.type === 'discard' ? o.slot().s : g.prises[place].s;
+  const card = start ? stage.copy(start) : stage.card(o.name(m.card), o.fist, { back: true, small: menue(g, ends) });
+  if (start) stage.shrink(card, o.name(m.card), menue(g, ends), 160);
   card.el.style.zIndex = '5';
   const speed = mine ? 260 : r.play;
   const fall = (to: Etat) => {
@@ -294,6 +309,7 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
     sound(cueOf(m), o.hard);
     o.onStrike();
   };
+  if (m.type === 'discard') o.room();
   if (plain) {
     await fall(o.slot());
     strike();
@@ -325,7 +341,10 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
 
   if (m.type === 'capture') {
     // 5. Everything opens on the side of whoever takes, stays to be read, then falls into their case.
-    all.forEach((x, i) => (x.copy.el.style.zIndex = String(i + 1)));
+    all.forEach((x, i) => {
+      x.copy.el.style.zIndex = String(i + 1);
+      stage.shrink(x.copy, o.name(x.c), menue(g, s));
+    });
     await Promise.all(all.map((x, i) => stage.fly(x.copy, fan(g, place, i, all.length), mine ? 220 : r.gather, { delay: Math.min(i, 6) * 18 })));
     await stage.wait(mine ? 200 : r.hold);
     await putAway(stage, g, place, all.map((x) => x.copy), r);

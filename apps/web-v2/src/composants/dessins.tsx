@@ -71,28 +71,19 @@ export const Marques = ({ possible, chosen }: Etats) => (
   </>
 );
 
-/** The inside of a card that can be touched. `h`: its height when it is cut at the bottom. */
-export const Pose = memo(function Pose({ c, h = CH, languette, possible, chosen, dim, lift = 0 }: Etats & { c: number; h?: number; lift?: number }) {
+/** The inside of a card that can be touched. `h`: its height in a low hand; `menue`: small, with a larger rank. */
+export const Pose = memo(function Pose({ c, h = CH, menue, languette, possible, chosen, dim, lift = 0 }: Etats & { c: number; h?: number; menue?: boolean; lift?: number }) {
   const { recto } = useStyle();
   const n = nomDe(c);
   return (
     <span className="pose" style={lift ? { transform: `translateY(${-lift}px)` } : undefined}>
       <span className={`languette${languette ? ' active' : ''}`} />
-      <Dessin className="flip" html={recto(n, h)} />
-      <Dessin className={`nuit${dim ? ' active' : ''}`} html={recto(n, h, undefined, 'eteinte')} />
+      <Dessin className="flip" html={recto(n, h, undefined, menue ? 'menue' : '')} />
+      <Dessin className={`nuit${dim ? ' active' : ''}`} html={recto(n, h, undefined, menue ? 'eteinte menue' : 'eteinte')} />
       <Marques possible={possible} chosen={chosen} />
     </span>
   );
 });
-
-/** A card nobody touches. `s`: how much it is reduced, the box takes that place. */
-export function Card({ c, t, s = 0.62, h = CH, className = '', ref }: { c: number; t: Texts; s?: number; h?: number; className?: string; ref?: Ref<HTMLSpanElement> }) {
-  return (
-    <span ref={ref} className={`en-carte ${className}`} style={{ width: CW * s, height: h * s }} role="img" aria-label={cardAloud(c, t)}>
-      <Dessin className="carte" style={{ height: h, transform: `scale(${s})` }} html={useStyle().recto(nomDe(c), h)} />
-    </span>
-  );
-}
 
 /** A small card in a sheet: its corner alone, large. `played`: the one that took the others. */
 export function Thumb({ c, t, played }: { c: number; t: Texts; played?: boolean }) {
@@ -114,17 +105,6 @@ export const Initiale = ({ cle, children }: { cle: Cle; children: string }) => (
     <text x="60" y="66" textAnchor="middle" fontSize="46" fontWeight="800" fill="var(--encre)">{children}</text>
   </svg>
 );
-
-/** A bust, in the pages around the game. */
-export function Face({ cle, initiale, mood = '', className = '' }: { cle: Cle; initiale?: string; mood?: Mood; className?: string }) {
-  const { perso } = useStyle();
-  const html = useMemo(() => perso(cle, HUMEURS[mood]), [perso, cle, mood]);
-  return (
-    <span className={`visage de-${cle} ${className}`} aria-hidden="true">
-      {initiale ? <Initiale cle={cle}>{initiale}</Initiale> : <Dessin html={html} />}
-    </span>
-  );
-}
 
 /** Whose: a small round picture, or the word for you. */
 export const Medal = ({ cle, initiale, t }: { cle: Cle; initiale?: string; t: Texts }) => {

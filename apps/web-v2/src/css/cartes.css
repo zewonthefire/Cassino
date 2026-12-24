@@ -20,13 +20,14 @@
 .puce.rouge { color: var(--rouge); }
 .puce svg { width: .72em; height: .72em; }
 .colle { white-space: nowrap; }
-/* A card at another size than its own, in the sheets and in the rules: the box gives its place. */
-.en-carte { position: relative; display: block; flex: none; }
-.en-carte > .carte { position: absolute; left: 0; top: 0; }
 
 /* Possible: dashes. Chosen: a full line and a tick. Can take, or can be taken: the tab. */
 .pose > .cible, .pose > .choix, .bloc > .cible, .bloc > .choix, .etui > .cible, .etui > .choix { position: absolute; inset: -8px; opacity: 0; pointer-events: none; transition: opacity var(--d-touche) linear; }
 .choix > i { position: absolute; right: -11px; top: -9px; width: 34px; height: 34px; border-radius: 18px; }
 .choix > i svg { width: 100%; height: 100%; }
 .languette { position: absolute; left: 24px; top: -8px; width: 36px; height: 24px; opacity: 0; pointer-events: none; transition: opacity var(--d-touche) linear; }
+/* The same marks on a small card (jeu/plan.ts, `menue`): the tick stands outside, clear of its large rank. */
+.menue .languette { left: 17px; top: -13px; width: 50px; height: 36px; }
+.menue > .pose > :is(.cible, .choix) { inset: -9px; }
+.menue .choix > i { right: -30px; top: 40px; width: 52px; height: 52px; border-radius: 26px; }
 .pose > .active, .bloc > .active, .etui > .active { opacity: 1; }

@@ -46,6 +46,8 @@ Positions:
 | `trois-pagat` | Three players with the Pagat rules, where spades score too |
 | `quatre-joueurs` | Four players: your partner's build and a locked one against you |
 | `quatre-constructions` | Four players: every place taken, two builds summed up |
+| `table-pleine` | Four players, the fullest board: eight loose cards and four builds |
+| `cinquieme-carte`, `sixieme-carte` | With two players, then with four: the row is full, the card to lay waits on your own row |
 | `perte-double` | Four players: a card is stolen from you, then your build is taken, in the same round |
 | `pertes-et-points` | Four players: losses next to builds that stand, and many scoring cards won |
 | `vols-en-chaine` | 9♦ takes 9♠ and three cards of the same pile |
