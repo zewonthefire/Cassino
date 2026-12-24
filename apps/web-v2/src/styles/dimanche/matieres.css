@@ -157,6 +157,8 @@
     .nom { color: var(--sur-etiquette); }
     .nom span { letter-spacing: -.02em; border-radius: var(--rayon-etiquette); background: var(--etiquette); box-shadow: 2px 3px 5px rgba(50, 10, 22, .28); }
     .nom .allumee { padding: 1px 6px; border-radius: 7px; background: var(--action); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre), 2px 4px 6px rgba(50, 10, 22, .3); }
+    .nom.serre span { letter-spacing: -.04em; }
+    .nom.serre .allumee { padding: 1px 4px; }
     .nom .grande-etiquette { font: 400 17px/21px var(--police-titre); }
 
     /* What happened */
