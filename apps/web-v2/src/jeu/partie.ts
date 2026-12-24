@@ -1,5 +1,5 @@
 // One game: its deal, its moves, what is saved, and what is shown on the table. Pure logic, no React.
-import { POINTS, Rng, apply, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, opponentsOf, score, takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
+import { POINTS, Rng, SPADE, apply, clone, dealFromDeck, exactMoveKey, fullDeck, legalMovesExhaustive, makeRules, mix, opponentsOf, score, takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
 import { orderAfter } from '../../../web/src/game/useGame.ts';
 import type { Order, Said } from '@kassino/bots';
 import type { Preset } from '@kassino/engine';
@@ -223,6 +223,13 @@ const worth = (cards: readonly number[]) => cards.length + 3 * cards.reduce((n, 
 /** How much a move cost the person's side: cards lost, those that score above all. */
 export function harm(e: Entry, me: number): number {
   return lossesOf(e, me).reduce((n, l) => n + worth(l.cards) + (l.build === undefined ? 0 : worth(e.before.builds.find((b) => b.owner === l.from && b.value === l.build)!.cards)), 0);
+}
+
+/** Cards, spades and scoring cards of one side: a seat, or both seats of a team. `alone`: this seat's pile only. */
+export function sideOf(s: State, seat: number, alone = false): { cards: number; spades: number; scoring: number[]; points: number } {
+  const pile = s.piles.flatMap((p, x) => ((alone ? x === seat : teamOf(s, x) === teamOf(s, seat)) ? p : []));
+  const scoring = pile.filter((c) => POINTS[c] > 0);
+  return { cards: pile.length, spades: pile.reduce((n, c) => n + SPADE[c], 0), scoring, points: scoring.reduce((n, c) => n + POINTS[c], 0) };
 }
 
 /** The seats that play against the person. */

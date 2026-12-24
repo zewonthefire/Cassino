@@ -1,5 +1,5 @@
 // Text enlarged by the phone: labels in a box of fixed size get smaller until they fit, never cut.
-// style.css multiplies the size of these labels by --k.
+// The style sheets multiply the size of these labels by --k.
 import { useEffect, useLayoutEffect, type RefObject } from 'react';
 
 const LEAST = 0.65;

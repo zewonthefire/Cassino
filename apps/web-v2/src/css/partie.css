@@ -1,0 +1,56 @@
+/* The game: one box, drawn at the size worked out by jeu/plan.ts and enlarged as a block on a computer. Everything in it
+   is placed by its own coordinates; these rules only say in which order things lie over each other. From bottom to top:
+   0 room and table, 1 glow, 2 people, 3 board, 4 marks on the board, 5 builds, 6 backs of the cases, 7 cards,
+   8 fronts of the cases, 9 hand, 10 words and buttons, 11 bubbles, 12 cards in flight, 20 sheets. */
+.partie { position: fixed; inset: 0; overflow: hidden; display: grid; place-items: center; user-select: none; -webkit-user-select: none; background: var(--piece); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+/* Too low for the whole game, above all when the browser enlarges the page: it keeps its height and the page scrolls. */
+@media (max-height: 559px) { .partie { position: relative; inset: auto; overflow: visible; } }
+/* The place the game takes in the window; the game itself is drawn at its own size, then enlarged. */
+.cadre { position: relative; flex: none; overflow: hidden; }
+.jeu { --petit: 14px; --moyen: 15px; position: absolute; left: 0; top: 0; transform-origin: 0 0; isolation: isolate; contain: layout style; }
+.jeu.grand { --petit: 17.6px; --moyen: 18px; }
+/* A section of the document, with no box of its own: its parts are placed in the game. */
+.jeu :is(main, header, .scores, .assis, section.toi) { display: contents; }
+.jeu {
+  .fond, .plateau { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .fond { z-index: 0; }
+  .plateau { z-index: 3; }
+  /* The light: a round spot in a small picture, enlarged. Nothing is drawn again when it slides. */
+  .lumiere { position: absolute; left: 0; top: 0; width: 200px; height: 200px; transform-origin: 0 0; pointer-events: none; }
+  .lueur { z-index: 1; transition: transform 480ms var(--glisse); }
+  .foyer { z-index: 2; opacity: 0; transition: opacity 320ms linear; }
+  .foyer.vif { opacity: 1; }
+
+  .place { position: absolute; left: 0; top: 0; }
+  .rond { position: absolute; z-index: 10; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; }
+  &.grand .rond { width: 56px; height: 56px; border-radius: 28px; } /* the game may be reduced to 80 %: 44 px at least on the glass */
+  .rond svg { width: 26px; height: 26px; }
+  .parler svg { width: 48px; height: 48px; }
+
+  /* What to do: Confirm, or up to three possible moves. */
+  .actions { display: contents; }
+  .valider, .option { position: absolute; z-index: 10; }
+  .valider > span { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; border-radius: var(--rayon-bouton); font-size: calc(21px * var(--k, 1)); line-height: 1; }
+  .valider > .allume { opacity: 0; transition: opacity var(--d-touche) linear; }
+  .valider > .allume.active { opacity: 1; }
+  .option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; }
+  .option:not(.premiere) { padding: 0 2px; }
+  .option.premiere { flex-direction: row; gap: 8px; border-radius: var(--rayon-bouton); }
+
+  /* The big cry, over the board. */
+  .cri { position: absolute; z-index: 13; display: grid; place-items: center; font: var(--gras-titre) 52px/1 var(--police-titre); color: var(--action); -webkit-text-stroke: 8px var(--encre); paint-order: stroke fill; pointer-events: none; animation: cri .9s both; }
+
+  /* Copies in flight, and the card that follows the finger. */
+  .calque { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
+  /* What falls into a case: between its back and its front. No box of its own order for the copies. */
+  .calque.dedans-etuis { z-index: 7; }
+
+  .calque .a-dos .flip { transform-style: preserve-3d; backface-visibility: visible; }
+  .calque .a-dos .recto { backface-visibility: hidden; }
+  .calque .a-dos .verso { transform: rotateY(180deg); }
+  .vol-copie { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; outline: none; }
+  .vol-copie .languette, .vol-copie .cible, .vol-copie .choix, .vol-copie .nuit { display: none; }
+  /* What a dragged card leaves in the hand. */
+  .emportee > .pose { visibility: hidden; }
+}
+@keyframes cri { 0% { transform: scale(.6) rotate(-5deg); opacity: 0; } 18% { transform: scale(1.08) rotate(-5deg); opacity: 1; } 30%, 80% { transform: scale(1) rotate(-5deg); opacity: 1; } 100% { transform: scale(1) rotate(-5deg); opacity: 0; } }

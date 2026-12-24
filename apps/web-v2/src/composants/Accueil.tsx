@@ -4,12 +4,11 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
 import { guestsAt, personAt, personGuest, sameNames, seatAt, tableOf, type Guest, type Place, type Players } from '../jeu/convives.ts';
 import { canSave, cleanName, levelAt as levelOf, recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
-import { rivals, type Game } from '../jeu/partie.ts';
+import { rivals, sideOf, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf } from '../jeu/personnages.ts';
 import { useLoad } from '../jeu/reseau.ts';
-import { sideOf } from './Haut.tsx';
 import { TEXTS, type Names, type Texts } from '../textes.ts';
-import { Face, Icon, Rich } from './dessins.tsx';
+import { Face, Icon, Rich, cleOf } from './dessins.tsx';
 import { TablePicker } from './Tapis.tsx';
 
 /** The characters, one per level of the bots' package. The experimental level stands apart. The record is shown with one opponent only. */
@@ -32,7 +31,7 @@ export function Picker({ preset, players, level, onPick, record, t }: { preset: 
         const r = scoreOf(l);
         return (
           <button type="button" key={l} role="radio" aria-checked={l === level} tabIndex={l === level ? 0 : -1} className={`${l === level ? 'on' : ''}${l === 'deep' ? ' essaie' : ''}`} onClick={() => onPick(l)} onKeyDown={(e) => move(e, i)} aria-label={`${p.name[t.lang]}, ${p.level[t.lang]}${players > 2 ? '' : `, ${r ? t.record(r.won, r.played) : t.never}`}`}>
-            <Face level={l} />
+            <Face cle={cleOf(l)} />
             <span className="n" data-ajuste="niveaux">{(p.short ?? p.level)[t.lang]}</span>
             {any && <span className="b">{r ? `${r.won}/${r.played}` : '–'}</span>}
           </button>
@@ -70,7 +69,7 @@ function Around({ players, guests, at, onPick, t }: { players: Players; guests: 
         const where = g.place === 'face' ? t.partner : t.seats[g.place];
         return (
           <button type="button" key={g.place} role="radio" aria-checked={g.place === at} tabIndex={g.place === at ? 0 : -1} className={`siege ${g.place}`} onClick={() => onPick(g.place)} onKeyDown={(e) => move(e, i)} aria-label={`${where} : ${g.name[t.lang]}, ${personaOf(g.level).level[t.lang]}`}>
-            <Face level={g.level} colour={g.colour} />
+            <Face cle={g.cle} initiale={g.initiale} />
             <span data-ajuste>{g.name[t.lang]}</span>
             {g.place === 'face' && <span className="avec" data-ajuste>{t.together}</span>}
           </button>
@@ -95,7 +94,7 @@ function People({ settings, setSettings, t }: { settings: Settings; setSettings:
         return (
           <div className="personne" key={n}>
             <button type="button" onClick={() => setSettings({ ...settings, heads: settings.heads.map((x, i) => (i === n - 1 ? next : x)) as [string, string] })} aria-label={t.pair.head(g.name[t.lang], settings.heads[n - 1] ? personaOf(settings.heads[n - 1]).name[t.lang] : null)}>
-              <Face level={g.level} colour={g.colour} />
+              <Face cle={g.cle} initiale={g.initiale} />
             </button>
             <input type="text" value={settings.people[n - 1]} placeholder={t.pair.name(n)} aria-label={t.pair.name(n)} maxLength={12} autoComplete="off" autoCapitalize="words" spellCheck={false} enterKeyHint="done" onChange={(e) => set(cleanName(e.target.value))} onBlur={(e) => set(cleanName(e.target.value).trim())} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
           </div>
@@ -162,11 +161,11 @@ export function Accueil({ back, settings, setSettings, record, saved, onPlay, on
     return t.resumeThree([seat, seatAt('gauche', seat, 3), seatAt('droite', seat, 3)].map((x) => [x === seat ? null : names.of(x), sideOf(s, x).points]));
   };
   return (
-    <main ref={root} className={`accueil${saved ? ' reprise' : ''}`} style={{ '--coul': speaker.colour } as CSSProperties}>
+    <main ref={root} className={`accueil${saved ? ' reprise' : ''}`} style={{ '--coul': `var(--${speaker.cle.split('-')[0]})` } as CSSProperties}>
       <div className="barre">
         <h1>Cassino 40</h1>
         <button type="button" className="langue" onClick={() => setSettings({ ...settings, lang: lang === 'fr' ? 'en' : 'fr' })} aria-label={t.language} lang={lang === 'fr' ? 'en' : 'fr'}>
-          <Icon name="language" />
+          <Icon name="langue" />
           {t.otherLanguage}
         </button>
       </div>
@@ -183,7 +182,7 @@ export function Accueil({ back, settings, setSettings, record, saved, onPlay, on
       ) : (
         <div className="scene">
           <span className="bord" />
-          <Face level={speaker.level} colour={speaker.colour} />
+          <Face cle={speaker.cle} initiale={speaker.initiale} />
           {!saved && <p className="bulle"><Rich text={linesOf(settings.level, lang, 'start')[(record[recordKey(2, () => settings.level)]?.played ?? 0) % 3]} t={t} /></p>}
           {saved && theirLast && <p className="bulle"><Rich text={t.bubble(theirLast.before, theirLast.move, names)} t={t} /></p>}
         </div>
@@ -237,12 +236,12 @@ export function Accueil({ back, settings, setSettings, record, saved, onPlay, on
       </button>
       <div className="duo">
         <button type="button" onClick={onRules}>
-          <Icon name="rules" />
+          <Icon name="regles" />
           {t.rules}
           {settings.preset === 'pagat' && ' Pagat'}
         </button>
         <button type="button" role="switch" aria-checked={settings.help} onClick={() => setSettings({ ...settings, help: !settings.help })}>
-          <Icon name="help" />
+          <Icon name="aide" />
           {settings.help ? t.helpOn : t.helpOff}
         </button>
         {/* The next pace at each press: slow comes first. */}

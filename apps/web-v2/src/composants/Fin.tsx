@@ -129,7 +129,7 @@ export function Fin({ g: ended, t, speed, record, onAgain, onHome }: Props) {
   const rivalNames = seats.length === 3 ? [names.of(seats[1]), names.of(seats[2])] : [names.of(against[0])];
   const mate = partner === null ? null : names.of(partner);
   const dots = (n: number, i: number, line: number) => n > 0 && (
-    <span className={`pt ${i === 0 ? 'moi' : 'lui'}`} style={players === 3 ? ({ '--coul': guests[seats[i]]?.colour } as CSSProperties) : undefined} role="img" aria-label={t.points(n)}>
+    <span className={`pt ${i === 0 ? 'moi' : 'lui'}`} style={players === 3 ? ({ '--coul': `var(--${guests[seats[i]]?.cle.split('-')[0]})` } as CSSProperties) : undefined} role="img" aria-label={t.points(n)}>
       {Array.from({ length: n }, (_, j) => (
         <i key={j} className={j < soFar(i, line) ? '' : 'attend'} />
       ))}
@@ -146,10 +146,10 @@ export function Fin({ g: ended, t, speed, record, onAgain, onHome }: Props) {
   result.current = [...lately, swept, `${verdict}.`, ...(players === 3 ? [t.rank(r, leaders)] : [])].filter(Boolean);
   return (
     <>
-      <main ref={root} className={`accueil fin${r.won ? ' victoire' : ''}${counting ? ' compte' : ''}`} inert={journal} style={{ '--coul': guest.colour } as CSSProperties}>
+      <main ref={root} className={`accueil fin${r.won ? ' victoire' : ''}${counting ? ' compte' : ''}`} inert={journal} style={{ '--coul': `var(--${guest.cle.split('-')[0]})` } as CSSProperties}>
         <div className="barre">
           <button type="button" className="ico" onClick={onHome} aria-label={t.back}>
-            <Icon name="back" />
+            <Icon name="retour" />
           </button>
           <p className="titre">{t.over}</p>
           <button type="button" className="ico" onClick={() => setJournal(true)} aria-label={t.journal}>
@@ -158,8 +158,8 @@ export function Fin({ g: ended, t, speed, record, onAgain, onHome }: Props) {
         </div>
         <div className={`scene${people ? ' deux' : ''}`}>
           <span className="bord" />
-          {face && <Face level={face.level} colour={face.colour} />}
-          <Face level={guest.level} colour={guest.colour} mood={r.won ? 'aie' : r.first.includes(me) ? '' : 'content'} />
+          {face && <Face cle={face.cle} initiale={face.initiale} />}
+          <Face cle={guest.cle} initiale={guest.initiale} mood={r.won ? 'aie' : r.first.includes(me) ? '' : 'content'} />
           {line && (
             <p className="bulle">
               <Rich text={line} t={t} />
@@ -173,7 +173,7 @@ export function Fin({ g: ended, t, speed, record, onAgain, onHome }: Props) {
         {players === 3 && <p className="rang-final">{t.rank(r, leaders)}</p>}
         {score?.beatenBy && score.beatenBy === g.saved.id && <p className="nouveau">{t.newBest(rivalNames, mate, r.mine)}</p>}
         {boast && (
-          <p className="replique" style={{ '--coul': winner!.colour } as CSSProperties}>
+          <p className="replique" style={{ '--coul': `var(--${winner!.cle.split('-')[0]})` } as CSSProperties}>
             <b>{winner!.name[t.lang]}</b>
             <span className="bulle">
               <Rich text={boast} t={t} />

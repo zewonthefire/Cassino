@@ -61,12 +61,13 @@ function Pass({ g, seat, t, speed, onHome, onMe }: { g: Game; seat: number; t: T
   const other = personAt(g.saved, 1 - seat);
   const moves = sinceMine(g, seat);
   return (
-    <main className="passage" style={{ '--coul': person.colour } as React.CSSProperties}>
+ <div className="page">
+    <main className="passage" style={{ '--coul': `var(--${person.cle.split('-')[0]})` } as React.CSSProperties}>
       <button type="button" className="ico" onClick={onHome} aria-label={t.back}>
-        <Icon name="back" />
+        <Icon name="retour" />
       </button>
       <div className="milieu">
-        <Face level={person.level} colour={person.colour} />
+        <Face cle={person.cle} initiale={person.initiale} />
         <h1 tabIndex={-1} ref={title}>{t.passTo(person.name[t.lang])}</h1>
         <p>{!g.log.length ? t.passFirst : moves ? t.passAfter(other.name[t.lang], moves) : t.passAgain}</p>
         {/* In the middle, never at the bottom: whoever hands the phone over holds it there. */}
@@ -75,5 +76,6 @@ function Pass({ g, seat, t, speed, onHome, onMe }: { g: Game; seat: number; t: T
         </button>
       </div>
     </main>
+  </div>
   );
 }

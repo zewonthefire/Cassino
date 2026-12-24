@@ -7,28 +7,32 @@ import { RANK, exactMoveKey, takeoverFrom, type Build, type Move, type State } f
 import { askBot, type BotMove } from '../../../web/src/game/ai.ts';
 import { orderFits } from '../../../web/src/game/useGame.ts';
 import { useFit } from '../jeu/ajuster.ts';
-import { placeOf, seatAt, tableOf } from '../jeu/convives.ts';
+import { placeOf, seatAt, tableOf, type Place, type Table as Seats } from '../jeu/convives.ts';
 import { attachDrag } from '../jeu/glisser.ts';
 import { PACES, addResult, modeOf, onOtherTab, recordKey, saveGame, type Settings } from '../jeu/memoire.ts';
-import { begun, botSeed, givenOf, harm, justAfter, lossesOf, lostBy, nextSlot, places, playOn, playedElsewhere, resultOf, rewind, roundOf, saidTo, showNext, sinceMine, type Entry, type Game, type Loss, type Shown } from '../jeu/partie.ts';
+import { begun, botSeed, givenOf, harm, justAfter, lossesOf, nextSlot, places, playOn, playedElsewhere, resultOf, rewind, roundOf, saidTo, showNext, sideOf, sinceMine, type Entry, type Game, type Loss, type Shown } from '../jeu/partie.ts';
 import { linesOf, repliesOf, type Mood, type ReplyKind } from '../jeu/personnages.ts';
 import { buttonFaces, composing } from '../jeu/phrase.ts';
-import { isWide, showAt, type Box } from '../jeu/plan.ts';
+import { cadre, forme, geometrie, type Cadre, type Geometrie } from '../jeu/plan.ts';
 import { scripted } from '../jeu/positions.ts';
 import { arrived, useLoad } from '../jeu/reseau.ts';
 import { useLayer } from '../jeu/retour.ts';
-import { DUEL, ROUND, Stage, restOf, tellDeal, tellMove, tellSweep } from '../jeu/scene.ts';
+import { DUEL, ROUND, Stage, restOf, tellAfter, tellDeal, tellMove, tellSweep, type Etat } from '../jeu/scene.ts';
 import { clink, cry as shout } from '../jeu/son.ts';
-import { EMPTY, cardsOf, prepare, read, tabsOf, turnOf, touchHand, touchItem, whyOf, type Answer, type Turn, type View } from '../jeu/tour.ts';
+import { EMPTY, cardsOf, pointsIn, prepare, read, tabsOf, takeableOf, turnOf, touchHand, touchItem, whyOf, type Answer, type Turn, type View } from '../jeu/tour.ts';
+import { useStyle } from '../styles/charger.ts';
+import type { Cle, Style } from '../styles/contrat.ts';
 import { voices, type Voice } from '../jeu/voix.ts';
 import { TEXTS, aloud, type Names, type Quick } from '../textes.ts';
-import { Card, CardFace, Rich, cardClasses, cardLabel } from './dessins.tsx';
+import { Rich, nomDe } from './dessins.tsx';
 import { Dire } from './Dire.tsx';
-import { Gain, Haut, Points, Tally, sideOf, type PileView } from './Haut.tsx';
+import { Fond } from './Fond.tsx';
+import { Haut, scoresOf, type Points } from './Haut.tsx';
 import { Hand } from './Main.tsx';
 import { Counter, Journal, Menu, Rules, Sheet } from './Panneaux.tsx';
-import { Phrase, Recit, type Told } from './Phrase.tsx';
-import { BuildSheet, Table, tablePlan, type ItemState } from './Table.tsx';
+import { Phrase } from './Phrase.tsx';
+import { Bulle, Sieges, campDe, cleDe, type Ecart, type PileView, type Trace } from './Sieges.tsx';
+import { BuildSheet, Table, cardsIn, rangees, type ItemState } from './Table.tsx';
 
 export interface PartieProps {
   game: Game;
@@ -112,25 +116,27 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const answering = useRef<{ timer?: ReturnType<typeof setTimeout>; until: number }>({ until: 0 });
   /** The hand as it was when the person's last move began: its hole closes during the others' turn. */
   const [row, setRow] = useState<number[]>([]);
-  /** The card somebody shows before playing it, and where on the table. */
-  const [shownCard, setShownCard] = useState<{ card: number; seat: number; at: Box } | null>(null);
   /** Cards already off the piles in the move being told. */
   const [peeled, setPeeled] = useState<number[]>([]);
   const [bigCry, setBigCry] = useState<'haibo' | null>(null);
-  const [gain, setGain] = useState<{ seat: number; n: number; id: number } | null>(null);
+  /** What the last move changed: on the cases, and on the tokens of the scores. */
+  const [gains, setGains] = useState<{ ecarts: Ecart[]; points: Points[] }>({ ecarts: [], points: [] });
   const [panel, setPanel] = useState<Panel>(null);
+  const openBuild = useCallback((build: Build) => setPanel({ build }), []);
   useLayer(onHome, false);
 
   const root = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
-  const table = useRef<HTMLElement>(null);
+  const inside = useRef<HTMLDivElement>(null);
   const hand = useRef<HTMLElement>(null);
-  const spot = useRef<HTMLSpanElement>(null);
   const stage = useRef<Stage | null>(null);
-  const sizes = useSizes(root, table, hand);
+  const style = useStyle();
+  const frame = useCadre(root);
+  const wide = frame.grand;
+  const g = useMemo(() => geometrie(frame.W, frame.H, players, frame.grand), [frame, players]);
   useFit(root);
-  const now = useRef({ t, screen, sizes, turn, phase, settings, names, speed });
-  now.current = { t, screen, sizes, turn, phase, settings, names, speed };
+  const now = useRef({ t, screen, g, style, turn, phase, settings, names, speed });
+  now.current = { t, screen, g, style, turn, phase, settings, names, speed };
 
   const { s } = screen.x;
   const mine = phase === 'mine' && screen.g.s === truth.current.s && s.toMove === me && !s.done;
@@ -159,78 +165,68 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     const mid = justAfter(entry.before, move);
     const midShown = showNext(before.shown, mid);
     const voice = voices(after.log, me, levels).at(-1)!;
-    // Where things will lie: the table as it stands once the move is played.
-    const plan = () => tablePlan(now.current.sizes.table, midShown);
-    const tableBox = () => table.current!.getBoundingClientRect();
+    // Where things lie: the table before the move, and as it stands once it is played.
+    const { g: plan, style: look } = now.current;
+    const mover = place(entry.seat);
+    const wasAt = (card: number) => entry.before.piles.findIndex((p) => p.includes(card));
     // A move may grow the partner's build: it lies at the partner's place.
     const build = mid.builds.find((b) => (move.type === 'build' || move.type === 'takeover' ? b.value === move.value : b.owner === entry.seat));
+    const settling = build && cardsIn(plan, midShown, build, look, place(build.owner));
+    const slot = rangees(plan, midShown).loose(nextSlot(before.shown, [...move.take, ...move.pre]));
     await tellMove(st, {
       root: root.current!,
+      g: plan,
       move,
-      seat: entry.seat,
+      place: mover,
       mine: isMine,
       rhythm: round ? ROUND : DUEL,
-      reveal: (card) => {
-        const { table: size, wide } = now.current.sizes;
-        const p = tablePlan(size, before.shown);
-        const { builds } = entry.before;
-        const hit = builds.find((b) => b.value === (move.type === 'takeover' ? takeoverFrom(move) : move.type === 'discard' ? 0 : move.value));
-        const buildBox = (b: Build) => p.build(place(b.owner), b.cards.length);
-        const looseBox = (on: (c: number) => boolean) => before.shown.slots.flatMap((c, i) => (c !== null && on(c) ? [p.loose(i)] : []));
-        const at = showAt(p, size.w, size.h, wide ? { w: 84, h: 116 } : { w: 64, h: 88 }, [...(hit ? [buildBox(hit)] : []), ...looseBox((c) => move.take.includes(c) || move.pre.includes(c))], [...builds.map(buildBox), ...looseBox(() => true)], place(entry.seat));
-        flushSync(() => setShownCard({ card, seat: entry.seat, at }));
-        return spot.current!;
-      },
+      fist: fistOf(plan, mover, look, cleDe(seats, entry.seat)),
+      name: nomDe,
+      from: (card) => ({ place: place(wasAt(card)), cle: cleDe(seats, wasAt(card)) }),
       peel: (c) => flushSync(() => setPeeled((old) => [...old, c])),
-      slot: () => {
-        const p = plan().loose(nextSlot(before.shown, [...move.take, ...move.pre]));
-        const b = tableBox();
-        return { x: b.left + p.x, y: b.top + p.y, w: p.w };
-      },
-      buildAt: () => {
-        const p = plan().build(place(build?.owner ?? entry.seat), build?.cards.length ?? 1);
-        const b = tableBox();
-        return { x: b.left + p.x, y: b.top + p.y };
+      slot: () => slot,
+      inBuild: (card) => settling?.(card) ?? slot,
+      open: (value) => {
+        const b = entry.before.builds.find((x) => x.value === value);
+        const at = b && cardsIn(plan, before.shown, b, look, place(b.owner));
+        return b ? b.cards.map((card) => ({ card, at: at!(card) })) : [];
       },
       onStrike: () => {
         fell = performance.now();
         if (!isMine)
           flushSync(() => {
             setSay((lang) => TEXTS[lang].theirs(entry.before, move, namesIn(lang)));
-            if (!round) return;
             setFalling(entry);
             // Whoever spoke before is done: an answer to the person keeps its own clock.
-            setSays((x) => (x?.kind === 'reply' || x?.kind === 'understood' ? x : null));
+            if (round) setSays((x) => (x?.kind === 'reply' || x?.kind === 'understood' ? x : null));
           });
         if (voice.slap) jump();
       },
       hard: !!voice.slap,
-      against: lossesOf(entry, me).length > 0,
     });
     const i = after.log.length - 1;
     const settled = !after.s.done && after.s.deal === mid.deal;
-    flushSync(() => {
+    // Loose cards that change place slide there, now that the move is told.
+    st.glide(root.current!, '.libre', () => flushSync(() => {
       setScreen({ g: after, x: settled ? after.shown : midShown });
       setFalling(null);
-      setShownCard(null);
       setPeeled([]);
       setFrozen(null);
       // An answer to the person is left the time to be read: the big sentence tells the move anyway.
       if (performance.now() < answering.current.until) {
         if (voice.cry?.kind === 'ebanah') setSays({ kind: 'cry', i, seat: voice.cry.seat });
       } else if (!isMine && voice.announce) setSays({ kind: 'announce', i, seat: entry.seat });
-      // With several others the moves are written one under the other: a bubble would only say them again.
-      else if (!isMine && round) setSays(voice.line ? { kind: 'line', i, seat: entry.seat } : voice.cry?.kind === 'ebanah' ? { kind: 'cry', i, seat: voice.cry.seat } : null);
-      else if (!isMine) setSays({ kind: 'coup', i, seat: entry.seat });
+      // The move stays written beside whoever played it: a bubble would only say it again.
+      else if (!isMine) setSays(voice.line ? { kind: 'line', i, seat: entry.seat } : voice.cry?.kind === 'ebanah' ? { kind: 'cry', i, seat: voice.cry.seat } : null);
       else if (voice.cry?.kind === 'ebanah') setSays({ kind: 'cry', i, seat: voice.cry.seat });
       else if (voice.line) setSays({ kind: 'line', i, seat: voice.line.seat });
-      if (move.type === 'capture') setGain({ seat: entry.seat, n: cardsOf(entry.before, move).length, id: i });
+      setGains(changesOf(entry, `${i}`, seats));
       if (voice.cry?.kind === 'haibo') setBigCry('haibo');
-    });
+    }), 300);
+    tellAfter(st, root.current!, move, entry.seat);
     st.clear();
     if (voice.cry) shout(voice.cry.kind, now.current.settings.lang);
     if (voice.cry?.kind === 'haibo') void st.wait(900).then(() => setBigCry(null));
-    if (!isMine && !round && voice.line) void st.wait(1600).then(() => setSays((x) => (x && x.kind === 'coup' && x.i === i ? { kind: 'line', i, seat: entry.seat } : x)));
 
     if (after.s.done) {
       const left = mid.loose.length;
@@ -239,10 +235,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
         const sweep: Line = (lang) => TEXTS[lang].sweep(who === me ? null : namesIn(lang).of(who), left);
         setSay(sweep);
         setAside(() => sweep);
-        await tellSweep(st, root.current!, who);
+        await tellSweep(st, root.current!, plan, place(who));
         flushSync(() => {
           setScreen({ g: after, x: after.shown });
-          setGain({ seat: who, n: left, id: i + 1000 });
+          setGains({ ecarts: [{ seat: who, text: `+${left}`, of: who, id: 'reste' }], points: pointsOf([{ seat: who, n: pointsIn(mid.loose) }], seats, 'reste') });
         });
         st.clear();
       }
@@ -255,7 +251,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       await st.wait(500);
       flushSync(() => setScreen({ g: after, x: after.shown }));
       refocus();
-      await tellDeal(st, root.current!);
+      await tellDeal(st, root.current!, now.current.g);
       await st.wait(300);
     } else if (round && !isMine && after.s.toMove !== me) await st.wait(Math.max(voice.cry ? 500 : 0, restOf((performance.now() - fell) * st.speed)));
     else if (voice.cry) await st.wait(500);
@@ -281,15 +277,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const settle = useRef(() => {});
   settle.current = () => {
     if (pressed.current) return;
-    if (!hand.current!.querySelector('.trou')) return setRow(truth.current.s.hands[me]);
-    const cards = [...hand.current!.querySelectorAll<HTMLElement>('[data-hand]')].map((el) => ({ el, from: el.getBoundingClientRect() }));
-    flushSync(() => setRow(truth.current.s.hands[me]));
-    if (stage.current!.still) return;
-    for (const { el, from } of cards) {
-      const to = el.getBoundingClientRect();
-      const [x, y] = [from.left - to.left, from.top - to.top];
-      if (el.isConnected && (x || y)) el.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], { duration: 240 / now.current.speed, easing: 'ease-out' });
-    }
+    stage.current!.glide(hand.current!, '[data-hand]', () => flushSync(() => setRow(truth.current.s.hands[me])), 300);
   };
   /** The focus went with a screen, a card or a button that is no longer there: it goes to the hand. */
   const refocus = () => {
@@ -336,7 +324,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       tip = (lang) => [TEXTS[lang].teamTip(ours.value, namesIn(lang).of(ours.owner))];
       setSettings({ ...x, teamTip: true });
     }
-    setActing(null);
+    setActing(me);
     setAside(() => note ?? tip ?? null);
     setSay(
       note ??
@@ -377,10 +365,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       let g = truth.current;
       const seat = g.s.toMove;
       // A touch on the table hurries the move it interrupts, not the ones after it.
-      if (round) {
-        st.calm();
-        setActing(seat);
-      }
+      if (round) st.calm();
+      setActing(seat);
       let waiting = true;
       const pause = st.wait(round ? 150 : 450);
       void st.wait(700).then(() => {
@@ -415,7 +401,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   }, []);
 
   useEffect(() => {
-    const st = new Stage(layer.current!, pace);
+    const st = new Stage(layer.current!, inside.current!, pace);
     stage.current = st;
     let live = true;
     const begin = async () => {
@@ -439,10 +425,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
         // The hand is drawn once its zone is measured, at the end of this same task.
         await null;
         refocus();
-        await tellDeal(st, root.current!);
-      } else if (game.log.length) {
-        const i = game.log.map((e) => e.seat !== me).lastIndexOf(true);
-        if (i >= 0 && !round && !saidBefore) setSays({ kind: 'coup', i, seat: game.log[i].seat });
+        await tellDeal(st, root.current!, now.current.g);
       }
       // The hand must be there to receive the keyboard's focus.
       await null;
@@ -509,7 +492,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   };
   /** The pile just stolen from: the second half of a double tap must not take the card that comes out beneath. */
   const robbed = useRef({ seat: -1, at: 0 });
-  const onItem = (key: string) => {
+  const touch = useRef<(key: string) => void>(() => {});
+  /** The same function all game long: what is drawn on the table is not drawn again for it. */
+  const onItem = useCallback((key: string) => touch.current(key), []);
+  touch.current = (key) => {
     if (!position) {
       stage.current?.hurry();
       return;
@@ -757,47 +743,42 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const stateOf = (k: string): ItemState => (drawn?.done.has(k) ? 'done' : help && view?.possible.has(k) ? 'possible' : '');
   const composed = !!position && (turn.card !== null || turn.touched.length > 0);
   const coming = slow !== null && load?.state === 'loading';
-  const lines = coming ? [t.arriving(names.of(slow), load.pct)] : reply && mine ? reply.lines : composed ? composing(position!, turn, view!, t, names, { help }) : say(settings.lang);
+  // Before the first touch everything that can be taken has its tab; after it, what goes with the cards chosen lights up.
+  const takeables = useMemo(() => (position && help ? takeableOf(position) : null), [position, help]);
+  const takeable = (k: string) => !composed && !!takeables?.has(k);
+  const waiting = phase === 'moving' && !frozen;
+  const dimmed = (k: string) => help && turn.card !== null && !!view && !view.done.has(k) && !view.possible.has(k);
   const last = screen.g.log[screen.g.log.length - 1];
-  // Everything taken from the person's side since their last turn, one mark for each.
-  const since = mine ? roundOf(screen.g.log, me, s.deal) : [];
-  const losses: Loss[] = since.flatMap((e) => (round ? [...lossesOf(e, me), ...givenOf(e, me)] : lossesOf(e, me)));
-  // Every loss is written with whoever took it: on the table where the build of that side would
-  // lie, or next to the pile when another build already stands there.
-  const lossesSaid = (l: Loss): string[] => t.lost(l, names.of(l.by), l.from !== me);
-  const marksOf = (seat: number): ReactNode[] => {
-    if (!s.builds.some((b) => b.owner === seat)) return [];
-    const all = losses.filter((l) => l.from === seat).flatMap(lossesSaid);
-    const { builds, cards } = lostBy(losses, seat);
-    const said = all.length > 1 || players === 2 ? all.length && t.lostShort(builds.map((l) => l.build!), cards) : all[0];
-    return said ? [<Rich key="pertes" text={said} t={t} />] : [];
-  };
-  // Read aloud: with one opponent, the sentence. With several, nothing while they play, then the whole round at once.
   const resting = mine && !reply && !composed;
-  /** With several others, the moves of the round, one line each: written as they come, and there until the first touch. */
-  const recap: Told[] =
-    !round || frozen || screen.g.s.done || !(phase === 'moving' || resting) || coming ? []
-      : [...roundOf(screen.g.log, me, s.deal), ...(falling ? [falling] : [])].map((e) => ({ key: String(screen.g.log.indexOf(e)), guest: guests[e.seat]!, name: names.of(e.seat), lines: [...(begun(screen.g) ? [] : [`${names.of(e.seat)} ${t.did(e.before, e.move, names)[0]}`]), ...t.did(e.before, e.move, names)], bad: harm(e, me) > 0 }));
-  if (recap.length && slow !== null) recap.push({ key: 'pense', guest: guests[slow]!, name: '', lines: t.thinking(names.of(slow)), bad: false });
-  // What there is to say besides stands on the table, at the place of the person's next build; else over the moves.
-  const tip = resting && recap.length && aside ? aside(settings.lang) : null;
-  const tipOnTable = !!tip && !s.builds.some((b) => b.owner === me) && !losses.some((l) => l.from === me);
-  const listed = recap.length > 0 && (!tip || tipOnTable);
+  /** The moves of the others since the person's last one: written as they come, and there until the first touch. */
+  const since = roundOf(screen.g.log, me, s.deal);
+  const written: Entry[] = frozen || screen.g.s.done || !(phase === 'moving' || resting) ? [] : [...since, ...(falling ? [falling] : [])];
+  // The same one may play twice in a row, at the change of deal: only their latest move is written here for now.
+  const traces: Trace[] = written.filter((e, i) => !written.slice(i + 1).some((x) => x.seat === e.seat)).map((e) => ({ seat: e.seat, pieces: t.trace(e.before, e.move, names) }));
+  // Everything taken from the person's side since their last turn: marked in its place from the first touch until they confirm.
+  const losses: Loss[] = mine ? since.flatMap((e) => [...lossesOf(e, me), ...givenOf(e, me)]) : [];
+  const marked = resting ? [] : losses;
+
+  // What there is to say besides stands on the board, at the place of the person's next build; else in the sentence.
+  const tip = resting && round && aside ? aside(settings.lang) : null;
+  const free = !s.builds.some((b) => b.owner === me) && !losses.some((l) => l.from === me && l.build !== undefined);
   // What the yellow tabs mean, once: over the first cards of the first game, until the person plays.
   const tabNote = resting && help && !settings.tabTip && !tip && !losses.length && !s.builds.some((b) => b.owner === me || b.owner === partner) && [...(tabs?.values() ?? [])].some((x) => x.take) ? t.tabTip : null;
   if (tabNote) tabSeen.current = true;
-  const note = newBuild && !losses.some((l) => l.from === me) ? t.buildNote(s, newBuild, !pass && whyOf(position!, newBuild).risk?.kind !== 'card') : tipOnTable ? tip!.at(-1)! : tabNote;
+  const note = newBuild && free ? t.buildNote(s, newBuild, !pass && whyOf(position!, newBuild).risk?.kind !== 'card') : tip && free ? tip.at(-1)! : tabNote;
+  const lines = coming ? [t.arriving(names.of(slow), load.pct)] : reply && mine ? reply.lines : composed ? composing(position!, turn, view!, t, names, { help }) : tip && !free ? tip : tip || (resting && traces.length) ? (position!.moves.every((m) => m.type === 'discard') ? t.nothingToTake : t.yourTurn) : say(settings.lang);
+  // Read aloud: with one opponent, the sentence. With several, nothing while they play, then the whole round at once.
   const roundSaid = () => t.round([...(aside ? [aside(settings.lang)[0]] : []), ...since.map((e) => `${names.of(e.seat)} ${t.did(e.before, e.move, names)[0]}`)]);
-  const heard = coming ? t.arriving(names.of(slow), null) : !round || (mine && !resting) || frozen ? [lines[0], ...(newBuild && note ? [note] : [])].join(' ') : resting ? roundSaid() : phase === 'moving' && aside ? aside(settings.lang)[0] : '';
+  const heard = coming ? t.arriving(names.of(slow), null) : !round || (mine && !resting) || frozen ? [resting ? say(settings.lang)[0] : lines[0], ...(newBuild && note ? [note] : [])].join(' ') : resting ? roundSaid() : phase === 'moving' && aside ? aside(settings.lang)[0] : '';
 
   /** A pile on screen: without the cards the move being told already took, nor those of the turn being composed. */
   const pileOf = (seat: number): PileView => {
     const pile = s.piles[seat].filter((c) => !peeled.includes(c));
     const stolen: number[] = [];
     if (drawn && seat !== me) for (let i = pile.length - 1; i >= 0 && drawn.done.has(`P:${pile[i]}`); i--) stolen.push(pile[i]);
-    return { top: pile[pile.length - 1 - stolen.length], stolen };
+    return { top: pile[pile.length - 1 - stolen.length], count: pile.length - stolen.length, stolen };
   };
-  const myTop = pileOf(me).top;
+  const stolen = s.piles.flatMap((_, seat) => (seat === me ? [] : pileOf(seat).stolen.map((card) => ({ card, seat }))));
 
   const lay = view && turn.card !== null && !view.done.size && view.options.length ? turn.card : null;
   const moodOf = (seat: number): Mood => {
@@ -812,18 +793,15 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   let bubble = '';
   const speaker = says ? levels[says.seat] : '';
   if (says?.kind === 'dit') bubble = t.quick[says.q];
-  // Two people: each move is announced by whoever played it, with their own face. The rest they say themselves.
-  else if (!speaker && !(pass && says?.kind === 'coup')) bubble = '';
+  // Two people: what they say, they say themselves.
+  else if (!speaker) bubble = '';
   else if (says?.kind === 'start') bubble = linesOf(speaker, settings.lang, 'start')[game.saved.seed % 3];
   else if (says?.kind === 'understood') bubble = t.understood;
   else if (says?.kind === 'reply') bubble = repliesOf(speaker, settings.lang, says.q, says.seat === partner)[says.pick];
   else if (says) {
-    const e = screen.g.log[says.i];
     const v = talk[says.i];
-    if (e) bubble = says.kind === 'line' && v?.line ? linesOf(speaker, settings.lang, v.line.kind)[v.line.pick] : says.kind === 'cry' ? t.cries.ebanah : says.kind === 'announce' && v?.announce ? t.announce(v.announce) : t.bubble(e.before, e.move, names);
+    bubble = says.kind === 'line' && v?.line ? linesOf(speaker, settings.lang, v.line.kind)[v.line.pick] : says.kind === 'cry' ? t.cries.ebanah : says.kind === 'announce' && v?.announce ? t.announce(v.announce) : '';
   }
-  const ours = sideOf(s, me);
-  const wide = sizes.wide;
 
   const talkNow = (q: Quick) => {
     const a = answering.current;
@@ -871,13 +849,9 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     }, 1400 / speed);
   };
 
-  // Three players: neither cards nor spades score, only the points are counted. Four: the whole side's.
-  const counts: ReactNode[] = players === 2 ? [t.cards(ours.cards), t.spades(ours.spades)]
-    : players === 3 ? [t.points(ours.points), game.saved.preset === 'pagat' ? t.spades(ours.spades) : t.ofSeven]
-    : [<b key="nous">{t.us}</b>, <Tally key="cartes" n={ours.cards} of="cards" t={t} />, <Tally key="piques" n={ours.spades} of="spades" t={t} />];
-  const stolenMarks = marksOf(me);
-  /** Somebody just played: the big sentence is about their move, the button says what to do. */
-  const inviting = resting && (listed || (!!last && last.seat !== me));
+  /** The first button stands at the place of Confirm, the others over the person's name and bubble. */
+  const spots = [g.valider, ...(faces.length > 2 ? g.choix : [g.choix[1]])];
+  const own = marked.filter((l) => l.from === me);
 
   let sheet: ReactNode = null;
   if (panel === 'menu')
@@ -891,99 +865,71 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   return (
     <div className={`partie${wide ? ' large' : ''}`} ref={root} onKeyDown={onKey} onFocus={onFocus}>
-      <main className="jeu" inert={!!panel}>
-        <Haut
-          s={s} table={seats} t={t} wide={wide} help={help} mine={mine}
-          bubble={bubble && says ? { seat: says.seat, text: bubble } : null} acting={acting} order={order}
-          mood={moodOf} pile={pileOf} stateOf={stateOf} gain={gain} showing={shownCard?.seat ?? null}
-          marks={partner === null ? [] : marksOf(partner)}
-          onItem={onItem} onHome={onHome} onJournal={() => setPanel('journal')} onMenu={() => setPanel('menu')} onHint={hint}
-        />
+      <div className="cadre" style={{ width: frame.W * frame.z, height: frame.H * frame.z }}>
+        <div className={`jeu${wide ? ' grand' : ''}${players === 2 ? ' a-deux' : ''}`} style={{ width: frame.W, height: frame.H, transform: frame.z === 1 ? undefined : `scale(${frame.z})` }}>
+          <Fond g={g} table={settings.table} turn={acting === null || s.done ? null : place(acting)} />
+          <main inert={!!panel}>
+            <Haut g={g} t={t} help={help} mine={mine} hinted={!!advised} lean={g.lumieres[acting === null || s.done ? 'centre' : place(acting)].a} scores={scoresOf(seats, (seat) => sideOf(s, seat).points, t)} points={gains.points} onMenu={() => setPanel('menu')} onHint={hint} />
 
-        {/* Before the table in the document: what just happened is read before the cards. */}
-        {listed ? <Recit told={recap} places={players - 1} t={t} width={sizes.w} /> : <Phrase lines={tip ?? lines} t={t} refused={refused} width={sizes.w} />}
+            {/* Before the table in the document: what just happened is read before the cards. */}
+            <Phrase g={g} lines={lines} t={t} refused={refused} />
+            <Sieges g={g} seats={seats} t={t} acting={s.done ? null : acting} mood={moodOf} pile={pileOf} lastCapturer={s.lastCapturer} stateOf={stateOf} takeable={takeable} traces={bubble && says ? traces.filter((x) => x.seat !== says.seat) : traces} ecarts={gains.ecarts} losses={own.filter((l) => l.cards.length)} busy={faces.length > 1} onItem={onItem} />
 
-        <section className="table" ref={table} aria-label={round ? t.tableRound : t.table} onClick={() => phase === 'moving' && stage.current?.hurry()}>
-          {sizes.table.w > 0 && (
-            <Table x={screen.x} look={settings.table} seats={seats} size={sizes.table} t={t} stateOf={stateOf} onItem={onItem} onOpen={(build) => setPanel({ build })} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} note={note} losses={losses} saidLoss={lossesSaid} />
-          )}
-          {shownCard !== null && (
-            <span className="montre" style={{ left: shownCard.at.x, top: shownCard.at.y, '--cw': `${shownCard.at.w}px`, '--ch': `${shownCard.at.h}px` } as React.CSSProperties}>
-              <Card c={shownCard.card} t={t} ref={spot} />
-            </span>
-          )}
-          {bigCry && <strong className="cri" aria-hidden="true">{t.cries.haibo}</strong>}
-        </section>
+            <section className="table" style={{ left: g.zone.x, top: g.zone.y, width: g.zone.w, height: g.zone.h }} aria-label={round ? t.tableRound : t.table} onClick={() => phase === 'moving' && stage.current?.hurry()}>
+              <div className="repere" style={{ left: -g.zone.x, top: -g.zone.y }}>
+                <Table x={screen.x} g={g} seats={seats} t={t} stateOf={stateOf} takeable={takeable} dim={dimmed} onItem={onItem} onOpen={openBuild} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} stolen={stolen} losses={marked} note={note} />
+              </div>
+            </section>
+            {bigCry && <strong className="cri" style={{ left: 0, width: g.W, top: g.zone.y, height: g.zone.h }} aria-hidden="true">{t.cries.haibo}</strong>}
 
-        {sizes.table.w > 0 && <Dire corner={tablePlan(sizes.table, screen.x).corner} onSay={talkNow} t={t} order={partner === null || s.done ? null : { now: order, fits: (o) => orderFits(o, truth.current.s, me), say: tellPartner }} />}
+            <Dire g={g} hidden={faces.length > 1} onSay={talkNow} t={t} order={partner === null || s.done ? null : { now: order, fits: (o) => orderFits(o, truth.current.s, me), say: tellPartner }} />
 
-        <section className="main" ref={hand} aria-label={t.yourHand(s.hands[me].length)}>
-          {sizes.hand.w > 0 && (
-            <Hand places={places(screen.g, s, row)} size={sizes.hand} wide={wide} t={t} chosen={turn.card} possible={help && turn.card === null && turn.touched.length && view ? view.hand : null} tabs={turn.card === null && !turn.touched.length ? tabs : null} onCard={onHand} />
-          )}
-        </section>
+            <section className="main" ref={hand} style={{ left: 0, top: g.mainY, width: g.W, height: g.H - g.mainY }} aria-label={t.yourHand(s.hands[me].length)}>
+              <div className="repere" style={{ left: 0, top: -g.mainY }}>
+                <Hand g={g} places={places(screen.g, s, row)} t={t} chosen={turn.card} possible={help && turn.card === null && turn.touched.length && view ? view.hand : null} tabs={turn.card === null && !turn.touched.length ? tabs : null} resting={waiting && acting !== me && turn.card === null} onCard={onHand} />
+              </div>
+            </section>
 
-        <section className={`moi${round ? ` a${players}` : ''}`}>
-          {words && <p className="bulle mienne">{'quick' in words ? t.quick[words.quick] : words.order ? t.order[words.order] : t.orderOff}</p>}
-          <div className="tas" data-tas={me}>
-            {myTop !== undefined ? (
-              <span className={cardClasses(myTop, 'dessus')} data-pris={`P:${myTop}`} role="img" aria-label={t.says(t.yourPile, cardLabel(myTop, t, s.lastCapturer === me ? t.lastTaker : undefined))}>
-                <CardFace c={myTop} body={false} />
-                {s.lastCapturer === me && <span className="derniere" data-ajuste>{t.lastTakerShort}</span>}
-              </span>
-            ) : (
-              <span className="vide" role="img" aria-label={t.says(t.yourPile, t.emptyPile)} />
-            )}
-            {gain?.seat === me && <Gain key={gain.id} n={gain.n} t={t} />}
-          </div>
-          <ul className="comptes">
-            {round && stolenMarks.length ? (
-              <li className="perte plein" data-ajuste>{stolenMarks[0]}</li>
-            ) : (
-              counts.map((x, i) => {
-                // With one opponent, what was stolen stands in for the count of cards, never of spades, until the person plays.
-                const mark = i === 0 && stolenMarks[0];
-                return <li className={mark ? 'perte' : undefined} data-ajuste key={i}>{mark || x}</li>;
-              })
-            )}
-          </ul>
-          <Points cards={ours.scoring} t={t} />
-          <div className={`actions n${Math.max(1, faces.length)}`}>
-            {faces.length ? (
-              faces.map((f) => (
-                <button type="button" key={f.button.key} className={`btn${f.strong ? '' : ' second'}`} data-rove="valider" data-ajuste onClick={() => void confirm(f)}>
-                  <span><Rich text={f.label} t={t} /></span>
+            <div className={`actions n${Math.max(1, faces.length)}`}>
+              {faces.length > 1 ? (
+                faces.map((f, i) => (
+                  <button type="button" key={f.button.key} className={`btn option${i ? '' : ' premiere'}`} style={{ transform: forme(spots[i]), width: spots[i].w, height: spots[i].h }} data-rove="valider" data-ajuste onClick={() => void confirm(f)}>
+                    <span><Rich text={f.label} t={t} /></span>
+                  </button>
+                ))
+              ) : (
+                <button type="button" className={`btn valider${faces.length ? '' : ' repos'}`} style={{ transform: forme(g.valider), width: g.valider.w, height: g.valider.h }} data-rove="valider" aria-disabled={!faces.length} onClick={() => faces[0] && void confirm(faces[0])}>
+                  <span className="eteint" aria-hidden={!!faces.length}>{t.confirm}</span>
+                  <span className={`allume${faces.length ? ' active' : ''}`} aria-hidden={!faces.length} data-ajuste>
+                    {faces[0] ? <Rich text={faces[0].label} t={t} /> : t.confirm}
+                  </span>
                 </button>
-              ))
-            ) : (
-              <button type="button" className={`btn repos${inviting ? ' toi' : ''}`} data-rove="valider" data-ajuste aria-disabled="true">
-                {inviting ? (position!.moves.every((m) => m.type === 'discard') ? t.yourLay : t.yourMove) : t.confirm}
-              </button>
-            )}
-          </div>
-        </section>
-      </main>
-
-      {wide && (
-        <aside className="colonne" inert={!!panel}>
-          <h2>{t.journal}</h2>
-          <Journal g={screen.g} me={me} t={t} names={names} />
-        </aside>
-      )}
+              )}
+            </div>
+            {bubble && says && <Bulle g={g} place={place(says.seat)}><Rich text={bubble} t={t} /></Bulle>}
+            {words && <Bulle g={g} place="moi">{'quick' in words ? t.quick[words.quick] : words.order ? t.order[words.order] : t.orderOff}</Bulle>}
+          </main>
+          <div className="calque dedans-etuis" ref={inside} />
+          <div className="calque" ref={layer} />
+        </div>
+      </div>
 
       {typeof panel === 'object' && panel && (
-        <div className="voile" onClick={() => setPanel(null)}>
-          <div onClick={(e) => e.stopPropagation()}>
-            <BuildSheet b={panel.build} name={panel.build.owner === me ? null : names.of(panel.build.owner)} t={t} onClose={() => setPanel(null)} />
+        <div className="page">
+          <div className="voile" onClick={() => setPanel(null)}>
+            <div onClick={(e) => e.stopPropagation()}>
+              <BuildSheet b={panel.build} name={panel.build.owner === me ? null : names.of(panel.build.owner)} t={t} onClose={() => setPanel(null)} />
+            </div>
           </div>
         </div>
       )}
       {typeof panel === 'string' && (
-        <Sheet key={panel} title={titles[panel]} t={t} onClose={() => setPanel(null)}>
-          {sheet}
-        </Sheet>
+        <div className="page">
+          <Sheet key={panel} title={titles[panel]} t={t} onClose={() => setPanel(null)}>
+            {sheet}
+          </Sheet>
+        </div>
       )}
-      <div className="calque" ref={layer} />
       <div className="lu" role="status">
         {aloud(heard, t)}
       </div>
@@ -998,29 +944,45 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 /** The opponent's face while it answers. */
 const MOODS: Record<ReplyKind, Mood> = { hello: 'content', wellPlayed: 'content', haibo: 'oh', eish: 'aie', ebanah: 'aie', hurry: '', hurryYou: '' };
 
-interface Sizes {
-  w: number;
-  wide: boolean;
-  table: { w: number; h: number };
-  hand: { w: number; h: number };
+/** Where the hand of somebody is, with a small card seen from behind. */
+function fistOf(g: Geometrie, place: Place, style: Style, cle: Cle): Etat {
+  if (place === 'moi') return { x: g.c - 9, y: g.mainY, r: 0, s: 0.22 };
+  const { regard, poing } = style.buste(cle);
+  const x = regard === place ? 120 - poing[0] : poing[0];
+  return { x: g.bustes[place].x + (x * g.B) / 120 - 9, y: g.bustes[place].y + (poing[1] * g.Bh) / 112 - 22, r: 0, s: 0.22 };
 }
-function useSizes(root: React.RefObject<HTMLElement | null>, table: React.RefObject<HTMLElement | null>, hand: React.RefObject<HTMLElement | null>): Sizes {
-  const [sizes, set] = useState<Sizes>({ w: 0, wide: isWide(), table: { w: 0, h: 0 }, hand: { w: 0, h: 0 } });
+
+/** Points won and lost, one token each: with four players, a side has one. */
+function pointsOf(list: { seat: number; n: number }[], seats: Seats, id: string): Points[] {
+  const key = (seat: number) => (seats.partner === null ? `${seat}` : campDe(seats, seat));
+  const sum = new Map<string, number>();
+  for (const { seat, n } of list) sum.set(key(seat), (sum.get(key(seat)) ?? 0) + n);
+  return [...sum].filter(([, n]) => n).map(([k, n]) => ({ key: k, n, id }));
+}
+/** What a move changes on the cases and on the scores. */
+function changesOf({ before, move, seat }: Entry, id: string, seats: Seats): { ecarts: Ecart[]; points: Points[] } {
+  const stolen = [...move.preSteals, ...move.steals];
+  const robbed = before.piles.map((p, from) => ({ seat: from, cards: stolen.filter((c) => p.includes(c)) })).filter((x) => x.cards.length);
+  const won = move.type === 'capture' ? cardsOf(before, move) : [];
+  return {
+    ecarts: [...(won.length ? [{ seat, text: `+${won.length}`, of: seat, id }] : []), ...robbed.map((x) => ({ seat: x.seat, text: `−${x.cards.length}`, of: x.seat, id }))],
+    points: pointsOf([{ seat, n: pointsIn(won) }, ...robbed.map((x) => ({ seat: x.seat, n: -pointsIn(x.cards) }))], seats, id),
+  };
+}
+
+/** The game drawn at its own size in the room there is, then enlarged. */
+function useCadre(root: React.RefObject<HTMLElement | null>): Cadre {
+  const [frame, set] = useState<Cadre>(() => cadre(innerWidth, innerHeight));
   useLayoutEffect(() => {
     const measure = () => {
-      const a = table.current!;
-      const b = hand.current!;
-      set((old) => {
-        const next: Sizes = { w: a.clientWidth, wide: isWide(), table: { w: a.clientWidth, h: a.clientHeight }, hand: { w: b.clientWidth, h: b.clientHeight } };
-        return JSON.stringify(old) === JSON.stringify(next) ? old : next;
-      });
+      const look = getComputedStyle(root.current!);
+      const inset = (a: string, b: string) => parseFloat(look.getPropertyValue(a)) + parseFloat(look.getPropertyValue(b));
+      const next = cadre(root.current!.clientWidth - inset('padding-left', 'padding-right'), innerHeight - inset('padding-top', 'padding-bottom'));
+      set((old) => (old.W === next.W && old.H === next.H && old.z === next.z ? old : next));
     };
     measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(root.current!);
-    ro.observe(table.current!);
-    ro.observe(hand.current!);
-    return () => ro.disconnect();
-  }, [root, table, hand]);
-  return sizes;
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [root]);
+  return frame;
 }

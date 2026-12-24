@@ -1,9 +1,11 @@
 // The button that talks: always on the table, at the same corner, during both turns. It never stops the game.
 import { useEffect, useRef, useState } from 'react';
 import { ORDERS, type Order } from '@kassino/bots';
-import { CORNER, type Box } from '../jeu/plan.ts';
+import { forme, type Geometrie } from '../jeu/plan.ts';
 import { useLayer } from '../jeu/retour.ts';
+import { useStyle } from '../styles/charger.ts';
 import { QUICK, type Quick, type Texts } from '../textes.ts';
+import { Dessin } from './dessins.tsx';
 
 /** Four players: what can be asked of the computer partner. */
 export interface Asking {
@@ -13,23 +15,25 @@ export interface Asking {
   say: (o: Order) => void;
 }
 
-export function Dire({ corner, onSay, order, t }: { corner: Box; onSay: (q: Quick) => void; order: Asking | null; t: Texts }) {
+/** The order that holds, as the drawings call it. */
+const CONSIGNES = { take: 'prends', leave: 'laisse', protect: 'protege' } as const;
+
+export function Dire({ g, hidden, onSay, order, t }: { g: Geometrie; /** Other buttons stand in its place. */ hidden: boolean; onSay: (q: Quick) => void; order: Asking | null; t: Texts }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const close = () => {
     setOpen(false);
     button.current?.focus({ preventScroll: true });
   };
+  const { BULLE, bulleAvec } = useStyle();
   return (
-    <div className="causer" style={{ '--bas': `${CORNER + 14}px` } as React.CSSProperties}>
-      <button type="button" className="parler" ref={button} style={{ left: corner.x, top: corner.y, width: corner.w, height: corner.h }} aria-label={t.say} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <svg viewBox="0 0 44 44" aria-hidden="true">
-          <path d="M10 6h24q6 0 6 6v13q0 6-6 6H20l-9 8v-8h-1q-6 0-6-6V12q0-6 6-6z" fill="var(--papier)" />
-          <path d="M14 18.5v.1M22 18.5v.1M30 18.5v.1" stroke="var(--encre)" strokeWidth="5" strokeLinecap="round" />
-        </svg>
+    <>
+      <button type="button" className="rond parler" ref={button} style={{ transform: forme(g.message), visibility: hidden && !open ? 'hidden' : undefined }} aria-label={order?.now ? t.says(t.say, t.ordered[order.now]) : t.say} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Dessin html={order?.now ? bulleAvec(CONSIGNES[order.now]) : BULLE} />
       </button>
       {open && (
         <Phrases
+          g={g}
           t={t}
           order={order && { ...order, say: (o) => (close(), order.say(o)) }}
           onClose={close}
@@ -39,18 +43,18 @@ export function Dire({ corner, onSay, order, t }: { corner: Box; onSay: (q: Quic
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
-function Phrases({ t, order, onSay, onClose }: { t: Texts; order: Asking | null; onSay: (q: Quick) => void; onClose: () => void }) {
+function Phrases({ g, t, order, onSay, onClose }: { g: Geometrie; t: Texts; order: Asking | null; onSay: (q: Quick) => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useLayer(onClose, true);
   useEffect(() => box.current?.querySelector<HTMLElement>('button:not([aria-disabled="true"])')?.focus({ preventScroll: true }), []);
   return (
     <>
       <div className="ailleurs" onClick={onClose} />
-      <div className={`phrases${order ? ' equipe' : ''}`} role="dialog" aria-label={t.say} ref={box}>
+      <div className={`phrases${order ? ' equipe' : ''}`} style={{ left: g.feuille.x, top: g.feuille.y, width: g.feuille.w, minHeight: g.feuille.h }} role="dialog" aria-label={t.say} ref={box}>
         {order && (
           <div className="consignes" role="group" aria-label={t.toPartner}>
             <h2>{t.toPartner}</h2>

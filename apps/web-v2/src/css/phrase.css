@@ -1,0 +1,10 @@
+/* The sentence: one line above your hand, that says what is going on and what to do. */
+.jeu {
+  .phrase { position: absolute; z-index: 10; text-align: center; pointer-events: none; }
+  .phrase p { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: calc(var(--corps) * var(--k, 1)); line-height: 26px; }
+  .phrase .croix { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 7px; border-radius: 12px; background: var(--papier); color: var(--rouge); vertical-align: middle; }
+  .phrase .croix svg { width: 15px; height: 15px; stroke-width: 3.6; }
+  /* The wordings, measured out of sight: the longest one that fits is shown. */
+  .phrase .essai { visibility: hidden; position: absolute; left: 0; top: 0; }
+  .phrase .essai p { position: static; transform: none; width: max-content; font-size: var(--corps); }
+}

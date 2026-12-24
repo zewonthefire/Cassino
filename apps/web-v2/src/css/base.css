@@ -1,0 +1,47 @@
+/* Cassino 40. What every page needs. Colours, radii, shadows and typefaces come from the look in use (src/styles);
+   here and in the other files of this folder: sizes, places and states only. */
+:root {
+  /* How much the phone enlarges every text (src/jeu/ajuster.ts): what is drawn at a fixed size is divided by it. */
+  --z: 1;
+  /* Durations and curves, the same for the three looks (mouvement.md of the validated mock-up) */
+  --d-touche: 160ms; --d-leve: 180ms;
+  --glisse: cubic-bezier(.3, 0, .2, 1); --arrive: cubic-bezier(.2, .8, .2, 1); --rebond: cubic-bezier(.3, 1.5, .5, 1);
+}
+.sonde { position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none; font: 100px/1 sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #root { height: 100%; }
+html { background: var(--piece); }
+body { background: var(--piece); color: var(--papier); font: 600 16px/1.2 var(--police, system-ui, sans-serif); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button[aria-disabled='true'] { cursor: default; }
+:focus-visible { outline: 3px solid var(--papier); outline-offset: 3px; }
+svg { display: block; }
+ul, ol { list-style: none; }
+.lu, .hors { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.visages { position: absolute; }
+
+/* Whose: one class gives both colours, --c and --cb, to everything it holds. */
+.de-moi { --c: var(--moi); --cb: var(--moi-bord); }
+.de-nuage { --c: var(--nuage); --cb: var(--nuage-bord); }
+.de-gourmand { --c: var(--gourmand); --cb: var(--gourmand-bord); }
+.de-virgule { --c: var(--virgule); --cb: var(--virgule-bord); }
+.de-malice { --c: var(--malice); --cb: var(--malice-bord); }
+.de-legende { --c: var(--legende); --cb: var(--legende-bord); }
+.de-enigme { --c: var(--enigme); --cb: var(--enigme-bord); }
+[class*='de-'][class*='-bis'] { --c: var(--bis); --cb: var(--bis-bord); }
+[class*='de-'][class*='-ter'] { --c: var(--malice); --cb: var(--malice-bord); }
+.de-malice-ter.de-malice-ter { --c: var(--gourmand); --cb: var(--gourmand-bord); }
+.fond-c { fill: var(--c); }
+.tranche-c { fill: var(--cb); }
+
+/* A phone lying on its side: nothing fits. */
+.tourne { display: none; }
+@media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
+  .tourne { position: fixed; inset: 0; z-index: 100; background: var(--piece); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font: var(--gras) 20px/1.3 var(--police); text-align: center; padding: 20px; }
+  .tourne svg { width: 56px; height: 56px; transform: rotate(-90deg); }
+}
+/* One line that says what went wrong, over everything, then goes. */
+.avis:not(:empty) { position: fixed; z-index: 90; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 16px; background: var(--papier); color: var(--encre); font: var(--gras) 17px/1.25 var(--police); text-align: center; }
+.attente { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; font: 600 18px/26px var(--police); }
+/* A drawing of the look, put on the page as it is: no box of its own. */
+.dessin { display: contents; }

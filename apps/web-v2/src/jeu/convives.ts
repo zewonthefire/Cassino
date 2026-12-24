@@ -5,6 +5,7 @@ import { teamOf } from '@kassino/engine';
 import type { Lang } from '../textes.ts';
 import type { Saved } from './partie.ts';
 import { personaOf } from './personnages.ts';
+import type { Cle } from '../styles/contrat.ts';
 
 export type Players = 2 | 3 | 4;
 export type Place = 'moi' | 'droite' | 'face' | 'gauche';
@@ -19,7 +20,10 @@ export interface Guest {
   place: Place;
   level: string;
   name: Record<Lang, string>;
-  colour: string;
+  /** Their drawing and their colours, in every look: "virgule", "virgule-bis" for the same character sitting twice. */
+  cle: Cle;
+  /** Somebody on this phone who chose no face: their initial stands for it, in the colours of `cle`. */
+  initiale?: string;
 }
 
 /**
@@ -33,26 +37,21 @@ export function usualAt(level: string, place: Place): string {
   return place === 'gauche' ? near[0] : place === 'face' ? near[1] : level;
 }
 
-/** Colours of the seats, for a character already sitting at the table; then what is left, if that one is taken too. */
-const SEAT_COLOURS: Record<Place, string> = { moi: '#FFFDF8', droite: '#FF7D66', gauche: '#7CCBEA', face: '#F0A35E' };
-export const SPARE_COLOURS = [SEAT_COLOURS.droite, SEAT_COLOURS.gauche, SEAT_COLOURS.face, '#6FD0BF', '#F7A8D0'];
 const AGAIN: Record<Lang, string[]> = { fr: ['', ' bis', ' ter'], en: ['', ' II', ' III'] };
+/** The same character again: another skin, see base.css. */
+const CLES = ['', '-bis', '-ter'];
 
 /**
  * The computers around the table, from the levels chosen for their places. The same character may sit twice:
- * the second one takes the colour of its seat and says so in its name.
+ * the second one takes another skin and says so in its name.
  */
 export function guestsAt(players: Players, levelAt: (p: Place) => string): Guest[] {
   const out: Guest[] = [];
   const list = PLACES[players].slice(1).map((place) => ({ place, level: levelAt(place) }));
-  // First the characters in their own colour, so that nobody else takes it.
-  const own = new Set(list.map((x) => personaOf(x.level).colour));
   for (const { place, level } of list) {
     const p = personaOf(level);
     const n = out.filter((g) => g.level === level).length;
-    const taken = (c: string) => own.has(c) || out.some((g) => g.colour === c);
-    const colour = n === 0 ? p.colour : [SEAT_COLOURS[place], ...SPARE_COLOURS].find((c) => !taken(c)) ?? SEAT_COLOURS[place];
-    out.push({ place, level, name: { fr: p.name.fr + AGAIN.fr[n], en: p.name.en + AGAIN.en[n] }, colour });
+    out.push({ place, level, name: { fr: p.name.fr + AGAIN.fr[n], en: p.name.en + AGAIN.en[n] }, cle: p.drawing + CLES[n] });
   }
   return out;
 }
@@ -64,17 +63,19 @@ export interface Person {
   /** The character whose face they borrow, if they chose one. */
   head?: string;
 }
-const PEOPLE_COLOURS = { 1: SEAT_COLOURS.droite, 2: SEAT_COLOURS.gauche };
+/** Without a face, two people are told apart by two colours that are never next to each other. */
+const PEOPLE: Record<1 | 2, Cle> = { 1: 'malice', 2: 'gourmand' };
 /** The first letter as it is read: an emoji is one letter, even when it is made of several signs. */
 const initial = (name: string) => (typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter().segment(name)][0].segment : [...name][0]).toUpperCase();
-/** Drawn as a round token with their initial, or with the face they chose: `level` starts with "@", or "@=" (see Face). */
-export function personGuest(p: Person): Guest {
+/** With the face they chose, or a token with their initial. `level` starts with "@": nobody of ours. `other`: the second one with the same face takes another skin. */
+export function personGuest(p: Person, other?: Person): Guest {
   const name = { fr: p.name || `Joueur ${p.n}`, en: p.name || `Player ${p.n}` };
-  return { place: 'face', level: p.head ? `@=${p.head}` : `@${p.name ? initial(p.name) : p.n}`, name, colour: PEOPLE_COLOURS[p.n] };
+  if (!p.head) return { place: 'face', level: '@', name, cle: PEOPLE[p.n], initiale: p.name ? initial(p.name) : `${p.n}` };
+  return { place: 'face', level: '@', name, cle: personaOf(p.head).drawing + (p.n === 2 && other?.head === p.head ? '-bis' : '') };
 }
 /** Two people nobody could tell apart: "Pass the phone to Ana" has to say to which one. */
 export const sameNames = (a: Person, b: Person) => (['fr', 'en'] as const).some((l) => personGuest(a).name[l].trim().toLowerCase() === personGuest(b).name[l].trim().toLowerCase());
-export const personAt = (g: Pick<Saved, 'people'>, seat: number): Guest => personGuest(g.people![seat]);
+export const personAt = (g: Pick<Saved, 'people'>, seat: number): Guest => personGuest(g.people![seat], g.people![1 - seat]);
 
 export interface Table {
   players: Players;

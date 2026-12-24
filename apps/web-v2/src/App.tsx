@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { Move } from '@kassino/engine';
 import { Accueil } from './composants/Accueil.tsx';
-import { Icon } from './composants/dessins.tsx';
+import { Dessin, Icon } from './composants/dessins.tsx';
 import { Rules, Sheet } from './composants/Panneaux.tsx';
 import { placeOf, placesOf, type Person, type Place, type Players } from './jeu/convives.ts';
 import { levelAt as levelOf, MODES, modeOf, forgetGame, loadGame, loadOpener, loadRecord, loadSettings, modeChosen, onOtherTab, saveGame, saveOpener, saveSettings, type Mode, type Settings } from './jeu/memoire.ts';
@@ -10,6 +10,8 @@ import { loadPosition } from './jeu/positions.ts';
 import { warmUp } from './jeu/reseau.ts';
 import { setSound } from './jeu/son.ts';
 import { knownTable } from './jeu/tables.ts';
+import { chargerStyle, styleCourant, useStyle } from './styles/charger.ts';
+import { styleConnu, type StyleNom } from './styles/contrat.ts';
 import { TEXTS } from './textes.ts';
 
 type Screen = { at: 'home'; /** From a game: the keyboard starts on the button that goes back to it. */ back?: true } | { at: 'game'; key: number; game: Game; fresh: boolean; touches?: string[]; answers?: ((m: Move) => boolean)[] } | { at: 'end'; game: Game };
@@ -26,8 +28,10 @@ function useScreens(): Screens | 'failed' | null {
   return screens;
 }
 
-/** Test helpers in the address (README.md): ?position=vol  ?vitesse=4  ?graine=123  ?table=vert  ?joueurs=3 */
+/** Test helpers in the address (README.md): ?position=vol  ?vitesse=4  ?graine=123  ?table=vert  ?style=papier  ?joueurs=3 */
 const query = new URLSearchParams(location.search);
+/** The look to start with: main.tsx loads it before anything is drawn. */
+export const styleVoulu = (): StyleNom => (query.has('style') ? styleConnu(query.get('style')) : loadSettings().style);
 const speed = Math.min(20, Math.max(0.25, Number(query.get('vitesse')) || 1));
 const seedText = query.get('graine');
 const seed = seedText !== null && Number.isFinite(Number(seedText)) ? Number(seedText) >>> 0 : undefined;
@@ -63,10 +67,11 @@ function home(): Screen {
 }
 
 export function App() {
-  const [settings, setSettings] = useState(() => ({ ...loadSettings(), ...(query.has('table') && { table: knownTable(query.get('table')) }), ...(playersAsked && { players: playersAsked, here: false }) }));
+  const [settings, setSettings] = useState(() => ({ ...loadSettings(), ...(query.has('table') && { table: knownTable(query.get('table')) }), style: styleCourant().nom, ...(playersAsked && { players: playersAsked, here: false }) }));
   const [screen, setScreen] = useState<Screen>(() => firstScreen(settings));
   const [rules, setRules] = useState(false);
   const screens = useScreens();
+  const style = useStyle();
   const t = TEXTS[settings.lang];
   useEffect(() => {
     saveSettings(settings);
@@ -78,7 +83,24 @@ export function App() {
   useLayoutEffect(() => {
     document.documentElement.dataset.table = settings.table;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--piece').trim());
-  }, [settings.table]);
+  }, [settings.table, style]);
+
+  // Another look is downloaded, then everything changes at once: the game and the move being prepared stay as they are.
+  // When it does not come, the look in use stays, and the page says so.
+  const [missing, setMissing] = useState<StyleNom | null>(null);
+  useEffect(() => {
+    const wanted = settings.style;
+    void chargerStyle(wanted).then((there) => {
+      if (there) return setMissing(null);
+      setMissing(wanted);
+      setSettings((x) => (x.style === wanted ? { ...x, style: styleCourant().nom } : x));
+    });
+  }, [settings.style]);
+  useEffect(() => {
+    if (!missing) return;
+    const gone = setTimeout(() => setMissing(null), 6000);
+    return () => clearTimeout(gone);
+  }, [missing]);
 
   const mode = modeChosen(settings);
   const saved = useMemo(() => (screen.at === 'home' ? savedGame(mode) : null), [screen, mode]);
@@ -108,13 +130,14 @@ export function App() {
   const ready = screens === 'failed' ? null : screens;
   return (
     <>
+      <Dessin html={style.visages()} />
       {screen.at === 'home' && (
-        <div inert={rules}>
+        <div className="page" inert={rules}>
           <Accueil back={screen.back} settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : play(levelAt, settings.players))} onResume={() => saved && setScreen({ at: 'game', key: Date.now(), game: saved, fresh: false })} onRules={() => setRules(true)} />
         </div>
       )}
       {screen.at !== 'home' && (!screens || screens === 'failed') && (
-        <div className="attente">
+        <div className="attente page">
           <p role="status">{screens ? t.screensFailed : t.screensComing}</p>
           {screens && (
             <button type="button" className="btn" onClick={() => location.reload()}>
@@ -130,7 +153,7 @@ export function App() {
         <ready.Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answers={screen.answers} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={showEnd} />
       )}
       {ready && screen.at === 'end' && (
-        <ready.Fin
+        <div className="page"><ready.Fin
           g={screen.game}
           t={t}
           speed={speed}
@@ -143,13 +166,14 @@ export function App() {
             // The same people keep their places around the person, whoever leads.
             play(level ?? ((p) => levels.find((_, x) => x !== seat && placeOf(x, seat, players) === p) ?? ''), players, nextSeat(screen.game));
           }}
-        />
+        /></div>
       )}
       {rules && (
-        <Sheet title={t.rules} t={t} onClose={() => setRules(false)}>
+        <div className="page"><Sheet title={t.rules} t={t} onClose={() => setRules(false)}>
           <Rules t={t} help={settings.help} preset={settings.preset} players={settings.here ? 2 : settings.players} choose={(preset) => setSettings({ ...settings, preset })} />
-        </Sheet>
+        </Sheet></div>
       )}
+      <p className="avis" role="alert">{missing && t.styleFailed(t.styles[missing])}</p>
       <div className="tourne">
         <Icon name="phone" />
         <p>{t.turnPhone}</p>

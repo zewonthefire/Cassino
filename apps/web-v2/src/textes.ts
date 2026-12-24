@@ -7,6 +7,7 @@ import type { Order } from '@kassino/bots';
 import type { Pace } from './jeu/memoire.ts';
 import type { Loss, Result } from './jeu/partie.ts';
 import type { TableLook } from './jeu/tables.ts';
+import type { StyleNom } from './styles/contrat.ts';
 import type { Facts } from './jeu/regles.ts';
 import { cardsOf, type Refused, type Why } from './jeu/tour.ts';
 
@@ -127,6 +128,43 @@ function parts(s: State, m: Move, lang: Lang, how: Naming, names: Names = NOBODY
   };
 }
 
+/** A sentence in pieces: words, a card (and whose pile it came from), a build and its owner. */
+export type Piece = string | { card: number; from?: number } | { build: number; seat: number };
+/** Words of a trace: whose build is the person's own, their side's, the player's own, or somebody else's. */
+type Whose = 'yours' | 'ours' | 'own' | 'other';
+const TOLD: Record<Lang, { took: Record<Whose, string>; over: Record<Whose, string>; grew: Record<Whose, string>; took2: string; many: (n: number) => string; robbed: (you: boolean) => string; built: string; laid: string }> = {
+  fr: {
+    took: { yours: 'a pris ton', ours: 'a pris votre', own: 'a pris son', other: 'a pris le' },
+    over: { yours: 'a repris ton', ours: 'a repris votre', own: 'a repris son', other: 'a repris le' },
+    grew: { yours: 'a agrandi ton', ours: 'a agrandi votre', own: 'a agrandi son', other: 'a agrandi le' },
+    took2: 'a pris', many: (n) => `${n} cartes`, robbed: (you) => (you ? 't’a volé' : 'a volé'), built: 'a construit', laid: 'a posé',
+  },
+  en: {
+    took: { yours: 'took your', ours: 'took your', own: 'took their', other: 'took the' },
+    over: { yours: 'raised your', ours: 'raised your', own: 'raised their', other: 'raised the' },
+    grew: { yours: 'added to your', ours: 'added to your', own: 'added to their', other: 'added to the' },
+    took2: 'took', many: (n) => `${n} cards`, robbed: (you) => (you ? 'stole your' : 'stole'), built: 'built', laid: 'laid',
+  },
+};
+/** One thing only, the one that matters most to the person: their build, their card, then the rest. */
+function piecesOf(s: State, m: Move, names: Names, w: (typeof TOLD)[Lang]): Piece[] {
+  const by = s.toMove;
+  const whose = (b: Build): Whose => (b.owner === names.me ? 'yours' : b.owner === by ? 'own' : together(s, b.owner, names.me) ? 'ours' : 'other');
+  const said = (words: Record<Whose, string>, b: Build): Piece[] => [words[whose(b)], { build: b.value, seat: b.owner }];
+  const cards = (all: readonly number[], from?: number): Piece[] => (all.length > 2 ? [w.many(all.length)] : all.map((card) => (from === undefined ? { card } : { card, from })));
+  const hit = s.builds.find((b) => b.value === (m.type === 'takeover' ? takeoverFrom(m) : m.type === 'discard' ? 0 : m.value));
+  const robbed = thefts(s, m, names).sort((a, b) => Number(b.from !== names.me && together(s, b.from, names.me)) - Number(a.from !== names.me && together(s, a.from, names.me))).sort((a, b) => Number(b.from === names.me) - Number(a.from === names.me));
+  const mine = robbed.find((x) => x.from === names.me);
+  if (m.type !== 'build' && hit && hit.owner !== by && !together(s, by, names.me) && together(s, hit.owner, names.me)) return said(m.type === 'capture' ? w.took : w.over, hit);
+  if (mine) return [w.robbed(true), ...cards(mine.cards, mine.from)];
+  if (m.type === 'takeover' && hit) return said(w.over, hit);
+  if (m.type === 'capture' && hit) return said(w.took, hit);
+  if (robbed.length) return [w.robbed(false), ...cards(robbed[0].cards, robbed[0].from)];
+  if (m.type === 'capture') return [w.took2, ...cards(m.take)];
+  if (m.type === 'build') return hit ? said(w.grew, hit) : [w.built, { build: m.value, seat: by }];
+  return [w.laid, { card: m.card }];
+}
+
 // ---------------------------------------------------------------- the dictionaries
 
 export interface Texts {
@@ -166,6 +204,8 @@ export interface Texts {
   itsMe: string;
   verdictPair: (first: string, a: number, b: number) => string;
   tables: { title: string } & Record<TableLook, string>;
+  styles: { title: string } & Record<StyleNom, string>;
+  styleFailed: (name: string) => string;
   opponent: string;
   rules: string;
   help: string;
@@ -275,6 +315,14 @@ export interface Texts {
   theirs: (s: State, m: Move, names: Names) => string[];
   /** What a player says of their own move, to the person: whoever loses something is named. */
   bubble: (s: State, m: Move, names: Names) => string;
+  /** The same move in three words and a drawing, beside whoever played it. */
+  trace: (s: State, m: Move, names: Names) => Piece[];
+  /** The order the moves were played in. */
+  nth: (n: number) => string;
+  /** Cards stolen, drawn just before these words. */
+  stolenBy: (n: number, by: string) => string;
+  yourTurnShort: string;
+  scores: string;
   /** What the move could take as well, or do first; empty when there is nothing to say. */
   also: (s: State, m: Move, bigger: Move, names: Names) => string;
   /** The card touched was already in the move: a yes, never a refusal. */
@@ -419,6 +467,8 @@ const fr: Texts = {
   itsMe: 'C’est moi',
   verdictPair: (n, a, b) => (a === b ? `Égalité, ${a} partout` : `${n} gagne ${a} à ${b}`),
   tables: { title: 'La table', grenadine: 'Grenadine', vert: 'Tapis vert', ancienne: 'À l’ancienne' },
+  styles: { title: 'Le style', lampe: 'Sous la lampe', dimanche: 'Dimanche midi', papier: 'Théâtre de papier' },
+  styleFailed: (n) => `« ${n} » n’est pas arrivé : la connexion a coupé.`,
   opponent: 'Adversaire',
   rules: 'Règles',
   help: 'Aide',
@@ -580,6 +630,11 @@ const fr: Texts = {
     if (p.captured) return `Mon ${m.value} est à l’abri.`;
     return `Mon ${cardName(m.card)} prend ${m.take.length === 1 ? cardName(m.take[0]) : `${m.take.length} cartes`}.`;
   },
+  trace: (s, m, names) => piecesOf(s, m, names, TOLD.fr),
+  nth: (n) => ['1er', '2e', '3e'][n - 1] ?? `${n}e`,
+  stolenBy: (n, by) => `${n > 1 ? 'volés' : 'volé'} par ${by}`,
+  yourTurnShort: 'À toi',
+  scores: 'Les points',
   also: (s, m, bigger, names) => {
     const extra = [...bigger.take, ...bigger.steals].filter((c) => !m.take.includes(c) && !m.steals.includes(c));
     const before = [...bigger.pre, ...bigger.preSteals].filter((c) => !m.pre.includes(c) && !m.preSteals.includes(c));
@@ -958,6 +1013,8 @@ const en: Texts = {
   itsMe: 'It’s me',
   verdictPair: (n, a, b) => (a === b ? `A draw, ${a} each` : `${n} wins ${a} to ${b}`),
   tables: { title: 'Table', grenadine: 'Burgundy', vert: 'Green baize', ancienne: 'Old school' },
+  styles: { title: 'Look', lampe: 'Under the lamp', dimanche: 'Sunday lunch', papier: 'Paper theatre' },
+  styleFailed: (n) => `“${n}” did not arrive: the connection dropped.`,
   opponent: 'Opponent',
   rules: 'Rules',
   help: 'Help',
@@ -1115,6 +1172,11 @@ const en: Texts = {
     if (p.captured) return `My ${m.value} is safe.`;
     return `I’ll take ${m.take.length === 1 ? cardName(m.take[0]) : `${m.take.length} cards`} with my ${cardName(m.card)}.`;
   },
+  trace: (s, m, names) => piecesOf(s, m, names, TOLD.en),
+  nth: (n) => ['1st', '2nd', '3rd'][n - 1] ?? `${n}th`,
+  stolenBy: (_, by) => `stolen by ${by}`,
+  yourTurnShort: 'Your turn',
+  scores: 'Points',
   also: (s, m, bigger, names) => {
     const extra = [...bigger.take, ...bigger.steals].filter((c) => !m.take.includes(c) && !m.steals.includes(c));
     const before = [...bigger.pre, ...bigger.preSteals].filter((c) => !m.pre.includes(c) && !m.preSteals.includes(c));

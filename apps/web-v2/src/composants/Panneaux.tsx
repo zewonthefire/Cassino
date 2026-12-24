@@ -9,7 +9,7 @@ import { factsFor } from '../jeu/regles.ts';
 import { useLayer } from '../jeu/retour.ts';
 import type { Names, Texts } from '../textes.ts';
 import { Card, Chip, Icon, Rich } from './dessins.tsx';
-import { TablePicker } from './Tapis.tsx';
+import { StylePicker, TablePicker } from './Tapis.tsx';
 
 /** What had the focus before the first of the open sheets: it gets it back when the last one closes. */
 let opener: HTMLElement | null = null;
@@ -29,7 +29,7 @@ export function Sheet({ title, t, onClose, children }: { title: string; t: Texts
         <header>
           <h2>{title}</h2>
           <button type="button" className="ico" onClick={onClose} aria-label={t.close}>
-            <Icon name="cross" />
+            <Icon name="croix" />
           </button>
         </header>
         <div className="contenu">{children}</div>
@@ -49,6 +49,7 @@ export function Menu({ t, settings, setSettings, onOpen, onQuit, kept, preset, c
   );
   return (
     <>
+      <StylePicker now={settings.style} onPick={(style) => setSettings({ ...settings, style })} t={t} />
       <TablePicker look={settings.table} onPick={(table) => setSettings({ ...settings, table })} t={t} />
       {toggle(t.help, settings.help, () => setSettings({ ...settings, help: !settings.help }))}
       {toggle(t.sound, settings.sound, () => setSettings({ ...settings, sound: !settings.sound }))}
@@ -64,7 +65,6 @@ export function Menu({ t, settings, setSettings, onOpen, onQuit, kept, preset, c
         <span>{t.language}</span>
         <b>{t.otherLanguage}</b>
       </button>
-      {/* On a very narrow screen the log has no button of its own. */}
       <button type="button" className="ligne cahier" onClick={() => onOpen('journal')}>
         <span>{t.journal}</span>
       </button>

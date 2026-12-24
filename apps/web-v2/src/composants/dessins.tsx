@@ -1,50 +1,39 @@
-// Cards, icons, faces and rich sentences: everything drawn, nothing downloaded.
-import type { CSSProperties, ReactNode, Ref } from 'react';
-import { POINTS, RANK, SUIT, cardName } from '@kassino/engine';
-import { faceSvg, personaOf, type Mood } from '../jeu/personnages.ts';
+// Cards, icons, faces and rich sentences, on the drawings of the look in use (src/styles). A drawing is a string of our
+// own SVG: `Dessin` puts it on the page. Text from outside, such as a name, never goes into one.
+import { memo, useMemo, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { RANK, SUIT } from '@kassino/engine';
+import { personaOf, type Mood } from '../jeu/personnages.ts';
+import { useStyle } from '../styles/charger.ts';
+import { CH, CW, classe, lire, type Camp, type Carte as Nom, type Cle, type Humeur, type NomIcone } from '../styles/contrat.ts';
 import { cardAloud, type Texts } from '../textes.ts';
 
-export const SUITS = [
-  'M12 2C9 7 3 10 3 15a4.6 4.6 0 0 0 8 3l-2 4h6l-2-4a4.6 4.6 0 0 0 8-3c0-5-6-8-9-13z',
-  'M12 22C7 17 2 13 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 5-5 9-10 14z',
-  'M12 1l8.500 11L12 23 3.500 12z',
-  'M12 2a5 5 0 0 0-4.600 7A5 5 0 1 0 11 16.500L9 22h6l-2-5.500A5 5 0 1 0 16.600 9 5 5 0 0 0 12 2z',
-];
-export const SuitIcon = ({ c }: { c: number }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path fill="currentColor" d={SUITS[SUIT[c]]} />
-  </svg>
-);
-
-const ICONS = {
-  back: 'M14 5l-7 7 7 7',
-  menu: 'M5 7h14M5 12h14M5 17h14',
-  journal: 'M6 4h12v16H6zM9 9h6M9 13h6',
-  hint: 'M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 4H9c0-2 0-3-1-4z',
-  cross: 'M6 6l12 12M18 6L6 18',
-  tick: 'M5 13l4.5 4.5L19 7',
-  rules: 'M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4zM9 9h6M9 13h6',
-  language: 'M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18zM12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
-  help: 'M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 18v.1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
-  phone: 'M8 3h8v18H8zM11 18h2',
-};
-export const Icon = ({ name }: { name: keyof typeof ICONS }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={ICONS[name]} />
-  </svg>
-);
+/** Without `className`, the drawing takes no box of its own. */
+export const Dessin = memo(function Dessin({ html, className, style }: { html: string; className?: string; style?: CSSProperties }) {
+  return <span className={className ?? 'dessin'} style={style} dangerouslySetInnerHTML={{ __html: html }} />;
+});
 
 export const rankText = (c: number) => (RANK[c] === 1 ? 'A' : String(RANK[c]));
-const isRed = (c: number) => SUIT[c] === 1 || SUIT[c] === 2;
-const cardClass = (c: number) => `${isRed(c) ? ' rouge' : ''}${POINTS[c] ? ' pts' : ''}`;
+/** A card as the drawings know it: "10♦". */
+export const nomDe = (c: number): Nom => `${rankText(c)}${'♠♥♦♣'[SUIT[c]]}`;
+export const cardLabel = (c: number, t: Texts, state?: string) => cardAloud(c, t) + (state ? `, ${state}` : '');
 
-/** A small card inside a sentence. */
-export const Chip = ({ c, t }: { c: number; t: Texts }) => (
-  <span className={`pastille${cardClass(c)}`} role="img" aria-label={cardAloud(c, t)}>
-    {rankText(c)}
-    <SuitIcon c={c} />
-  </span>
-);
+const PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v18H8zM11 18h2"/></svg>';
+export function Icon({ name }: { name: NomIcone | 'phone' }) {
+  const { icone } = useStyle();
+  return <Dessin html={name === 'phone' ? PHONE : icone(name)} />;
+}
+export const Tick = () => <Dessin html={useStyle().COCHE} />;
+
+/** A small card inside a sentence. `from`: stolen, ringed with the colour of whoever had it. */
+export function Chip({ c, t, from }: { c: number; t: Texts; from?: Cle }) {
+  const { v, e } = lire(nomDe(c));
+  return (
+    <span className={`puce ${classe(nomDe(c))}${from ? ` cerclee de-${from}` : ''}`} role="img" aria-label={cardAloud(c, t)}>
+      {v}
+      <Dessin html={useStyle().enseigne(e)} />
+    </span>
+  );
+}
 
 /** A sentence whose card names (9♦) are drawn, and whose punctuation never starts a line. */
 export function Rich({ text, t }: { text: string; t: Texts }): ReactNode {
@@ -54,7 +43,7 @@ export function Rich({ text, t }: { text: string; t: Texts }): ReactNode {
     if (!m) return part;
     const c = '♠♥♦♣'.indexOf(m[2]) * 10 + (m[1] === 'A' ? 1 : Number(m[1])) - 1;
     return (
-      <span className="insec" key={i}>
+      <span className="colle" key={i}>
         <Chip c={c} t={t} />
         {m[3]}
       </span>
@@ -62,58 +51,71 @@ export function Rich({ text, t }: { text: string; t: Texts }): ReactNode {
   });
 }
 
-/** The face of a card: rank and suit in a band at the top, so that a covered card still reads. */
-export function CardFace({ c, body = true, tag }: { c: number; body?: boolean; tag?: ReactNode }) {
-  const name = c === 29 ? 'Mummy' : c === 1 ? 'Spy two' : null;
-  return (
-    <>
-      <span className="tete">
-        {rankText(c)}
-        <SuitIcon c={c} />
-      </span>
-      {body && (
-        <span className="corps">
-          {name && <span className="nom">{name}</span>}
-          <SuitIcon c={c} />
-        </span>
-      )}
-      {/* At the top corner: still read when another card covers this one. */}
-      {body && POINTS[c] > 0 && <span className="plus">+{POINTS[c]}</span>}
-      {tag}
-    </>
-  );
+export interface Etats {
+  /** It can take, or be taken, now. */
+  languette?: boolean;
+  possible?: boolean;
+  chosen?: boolean;
+  /** In the half-light: it does not go with the card chosen, or it is not your turn. */
+  dim?: boolean;
 }
-
-export const cardClasses = (c: number, more = '') => `carte${cardClass(c)}${more ? ` ${more}` : ''}`;
-export const cardLabel = (c: number, t: Texts, state?: string) => cardAloud(c, t) + (state ? `, ${state}` : '');
-
-export const Tick = () => (
-  <span className="coche">
-    <Icon name="tick" />
-  </span>
+/** What a card can say of itself, over its face. The three marks are always there and only fade. */
+export const Marques = ({ possible, chosen }: Etats) => (
+  <>
+    <span className={`cible${possible ? ' active' : ''}`} />
+    <span className={`choix${chosen ? ' active' : ''}`}>
+      <i>
+        <Tick />
+      </i>
+    </span>
+  </>
 );
 
-export function Card({ c, t, className, style, body, ref }: { c: number; t: Texts; className?: string; style?: CSSProperties; body?: boolean; ref?: Ref<HTMLSpanElement> }) {
+/** The inside of a card that can be touched. `h`: its height when it is cut at the bottom. */
+export const Pose = memo(function Pose({ c, h = CH, languette, possible, chosen, dim, lift = 0 }: Etats & { c: number; h?: number; lift?: number }) {
+  const { recto } = useStyle();
+  const n = nomDe(c);
   return (
-    <span ref={ref} className={cardClasses(c, className)} style={style} role="img" aria-label={cardAloud(c, t)} title={cardName(c)}>
-      <CardFace c={c} body={body} />
+    <span className="pose" style={lift ? { transform: `translateY(${-lift}px)` } : undefined}>
+      <span className={`languette${languette ? ' active' : ''}`} />
+      <Dessin className="flip" html={recto(n, h)} />
+      <Dessin className={`nuit${dim ? ' active' : ''}`} html={recto(n, h, undefined, 'eteinte')} />
+      <Marques possible={possible} chosen={chosen} />
+    </span>
+  );
+});
+
+/** A card nobody touches. `s`: how much it is reduced, the box takes that place. */
+export function Card({ c, t, s = 0.62, h = CH, className = '', ref }: { c: number; t: Texts; s?: number; h?: number; className?: string; ref?: Ref<HTMLSpanElement> }) {
+  return (
+    <span ref={ref} className={`en-carte ${className}`} style={{ width: CW * s, height: h * s }} role="img" aria-label={cardAloud(c, t)}>
+      <Dessin className="carte" style={{ height: h, transform: `scale(${s})` }} html={useStyle().recto(nomDe(c), h)} />
     </span>
   );
 }
 
-/** `colour`: another skin, for a character who sits twice at the same table. */
-export function Face({ level, mood = '', colour, className = '' }: { level: string; mood?: Mood; colour?: string; className?: string }) {
-  // A person on this phone: a round token with their initial.
-  if (level[0] === '@' && level[1] !== '=')
-    return (
-      <span className={`visage jeton ${className}`} aria-hidden="true">
-        <svg viewBox="0 0 100 100">
-          <circle cx="50" cy="50" r="46" fill={colour} stroke="var(--encre)" strokeWidth="4" />
-          <text x="50" y="68" textAnchor="middle" fill="var(--encre)">{level.slice(1)}</text>
-        </svg>
-      </span>
-    );
-  const p = personaOf(level.replace('@=', ''));
-  // Drawings from personnages.ts, never text from outside.
-  return <span className={`visage ${className}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: faceSvg(p.drawing, mood, colour ?? p.colour) }} />;
+/** Their face says "upset" for a surprise too: the drawings have four moods. */
+const HUMEURS: Record<Mood, Humeur> = { '': '', oh: 'aie', aie: 'aie', content: 'content' };
+export const cleOf = (level: string): Cle => personaOf(level).drawing;
+
+/** A person of this phone with no face: their initial on a token. React writes the letter, not a drawing. */
+export const Initiale = ({ cle, children }: { cle: Cle; children: string }) => (
+  <svg className={`de-${cle}`} viewBox="0 0 120 112" aria-hidden="true">
+    <circle cx="60" cy="50" r="40" fill="var(--c)" stroke="var(--cb)" strokeWidth="5" />
+    <text x="60" y="66" textAnchor="middle" fontSize="46" fontWeight="800" fill="var(--encre)">{children}</text>
+  </svg>
+);
+
+/** A bust, in the pages around the game. */
+export function Face({ cle, initiale, mood = '', className = '' }: { cle: Cle; initiale?: string; mood?: Mood; className?: string }) {
+  const { perso } = useStyle();
+  const html = useMemo(() => perso(cle, HUMEURS[mood]), [perso, cle, mood]);
+  return (
+    <span className={`visage de-${cle} ${className}`} aria-hidden="true">
+      {initiale ? <Initiale cle={cle}>{initiale}</Initiale> : <Dessin html={html} />}
+    </span>
+  );
 }
+
+/** A build no bigger than a word. */
+export const Mini = ({ cle, camp, value }: { cle: Cle; camp: Camp; value: number }) => <Dessin html={useStyle().mini(cle, camp, value)} />;

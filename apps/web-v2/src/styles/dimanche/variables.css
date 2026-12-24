@@ -1,0 +1,52 @@
+/* "Sous la lampe": its colours, radii and shadows. Every look sets the same names (STYLES.md); test/couleurs.test.ts
+   reads this file and measures the contrasts. Baloo 2: SIL Open Font License 1.1, public/OFL-Baloo2.txt. */
+@font-face { font-family: 'Baloo 2'; font-weight: 400 800; font-display: block; src: url('./baloo2.woff2') format('woff2'); }
+
+[data-style='dimanche'], [data-style='dimanche'] [data-table='grenadine'] {
+  /* The room and the table */
+  --piece: #2B1624; /* behind everything */
+  --piece-haut: #4A2B40; --piece-milieu: #38202F; /* the wall, from top to bottom */
+  --table: #6B2439; --table-bas: #4B1627; /* the cloth; darker under the sentence and the hand */
+  --table-tranche: #4B1B2B; --table-motif: #FFD9C2; --table-lisere: #F2B8A0;
+  /* The play area: always there, even empty */
+  --zone-clair: #80503A; --zone: #693E2D; --zone-sombre: #553024; /* its ground, from the middle to the edges */
+  --zone-bord-haut: #F3CFA6; --zone-bord-bas: #DDA978; --zone-bord-tranche: #9A6A45; /* its rim: 3:1 at least on both sides */
+  --zone-trait: #2B0F1C;
+  /* The card */
+  --papier: #FFF8EC; --papier-haut: #FFFCF5; --papier-bas: #FAEBD6; --papier-tranche: #D9BFA3; --papier-bord: #A98A74;
+  --encre: #3A1F2C; --rouge: #9C1F18;
+  --papier-eteint: #D8CCBF; --encre-eteinte: #33182A; --rouge-eteint: #74100F; /* a card in the half-light: 7:1 holds */
+  --dos: #2F5566; --dos-motif: #8FB9C2;
+  /* To act, to count */
+  --action: #FFCF6B; --action-haut: #FFD983; --action-bas: #FFC858; --action-tranche: #C78A35; /* only for: possible, chosen, confirm, can take */
+  --points: #FFCF6B; --points-fond: #4A2233; /* the star: what is worth a point */
+  --eteint: #4B1D2D; --eteint-texte: #EBCFC4; /* a button with nothing to do yet */
+  --etiquette: rgba(30, 12, 24, .78); /* behind names and traces */
+  --doux: #EBCFC4; /* quiet text, on the room and on the table */
+  /* The light on whoever plays: red, green, blue, since the round spots are drawn once */
+  --lumiere: 255, 206, 128; --lueur: 255, 140, 88;
+  --penombre: rgba(56, 30, 48, .5); --penombre-bord: rgba(56, 30, 48, 0);
+  --ombre: rgba(32, 8, 20, .5);
+  /* Each one's colour: the ground, then its dark edge */
+  --moi: #F0D9BC; --moi-bord: #B98F6B; --moi-fonce: #7A5638;
+  --nuage: #F9C3DD; --nuage-bord: #B9638F; --gourmand: #AEDAE9; --gourmand-bord: #4F92AC; --virgule: #DACCF2; --virgule-bord: #8E74BE;
+  --malice: #FCBDAC; --malice-bord: #C55F4D; --legende: #B5E3D8; --legende-bord: #46907F; --enigme: #D8E6A4; --enigme-bord: #7F8F3C;
+  --bis: #E6E4EC; --bis-bord: #8B8798; /* the same character a second time; the third one borrows a free colour */
+  /* Writing: to read; for ranks, figures, buttons and titles */
+  --police: 'Baloo 2', sans-serif; --police-titre: 'Baloo 2', sans-serif; --gras: 700; --tres-gras: 800; --gras-titre: 800;
+  --rayon-carte: 12px; --rayon-bouton: 27px; --rayon-feuille: 22px; --rayon-etiquette: 9px;
+  --ombre-posee: 0 5px 13px var(--ombre); --ombre-levee: 0 4px 12px var(--ombre);
+}
+/* The two other tables: these variables change, and the material in table.ts; places and cards stay the same. */
+[data-style='dimanche'][data-table='vert'], [data-style='dimanche'] [data-table='vert'] { /* mahogany, felt, brass */
+  --piece: #17211F; --piece-haut: #2C403C; --piece-milieu: #202F2C; --penombre: rgba(24, 42, 38, .5); --penombre-bord: rgba(24, 42, 38, 0);
+  --table: #5C2C1D; --table-bas: #3E1B11; --table-tranche: #2E130B; --table-motif: #FFC79A; --table-lisere: #E8BE74;
+  --zone-clair: #2C7354; --zone: #1F5B42; --zone-sombre: #174734; --zone-bord-haut: #F0D08E; --zone-bord-bas: #CFA257; --zone-bord-tranche: #8A6530; --zone-trait: #0B2419;
+  --eteint: #33160E; --eteint-texte: #EFD3BE; --points-fond: #2B2019; --doux: #EFD3BE;
+}
+[data-style='dimanche'][data-table='ancienne'], [data-style='dimanche'] [data-table='ancienne'] { /* old planks, blue canvas, a glass and an ashtray */
+  --piece: #1F1510; --piece-haut: #46332A; --piece-milieu: #33241C; --penombre: rgba(45, 31, 24, .5); --penombre-bord: rgba(45, 31, 24, 0);
+  --table: #75502F; --table-bas: #42291A; --table-tranche: #342012; --table-motif: #FFDDB0; --table-lisere: #F0CFA0;
+  --zone-clair: #3F6470; --zone: #2F4E5A; --zone-sombre: #243F4A; --zone-bord-haut: #EFDDBD; --zone-bord-bas: #CDB490; --zone-bord-tranche: #87704F; --zone-trait: #0F2028;
+  --eteint: #342013; --eteint-texte: #EED8C2; --points-fond: #33241C; --doux: #EED8C2;
+}

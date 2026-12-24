@@ -6,6 +6,7 @@ import type { Lang } from '../textes.ts';
 import { usualAt, type Place, type Players } from './convives.ts';
 import type { Saved } from './partie.ts';
 import { knownTable, type TableLook } from './tables.ts';
+import { styleConnu, type StyleNom } from '../styles/contrat.ts';
 
 const KEY = 'cassino40.v2.';
 
@@ -48,6 +49,8 @@ export interface Settings {
   /** The rules of the next game. */
   preset: Preset;
   table: TableLook;
+  /** How the whole game is drawn: src/styles. */
+  style: StyleNom;
   help: boolean;
   sound: boolean;
   /** How fast the others' moves are told. */
@@ -72,11 +75,11 @@ export function loadSettings(): Settings {
   const { fast, ...old } = get<Partial<Settings> & { fast?: boolean }>('reglages') ?? {};
   if (fast && !old.pace) old.pace = 'fast';
   const browser: Lang = typeof navigator !== 'undefined' && /^fr/i.test(navigator.language) ? 'fr' : 'en';
-  const s: Settings = { lang: browser, level: 'rookie', players: 2, here: false, people: ['', ''], heads: ['', ''], others: {}, preset: 'khasino', table: 'grenadine', help: true, sound: true, pace: 'normal', buildTip: false, threeTip: false, teamTip: false, tabTip: false, ...old };
+  const s: Settings = { lang: browser, level: 'rookie', players: 2, here: false, people: ['', ''], heads: ['', ''], others: {}, preset: 'khasino', table: 'grenadine', style: 'lampe', help: true, sound: true, pace: 'normal', buildTip: false, threeTip: false, teamTip: false, tabTip: false, ...old };
   const others = Object.fromEntries(Object.entries(s.others ?? {}).map(([k, v]) => [k, knownLevel(v)]));
   const people = [0, 1].map((i) => cleanName(s.people?.[i])) as [string, string];
   const heads = [0, 1].map((i) => ((LEVELS as readonly string[]).includes(s.heads?.[i]) ? s.heads[i] : '')) as [string, string];
-  return { ...s, people, heads, here: s.here === true, level: knownLevel(s.level), players: ([2, 3, 4] as number[]).includes(s.players) ? s.players : 2, others, pace: s.pace in PACES ? s.pace : 'normal', preset: s.preset === 'pagat' ? 'pagat' : 'khasino', table: knownTable(s.table) };
+  return { ...s, people, heads, here: s.here === true, level: knownLevel(s.level), players: ([2, 3, 4] as number[]).includes(s.players) ? s.players : 2, others, pace: s.pace in PACES ? s.pace : 'normal', preset: s.preset === 'pagat' ? 'pagat' : 'khasino', table: knownTable(s.table), style: styleConnu(s.style) };
 }
 /** Who sits at a place of the next game. */
 export const levelAt = (s: Settings, p: Place): string => (s.players === 2 ? s.level : (s.others[p] ?? usualAt(s.level, p)));

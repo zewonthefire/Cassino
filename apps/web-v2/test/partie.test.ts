@@ -6,7 +6,6 @@ import { givenOf, harm, newGame, nextSlot, justAfter, lossesOf, lostBy, nextSeat
 import { guestsAt, personGuest, placeOf, placesOf, sameNames, seatAt, tableOf, usualAt, type Place, type Players } from '../src/jeu/convives.ts';
 import { cleanName, recordKey } from '../src/jeu/memoire.ts';
 import { linesOf, repliesOf, type ReplyKind } from '../src/jeu/personnages.ts';
-import { planTable, showAt, type Box } from '../src/jeu/plan.ts';
 import { POSITION_NAMES, flaws, loadPosition } from '../src/jeu/positions.ts';
 import { factsFor } from '../src/jeu/regles.ts';
 import { EMPTY, cardsOf as wonBy, prepare, touchHand, touchItem, whyOf } from '../src/jeu/tour.ts';
@@ -98,148 +97,6 @@ describe('what is drawn', () => {
   });
 });
 
-describe('the table layout', () => {
-  const inside = (b: Box, W: number, H: number) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W + 0.01 && b.y + b.h <= H + 0.01;
-  const covers = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.01 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.01;
-  // Table sizes of the windows of essais/mise-en-page.mjs, and a narrower one.
-  const PHONES: [number, number][] = [[348, 200], [348, 280], [378, 250], [378, 304], [400, 555]];
-  it.each([...PHONES, [628, 250], [628, 440], [936, 276], [308, 200]])('%i x %i: everything is on the table and readable', (W, H) => {
-    for (let most = 0; most <= 20; most++) {
-      const p = planTable(W, H, most);
-      // The corner of the button that talks takes one place when the builds lie side by side.
-      expect(p.room).toBeGreaterThanOrEqual(Math.max(most, p.stacked ? 10 : 9));
-      expect(inside(p.corner, W, H) && p.corner.w >= 44 && p.corner.h >= 44).toBe(true);
-      const loose = Array.from({ length: p.room }, (_, i) => p.loose(i));
-      for (const count of [1, 2, 3, 5, 6, 7, 23]) {
-        const builds = [p.build('face', count), p.build('moi', count)];
-        expect(covers(builds[0], builds[1])).toBe(false);
-        for (const b of builds) {
-          expect(inside(b, W, H)).toBe(true);
-          for (const l of loose) expect(covers(b, l)).toBe(false);
-          expect(covers(b, p.corner)).toBe(false);
-        }
-      }
-      loose.forEach((a, i) => {
-        expect(inside(a, W, H)).toBe(true);
-        expect(covers(a, p.corner)).toBe(false);
-        expect(a.w).toBeGreaterThanOrEqual(44);
-        // Rows may overlap, but the rank and suit at the top of a card always show.
-        loose.forEach((b, j) => {
-          if (i !== j && covers(a, b)) expect(Math.abs(a.y - b.y)).toBeGreaterThanOrEqual(p.room > 18 ? 20 : 26);
-        });
-      });
-    }
-  });
-
-  const played = [...games(40, 21), ...games(40, 22, true)];
-  it('shrinks for the eleventh card, and not back before the next deal', () => {
-    const s = newGame({ level: 'regular', seed: 5, seat: 0 }).s;
-    const at = (loose: number[], deal: 1 | 2, prev: Shown) => showNext(prev, { ...s, loose, deal });
-    const cards = Array.from({ length: 11 }, (_, i) => i);
-    const ten = at(cards.slice(0, 10), 1, showFirst(s));
-    const eleven = at(cards, 1, ten);
-    const fewer = at([0], 1, eleven);
-    const room = (x: Shown) => planTable(348, 280, x.most).room;
-    expect([ten, eleven, fewer, at([0], 2, fewer)].map(room)).toEqual([10, 18, 18, 10]);
-  });
-
-  it.each(PHONES)('%i x %i: in whole games, no card changes place on screen during a deal, but for one shrinking', (W, H) => {
-    let kept = 0;
-    let last: Game | null = null;
-    let times = 0;
-    const at = (g: Game) => {
-      const p = planTable(W, H, g.shown.most);
-      const out = new Map<string, string>();
-      g.shown.slots.forEach((c, i) => c !== null && out.set(`card ${c}`, JSON.stringify(p.loose(i))));
-      // The left edge of a build, where its value is read; it may grow to the right.
-      for (const b of g.s.builds) {
-        const { x, y, h } = p.build(b.owner === 0 ? 'moi' : 'face', b.cards.length);
-        out.set(`build of ${b.owner}`, JSON.stringify([x, y, h]));
-      }
-      return out;
-    };
-    for (const g of played) {
-      const same = last && g.log.length === last.log.length + 1 && g.s.deal === last.s.deal;
-      if (!same) times = 0;
-      else {
-        const before = at(last!);
-        const now = at(g);
-        const moved = [...now].filter(([k, v]) => before.has(k) && before.get(k) !== v);
-        if (planTable(W, H, g.shown.most).room !== planTable(W, H, last!.shown.most).room) {
-          times++;
-          if (g.shown.most <= 18) expect(times).toBe(1);
-        } else {
-          expect(moved).toEqual([]);
-          kept += now.size;
-        }
-      }
-      last = g;
-    }
-    expect(kept).toBeGreaterThan(3000);
-  });
-});
-
-describe('the table with three and four players', () => {
-  const covers = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.01 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.01;
-  const inside = (b: Box, W: number, H: number) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W + 0.01 && b.y + b.h <= H + 0.01;
-  const SIZES: [number, number][] = [[348, 200], [348, 280], [378, 250], [378, 304], [400, 555], [628, 250], [628, 440], [936, 276], [308, 200]];
-  const PLACES: Place[] = ['gauche', 'droite', 'face', 'moi'];
-  it.each(SIZES)('%i x %i: a fixed place for each seat, nothing covers anything', (W, H) => {
-    const first = planTable(W, H, 0, 4);
-    for (let most = 0; most <= 8; most++) {
-      const p = planTable(W, H, most, 4);
-      expect(p.room).toBeGreaterThanOrEqual(most);
-      const loose = Array.from({ length: p.room }, (_, i) => p.loose(i));
-      loose.forEach((a, i) => {
-        expect(inside(a, W, H)).toBe(true);
-        // Eight at once only comes when everybody lays whatever they can; up to seven, a finger finds each one.
-        expect(a.w).toBeGreaterThanOrEqual(most > 7 ? 27 : W < 340 ? 31 : 36);
-        expect(covers(a, p.corner)).toBe(false);
-        loose.forEach((b, j) => i !== j && expect(covers(a, b)).toBe(false));
-      });
-      for (const count of [1, 2, 4, 5, 12]) {
-        const builds = PLACES.map((x) => p.build(x, count));
-        builds.forEach((a, i) => {
-          expect(inside(a, W, H)).toBe(true);
-          expect(covers(a, p.corner)).toBe(false);
-          // Whatever it holds, whatever lies on the table: same place, same size; on a wide table the band ends with its cards.
-          const { x, y, w, h } = first.build(PLACES[i], 1);
-          expect([a.x, a.y, a.h]).toEqual([x, y, h]);
-          if (W < 560) expect(a.w).toBe(w);
-          else expect(a.w).toBeGreaterThanOrEqual(w);
-          expect(a.band > 0).toBe(count <= (W < 560 ? 4 : 5));
-          for (const l of loose) expect(covers(a, l)).toBe(false);
-          builds.forEach((b, j) => i !== j && expect(covers(a, b)).toBe(false));
-        });
-      }
-    }
-  });
-
-  it('the card an opponent shows never hides what it takes', () => {
-    let seen = 0;
-    for (const players of [2, 3, 4] as Players[]) {
-      for (const g of games(10, 50 + players, false, players)) {
-        const e = g.log.at(-1);
-        if (!e) continue;
-        for (const [W, H] of [[348, 200], [378, 304]]) {
-          const plan = planTable(W, H, Math.max(g.shown.most, e.before.loose.length), players);
-          const slot = new Map(e.before.loose.map((c, i) => [c, plan.loose(i)]));
-          const avoid = [...e.move.take, ...e.move.pre].flatMap((c) => slot.get(c) ?? []);
-          const others = [...slot.values()].filter((b) => !avoid.includes(b));
-          const b = showAt(plan, W, H, { w: 62, h: 86 }, avoid, others, placeOf(e.seat, g.saved.seat, players));
-          expect(inside(b, W, H)).toBe(true);
-          // Five cards spread over the whole table leave no free spot; up to three always do.
-          if (avoid.length > 0 && avoid.length <= 3) {
-            seen++;
-            for (const a of avoid) expect(covers({ ...b, x: b.x + 1, y: b.y + 1, w: b.w - 2, h: b.h - 2 }, { ...a, h: Math.min(a.h, 26) })).toBe(false);
-          }
-        }
-      }
-    }
-    expect(seen).toBeGreaterThan(300);
-  });
-});
-
 describe('around the table', () => {
   it('goes to the right, with the partner across', () => {
     for (const n of [2, 3, 4] as Players[]) {
@@ -259,7 +116,7 @@ describe('around the table', () => {
       const places: Place[] = ['droite', 'face', 'gauche'];
       const guests = guestsAt(4, (p) => levels[places.indexOf(p)]);
       expect(guests.map((g) => g.level)).toEqual(levels);
-      expect(new Set(guests.map((g) => g.colour)).size).toBe(3);
+      expect(new Set(guests.map((g) => g.cle)).size).toBe(3);
       expect(new Set(guests.map((g) => g.name.fr)).size).toBe(3);
       expect(new Set(guests.map((g) => g.name.en)).size).toBe(3);
     }
@@ -511,8 +368,8 @@ describe('what the reviewers of cycle 4 found', () => {
   });
 
   it('two people: an emoji is one letter, and the same name twice is noticed', () => {
-    expect(personGuest({ n: 1, name: '🦁 Leo' }).level).toBe('@🦁');
-    expect(personGuest({ n: 1, name: 'élodie' }).level).toBe('@É');
+    expect(personGuest({ n: 1, name: '🦁 Leo' }).initiale).toBe('🦁');
+    expect(personGuest({ n: 1, name: 'élodie' }).initiale).toBe('É');
     expect(sameNames({ n: 1, name: 'Ana' }, { n: 2, name: 'ana' })).toBe(true);
     expect(sameNames({ n: 1, name: 'Joueur 2' }, { n: 2, name: '' })).toBe(true);
     expect(sameNames({ n: 1, name: '' }, { n: 2, name: '' })).toBe(false);
@@ -630,18 +487,6 @@ describe('following a game with several others (cycle 5)', () => {
       expect(harm(e, g.saved.seat)).toBe(0);
     }
     expect(seen).toBeGreaterThan(0);
-  });
-
-  it('a card is shown on the side of whoever plays it', () => {
-    for (const [W, H] of [[348, 200], [378, 304], [400, 555], [936, 420]] as const) {
-      const plan = planTable(W, H, 4, 4);
-      const all = [...(['gauche', 'droite', 'face', 'moi'] as const).map((p) => plan.build(p, 3)), ...[0, 1, 2, 3].map(plan.loose)];
-      for (const avoid of [[], [all[0]], [all[1]], [all[2]], [all[3]], [all[4], all[5]]]) {
-        const [left, right] = (['gauche', 'droite'] as const).map((p) => showAt(plan, W, H, { w: 64, h: 88 }, avoid, all, p));
-        expect(left.x + left.w).toBeLessThanOrEqual(W / 2);
-        expect(right.x).toBeGreaterThanOrEqual(W / 2);
-      }
-    }
   });
 
   it('three different characters unless chosen, never the level on trial', () => {

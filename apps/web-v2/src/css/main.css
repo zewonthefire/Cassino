@@ -1,0 +1,15 @@
+/* The person's hand. */
+.jeu {
+  .main { position: absolute; }
+  .main .carte { z-index: 9; }
+  .main .pose { transition: transform var(--d-leve) var(--arrive); transform-origin: 50% 80%; }
+  /* The next card covers the right edge: the tick goes to the left, under the rank. */
+  .main .pose > .choix { inset: -4px; }
+  .main .choix > i { right: auto; left: -17px; top: 48px; }
+  /* A tight hand: the star goes under the rank, still in sight. */
+  .serree .coin .points { position: absolute; left: 0; top: 39px; margin: 0; flex-direction: row; }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .main .carte[aria-pressed='false']:hover .pose { transform: translateY(-4px); }
+  }
+  @media (prefers-reduced-motion: reduce) { .main .pose { transition: none; } }
+}
