@@ -5,6 +5,8 @@ import { masterNet } from './master.ts';
 import best from '../weights/best.json' with { type: 'json' };
 import d3 from '../weights/regular-d3.json' with { type: 'json' };
 import d4 from '../weights/regular-d4.json' with { type: 'json' };
+import p2 from '../weights/regular-p2.json' with { type: 'json' };
+import p3 from '../weights/regular-p3.json' with { type: 'json' };
 import p4 from '../weights/regular-p4.json' with { type: 'json' };
 
 export * from './bots.ts';
@@ -41,7 +43,10 @@ export const BEST_WEIGHTS: number[] = array(best);
  * Sharp and Master keep BEST_WEIGHTS everywhere: with these as playouts, or as the training games of a network, they
  * play worse.
  */
-export const REGULAR_WEIGHTS: Record<string, number[]> = { 'khasino 3': array(d3), 'khasino 4': array(d4), 'pagat 4': array(p4) };
+export const REGULAR_WEIGHTS: Record<string, number[]> = {
+  'khasino 3': array(d3), 'khasino 4': array(d4),
+  'pagat 2': array(p2), 'pagat 3': array(p3), 'pagat 4': array(p4),
+};
 
 /** The bot behind each level but those that need a network (masterSpec). Sharp settings are the lab's best trade-off: worlds 20, top 4, about 25 ms a move. */
 export function levelSpec(level: Exclude<Level, NetLevel>, players = 2, preset = 'khasino'): BotSpec {
