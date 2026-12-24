@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import type { Move } from '@kassino/engine';
+import { Accueil } from './composants/Accueil.tsx';
+import { Icon } from './composants/dessins.tsx';
+import { Rules, Sheet } from './composants/Panneaux.tsx';
+import { placeOf, placesOf, type Person, type Place, type Players } from './jeu/convives.ts';
+import { loadGame, loadRecord, loadSettings, onOtherTab, saveGame, saveSettings, type Settings } from './jeu/memoire.ts';
+import { begun, newGame, nextPeople, nextSeat, restore, type Game } from './jeu/partie.ts';
+import { loadPosition } from './jeu/positions.ts';
+import { warmUp } from './jeu/reseau.ts';
+import { setSound } from './jeu/son.ts';
+import { knownTable } from './jeu/tables.ts';
+import { TEXTS } from './textes.ts';
+
+type Screen = { at: 'home' } | { at: 'game'; key: number; game: Game; fresh: boolean; touches?: string[]; answers?: ((m: Move) => boolean)[] } | { at: 'end'; game: Game };
+
+type Screens = typeof import('./ecrans.ts');
+const coming = import('./ecrans.ts');
+// Whoever needs it waits for it in the component; a failure is shown there.
+coming.catch(() => {});
+
+/** The game screens once they are there; `failed` when the line dropped on the way. */
+function useScreens(): Screens | 'failed' | null {
+  const [screens, set] = useState<Screens | 'failed' | null>(null);
+  useEffect(() => void coming.then(set, () => set('failed')), []);
+  return screens;
+}
+
+/** Test helpers in the address (README.md): ?position=vol  ?vitesse=4  ?graine=123  ?table=vert  ?joueurs=3 */
+const query = new URLSearchParams(location.search);
+const speed = Math.min(20, Math.max(0.25, Number(query.get('vitesse')) || 1));
+const seedText = query.get('graine');
+const seed = seedText !== null && Number.isFinite(Number(seedText)) ? Number(seedText) >>> 0 : undefined;
+
+const playersAsked = ([2, 3, 4] as Players[]).find((n) => String(n) === query.get('joueurs'));
+
+function firstScreen(settings: Settings): Screen {
+  const p = loadPosition(query.get('position') ?? '');
+  // Closed between the last card and the score: the score comes first.
+  if (!p) return home();
+  const levels = p.levels ?? ['', settings.level === 'rookie' ? 'regular' : settings.level];
+  const players = levels.length as Players;
+  return { at: 'game', key: 0, game: restore({ v: 1, players, teams: p.s.teams ?? [0, 1], seed: seed ?? 1, seat: 0, levels, preset: 'khasino', deck: [], moves: [], ...(p.people && { people: p.people }) }, p.s), fresh: false, touches: p.touches, answers: p.answers };
+}
+
+/** The saved game, if it still replays: a rule change may have made one of its moves illegal. */
+function savedGame(): Game | null {
+  const saved = loadGame();
+  if (!saved) return null;
+  try {
+    const g = restore(saved);
+    return begun(g) ? g : null;
+  } catch {
+    saveGame(null);
+    return null;
+  }
+}
+
+/** The home screen, unless a finished game still has its score to show. */
+function home(): Screen {
+  const g = savedGame();
+  return g?.s.done ? { at: 'end', game: g } : { at: 'home' };
+}
+
+export function App() {
+  const [settings, setSettings] = useState(() => ({ ...loadSettings(), ...(query.has('table') && { table: knownTable(query.get('table')) }), ...(playersAsked && { players: playersAsked, here: false }) }));
+  const [screen, setScreen] = useState<Screen>(() => firstScreen(settings));
+  const [rules, setRules] = useState(false);
+  const screens = useScreens();
+  const t = TEXTS[settings.lang];
+  useEffect(() => {
+    saveSettings(settings);
+    setSound(settings.sound);
+    document.documentElement.lang = settings.lang;
+  }, [settings]);
+
+  // The colours of the table and of the room around it, down to the phone's own bar.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.table = settings.table;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--piece').trim());
+  }, [settings.table]);
+
+  const saved = useMemo(() => (screen.at === 'home' ? savedGame() : null), [screen]);
+  const showEnd = useCallback((game: Game) => setScreen({ at: 'end', game }), []);
+  const goHome = useCallback(() => setScreen(home()), []);
+  // Another tab played on: the home screen shows the game as it is now.
+  useEffect(() => onOtherTab(() => setScreen((x) => (x.at === 'home' ? home() : x))), []);
+  const levelAt = (p: Place) => (settings.players === 2 ? settings.level : (settings.others[p] ?? settings.level));
+  const play = (level: string | ((p: Place) => string), players: Players, seat?: number) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level, players, preset: settings.preset, seed, seat }), fresh: true });
+  // A network takes seconds to load on a slow line: it starts as soon as the character sits down.
+  const playHere = (people: Person[]) => setScreen({ at: 'game', key: Date.now(), game: newGame({ level: '', preset: settings.preset, seed, seat: 0, people }), fresh: true });
+  const waiting = saved ? [...new Set(saved.saved.levels)].join() : '';
+  const chosen = [...new Set(placesOf(settings.players).slice(1).map(levelAt))].join();
+  useEffect(() => {
+    if (screen.at !== 'home') return;
+    if (saved) for (const l of waiting.split(',').filter(Boolean)) warmUp(l, saved.saved.players, saved.saved.preset);
+    if (!settings.here) for (const l of chosen.split(',')) warmUp(l, settings.players, settings.preset);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen.at, waiting, chosen, settings.players, settings.here, settings.preset]);
+
+  const ready = screens === 'failed' ? null : screens;
+  return (
+    <>
+      {screen.at === 'home' && (
+        <div inert={rules}>
+          <Accueil settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim() }))) : play(levelAt, settings.players))} onResume={() => saved && setScreen({ at: 'game', key: Date.now(), game: saved, fresh: false })} onRules={() => setRules(true)} />
+        </div>
+      )}
+      {screen.at !== 'home' && (!screens || screens === 'failed') && (
+        <div className="attente">
+          <p role="status">{screens ? t.screensFailed : t.screensComing}</p>
+          {screens && (
+            <button type="button" className="btn" onClick={() => location.reload()}>
+              {t.tryAgain}
+            </button>
+          )}
+        </div>
+      )}
+      {ready && screen.at === 'game' && screen.game.saved.people && (
+        <ready.Duo key={screen.key} game={screen.game} fresh={screen.fresh} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={showEnd} />
+      )}
+      {ready && screen.at === 'game' && !screen.game.saved.people && (
+        <ready.Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answers={screen.answers} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={showEnd} />
+      )}
+      {ready && screen.at === 'end' && (
+        <ready.Fin
+          g={screen.game}
+          t={t}
+          record={loadRecord()}
+          onHome={() => setScreen({ at: 'home' })}
+          onAgain={(level) => {
+            if (screen.game.saved.people) return playHere(nextPeople(screen.game));
+            const { players, seat, levels } = screen.game.saved;
+            if (level) setSettings({ ...settings, level });
+            // The same people keep their places around the person, whoever leads.
+            play(level ?? ((p) => levels.find((_, x) => x !== seat && placeOf(x, seat, players) === p) ?? ''), players, nextSeat(screen.game));
+          }}
+        />
+      )}
+      {rules && (
+        <Sheet title={t.rules} t={t} onClose={() => setRules(false)}>
+          <Rules t={t} help={settings.help} preset={settings.preset} players={settings.here ? 2 : settings.players} choose={(preset) => setSettings({ ...settings, preset })} />
+        </Sheet>
+      )}
+      <div className="tourne">
+        <Icon name="phone" />
+        <p>{t.turnPhone}</p>
+      </div>
+    </>
+  );
+}

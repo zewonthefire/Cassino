@@ -1,0 +1,926 @@
+// Gestures and flows in a real browser: drag by finger and by mouse, keyboard, double tap, saving and resuming,
+// language, sheets, reduced motion, speeding up. Build first: `npm run build -w @kassino/web-v2`.
+//   node apps/web-v2/essais/gestes.mjs [words of one step's name]
+import { createRequire } from 'node:module';
+import { legalMovesExhaustive, score } from '../../../packages/engine/src/index.ts';
+import { newGame, playOn } from '../src/jeu/partie.ts';
+import { serve } from './serveur.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const { base, close } = await serve();
+const browser = await chromium.launch();
+let failed = 0;
+
+/** Words on the command line: only the steps whose name contains them. */
+const only = process.argv.slice(2).join(' ');
+
+/** Several steps measure time: with too many pages at once, they would measure the computer that runs them. */
+let free = 12;
+const waiting = [];
+
+async function step(name, run, options = {}) {
+  if (!name.includes(only)) return;
+  if (free > 0) free--;
+  else await new Promise((go) => waiting.push(go));
+  const context = await browser.newContext({ viewport: { width: 390, height: 664 }, locale: 'fr-FR', hasTouch: true, isMobile: true, ...options });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('request', (r) => !r.url().startsWith(base) && !/^(blob|data):/.test(r.url()) && errors.push(`outside request ${r.url()}`));
+  const h = {
+    page,
+    context,
+    open: async (query) => {
+      await page.goto(base + query);
+      await page.evaluate(() => document.fonts.ready);
+    },
+    mine: () => page.waitForSelector('.ico[aria-disabled="false"]'),
+    /** One move, the one the hint gives. */
+    play: async () => {
+      await page.waitForSelector('.voile', { state: 'detached' });
+      await page.waitForSelector('.ico[aria-disabled="false"]');
+      await page.click('.ico[aria-disabled="false"]');
+      await page.waitForSelector('.actions .btn:not(.repos)');
+      await page.waitForTimeout(320);
+      await page.click('.actions .btn');
+    },
+    say: () => page.locator('.lu').textContent(),
+    buttons: () => page.$$eval('.actions .btn', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ').trim())),
+    middle: async (sel) => {
+      const b = await page.locator(sel).first().boundingBox();
+      return { x: b.x + b.width / 2, y: b.y + Math.min(b.height / 2, 24) };
+    },
+    is: (got, want, what) => {
+      const ok = want instanceof RegExp ? want.test(got) : JSON.stringify(got) === JSON.stringify(want);
+      if (!ok) errors.push(`${what}: ${JSON.stringify(got)} instead of ${want}`);
+    },
+  };
+  /** A finger, through the browser's own input: the page receives real touch and pointer events. */
+  h.finger = async (from, to, end = 'touchEnd') => {
+    const cdp = await context.newCDPSession(page);
+    const send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
+    await send('touchStart', from);
+    for (let i = 1; i <= 8; i++) await send('touchMove', { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 });
+    await send(end, null);
+  };
+  try {
+    await run(h);
+  } catch (e) {
+    errors.push(e.message.split('\n').slice(0, 3).join(' '));
+  }
+  if (errors.length) failed++;
+  console.log(`${errors.length ? 'FAIL' : 'ok  '} ${name}${errors.map((e) => `\n       ${e}`).join('')}`);
+  await context.close();
+  const next = waiting.shift();
+  if (next) next();
+  else free++;
+}
+const card = (text) => '♠♥♦♣'.indexOf(text.slice(-1)) * 10 + (text[0] === 'A' ? 0 : Number(text.slice(0, -1)) - 1);
+const hand = (text) => `[data-hand="${card(text)}"]`;
+const loose = (text) => `[data-item="L:${card(text)}"]`;
+/** A game played to its end, any legal move, as the browser keeps it: the first seed that fits. */
+function ended(options, fits = () => true) {
+  for (let seed = 1; ; seed++) {
+    let g = newGame({ ...options, seed });
+    while (!g.s.done) {
+      const moves = legalMovesExhaustive(g.s);
+      g = playOn(g, moves[(seed * 7 + g.log.length) % moves.length]);
+    }
+    if (fits(g)) return g;
+  }
+}
+/** Opens the page with that game on the device: its result shows at once. */
+const openWith = async (h, g) => {
+  await h.page.addInitScript((x) => localStorage.setItem('cassino40.v2.partie', x), JSON.stringify(g.saved));
+  await h.open('');
+  await h.page.waitForSelector('.fin .verdict');
+};
+const MOUSE = { hasTouch: false, isMobile: false, viewport: { width: 1280, height: 800 } };
+
+await Promise.all([
+  step('drag a hand card onto a table card with a finger', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const to = await h.middle(loose('9♠'));
+    await h.finger(await h.middle(hand('9♦')), { x: to.x, y: to.y + 45 });
+    h.is(await h.say(), /^9 de carreau.*9 de pique/, 'sentence');
+    h.is(await h.buttons(), ['Valider'], 'buttons');
+  }),
+  step('drag with the mouse, then add a stolen card', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const drag = async (from, to) => {
+      const a = await h.middle(from);
+      const b = await h.middle(to);
+      await h.page.mouse.move(a.x, a.y);
+      await h.page.mouse.down();
+      await h.page.mouse.move(b.x, b.y + 30, { steps: 8 });
+      await h.page.mouse.up();
+    };
+    await drag(hand('9♦'), loose('9♠'));
+    await drag(loose('3♥'), loose('9♠'));
+    await drag(`[data-item="P:${card('6♥')}"]`, loose('9♠'));
+    h.is(await h.say(), /6 de cœur/, 'sentence');
+    h.is(await h.page.locator('.volees .carte').count(), 1, 'stolen cards shown');
+  }, MOUSE),
+  step('a tap right after a quick drag is not lost', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const to = await h.middle(loose('9♠'));
+    const yes = await h.middle('.actions .btn');
+    await h.finger(await h.middle(hand('9♦')), { x: to.x, y: to.y + 45 });
+    await h.finger(yes, yes);
+    await h.page.waitForFunction((sel) => !document.querySelector(sel), hand('9♦'), { timeout: 3000 });
+  }),
+  step('steal by dragging the top of the computer\u2019s pile with a finger', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.tap(hand('9♦'));
+    const to = await h.middle(loose('3♥'));
+    await h.finger(await h.middle(`[data-item="P:${card('6♥')}"]`), { x: to.x, y: to.y + 45 });
+    h.is(await h.say(), /6 de cœur volé/, 'sentence');
+  }),
+  step('keyboard shortcuts on a computer: a card by its value, Confirm, hint, rules, and nothing on a phone', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const chosen = () => h.page.$$eval('[data-hand][aria-pressed="true"]', (x) => x.map((e) => Number(e.dataset.hand)));
+    await h.page.keyboard.press('Digit5');
+    h.is(await chosen(), [card('5♣')], 'the 5');
+    await h.page.keyboard.press('Digit0');
+    const ten = await chosen();
+    await h.page.keyboard.press('Digit0');
+    h.is((await chosen())[0] !== ten[0], true, 'the other 10');
+    await h.page.keyboard.press('i');
+    await h.page.waitForFunction(() => /Indice/.test(document.querySelector('.lu').textContent));
+    await h.page.keyboard.press('r');
+    h.is(await h.page.locator('.touches tr').count(), 10, 'shortcuts listed in the Rules');
+    await h.page.keyboard.press('Digit5');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    await h.page.waitForTimeout(320);
+    const cards = await h.page.locator('[data-hand]').count();
+    await h.page.keyboard.press('v');
+    await h.page.waitForFunction((n) => document.querySelectorAll('[data-hand]').length === n - 1, cards);
+    await h.page.setViewportSize({ width: 390, height: 664 });
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.keyboard.press('Digit5');
+    h.is(await chosen(), [], 'on a phone');
+  }, MOUSE),
+  step('Tab goes from the table to the hand, then to Confirm', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.focus(hand('9♦'));
+    await h.page.keyboard.press('Enter');
+    const at = () => h.page.evaluate(() => { const e = document.activeElement; return e.dataset.hand ? 'hand' : e.classList.contains('btn') ? 'confirm' : e.closest('.table') ? `table ${e.className}` : e.className; });
+    await h.page.keyboard.press('Tab');
+    h.is(await at(), 'confirm', 'after the hand');
+    for (let i = 0; i < 2; i++) await h.page.keyboard.press('Shift+Tab');
+    h.is(await at(), 'parler', 'before the hand');
+    await h.page.keyboard.press('Shift+Tab');
+    h.is(await at(), /^table .*cible/, 'a card that can be added');
+  }, MOUSE),
+  step('an interrupted drag puts everything back', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const before = await h.say();
+    await h.finger(await h.middle(hand('9♦')), await h.middle(loose('9♠')), 'touchCancel');
+    h.is(await h.say(), before, 'sentence');
+    h.is(await h.page.locator('.calque > *').count(), 0, 'copies left');
+  }),
+  step('a refused drop says why and keeps the turn', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const to = await h.middle(loose('9♠'));
+    await h.finger(await h.middle(hand('8♣')), { x: to.x, y: to.y + 45 });
+    h.is(await h.say(), /17/, 'sentence');
+  }),
+  step('a double tap on Confirm plays one move only', async (h) => {
+    await h.open('?position=deux-coups');
+    await h.mine();
+    await h.page.waitForTimeout(350);
+    const n = await h.page.locator('[data-hand]').count();
+    const p = await h.middle('.actions .btn');
+    await h.page.mouse.dblclick(p.x, p.y);
+    await h.page.waitForTimeout(500);
+    h.is(await h.page.locator('[data-hand]').count(), n - 1, 'cards in hand');
+  }),
+  step('keyboard: choose, confirm, cancel', async (h) => {
+    await h.open('?position=repos&vitesse=8');
+    await h.mine();
+    await h.page.focus(hand('A♠'));
+    for (let i = 0; i < 9; i++) await h.page.keyboard.press('ArrowRight');
+    h.is(await h.page.evaluate(() => document.activeElement.dataset.hand), String(card('10♣')), 'focus');
+    await h.page.keyboard.press('Enter');
+    h.is((await h.buttons())[0], /^Poser 10/, 'button');
+    await h.page.keyboard.press('Escape');
+    h.is(await h.page.locator('.main .dedans').count(), 0, 'chosen after Escape');
+    await h.page.keyboard.press('Enter');
+    await h.page.waitForTimeout(320);
+    await h.page.focus('.actions .btn');
+    await h.page.keyboard.press('Enter');
+    await h.mine();
+    h.is(await h.page.locator('[data-hand]').count(), 9, 'cards in hand');
+    h.is(await h.page.evaluate(() => document.activeElement.closest('.main') !== null), true, 'focus stays in the hand');
+  }, MOUSE),
+  step('leave and resume: same table, same hand', async (h) => {
+    await h.open('?graine=123&vitesse=8');
+    await h.page.click('.btn.grand');
+    for (let i = 0; i < 4; i++) {
+      await h.mine();
+      await h.page.click('.ico[aria-disabled="false"]');
+      await h.page.waitForSelector('.actions .btn:not(.repos)');
+      await h.page.waitForTimeout(120);
+      await h.page.click('.actions .btn');
+    }
+    await h.mine();
+    const table = () => h.page.evaluate(() => [...document.querySelectorAll('[data-hand], .table [data-item], [data-tas]')].map((e) => [e.dataset.hand ?? e.dataset.item ?? e.querySelector('.tete')?.textContent, Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().top)].join(' ')));
+    await h.page.waitForTimeout(400);
+    const before = await table();
+    await h.open('');
+    await h.page.click('text=Reprendre');
+    await h.mine();
+    await h.page.waitForTimeout(200);
+    h.is(await table(), before, 'table');
+  }),
+  step('leaving during the computer\u2019s move: the move is already saved', async (h) => {
+    await h.open('?graine=123');
+    await h.page.click('.btn.grand');
+    await h.mine();
+    await h.page.click('.ico[aria-disabled="false"]');
+    await h.page.waitForSelector('.actions .btn:not(.repos)');
+    await h.page.waitForTimeout(320);
+    await h.page.click('.actions .btn');
+    await h.page.waitForTimeout(150);
+    await h.open('');
+    await h.page.click('text=Reprendre');
+    await h.mine();
+    h.is(await h.page.locator('[data-hand]').count(), 9, 'cards in hand');
+  }),
+  step('a card chosen while waiting stays chosen', async (h) => {
+    await h.open('?position=reprise-subie');
+    await h.page.waitForSelector(hand('8♣'));
+    await h.page.tap(hand('8♣'));
+    await h.mine();
+    h.is(await h.page.getAttribute(hand('8♣'), 'aria-pressed'), 'true', 'chosen');
+  }),
+  step('touching the table speeds the computer\u2019s move up', async (h) => {
+    const time = async (tap) => {
+      await h.open('?position=reprise-subie');
+      const t = Date.now();
+      if (tap) await h.page.tap('.table', { position: { x: 20, y: 20 } });
+      await h.mine();
+      return Date.now() - t;
+    };
+    const slow = await time(false);
+    const fast = await time(true);
+    if (fast > slow * 0.55) throw new Error(`${fast} ms instead of ${slow} ms`);
+  }),
+  step('reduced motion plays the same move', async (h) => {
+    await h.open('?position=reprise-subie');
+    await h.mine();
+    h.is(await h.say(), /a pris ton 9/, 'sentence');
+  }, { reducedMotion: 'reduce' }),
+  step('English, and every sheet opens and closes', async (h) => {
+    await h.open('');
+    await h.page.click('text=English');
+    await h.page.click('text=Rules');
+    await h.page.keyboard.press('Escape');
+    // Closing a sheet goes one step back in the history: let it end before going to another address.
+    await h.page.waitForFunction(() => history.state === null && !document.querySelector('.voile'));
+    await h.page.waitForTimeout(100);
+    await h.open('?position=grandes-constructions');
+    await h.mine();
+    h.is(await h.say(), /^Your turn/, 'sentence');
+    for (const open of ['.coin .ico[aria-label="Game log"]', '.construction .ouvrir', '.coin .ico[aria-label="Menu"]']) {
+      await h.page.locator(open).first().click();
+      await h.page.waitForSelector('.voile');
+      await h.page.keyboard.press('Escape');
+      await h.page.waitForSelector('.voile', { state: 'detached' });
+    }
+  }),
+  step('after a refusal, the button names the card it lays, in outline', async (h) => {
+    await h.open('?position=grandes-constructions');
+    await h.mine();
+    await h.page.tap(hand('7♣'));
+    await h.page.tap(loose('9♣'));
+    h.is(await h.page.locator('.phrase > p .croix').count(), 1, 'cross');
+    h.is(await h.buttons(), ['Valider : poser 7'], 'buttons');
+    h.is(await h.page.getAttribute('.actions .btn', 'class'), 'btn second', 'look');
+  }),
+  step('a card that is already in the move is a yes, never a cross', async (h) => {
+    for (const [query, card, other, want] of [['?position=repos', '8♣', '5♦', /^Oui : 8 de trèfle prend 5 de carreau/], ['?graine=12', '8♣', '8♠', /^Oui : 8 de trèfle prend/]]) {
+      await h.open('');
+      await h.page.evaluate(() => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ help: false })));
+      await h.open(query);
+      if (query.includes('graine')) await h.page.click('.btn.grand');
+      await h.page.waitForSelector(loose(other));
+      await h.page.waitForFunction(() => /À toi\./.test(document.querySelector('.lu').textContent));
+      await h.page.tap(hand(card));
+      await h.page.tap(loose(other));
+      h.is(await h.say(), want, 'sentence');
+      h.is(await h.page.locator('.phrase > p .croix').count(), 0, 'cross');
+      h.is(await h.page.locator('.points .pastille').count() > 0 || query.includes('graine'), true, 'scoring cards in sight without help');
+    }
+  }),
+  step('dragging a refused card prepares nothing, and the refusal stays', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const to = await h.middle(loose('9♠'));
+    await h.finger(await h.middle(hand('8♣')), { x: to.x, y: to.y + 45 });
+    await h.page.waitForTimeout(300);
+    h.is(await h.say(), /17/, 'sentence');
+    h.is(await h.page.locator('.dedans').count(), 0, 'cards in the turn');
+    h.is(await h.buttons(), ['Valider'], 'buttons');
+  }),
+  step('Escape closes any sheet and gives the focus back; the phone\u2019s back button closes the sheet, then the game', async (h) => {
+    await h.open('');
+    await h.page.click('.btn.grand');
+    await h.mine();
+    const menu = '.coin .ico[aria-label="Menu"]';
+    await h.page.click(menu);
+    await h.page.click('.ligne >> text=Règles');
+    await h.page.waitForSelector('.regles');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    h.is(await h.page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Menu', 'focus');
+    await h.page.click(menu);
+    await h.page.click('.ligne >> text=Compteur');
+    await h.page.waitForTimeout(150);
+    await h.page.evaluate(() => history.back());
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    h.is(await h.page.locator('.partie').count(), 1, 'still in the game');
+    await h.page.waitForTimeout(150);
+    await h.page.evaluate(() => history.back());
+    await h.page.waitForSelector('.accueil');
+    await h.page.waitForTimeout(100);
+    h.is(await h.page.evaluate(() => history.state), null, 'history level with the home screen');
+  }),
+  step('a history that refuses everything changes nothing', async (h) => {
+    await h.page.addInitScript(() => {
+      history.pushState = () => {
+        throw new DOMException('no', 'SecurityError');
+      };
+    });
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.click('.coin .ico[aria-label="Menu"]');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.voile', { state: 'detached' });
+    await h.page.click('.coin .ico[aria-label="Accueil"]');
+    await h.page.waitForSelector('.accueil');
+  }),
+  step('what building is, said beside the sentence until a first build is confirmed', async (h) => {
+    await h.open('?position=deux-coups');
+    await h.mine();
+    h.is(await h.page.locator('.explique').innerText(), /réserves[^]*Un autre 10 peut tout prendre/, 'note');
+    h.is(await h.say(), /^10 de trèfle/, 'sentence');
+    await h.open('?position=deux-coups');
+    await h.mine();
+    h.is(await h.page.locator('.explique').count(), 1, 'read, but nothing built yet');
+    await h.page.waitForTimeout(320);
+    await h.page.click('.actions .btn:last-child');
+    await h.page.waitForFunction(() => localStorage.getItem('cassino40.v2.reglages')?.includes('"buildTip":true'));
+    await h.open('?position=deux-coups');
+    await h.mine();
+    h.is(await h.page.locator('.explique').count(), 0, 'after a build');
+  }),
+  step('Pagat rules, chosen on the home screen', async (h) => {
+    await h.open('');
+    await h.page.click('text=Règles');
+    await h.page.click('[role="radio"] >> text=Pagat');
+    await h.page.keyboard.press('Escape');
+    await h.page.click('.btn.grand');
+    await h.mine();
+    await h.page.click('.coin .ico[aria-label="Menu"]');
+    await h.page.click('.ligne >> text=Règles');
+    h.is(await h.page.locator('.reglage').innerText(), /Pagat[^]*5 piques ou plus/, 'rules');
+    await h.page.keyboard.press('Escape');
+    h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie')), null, 'nothing saved before the first move');
+    await h.play();
+    h.is(await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie')).preset), 'pagat', 'saved rules');
+  }),
+  step('a tap that slips by less than 25 pixels is still a tap', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.tap(hand('2♦'));
+    const at = await h.middle(loose('3♥'));
+    await h.finger(at, { x: at.x + 15, y: at.y });
+    h.is(await h.say(), /construis 5/, 'sentence');
+    // Twenty-three pixels, ending on the neighbour: in the hand, then on a build.
+    await h.open('?position=repos');
+    await h.mine();
+    const b = await h.page.locator(hand('8♣')).boundingBox();
+    await h.finger({ x: b.x + b.width - 6, y: b.y + 15 }, { x: b.x + b.width + 17, y: b.y + 15 });
+    h.is(await h.page.getAttribute(hand('8♣'), 'aria-pressed'), 'true', 'hand card');
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.tap(hand('7♥'));
+    const build = await h.middle('.construction');
+    await h.finger(build, { x: build.x + 20, y: build.y + 10 });
+    h.is(await h.say(), /^(Oui : )?7 de cœur prend le 7 de Virgule/, 'build');
+  }),
+  step('a new game replaces the one that waits only once a card is played', async (h) => {
+    await h.open('?graine=123&vitesse=8');
+    await h.page.click('.btn.grand');
+    await h.play();
+    await h.mine();
+    const kept = await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie'));
+    await h.open('?graine=9&vitesse=8');
+    await h.page.click('text=Nouvelle partie');
+    await h.mine();
+    await h.page.click('.coin .ico[aria-label="Accueil"]');
+    await h.page.waitForSelector('text=Reprendre');
+    h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie')), kept, 'saved game');
+  }),
+  step('closed between the last card and the score: the score is shown on return', async (h) => {
+    await h.open('?graine=5&vitesse=20');
+    await h.page.click('.btn.grand');
+    for (let i = 0; i < 20; i++) await h.play();
+    await h.page.waitForFunction(() => JSON.parse(localStorage.getItem('cassino40.v2.partie')).moves.length === 40);
+    const saved = await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie'));
+    await h.page.waitForSelector('.fin');
+    h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.partie')), null, 'nothing waits once the score is seen');
+    await h.page.evaluate((x) => localStorage.setItem('cassino40.v2.partie', x), saved);
+    await h.open('');
+    await h.page.waitForSelector('.fin .verdict');
+  }),
+  step('two people on one phone: no hand on the page before "It\u2019s me", after any interruption', async (h) => {
+    await h.open('?graine=9&vitesse=4');
+    await h.page.click('.nombre button:nth-child(4)');
+    await h.page.fill('.prenoms input >> nth=0', 'Naledi');
+    // Too soon: a second tap, meant for the button before. Within the page, so that a busy machine does not delay it.
+    await h.page.evaluate(async () => {
+      document.querySelector('.btn.grand').click();
+      while (!document.querySelector('.passage .btn')) await new Promise(requestAnimationFrame);
+      document.querySelector('.passage .btn').click();
+    });
+    const closed = async (who, when) => {
+      await h.page.waitForSelector('.passage');
+      h.is(await h.page.locator('h1').innerText(), who, when);
+      h.is(await h.page.locator('[data-hand], .carte').count(), 0, `cards on the page, ${when}`);
+    };
+    const itsMe = async () => {
+      await h.page.waitForTimeout(250);
+      await h.page.click('text=C’est moi');
+      await h.mine();
+    };
+    await closed(/Naledi/, 'at the start');
+    await itsMe();
+    const first = await h.page.$$eval('[data-hand]', (x) => x.map((e) => e.dataset.hand));
+    await h.play();
+    await closed(/Joueur 2/, 'after a move');
+    await h.page.setViewportSize({ width: 664, height: 390 });
+    await h.page.setViewportSize({ width: 390, height: 664 });
+    await closed(/Joueur 2/, 'after turning the phone');
+    await itsMe();
+    h.is(await h.say(), /^Naledi a /, 'the last move is told');
+    const second = await h.page.$$eval('[data-hand]', (x) => x.map((e) => e.dataset.hand));
+    h.is(second.some((c) => first.includes(c)), false, 'another hand');
+    // Another app, then back.
+    await h.page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await closed(/Joueur 2/, 'after leaving the page');
+    await itsMe();
+    await h.page.goBack();
+    await h.page.waitForSelector('.accueil');
+    h.is(await h.page.locator('.fiche h2').innerText(), 'Naledi contre Joueur 2', 'the saved game');
+    await h.page.reload();
+    await h.page.click('text=Reprendre');
+    await closed(/Joueur 2/, 'after resuming');
+    await itsMe();
+    await h.play();
+    await closed(/Naledi/, 'after the second move');
+  }),
+  step('four players: seats, characters, a few moves, then back to the same game', async (h) => {
+    await h.open('?graine=12&vitesse=6');
+    await h.page.click('.nombre button:nth-child(3)');
+    h.is(await h.page.locator('button.siege').count(), 3, 'seats');
+    await h.page.click('.siege.face');
+    await h.page.click('.choix button:nth-child(4)');
+    h.is(await h.page.locator('.siege.face').getAttribute('aria-label'), /Ton partenaire : Malice, Redoutable/, 'partner');
+    h.is(await h.page.locator('.siege.gauche').getAttribute('aria-label'), /Nuage bis/, 'same character twice');
+    await h.page.click('.btn.grand');
+    for (let i = 0; i < 3; i++) await h.play();
+    await h.mine();
+    const at = () => h.page.$$eval('[data-hand], [data-item], .comptes li, .nomme', (x) => x.map((e) => e.getAttribute('aria-label') ?? e.textContent).sort());
+    const before = await at();
+    await h.page.click('.ico[aria-label="Accueil"]');
+    h.is(await h.page.locator('.fiche h2').innerText(), /Malice/, 'the saved table is named');
+    await h.page.click('text=Reprendre');
+    await h.mine();
+    h.is(await at(), before, 'the table after resuming');
+  }),
+  step('the partner’s pile is not stolen from, the opponents’ piles are', async (h) => {
+    await h.open('?position=quatre-joueurs');
+    await h.mine();
+    await h.page.locator('[data-hand]').first().click();
+    await h.page.locator('.centre [data-item^="P:"]').click();
+    h.is(await h.say(), /On ne vole pas son partenaire/, 'reason');
+  }),
+  step('four players: everything lost since the last turn is said at once, and marked', async (h) => {
+    await h.open('?position=perte-double&vitesse=3');
+    await h.mine();
+    h.is(await h.say(), /^À toi\..*Malice.*Gourmand|^À toi\..*Gourmand.*Malice/, 'voice');
+    h.is(await h.page.locator('.trace').count(), 1, 'the build taken');
+    h.is(await h.page.locator('.moi .perte').count(), 1, 'the card stolen');
+  }),
+  step('one touch on the button that talks, one on the words: said, then answered with a face', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const before = await h.page.locator('.portrait .visage').innerHTML();
+    await h.page.tap('.parler');
+    h.is(await h.page.locator('.phrases button').count(), 6, 'sentences');
+    h.is(await h.page.$$eval('.phrases button', (x) => x.every((e) => e.offsetHeight >= 44)), true, '44 px high');
+    await h.page.tap('text=Haïbo !');
+    h.is(await h.page.locator('.phrases').count(), 0, 'closed');
+    h.is(await h.page.locator('.mienne').innerText(), /Haïbo/, 'own words');
+    await h.page.waitForFunction(() => /dans les règles/.test(document.querySelector('.lui .bulle')?.textContent));
+    h.is(await h.page.locator('.mienne').count(), 0, 'own words gone');
+    h.is((await h.page.locator('.portrait .visage').innerHTML()) !== before, true, 'the face changes');
+  }),
+  step('talking: a touch elsewhere or Escape closes, and plays nothing', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const said = await h.say();
+    await h.page.tap('.parler');
+    const p = await h.middle(hand('9♦'));
+    await h.page.touchscreen.tap(p.x, p.y);
+    h.is(await h.page.locator('.phrases').count(), 0, 'closed by a touch');
+    await h.page.waitForTimeout(150);
+    await h.page.tap('.parler');
+    await h.page.keyboard.press('Escape');
+    await h.page.waitForSelector('.phrases', { state: 'detached' });
+    h.is(await h.say(), said, 'sentence');
+    h.is(await h.page.locator('.dedans').count(), 0, 'cards in the turn');
+    h.is(await h.page.evaluate(() => document.activeElement.className), 'parler', 'focus');
+  }),
+  step('talking during the computer\u2019s move does not slow it down', async (h) => {
+    const time = async (talk) => {
+      await h.open('?position=reprise-subie');
+      const t = Date.now();
+      if (talk) {
+        await h.page.tap('.parler');
+        await h.page.tap('text=Allez, on joue !');
+        h.is(await h.page.locator('.bulle.mienne').count(), 1, 'own words');
+      }
+      await h.mine();
+      return Date.now() - t;
+    };
+    // The shortest of a few tries on each side: a busy machine only ever makes one longer.
+    let quiet = Infinity;
+    let talking = Infinity;
+    for (let i = 0; i < 4 && !(talking <= quiet + 400 && i); i++) {
+      quiet = Math.min(quiet, await time(false));
+      talking = Math.min(talking, await time(true));
+    }
+    if (talking > quiet + 400) throw new Error(`${talking} ms instead of ${quiet} ms`);
+    h.is(await h.say(), /a pris ton 9/, 'sentence');
+  }),
+  step('Confirm pressed right after a card counts', async (h) => {
+    await h.open('?position=derniere-carte');
+    await h.mine();
+    await h.page.evaluate((sel) => {
+      document.querySelector(sel).click();
+      setTimeout(() => document.querySelector('.actions .btn').click(), 60);
+    }, hand('6♦'));
+    await h.page.waitForTimeout(150);
+    h.is(await h.page.locator('[data-hand]').count(), 1, 'not yet at 150 ms');
+    await h.page.waitForSelector('.fin', { timeout: 8000 });
+  }),
+  step('Confirm pressed right after a card, then the turn changes: nothing is played', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.evaluate(([a, b]) => {
+      document.querySelector(a).click();
+      setTimeout(() => document.querySelector('.actions .btn').click(), 40);
+      setTimeout(() => document.querySelector(b).click(), 80);
+    }, [hand('9♦'), hand('10♣')]);
+    await h.page.waitForTimeout(700);
+    h.is(await h.page.locator('[data-hand]').count(), 10, 'cards in hand');
+    h.is(await h.page.getAttribute(hand('10♣'), 'aria-pressed'), 'true', 'chosen');
+  }),
+  step('the hand closes up during the computer’s move, never when the turn begins, never while a card is touched', async (h) => {
+    await h.open('?graine=123&vitesse=4');
+    await h.page.click('.btn.grand');
+    const places = () => h.page.$$eval('.main > *', (x) => x.map((e) => [e.dataset.hand ?? 'hole', Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().top)].join(' ')));
+    // Every place of every card, from the instant the turn begins to half a second later.
+    await h.mine();
+    await h.page.evaluate(() => {
+      window.moved = [];
+      let [was, since] = ['', 0];
+      const look = () => {
+        const mine = !!document.querySelector('.ico[aria-disabled="false"]') && !document.querySelector('.main .dedans');
+        const at = [...document.querySelectorAll('.main > *')].map((e) => [e.dataset.hand, Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().top)]).join(' ');
+        if (!mine) since = 0;
+        else {
+          since ||= performance.now();
+          if (was && performance.now() - since < 500 && was !== at) window.moved.push(at);
+        }
+        was = mine ? at : '';
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    for (let i = 0; i < 5; i++) {
+      await h.play();
+      await h.mine();
+      const now = await places();
+      h.is(now.length, 9 - i, `places after ${i + 1} moves`);
+      h.is(now.filter((x) => x.startsWith('hole')).length, 0, 'holes');
+      await h.page.waitForTimeout(120);
+    }
+    h.is(await h.page.evaluate(() => window.moved.length), 0, 'moves of the hand at the start of a turn');
+    // The sixth move is played while a finger rests on another card: nothing slides under it.
+    const cards = await h.page.$$eval('[data-hand]', (x) => x.map((e) => e.dataset.hand));
+    await h.page.click('.ico[aria-disabled="false"]');
+    await h.page.waitForSelector('.main .dedans');
+    const gone = await h.page.getAttribute('.main .dedans', 'data-hand');
+    const cdp = await h.context.newCDPSession(h.page);
+    const at = await h.middle(`[data-hand="${cards.find((c) => c !== gone)}"]`);
+    await h.page.waitForTimeout(100);
+    await h.page.evaluate(() => document.querySelector('.actions .btn').click());
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await h.mine();
+    h.is((await places()).length, 5, 'under the finger');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await h.page.waitForTimeout(200);
+    h.is((await places()).length, 5, 'the turn has begun: still nothing moves');
+  }),
+  step('three tables: chosen at home and in the menu, at once, and kept', async (h) => {
+    const look = () => h.page.evaluate(() => [document.documentElement.dataset.table, getComputedStyle(document.body).backgroundColor, document.querySelector('meta[name="theme-color"]').content]);
+    await h.open('');
+    const first = await look();
+    h.is(first[0], 'grenadine', 'first table');
+    await h.page.tap('.tables >> text=Tapis vert');
+    const green = await look();
+    h.is(green[0], 'vert', 'green table');
+    h.is(green[1] !== first[1] && green[2] !== first[2], true, 'the room follows');
+    await h.open('?position=repos');
+    await h.mine();
+    h.is((await look())[0], 'vert', 'kept');
+    await h.page.click('.coin .ico[aria-label="Menu"]');
+    await h.page.tap('.tables >> text=À l’ancienne');
+    h.is((await look())[0], 'ancienne', 'old table');
+    await h.page.keyboard.press('Escape');
+    h.is(await h.page.$$eval('.objet', (x) => x.map((e) => getComputedStyle(e).pointerEvents)), ['none', 'none'], 'never touched');
+    // On this table the glass stands in the empty corner; a long build takes the place back.
+    h.is(await h.page.getAttribute('[data-objet="verre"]', 'style'), /opacity: 1/, 'glass');
+    await h.open('?table=vert');
+    h.is((await look())[0], 'vert', 'from the address');
+  }),
+  step('two tabs: the one left behind goes home, where the game waits', async (h) => {
+    await h.open('?graine=123&vitesse=8');
+    await h.page.click('.btn.grand');
+    await h.play();
+    await h.mine();
+    const other = await h.context.newPage();
+    await other.goto(h.page.url().split('?')[0] + '?vitesse=8');
+    await other.click('text=Reprendre');
+    await other.waitForSelector('.ico[aria-disabled="false"]');
+    await other.click('.ico[aria-disabled="false"]');
+    await other.waitForSelector('.actions .btn:not(.repos)');
+    await other.waitForTimeout(320);
+    await other.click('.actions .btn');
+    await h.page.waitForSelector('text=Reprendre');
+  }),
+  step('the last card: sweep, score, next game', async (h) => {
+    await h.open('?position=derniere-carte&vitesse=4');
+    await h.mine();
+    await h.page.tap(hand('6♦'));
+    await h.page.waitForTimeout(320);
+    await h.page.tap('.actions .btn');
+    await h.page.waitForSelector('.fin .verdict');
+    await h.page.tap('.btn.grand');
+    await h.mine();
+    h.is(await h.page.locator('[data-hand]').count(), 10, 'cards in hand');
+  }),
+  step('a browser enlarged to 175 or 200 % on a computer: the page scrolls, and a move is played', async (h) => {
+    for (const [width, height] of [[731, 457], [640, 400]]) {
+      await h.page.setViewportSize({ width, height });
+      await h.open('?position=repos&vitesse=4');
+      await h.mine();
+      h.is(await h.page.locator('.tourne').isVisible(), false, 'turn the phone');
+      await h.page.mouse.move(width / 2, height / 2);
+      await h.page.mouse.wheel(0, 600);
+      await h.page.waitForTimeout(150);
+      h.is(await h.page.locator(hand('9♦')).evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight + 1), true, 'the hand is in view');
+      await h.page.click(hand('9♦'));
+      await h.page.click(loose('9♠'));
+      await h.page.waitForTimeout(320);
+      await h.page.click('.actions .btn');
+      await h.page.waitForSelector(hand('9♦'), { state: 'detached' });
+    }
+  }, MOUSE),
+  step('a phone lying down: turn it', async (h) => {
+    await h.open('?position=repos');
+    h.is(await h.page.locator('.tourne').isVisible(), true, 'turn the phone');
+  }, { viewport: { width: 740, height: 360 } }),
+  step('three answers: Tab goes through each one', async (h) => {
+    await h.open('?position=trois-coups');
+    await h.mine();
+    await h.page.waitForTimeout(320);
+    await h.page.focus('.actions .btn');
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      seen.push(await h.page.evaluate(() => document.activeElement.innerText.replace(/\s+/g, ' ')));
+      await h.page.keyboard.press('Tab');
+    }
+    h.is(seen, ['Prendre', 'Construire 4', 'Construire 8'], 'answers');
+  }, MOUSE),
+  step('the focus is never lost: first deal, second deal, a build closed, the result read out', async (h) => {
+    const at = () => h.page.evaluate(() => { const e = document.activeElement; return e.dataset.hand ? 'hand' : e === document.body ? 'lost' : e.className; });
+    await h.open('?graine=123&vitesse=20');
+    await h.page.focus('.btn.grand');
+    await h.page.keyboard.press('Enter');
+    await h.mine();
+    await h.page.waitForTimeout(100);
+    h.is(await at(), 'hand', 'first deal');
+    for (let i = 0; i < 10; i++) {
+      await h.page.waitForSelector('.voile', { state: 'detached' });
+      await h.mine();
+      await h.page.focus('.ico[aria-disabled="false"]');
+      await h.page.keyboard.press('Enter');
+      await h.page.waitForSelector('.actions .btn:not(.repos)');
+      await h.page.waitForTimeout(320);
+      await h.page.focus('.main .dedans');
+      await h.page.keyboard.press('Tab');
+      await h.page.keyboard.press('Enter');
+      await h.page.waitForSelector('.main .dedans', { state: 'detached' });
+    }
+    await h.page.waitForSelector('[data-hand]');
+    await h.mine();
+    await h.page.waitForTimeout(100);
+    h.is(await h.page.locator('[data-hand]').count(), 10, 'second deal');
+    h.is(/hand|btn/.test(await at()), true, `second deal, focus on ${await at()}`);
+    await h.open('?position=grandes-constructions');
+    await h.mine();
+    await h.page.focus('.construction .ouvrir');
+    await h.page.keyboard.press('Enter');
+    await h.page.waitForSelector('[role="dialog"]');
+    h.is(await h.page.evaluate(() => !!document.activeElement.closest('[role="dialog"]')), true, 'in the open build');
+    await h.page.keyboard.press('Enter');
+    await h.page.waitForSelector('[role="dialog"]', { state: 'detached' });
+    h.is(await at(), 'ouvrir', 'build closed');
+    // Closing a sheet takes one step back in the history: done before another page is asked for.
+    await h.page.waitForTimeout(250);
+    await h.open('?position=derniere-carte&vitesse=8');
+    await h.mine();
+    await h.page.focus('[data-hand]');
+    await h.page.keyboard.press('Enter');
+    await h.page.waitForTimeout(320);
+    await h.page.keyboard.press('Tab');
+    await h.page.keyboard.press('Enter');
+    await h.page.waitForSelector('.fin .verdict');
+    h.is(await at(), /verdict/, 'the result');
+    await h.page.waitForFunction(() => document.querySelector('.lu')?.textContent.length > 10);
+  }, MOUSE),
+  step('my own capture: “last” comes back on my pile once the count is gone', async (h) => {
+    await h.open('?position=vol');
+    await h.mine();
+    await h.page.waitForTimeout(320);
+    await h.page.click('.actions .btn');
+    await h.page.waitForSelector('.moi .gain');
+    await h.page.waitForFunction(() => { const e = document.querySelector('.moi .derniere'); return e && !document.querySelector('.moi .gain') && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }); });
+  }),
+  step('a big build: a touch in its middle chooses it, only its small label opens it', async (h) => {
+    await h.open('?position=grandes-constructions');
+    await h.mine();
+    await h.page.tap(hand('10♣'));
+    const b = await h.page.locator('.construction').last().boundingBox();
+    await h.page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    await h.page.waitForSelector('.construction .coche');
+    h.is(await h.page.locator('[role="dialog"]').count(), 0, 'nothing opened');
+    const o = await h.page.locator('.construction .ouvrir').last().boundingBox();
+    h.is(o.width >= 43.9 && o.width <= 60, true, `label ${o.width} wide`);
+    await h.page.touchscreen.tap(o.x + o.width / 2, o.y + o.height / 2);
+    await h.page.waitForSelector('[role="dialog"]');
+  }),
+  step('a slow line: the name at once, how far the strong level is, then its first move', async (h) => {
+    const cdp = await h.context.newCDPSession(h.page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 150e3, uploadThroughput: 150e3 });
+    const going = h.open('?graine=123');
+    await h.page.waitForSelector('#root [role="progressbar"]');
+    await going;
+    // Slower still for the network of the strong level: it comes well after the first move.
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 80e3, uploadThroughput: 80e3 });
+    await h.page.click('.choix button:nth-child(5)');
+    await h.page.waitForFunction(() => /arrive : \d+ %/.test(document.querySelector('.btn.grand').innerText));
+    await h.page.click('.btn.grand');
+    await h.play();
+    await h.page.waitForFunction(() => /arrive/.test(document.querySelector('.phrase').innerText));
+    h.is(/\d/.test(await h.say()), false, 'a count read out at every step');
+    await h.page.waitForFunction(() => /À toi/.test(document.querySelector('.phrase').innerText), null, { timeout: 20000 });
+    h.is(await h.page.locator('[data-hand]').count(), 9, 'cards in hand');
+  }),
+  step('two people on one phone: nothing tells the other hand, the same name twice is refused, and a second tab is followed', async (h) => {
+    await h.open('?graine=9&vitesse=8');
+    await h.page.click('.nombre button:nth-child(4)');
+    await h.page.fill('.prenoms input >> nth=0', 'Ana');
+    await h.page.fill('.prenoms input >> nth=1', 'ana');
+    await h.page.waitForSelector('.memes');
+    await h.page.click('.btn.grand');
+    h.is(await h.page.evaluate(() => document.activeElement.tagName), 'INPUT', 'a name to change');
+    await h.page.fill('.prenoms input >> nth=1', '🦁 Leo');
+    h.is(await h.page.locator('.prenoms svg text').nth(1).textContent(), '🦁', 'an emoji is one letter');
+    await h.page.click('.btn.grand');
+    const itsMe = async (page) => {
+      await page.waitForSelector('.passage');
+      await page.waitForTimeout(150);
+      await page.click('text=C’est moi');
+      await page.waitForSelector('.ico[aria-disabled="false"]');
+    };
+    await itsMe(h.page);
+    await h.page.click('.ico[aria-label="Menu"]');
+    h.is(await h.page.locator('.ligne', { hasText: 'Compteur' }).count(), 0, 'a card counter');
+    await h.page.click('.feuille .ico');
+    await h.page.click('.ico[aria-disabled="false"]');
+    await h.page.waitForFunction(() => /Indice/.test(document.querySelector('.phrase').innerText));
+    h.is(/isque/.test(await h.say()), false, 'a risk read in the other hand');
+    await h.page.waitForTimeout(320);
+    await h.page.click('.actions .btn');
+    await h.page.waitForSelector('.passage');
+    const other = await h.context.newPage();
+    await other.goto(h.page.url().split('?')[0] + '?vitesse=8');
+    await other.click('text=Reprendre');
+    await itsMe(other);
+    await other.click('.ico[aria-disabled="false"]');
+    await other.waitForSelector('.actions .btn:not(.repos)');
+    await other.waitForTimeout(320);
+    await other.click('.actions .btn');
+    await h.page.waitForSelector('text=Reprendre');
+  }),
+  step('two people on one phone: the log of a finished game names them both', async (h) => {
+    await openWith(h, ended({ level: '', seat: 0, people: [{ n: 1, name: 'Naledi' }, { n: 2, name: '' }] }));
+    await h.page.click('.ico[aria-label="Journal"]');
+    const lines = await h.page.$$eval('.journal li:not(.donne)', (x) => x.map((e) => e.innerText));
+    h.is(lines.length, 40, 'moves');
+    h.is(lines.filter((x) => /\b(Tu|ton|ta)\b/.test(x)).length, 0, 'lines that say “tu”');
+    h.is(['Naledi', 'Joueur 2'].every((n) => lines.some((x) => x.includes(n))), true, 'both names');
+  }),
+  step('three players: two winners level are both named, and nobody speaks as the winner', async (h) => {
+    await openWith(h, ended({ level: 'regular', players: 3, seat: 0 }, (g) => { const [a, b, c] = score(g.s); return b === c && a < b; }));
+    h.is(await h.page.locator('.verdict').innerText(), /^Égalité en tête : Virgule(?: bis)? et Virgule(?: bis)?, \d+ points/, 'the result');
+    h.is(await h.page.locator('.rang-final').innerText(), /tu as \d+ points?, les premiers en ont \d+/, 'the rank');
+    h.is(await h.page.locator('.scene .bulle').count(), 0, 'bubble');
+  }),
+  step('four players: whose move it is is marked, and no bubble stands before the partner', async (h) => {
+    await h.open('?graine=12&joueurs=4');
+    await h.page.click('.btn.grand');
+    await h.page.evaluate(() => {
+      window.seen = { acting: new Set(), over: [] };
+      const look = () => {
+        const name = document.querySelector('.joue .nomme')?.textContent;
+        if (name) window.seen.acting.add(name);
+        for (const e of document.querySelectorAll('.haut .bulle:not(.de-face)')) for (const f of document.querySelectorAll('.centre > *, .cote .tas .tete')) {
+          const [a, b] = [e.getBoundingClientRect(), f.getBoundingClientRect()];
+          if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) window.seen.over.push(`${e.innerText} over ${f.className}`);
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await h.mine();
+    await h.page.click('.parler');
+    await h.page.click('.phrases button:nth-child(4)');
+    await h.play();
+    await h.page.waitForTimeout(400);
+    await h.mine();
+    h.is(await h.page.evaluate(() => window.seen.acting.size), 3, 'players marked in turn');
+    h.is(await h.page.evaluate(() => [...new Set(window.seen.over)]), [], 'bubbles');
+    h.is(await h.page.locator('.joue').count(), 0, 'nobody is marked in my turn');
+  }),
+  step('four players: advice about the partner is read aloud too', async (h) => {
+    await h.open('?position=quatre-joueurs');
+    await h.mine();
+    h.is(await h.say(), /est à votre équipe/, 'said');
+  }),
+  step('several cards of one pile stolen in a turn: on a small phone, all in sight and their ranks too', async (h) => {
+    const chains = [
+      ['vols-en-chaine', ['9♠', '5♥ P', '4♥', '9♣ P', '6♠ P', '3♣'], 3],
+      ['vols-a-trois', ['9♠', '5♥ P', '4♣ P', '9♣ P', '6♦ P', '3♥'], 4],
+    ];
+    for (const [name, cards, stolen] of chains) {
+      await h.open(`?position=${name}&vitesse=8`);
+      await h.mine();
+      await h.page.click(hand('9♦'));
+      for (const x of cards) await h.page.click(x.endsWith('P') ? `[data-item="P:${card(x.slice(0, -2))}"]` : loose(x));
+      h.is(await h.page.locator('.volees .carte').count(), stolen, 'stolen cards');
+      const hidden = await h.page.$$eval('.volees .carte', (all) => all.filter((e) => {
+        const r = e.getBoundingClientRect();
+        // The middle of the rank, in the corner of the card.
+        return r.left < 0 || r.right > innerWidth || document.elementFromPoint(r.left + 14, r.top + 14)?.closest('.carte') !== e;
+      }).map((e) => e.ariaLabel));
+      h.is(hidden, [], `${name}, hidden`);
+      h.is(await h.buttons(), ['Valider'], 'buttons');
+    }
+  }, { viewport: { width: 360, height: 560 } }),
+]);
+await browser.close();
+close();
+process.exit(failed ? 1 : 0);
