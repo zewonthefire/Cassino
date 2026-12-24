@@ -128,6 +128,8 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
   'derniere-carte': {
     setup: { me: '6D', opp: '4C', loose: '4H 2D 9H', mine: '3S 6S 8S 10S 10D AH AD 2C 5D 7C 7D 8D 9C 3H 5H 10H 6H', theirs: '4S 5S 2S 7S 9S AS AC 3C 5C 6C 8C 10C 2H 7H 8H 3D 4D 9D', oppCards: 1, deal: 2, last: 0 },
   },
+  /** One card each at the end of the first deal: whoever plays the last one also opens the second. */
+  'fin-de-donne': { setup: { me: '9S', opp: '4C', loose: '3H 6C', mine: '5S 3C AS AC 6D 9H 4H 8D', theirs: '10D 2D 5C 8H 7H 4D 8S 2S', oppCards: 1, deal: 1, last: 0 } },
   /** The computer is about to take your build of 7 over, with 3♣: it becomes its 10. */
   'reprise-montee': {
     setup: { me: 'AS 2D 4C 5C 7H 9D', opp: '3C 10S', loose: '9S 3H 2C', builds: [{ value: 7, mine: true, cards: '5D 2H' }], mine: '6S 8S', theirs: '4S 5S 2S', oppCards: 7, deal: 2, toMove: 1, last: 0 },
