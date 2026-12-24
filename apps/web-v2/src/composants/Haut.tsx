@@ -50,11 +50,13 @@ export interface HautProps {
   lean: number;
   scores: Score[];
   points: Points[];
+  /** The person's own move: it stays longer. */
+  own: boolean;
   onMenu: () => void;
   onHint: () => void;
 }
 
-export function Haut({ g, t, help, mine, hinted, lean, scores, points, onMenu, onHint }: HautProps) {
+export function Haut({ g, t, help, mine, hinted, lean, scores, points, own, onMenu, onHint }: HautProps) {
   const { LAMPE, jeton, etoiles } = useStyle();
   const row = useRef<HTMLDivElement>(null);
   // A long name moves the next token away: two names never cover each other. The last one stops before the head across.
@@ -91,7 +93,7 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, onMenu, o
       </button>
       <div className="scores" ref={row} role="group" aria-label={t.scores}>
         {scores.map((x) => (
-          <div key={x.key} data-jeton={x.key} className={`jeton de-${x.cle}`} role="img" aria-label={t.says(x.name, t.points(x.points))}>
+          <div key={x.key + (points.find((p) => p.key === x.key)?.id ?? '')} data-jeton={x.key} className={`jeton de-${x.cle}${points.some((p) => p.key === x.key) ? ' bat' : ''}`} role="img" aria-label={t.says(x.name, t.points(x.points))}>
             <Dessin html={jeton(x.camp)} />
             <b className="chiffre">{x.points}</b>
             <Dessin html={etoiles(1)} />
@@ -99,7 +101,7 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, onMenu, o
           </div>
         ))}
         {points.map((x) => (
-          <span key={x.id + x.key} className={`gain${g.scores.court ? ' court' : ''}`} data-gain={x.key} aria-hidden="true">
+          <span key={x.id + x.key} className={`gain${own ? '' : ' sien'}${g.scores.court ? ' court' : ''}`} data-gain={x.key} aria-hidden="true">
             {x.n > 0 ? '+' : '−'}
             {Math.abs(x.n)}
             {!g.scores.court && <Dessin html={etoiles(1)} />}

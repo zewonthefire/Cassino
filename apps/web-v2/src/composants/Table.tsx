@@ -116,7 +116,7 @@ export function Table({ x, g, seats, t, stateOf, takeable, dim, onItem, onOpen, 
         const st = stateOf(key);
         const small = menue(g, p.s);
         return (
-          <button type="button" key={c} data-item={key} data-rove="table" className={`carte libre${st === 'done' ? ' dedans' : st === 'possible' ? ' possible' : ''}${p.serre ? ' tassee' : ''}${small ? ' menue' : ''}`} style={{ transform: forme(p), '--t': `${-p.t.toFixed(1)}px`, '--rang': small } as CSSProperties} aria-label={cardLabel(c, t, said(key))} aria-pressed={st === 'done'} onClick={() => onItem(key)}>
+          <button type="button" key={c} data-item={key} data-rove="table" className={`carte libre${st === 'done' ? ' dedans' : st === 'possible' ? ' possible' : ''}${p.serre ? ' tassee' : ''}${small ? ` ${small.cl}` : ''}`} style={{ transform: forme(p), '--t': `${-p.t.toFixed(1)}px`, '--rang': small?.rang } as CSSProperties} aria-label={cardLabel(c, t, said(key))} aria-pressed={st === 'done'} onClick={() => onItem(key)}>
             <Pose c={c} menue={!!small} languette={takeable(key)} possible={st === 'possible'} chosen={st === 'done'} dim={dim(key)} />
           </button>
         );
@@ -125,7 +125,7 @@ export function Table({ x, g, seats, t, stateOf, takeable, dim, onItem, onOpen, 
       {stolen.map(({ card, seat }, i) => {
         const small = menue(g, waiting[i].s);
         return (
-          <button type="button" key={card} data-item={`P:${card}`} data-rove="tas" className={`carte prise dedans cerclee de-${cleDe(seats, seat)}${small ? ' menue' : ''}`} style={{ transform: forme(waiting[i]), '--rang': small } as CSSProperties} aria-pressed="true" aria-label={cardLabel(card, t, t.state.inTurn)} onClick={() => onItem(`P:${card}`)}>
+          <button type="button" key={card} data-item={`P:${card}`} data-rove="tas" className={`carte prise dedans cerclee de-${cleDe(seats, seat)}${small ? ` ${small.cl}` : ''}`} style={{ transform: forme(waiting[i]), '--rang': small?.rang } as CSSProperties} aria-pressed="true" aria-label={cardLabel(card, t, t.state.inTurn)} onClick={() => onItem(`P:${card}`)}>
             <Pose c={card} menue={!!small} chosen />
           </button>
         );
@@ -137,7 +137,7 @@ export function Table({ x, g, seats, t, stateOf, takeable, dim, onItem, onOpen, 
 /** Where the card will lie: already there, half seen; on your own row when the board has to make room first. */
 function Fantome({ g, card, p }: { g: Geometrie; card: number; p: { x: number; y: number; s: number } }) {
   const small = menue(g, p.s);
-  return <Dessin className={`carte fantome${small ? ' menue' : ''}`} style={{ transform: forme(p), '--rang': small } as CSSProperties} html={useStyle().recto(nomDe(card), undefined, undefined, small ? 'menue' : '')} />;
+  return <Dessin className={`carte fantome${small ? ` ${small.cl}` : ''}`} style={{ transform: forme(p), '--rang': small?.rang } as CSSProperties} html={useStyle().recto(nomDe(card), undefined, undefined, small ? 'menue' : '')} />;
 }
 
 /** The print of a build that was taken, where it lay. */

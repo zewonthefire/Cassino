@@ -20,10 +20,20 @@ export interface Pose {
   y: number;
   s: number;
 }
-/** A card: `h` is its height before `s`, `r` its tilt in degrees. */
-export interface PoseCarte extends Pose {
+/** A card of your hand, always whole; `r`: its tilt in degrees. In a fan, `serre`: the next one covers its right edge. */
+export interface PoseMain extends Pose {
   r: number;
-  h: number;
+  serre: boolean;
+  /** The rest in two rows only. `t`, `u`: how far a finger may land beside it and above it, before `s`. */
+  rang?: 'haut' | 'bas';
+  t?: number;
+  u?: number;
+  /** The lower row covers its foot; it covers the foot of the upper row. */
+  couvert?: boolean;
+  devant?: boolean;
+  /** Chosen: how much it rises, and how much the cards that covered it go down. */
+  leve?: number;
+  pousse?: number;
 }
 /** A loose card is always whole, with the shape of a real one. `t`: how far a finger may land beside it, before `s`; `serre`: a tight row. */
 export interface PoseLibre extends Pose {
@@ -90,7 +100,7 @@ export interface Geometrie {
   tonRang: (n: number, k: number, ici?: Occupe | null, depuis?: number) => (Pose & { r: number })[];
   /** Your own build, which makes room when `n` loose cards need your row. */
   rangMoi: (n: number) => Box;
-  main: (n: number) => PoseCarte[];
+  main: (n: number) => PoseMain[];
   valider: Box;
   message: Point;
   choix: Box[];
@@ -160,7 +170,7 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
   g.tas = Object.fromEntries(Object.entries(g.etuis).map(([q, e]) => [q, { x: e.x + (ew - CW * g.sp) / 2 - 1.5, y: e.y + 4.5 }])) as Geometrie['tas'];
   // A name stands on its middle (`x`) or ends at `droite`.
   const nx = grand ? gx0 + B / 2 : L(26, 42);
-  g.noms = { gauche: { x: nx, y: coteY - L(17, 19, 22) }, droite: { x: grand ? W - nx : W - L(38, 43), y: coteY - L(17, 18, 22) }, face: { x: g.etuis.face.x + ew / 2, y: g.etuis.face.y - L(17, 18, 21) }, moi: { droite: g.etuis.moi.x - L(5, 5, 9), y: moiY + eh - L(21, 26, 28) } };
+  g.noms = { gauche: { x: nx, y: coteY - L(17, 19, 22) }, droite: { x: grand ? W - nx : W - L(38, 43), y: coteY - L(17, 18, 22) }, face: { x: g.etuis.face.x + ew / 2, y: g.etuis.face.y - L(17, 18, 21) }, moi: { droite: g.etuis.moi.x - L(5, 5, 9), y: moiY + eh - L(25, 28, 28) } };
   // The trace of the last move: against each one's case, and in front of whoever sits across, like a sign.
   g.traces = { gauche: { x: ex - L(17, 24), large: c - ex + L(17, 24) - 2, y: basCote - L(24, 31) }, droite: { droite: W - ex + L(17, 24), large: c - ex + L(17, 24) - 10, y: basCote - L(24, 31) }, face: { milieu: cf, max: g.etuis.face.x - 3, y: hautV + Bh - L(24, 7, 14) } };
   // Two players, a new deal: the same one plays twice in a row. The two moves are written one under the other beside them, never on their face.
@@ -206,15 +216,19 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
     const pas = Math.min(w + (serre ? 6 : 12), (x2 - x1 - w) / Math.max(1, k - 1)), tout = (k - 1) * pas + w, x = ici ? x1 : borne(c - tout / 2, x1, x2 - tout);
     return Array.from({ length: k }, (_, i) => ({ x: x + i * pas, y, s, r: 0 }));
   };
-  // The hand: a gentle fan up to seven cards; past that, on a phone, two straight rows of lower cards. Always whole, 44 px in sight at least.
+  // The hand: a gentle fan up to seven cards; past that, on a phone, two straight rows. Cards are always whole, 84 by 118.
+  // In two rows, the lower one covers the foot of the upper one (`couvert`) when both do not fit: 45 px of it stay in sight at least.
   g.main = (n: number) => {
-    const deux = n > 7 && !grand, par = deux ? Math.ceil(n / 2) : n, dispo = grand ? 900 : W - 2 * L(8, 10), hm = bas - g.mainY;
+    const deux = n > 7 && !grand, par = deux ? Math.ceil(n / 2) : n, dispo = grand ? 900 : W - 2 * L(8, 10);
     if (deux) {
-      const e = L(4, 5), h = (hm - L(5, 10) - e) / 2, w = par > 5 ? L(54, 61) : Math.min(68, (dispo - 4 * 5) / 5), pas = Math.min(w + 5, (dispo - w) / (par - 1));
-      return Array.from({ length: n }, (_, i) => { const dessous = i >= par, r = dessous ? i - par : i, nb = dessous ? n - par : par; return { x: c - w / 2 + (r - (nb - 1) / 2) * pas, y: g.mainY + L(2, 4) + (dessous ? h + e : 0), r: 0, s: w / CW, h: Math.min(CH, h / (w / CW)) }; });
+      const y = g.mainY + L(1, 4), A = bas - L(2, 4) - y, w = Math.min(68, (dispo - (par - 1) * 3) / par, ((A / 1.66) * CW) / CH, ((A - 45) * CW) / CH), s = w / CW, h = CH * s, o = Math.min(h + 4, A - h), pas = Math.min(w + 16, (dispo - w) / (par - 1)), y0 = y + (A - h - o) / 2;
+      // Chosen in the upper row, a card shows whole: it rises a little (`leve`), the lower cards that covered it go down (`pousse`); their rank stays in sight.
+      const couvert = o < h, leve = couvert ? 3 : 0, pousse = couvert ? h - o - 2 : 0;
+      return Array.from({ length: n }, (_, i) => { const dessous = i >= par, r = dessous ? i - par : i, nb = dessous ? n - par : par; return { x: c - w / 2 + (r - (nb - 1) / 2) * pas, y: y0 + (dessous ? o : 0), r: 0, s, t: (pas - w) / 2 / s, u: dessous ? 0 : 4 / s, rang: dessous ? 'bas' : 'haut', couvert: couvert && !dessous, devant: couvert && dessous, leve, pousse, serre: false } satisfies PoseMain; });
     }
-    const w = grand ? 100 : trois ? L(70, 94) : seul ? L(69, 86) : L(68, 81), s = w / CW, pas = Math.min(w + 3, (dispo - w) / Math.max(1, par - 1)), arc = (n > 7 ? 1.8 : 1) * L(3.5, 5, 3);
-    return Array.from({ length: n }, (_, i) => { const u = par > 1 ? (i - (par - 1) / 2) / ((par - 1) / 2) : 0; return { x: c - w / 2 + (i - (par - 1) / 2) * pas, y: g.mainY + (trois ? L(6, 20, 9) : L(4, 11, 9)) + u * u * arc * 1.6, r: u * arc, s, h: CH }; });
+    // Seven cards on a phone: the fan goes almost to the edges and its cards tighten; each one shows 48 px.
+    const plein = !grand && par === 7, place = plein ? W - 10 : dispo, w = Math.min(grand ? 100 : trois ? L(70, 94) : seul ? L(69, 86) : L(68, 81), plein ? place - 6 * 48.5 : 1e3), s = w / CW, pas = Math.min(w + 3, (place - w) / Math.max(1, par - 1)), arc = (n > 7 ? 1.8 : 1) * L(3.5, 5, 3);
+    return Array.from({ length: n }, (_, i) => { const u = par > 1 ? (i - (par - 1) / 2) / ((par - 1) / 2) : 0; return { x: c - w / 2 + (i - (par - 1) / 2) * pas, y: g.mainY + (trois ? L(6, 20, 9) : L(4, 11, 9)) + u * u * arc * 1.6, r: u * arc, s, serre: pas < 74 * s && i < par - 1 }; });
   };
   g.valider = { x: c + ew / 2 + L(12, 14, 20), y: moiY + eh - L(54, 54, 64), w: 0, h: L(52, 52, 56) }; g.valider.w = grand ? 200 : W - g.valider.x - L(10, 14);
   g.message = { x: grand ? zx : L(0, 6), y: moiY + eh - L(51, 51, 60) };
@@ -274,11 +288,16 @@ export function ajuster(z: Box, cartes: number, q: Place): Box {
   return { ...z, w, x: q === 'gauche' ? z.x : q === 'droite' ? z.x + z.w - w : z.x + (z.w - w) / 2 };
 }
 
+/** A small card: its classes, and the size of its figure (`--rang` in the look). */
+export interface Petite {
+  cl: string;
+  rang: string;
+}
 /**
  * A card under 59 px wide on the glass would have a figure lower than 16 px: it is drawn "menue", with a larger rank and
- * suit. The size of its figure (`--rang` in the look), or null for the usual drawing.
+ * suit. Under 38 px, "etroite" too: a "10" takes the whole width, its small suit goes. Null: the usual drawing.
  */
-export const menue = (g: Geometrie, s: number): string | null => (s * g.loupe < 0.7 ? `${Math.max(54, 25.4 / g.loupe / s).toFixed(1)}px` : null);
+export const menue = (g: Geometrie, s: number): Petite | null => (s * g.loupe < 0.7 ? { cl: s * g.loupe < 0.45 ? 'menue etroite' : 'menue', rang: `${Math.max(54, 25.4 / g.loupe / s).toFixed(1)}px` } : null);
 
 /** The transform of something placed in the game. */
 export const forme = (e: { x: number; y: number; s?: number; r?: number }) => `translate(${e.x.toFixed(2)}px, ${e.y.toFixed(2)}px)${e.r ? ` rotate(${e.r.toFixed(2)}deg)` : ''}${e.s === undefined || e.s === 1 ? '' : ` scale(${e.s.toFixed(4)})`}`;

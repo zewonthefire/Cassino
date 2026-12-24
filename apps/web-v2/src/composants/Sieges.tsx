@@ -4,7 +4,7 @@ import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactN
 import { placeOf, type Guest, type Place, type Table } from '../jeu/convives.ts';
 import type { Mood } from '../jeu/personnages.ts';
 import { agrandi, tenir } from '../jeu/ajuster.ts';
-import { besideCase, forme, type Geometrie } from '../jeu/plan.ts';
+import { besideCase, forme, type Geometrie, type PlaceTrace } from '../jeu/plan.ts';
 import { useStyle } from '../styles/charger.ts';
 import type { Camp, Cle } from '../styles/contrat.ts';
 import type { Piece, Texts } from '../textes.ts';
@@ -46,14 +46,14 @@ export function Pieces({ pieces, seats, t }: { pieces: Piece[]; seats: Table; t:
 
 const HUMEUR = { oh: 'aie', aie: 'aie', content: 'content', '': 'content' } as const;
 /** The bust: at rest, and the face that answers what just happened, one over the other. */
-const Buste = memo(function Buste({ g, seat, guest, mood, dim, label, onOpen }: { g: Geometrie; seat: number; guest: Guest; mood: Mood; dim: 0 | 0.5 | 1; label: string; onOpen: (seat: number) => void }) {
+const Buste = memo(function Buste({ g, seat, guest, mood, dim, on, label, onOpen }: { g: Geometrie; seat: number; guest: Guest; mood: Mood; dim: 0 | 0.5 | 1; /** They play: they lean in. */ on: boolean; label: string; onOpen: (seat: number) => void }) {
   const { perso, poing, buste } = useStyle();
   const q = guest.place as Exclude<Place, 'moi'>;
   const [calm, moved, hand] = useMemo(() => [perso(guest.cle, ''), perso(guest.cle, HUMEUR[mood]), poing(guest.cle)], [perso, poing, guest.cle, mood]);
   // Everybody faces the table.
   const mirror = (q === 'gauche' || q === 'droite') && buste(guest.cle).regard === q;
   return (
-    <div className={`siege${mood ? ' emu' : ''}`} data-siege={q} style={at(g.bustes[q], { width: g.B, height: g.Bh })}>
+    <div className={`siege${mood ? ' emu' : ''}`} data-siege={q} style={at({ ...g.bustes[q], s: on ? 1.05 : 1 }, { width: g.B, height: g.Bh })}>
       <div className="ombre" />
       <div className={`corps${mirror && !guest.initiale ? ' miroir' : ''}`} aria-hidden="true">
         {guest.initiale ? (
@@ -163,8 +163,8 @@ export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top,
 });
 
 /** The move of somebody since the person's last one, beside them. The latest one is light. */
-function TraceDe({ g, place, rank, latest, pieces, seats, seat, t }: { g: Geometrie; place: Exclude<Place, 'moi'>; rank: string; latest: boolean; pieces: Piece[]; seats: Table; seat: number; t: Texts }) {
-  const p = g.traces[place];
+function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: Geometrie; place: Exclude<Place, 'moi'>; /** The same one played twice: the first line or the second, beside their face. */ line?: number; rank: string; latest: boolean; pieces: Piece[]; seats: Table; seat: number; t: Texts }) {
+  const p: PlaceTrace = line === undefined ? g.traces[place] : { ...g.tracesDeux[line], large: g.tracesDeux[line].droite - 2 };
   const box = useRef<HTMLDivElement>(null);
   // Left and right, each has half of the screen: the letters shrink down to 14 px, then the line tightens.
   useLayoutEffect(() => {
@@ -198,11 +198,11 @@ function TraceDe({ g, place, rank, latest, pieces, seats, seat, t }: { g: Geomet
 }
 
 /** "+3" on a case, for as long as it takes to read it. */
-function Plus({ g, ecart: { seat, text, of }, seats, place }: { g: Geometrie; ecart: Ecart; seats: Table; place: Place }) {
+function Plus({ g, ecart: { seat, text, of }, own, seats, place }: { g: Geometrie; ecart: Ecart; own: boolean; seats: Table; place: Place }) {
   const e = g.etuis[place];
   const left = place === 'droite' || place === 'moi';
   return (
-    <span className={`plus de-${cleDe(seats, of)}`} style={{ top: e.y + 4, ...(left ? { right: g.W - e.x - 3 } : { left: e.x + g.etui.w - 3 }) }} aria-hidden="true">
+    <span className={`plus${own ? '' : ' sien'} de-${cleDe(seats, of)}`} style={{ top: e.y + 4, ...(left ? { right: g.W - e.x - 3 } : { left: e.x + g.etui.w - 3 }) }} aria-hidden="true">
       {text}
     </span>
   );
@@ -244,6 +244,8 @@ export interface SiegesProps {
   /** The person is composing: only what took something from them, and has no room on their row, is still told. */
   stay: boolean;
   ecarts: Ecart[];
+  /** The person's own move: what it changed stays longer in sight. */
+  own: boolean;
   /** Hides the person's name while other buttons stand in its place. */
   busy: boolean;
   onItem: (key: string) => void;
@@ -251,9 +253,10 @@ export interface SiegesProps {
   onOpen: (seat: number) => void;
 }
 
-export function Sieges({ g, seats, t, acting, mood, pile, lastCapturer, stateOf, takeable, traces, stay, ecarts, busy, onItem, onOpen }: SiegesProps) {
+export function Sieges({ g, seats, t, acting, mood, pile, lastCapturer, stateOf, takeable, traces, stay, ecarts, own, busy, onItem, onOpen }: SiegesProps) {
   const { me, players, guests } = seats;
   const place = (seat: number) => placeOf(seat, me, players);
+  const twice = traces.length > 1 && traces.every((x) => x.seat === traces[0].seat);
   return (
     <>
       {guests.map((guest, seat) => {
@@ -264,17 +267,17 @@ export function Sieges({ g, seats, t, acting, mood, pile, lastCapturer, stateOf,
         const what = view.top === undefined ? t.emptyPile : `${t.cards(view.count)}, ${cardLabel(view.top, t, [state === 'possible' && t.state.possible, lastCapturer === seat && t.lastTaker].filter(Boolean).join(', '))}`;
         return (
           <section key={seat} className={guest ? 'assis' : 'toi'} aria-label={name}>
-            {guest && <Buste g={g} seat={seat} guest={guest} mood={mood(seat)} dim={acting === null || acting === seat ? 0 : acting === me ? 0.5 : 1} label={t.about(name)} onOpen={onOpen} />}
+            {guest && <Buste g={g} seat={seat} guest={guest} mood={mood(seat)} dim={acting === null || acting === seat ? 0 : acting === me ? 0.5 : 1} on={acting === seat} label={t.about(name)} onOpen={onOpen} />}
             {!(busy && !guest) && <Nom g={g} place={place(seat)} name={name} lit={guest ? name : t.yourTurnShort} on={acting === seat} />}
             <Etui g={g} place={place(seat)} seat={seat} cle={cleDe(seats, seat)} camp={campDe(seats, seat)} view={view} state={state} takeable={takeable(key)} label={guest ? t.says(t.theirPile(name), what) : `${t.says(t.yourPile, what)}. ${t.about(null)}`} onItem={guest ? onItem : undefined} onOpen={guest ? undefined : onOpen} />
           </section>
         );
       })}
       {traces.map((x, i) => (
-        <TraceDe key={x.seat} g={g} place={place(x.seat) as Exclude<Place, 'moi'>} rank={traces.length > 1 && !stay ? t.nth(i + 1) : ''} latest={stay || i === traces.length - 1} pieces={x.pieces} seats={seats} seat={x.seat} t={t} />
+        <TraceDe key={`${x.seat}/${twice ? i : 0}`} line={twice ? i : undefined} g={g} place={place(x.seat) as Exclude<Place, 'moi'>} rank={traces.length > 1 && !stay ? t.nth(i + 1) : ''} latest={stay || i === traces.length - 1} pieces={x.pieces} seats={seats} seat={x.seat} t={t} />
       ))}
       {ecarts.map((x) => (
-        <Plus key={`${x.id}/${x.seat}`} g={g} ecart={x} seats={seats} place={place(x.seat)} />
+        <Plus key={`${x.id}/${x.seat}`} g={g} ecart={x} own={own} seats={seats} place={place(x.seat)} />
       ))}
     </>
   );

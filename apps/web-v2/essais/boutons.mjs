@@ -11,7 +11,7 @@ export function rowsOfButtons(games = 36) {
     for (const lang of ['fr', 'en']) {
       const go = (path, depth) => {
         const faces = buttonFaces(p, { ...turn, path }, read(p, { ...turn, path }), TEXTS[lang]);
-        if (faces.length) rows.add(JSON.stringify(faces.map((f) => f.label)));
+        if (faces.length) rows.add(JSON.stringify(faces.map((f) => (faces.length === 1 && f.strong ? [TEXTS[lang].confirm] : f.drawn))));
         if (depth < 2) for (const f of faces) if (f.button.kind === 'ask') go([...path, f.button.key], depth + 1);
       };
       go([], 0);
