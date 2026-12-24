@@ -90,8 +90,10 @@ export function App() {
   const [missing, setMissing] = useState<StyleNom | null>(null);
   useEffect(() => {
     const wanted = settings.style;
+    // Back to the look in use, after one that did not come: the message stays.
+    const inUse = wanted === styleCourant().nom;
     void chargerStyle(wanted).then((there) => {
-      if (there) return setMissing(null);
+      if (there) return inUse ? undefined : setMissing(null);
       setMissing(wanted);
       setSettings((x) => (x.style === wanted ? { ...x, style: styleCourant().nom } : x));
     });
