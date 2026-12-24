@@ -12,7 +12,7 @@
    piece: the room. table, clair, relief: the top, its light and dark parts. doux: quiet text. trait: outlines.
    filet: lines in sheets. creux: an emptied place in the hand. bord, couture, laiton: the rim. */
 :root, [data-table='grenadine'] { --piece: #3a1226; --table: #7e1c36; --clair: #7e1c36; --relief: #66142a; --doux: #ebc9d3; --trait: #9a5c72; --filet: #6b3a4d; --creux: #30091c; --bord: #7e1c36; }
-[data-table='vert'] { --piece: #10281f; --table: #125236; --clair: #175c3e; --relief: #0e452d; --doux: #cbe0d1; --trait: #5f9079; --filet: #2d5545; --creux: #0a1b15; --bord: #4a2415; --couture: #8a5638; --laiton: #c9a253; }
+[data-table='vert'] { --piece: #10281f; --table: #125236; --clair: #175c3e; --relief: #0e452d; --doux: #cbe0d1; --trait: #5f9079; --filet: #2d5545; --creux: #0a1b15; --bord: #4a2415; --couture: #8a5638; --laiton: #a8874a; }
 [data-table='ancienne'] { --piece: #1c2a2c; --table: #5c3520; --clair: #633a24; --relief: #45250f; --doux: #e3d3bd; --trait: #6f8f92; --filet: #3c5356; --creux: #111b1c; --bord: #3a1e0d; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { height: 100%; }
@@ -37,6 +37,8 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .carte .corps { position: absolute; inset: var(--tb) 0 0; display: grid; place-items: center; overflow: hidden; border-radius: 0 0 4px 4px; }
 .carte .corps > svg { width: calc(var(--cw) * 0.44); height: calc(var(--cw) * 0.44); max-height: 78%; }
 .carte .nom ~ svg { display: none; }
+/* A front card too low for its big suit: the band says it all, nothing is cut. */
+.main .carte.basse .corps > svg { display: none !important; }
 /* No room for the name: the suit instead, like any other card. */
 .carte.courte .nom { display: none; }
 .carte.courte .nom ~ svg { display: block; }
@@ -162,7 +164,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .construction .coche { right: -4px; top: -6px; }
 
 /* the sentence */
-.phrase { position: relative; padding: 0 10px; display: flex; align-items: center; max-width: 100%; overflow: hidden; }
+.phrase { grid-row: 3; position: relative; padding: 0 10px; display: flex; align-items: center; max-width: 100%; overflow: hidden; }
 .phrase p { font: 700 22px/28px Rowdies, sans-serif; letter-spacing: -0.012em; text-wrap: balance; width: 100%; }
 .phrase p.petite { font-size: 20px; line-height: 26px; }
 .phrase p.menue { font-size: 16px; line-height: 20px; }
@@ -171,7 +173,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .phrase .croix svg { width: 15px; height: 15px; stroke-width: 3.6; }
 
 /* own pile and Confirm */
-.moi { display: grid; grid-template: 35px 17px / 52px 62px minmax(0, 1fr); column-gap: 6px; padding: 0 8px; align-items: center; }
+.moi { grid-row: 4; display: grid; grid-template: 35px 17px / 52px 62px minmax(0, 1fr); column-gap: 6px; padding: 0 8px; align-items: center; }
 .moi .tas, .moi .tas .vide { height: 35px; }
 .moi .tas .carte { --ch: 35px; --fs: 18px; --tb: 22px; }
 .moi .perte { letter-spacing: -0.02em; }
@@ -188,7 +190,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .actions.n3 { gap: 6px; }
 
 /* the hand */
-.main { position: relative; }
+.main { grid-row: 5; position: relative; }
 .main > * { position: absolute; }
 .main .carte { touch-action: none; }
 /* Emptied places: a flat hollow, quieter than a card, never drawn over one. */
@@ -388,6 +390,8 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .infos { grid-template-rows: 40px 54px; }
   .large .bulle { font-size: 15px; padding: 6px 11px; }
   .large .haut .points { height: 54px; }
+  .large .moi { grid-row: 3; }
+  .large .main { grid-row: 4; }
   .large .phrase p { font-size: 22px; line-height: 28px; text-align: left; }
   .large .phrase p.petite { font-size: 20px; line-height: 26px; }
   .large .moi { grid-template: 37px 18px / 52px 100px minmax(0, 1fr); }

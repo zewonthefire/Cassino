@@ -97,6 +97,27 @@ await Promise.all([
     h.is(await h.say(), /6 de cœur/, 'sentence');
     h.is(await h.page.locator('.volees .carte').count(), 1, 'stolen cards shown');
   }, MOUSE),
+  step('steal by dragging the top of the computer\u2019s pile with a finger', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.tap(hand('9♦'));
+    const to = await h.middle(loose('3♥'));
+    await h.finger(await h.middle(`[data-item="P:${card('6♥')}"]`), { x: to.x, y: to.y + 45 });
+    h.is(await h.say(), /6 de cœur volé/, 'sentence');
+  }),
+  step('Tab goes from the table to the hand, then to Confirm', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    await h.page.focus(hand('9♦'));
+    await h.page.keyboard.press('Enter');
+    const at = () => h.page.evaluate(() => { const e = document.activeElement; return e.dataset.hand ? 'hand' : e.classList.contains('btn') ? 'confirm' : e.closest('.table') ? `table ${e.className}` : e.className; });
+    await h.page.keyboard.press('Tab');
+    h.is(await at(), 'confirm', 'after the hand');
+    for (let i = 0; i < 2; i++) await h.page.keyboard.press('Shift+Tab');
+    h.is(await at(), 'parler', 'before the hand');
+    await h.page.keyboard.press('Shift+Tab');
+    h.is(await at(), /^table .*cible/, 'a card that can be added');
+  }, MOUSE),
   step('an interrupted drag puts everything back', async (h) => {
     await h.open('?position=repos');
     await h.mine();

@@ -533,7 +533,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   useLayoutEffect(() => {
     for (const group of ['table', 'main', 'valider', 'dire']) {
       const all = [...root.current!.querySelectorAll<HTMLElement>(`[data-rove="${group}"]`)];
-      const on = all.find((x) => x === document.activeElement) ?? all.find((x) => x.tabIndex === 0) ?? all[0];
+      const on = all.find((x) => x === document.activeElement) ??
+        // The table opens on the first card that can be added, else on a card, never on the pile above it.
+        (group === 'table' ? all.find((x) => x.closest('.table .cible')) ?? all.find((x) => x.closest('.table')) : all.find((x) => x.tabIndex === 0)) ??
+        all[0];
       for (const x of all) x.tabIndex = x === on ? 0 : -1;
     }
   });
@@ -678,6 +681,12 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
         <Phrase lines={lines} t={t} refused={refused} width={sizes.w} />
 
+        <section className="main" ref={hand} aria-label={t.yourHand}>
+          {sizes.hand.w > 0 && (
+            <Hand places={places(screen.g, s, row)} size={sizes.hand} wide={wide} t={t} chosen={turn.card} possible={help && turn.card === null && turn.touched.length && view ? view.hand : null} tabs={turn.card === null && !turn.touched.length ? tabs : null} onCard={onHand} />
+          )}
+        </section>
+
         <section className="moi">
           <div className="tas" data-tas="moi">
             {myTop !== undefined ? (
@@ -714,12 +723,6 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
               </button>
             )}
           </div>
-        </section>
-
-        <section className="main" ref={hand} aria-label={t.yourHand}>
-          {sizes.hand.w > 0 && (
-            <Hand places={places(screen.g, s, row)} size={sizes.hand} wide={wide} t={t} chosen={turn.card} possible={help && turn.card === null && turn.touched.length && view ? view.hand : null} tabs={turn.card === null && !turn.touched.length ? tabs : null} onCard={onHand} />
-          )}
         </section>
       </main>
 

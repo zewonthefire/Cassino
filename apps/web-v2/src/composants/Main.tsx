@@ -56,7 +56,7 @@ export function Hand({ places, size, wide, t, chosen, possible, tabs, onCard }: 
         const tab = tabs?.get(c);
         const state = c === chosen ? t.state.chosen : possible?.has(c) ? t.state.possible : tab ? [tab.take && t.state.canTake, tab.build && t.state.canBuild].filter(Boolean).join(', ') || t.state.onlyLay : undefined;
         return (
-          <button type="button" key={c} data-hand={c} data-rove="main" className={cardClasses(c, `${plan.short ? 'courte ' : ''}${c === chosen ? 'dedans' : ''} ${possible?.has(c) ? 'cible' : ''}`)} style={style} aria-pressed={c === chosen} aria-label={cardLabel(c, t, state)} onClick={() => onCard(c)}>
+          <button type="button" key={c} data-hand={c} data-rove="main" className={cardClasses(c, `${plan.short ? 'courte ' : ''}${plan.short && !p.back && p.h < 70 ? 'basse ' : ''}${c === chosen ? 'dedans' : ''} ${possible?.has(c) ? 'cible' : ''}`)} style={style} aria-pressed={c === chosen} aria-label={cardLabel(c, t, state)} onClick={() => onCard(c)}>
             <CardFace c={c} />
             {tab && (tab.take || tab.build) && c !== chosen && (
               <span className="langu" aria-hidden="true">

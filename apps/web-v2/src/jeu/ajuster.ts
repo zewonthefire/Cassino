@@ -10,7 +10,9 @@ function fits(el: HTMLElement, range: Range): boolean {
   const look = getComputedStyle(el);
   const w = el.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight);
   const h = el.clientHeight - parseFloat(look.paddingTop) - parseFloat(look.paddingBottom);
-  return a.width <= w + 0.5 && a.height <= h + 0.5;
+  // On one line, the letters count, not the empty space the typeface keeps above and below them.
+  const tall = look.whiteSpace === 'nowrap' ? parseFloat(look.fontSize) : a.height;
+  return a.width <= w + 0.5 && tall <= h + 0.5;
 }
 
 /** Every element marked data-ajuste under `root`. */
