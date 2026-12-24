@@ -222,9 +222,10 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
     const deux = n > 7 && !grand, par = deux ? Math.ceil(n / 2) : n, dispo = grand ? 900 : W - 2 * L(8, 10);
     if (deux) {
       const y = g.mainY + L(1, 4), A = bas - L(2, 4) - y, w = Math.min(68, (dispo - (par - 1) * 3) / par, ((A / 1.66) * CW) / CH, ((A - 45) * CW) / CH), s = w / CW, h = CH * s, o = Math.min(h + 4, A - h), pas = Math.min(w + 16, (dispo - w) / (par - 1)), y0 = y + (A - h - o) / 2;
+      // One card fewer below: each upper card shows its foot between two lower ones, and is touched there; beside a lower card, only further down.
       // Chosen in the upper row, a card shows whole: it rises a little (`leve`), the lower cards that covered it go down (`pousse`); their rank stays in sight.
       const couvert = o < h, leve = couvert ? 3 : 0, pousse = couvert ? h - o - 2 : 0;
-      return Array.from({ length: n }, (_, i) => { const dessous = i >= par, r = dessous ? i - par : i, nb = dessous ? n - par : par; return { x: c - w / 2 + (r - (nb - 1) / 2) * pas, y: y0 + (dessous ? o : 0), r: 0, s, t: (pas - w) / 2 / s, u: dessous ? 0 : 4 / s, rang: dessous ? 'bas' : 'haut', couvert: couvert && !dessous, devant: couvert && dessous, leve, pousse, serre: false } satisfies PoseMain; });
+      return Array.from({ length: n }, (_, i) => { const dessous = i >= par, r = dessous ? i - par : i, nb = dessous ? n - par : par; return { x: c - w / 2 + (r - (nb - 1) / 2) * pas, y: y0 + (dessous ? o : 0), r: 0, s, t: (pas - w) / 2 / s, u: !dessous ? 4 / s : couvert && nb < par ? (o - h) / s : 0, rang: dessous ? 'bas' : 'haut', couvert: couvert && !dessous, devant: couvert && dessous, leve, pousse, serre: false } satisfies PoseMain; });
     }
     // Seven cards on a phone: the fan goes almost to the edges and its cards tighten; each one shows 48 px.
     const plein = !grand && par === 7, place = plein ? W - 10 : dispo, w = Math.min(grand ? 100 : trois ? L(70, 94) : seul ? L(69, 86) : L(68, 81), plein ? place - 6 * 48.5 : 1e3), s = w / CW, pas = Math.min(w + 3, (place - w) / Math.max(1, par - 1)), arc = (n > 7 ? 1.8 : 1) * L(3.5, 5, 3);

@@ -214,16 +214,34 @@ export function Bulle({ g, place, children }: { g: Geometrie; place: Place; chil
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = box.current!;
-    if (place === 'moi') return void (el.style.transform = forme({ x: g.message.x + 6, y: g.message.y - el.offsetHeight - 2 }));
+    const wide = (max: number) => {
+      el.style.maxWidth = `${max}px`;
+      return [el.offsetWidth, el.offsetHeight];
+    };
+    el.classList.remove('entre');
+    const put = (x: number, y: number) => void (el.style.transform = forme({ x: Math.max(4, Math.min(x, g.W - el.offsetWidth - 4)), y }));
+    if (place === 'moi') {
+      const [, h] = wide(g.c - 40);
+      return void (el.style.transform = forme({ x: g.message.x + 6, y: g.message.y - h - 2 }));
+    }
+    const { face } = g.etuis;
+    if (place === 'face') {
+      const [w] = wide(g.bustes.face.x + g.B * 0.13 - 8);
+      return put(g.bustes.face.x + g.B * 0.13 - w, g.grand ? g.bustes.face.y + g.Bh * 0.42 : g.scores.y + g.L(56, 72));
+    }
     const p = g.traces[place];
-    const [w, h] = [el.offsetWidth, el.offsetHeight];
-    const x = place === 'face' ? g.bustes.face.x + g.B * 0.13 - w : p.x !== undefined ? p.x + 6 : p.milieu !== undefined ? p.milieu - w / 2 : p.droite! - 6 - w;
-    const y = place === 'face' ? (g.grand ? g.bustes.face.y + g.Bh * 0.42 : g.scores.y + g.L(56, 72)) : p.y - 2 - Math.max(0, h - 32);
-    el.style.transform = forme({ x: Math.max(4, Math.min(x, g.W - w - 4)), y });
+    const [w, h] = wide((p.large ?? 260) - 12);
+    // It hides nothing of a case, not even the card that shows on top.
+    const y = Math.min(p.y - 2 - Math.max(0, h - 32), g.grand ? Infinity : g.etuis[place].y - h);
+    if (g.grand || g.n < 4 || y >= face.y + g.etui.h) return put(p.x !== undefined ? p.x + 6 : p.milieu !== undefined ? p.milieu - w / 2 : p.droite! - 6 - w, y);
+    // A low screen, four players: no room under the case across. It goes between the two cases of the sides.
+    el.classList.add('entre');
+    const [from, to] = [g.etuis.gauche.x + g.etui.w + 1, g.etuis.droite.x - 1];
+    const [narrow] = wide(to - from);
+    put(place === 'gauche' ? to - narrow : from, p.y + 22);
   });
-  const room = place === 'face' ? g.bustes.face.x + g.B * 0.13 - 8 : place === 'moi' ? g.c - 40 : (g.traces[place].large ?? 260) - 12;
   return (
-    <div className={`bulle ${place === 'moi' ? 'mienne' : place === 'gauche' ? 'gauche' : 'droite'}`} data-bulle={place} ref={box} style={{ '--corps': `${g.L(15, 16, 18)}px`, maxWidth: room } as CSSProperties}>
+    <div className={`bulle ${place === 'moi' ? 'mienne' : place === 'gauche' ? 'gauche' : 'droite'}`} data-bulle={place} ref={box} style={{ '--corps': `${g.L(15, 16, 18)}px` } as CSSProperties}>
       {children}
     </div>
   );

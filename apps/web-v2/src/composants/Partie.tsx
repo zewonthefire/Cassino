@@ -154,10 +154,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   // ---------------------------------------------------------------- the story, move by move
 
-  /** The township slap on the old table: the glass jumps and rings, if it is there to be seen. */
+  /** The township slap on the old table: the glass jumps and rings. */
   const jump = () => {
-    const glass = root.current!.querySelector<HTMLElement>('[data-objet="verre"]');
-    if (!glass || Number(glass.style.opacity) === 0) return;
+    const glass = root.current!.querySelector<SVGGElement>('[data-objet="verre"]');
+    if (!glass) return;
     if (!stage.current!.still) glass.animate([{ translate: '0 0' }, { translate: '0 -3px', rotate: '-2deg', offset: 0.3 }, { translate: '0 0', offset: 0.6 }, { translate: '0 -1px', offset: 0.8 }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' });
     clink();
   };
