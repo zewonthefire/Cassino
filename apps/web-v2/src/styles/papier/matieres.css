@@ -85,7 +85,7 @@
     .nombre b { font-weight: 400; padding-bottom: .05em; }
     .plus { padding: 0 5px 2px; border-radius: 5px; background: var(--c); color: var(--encre); font: 400 17px/23px var(--police-titre); box-shadow: 0 0 0 2px var(--encre), 2px 5px 7px var(--ombre); }
 
-    .mini { margin: -1px 0 0; }
+    .mini { margin-top: -1px; }
     .mini b { padding-bottom: 2px; color: var(--encre); font: 400 17px/1 var(--police-titre); }
     .jeton { color: var(--sur-etiquette); }
     .jeton .chiffre { color: var(--encre); font: 400 22px/34px var(--police-titre); }

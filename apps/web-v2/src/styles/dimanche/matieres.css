@@ -122,7 +122,6 @@
     .nombre b { font-weight: 400; }
     .plus { padding: 0 8px; border-radius: 13px; background: var(--c); color: var(--encre); font: 400 18px/24px var(--police-titre); box-shadow: 0 0 0 2px var(--encre); }
 
-    .mini { margin: 0; }
     .mini b { color: var(--encre); font: 400 16px/1 var(--police-titre); }
     &.grand .mini b { font-size: 17.6px; }
     .jeton { color: var(--sur-etiquette); }
@@ -174,6 +173,7 @@
     .option .puce { font-size: 1.57em; padding: 1px 6px; box-shadow: 0 0 0 1px var(--papier-bord); }
     .option .mini { transform: scale(1.22); margin: 2px 0 4px; }
     .option.premiere { border-radius: var(--rayon-bouton); font: 400 18px/1.2 var(--police-titre); letter-spacing: 0; background: linear-gradient(var(--action-haut), var(--action-bas)); box-shadow: 0 4px 0 var(--action-tranche), 5px 10px 14px rgba(44, 8, 20, .35); }
+    .option.premiere .puce, .valider .puce { font-size: 1.24em; padding: 1px 6px; }
     .phrase { color: var(--papier); }
     .phrase p { font-family: var(--police-titre); font-weight: 400; }
     /* The lamp only lights up to show a move. */
@@ -184,6 +184,7 @@
     .nom-lampe { padding: 0 4px; letter-spacing: -.02em; border-radius: 5px; background: var(--etiquette); color: var(--sur-etiquette); box-shadow: 1px 2px 4px rgba(40, 50, 50, .25); font: var(--gras) var(--petit)/1.25 var(--police); }
     .gain { padding: 0 10px; border-radius: 16px; background: var(--points-fond); color: var(--points); font: 400 20px/29px var(--police-titre); box-shadow: 0 0 0 2px var(--points), var(--ombre-levee); }
     .gain svg { width: 17px; height: 17px; }
+    .gain.court { padding: 0 6px; font-size: 16px; line-height: 22px; }
     .fantome::before { inset: 0; border-radius: 11px; opacity: .85; box-shadow: 0 0 0 3px var(--papier); }
     .fantome .recto { opacity: .55; }
     .tenue::before { inset: 14px -4px -14px 8px; opacity: .8; }

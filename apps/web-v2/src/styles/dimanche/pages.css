@@ -5,6 +5,7 @@
   /* `--sur`: words straight on the page, under the scene: on the cloth, or on the wall on a computer. */
   .page { --sur: var(--papier); background: linear-gradient(115deg, var(--piece-haut), var(--piece-milieu) 45%, var(--piece)); color: var(--sur-piece); }
   .page.large { --sur: var(--sur-piece); }
+  .page [tabindex='-1']:focus { box-shadow: none; }
   .haut-page h1 { font: 400 28px/1 var(--police-titre); }
   .haut-page p { font: 400 19px/1 var(--police-titre); }
   .but { font: 600 16px/21px var(--police); color: var(--sur-piece-doux); }
@@ -41,7 +42,7 @@
   @media (max-width: 400px) { .niveaux button { padding: 0 2px 0 5px; font-size: 14.5px; letter-spacing: -.03em; } }
   .deux-choix h2 { margin-bottom: 7px; font: 400 17px/1.2 var(--police-titre); color: var(--sur); }
   .page .vues button { color: var(--sur); }
-  .page .vues [aria-checked='true'] .vue { box-shadow: 0 0 0 2px var(--papier), 0 0 0 5px var(--dos), 0 0 0 6.5px var(--papier); }
+  .page .vues [aria-checked='true'] .vue { box-shadow: 0 0 0 1px var(--papier), 0 0 0 3.5px var(--dos), 0 0 0 5px var(--papier); }
 
   /* The main button, always in sight */
   .page:not(.large) > footer { background: linear-gradient(transparent, var(--table-page) 22%); }
