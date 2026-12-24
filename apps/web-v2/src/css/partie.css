@@ -34,24 +34,32 @@
   /* Words in a place that cannot grow: the game works out their size (`tenir`, jeu/ajuster.ts), whatever the look asks. */
   #root & :is(.nom, .nombre, .trace, .empreinte, .bulle, .nom-lampe, .jeton .qui) { font-size: var(--corps); }
 
+  /* « +3 » jumps in a place that does not grow either: large enough as it is. */
+  #root & .plus { font-size: calc(18px / var(--z)); line-height: calc(23px / var(--z)); }
+  #root &:not(.grand) .mini b { font-size: calc(17px / var(--z)); }
+
   /* What to do: Confirm, or up to three possible moves. */
   .actions { display: contents; }
   .valider, .option { position: absolute; z-index: 10; }
   .valider > span { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; border-radius: var(--rayon-bouton); font-size: calc(21px * var(--k, 1)); line-height: 1; }
   .valider > .allume { padding-inline: 5px; opacity: 0; transition: opacity var(--d-touche) linear; }
   .valider > .allume.active { opacity: 1; }
-  .valider .dit { display: flex; align-items: center; justify-content: center; gap: calc(8px * var(--k, 1)); }
-  .actions .valider > .mots { font-size: calc(18px * var(--k, 1)); }
+  .valider .dit { display: flex; align-items: center; justify-content: center; gap: calc(8px * var(--k, 1) * var(--k, 1)); }
+  .actions .valider > .mots { font-size: calc(18px * var(--k, 1)); letter-spacing: -.35px; }
   .option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; }
   .option:not(.premiere) { padding: 0 2px; }
   /* On a low computer screen the whole game is drawn smaller, down to 0.8: words stay 14 px high and targets 48 px on the glass. */
-  &.grand :is(.mini b, .nom .grande-etiquette) { font-size: 17.6px; }
+  #root &.grand :is(.mini b, .nom .grande-etiquette) { font-size: 17.6px; }
   &.grand :is(.rond, .valider, .option, .bloc .detail)::after { content: ''; position: absolute; inset: -2px; }
   &.grand .bloc .detail::after { inset: -6px; }
-  .actions .option.longue { gap: 0; padding: 0 1px; line-height: 1.05; letter-spacing: -.55px; word-spacing: -2.5px; }
-  .actions .option.longue .mini { transform: none; margin: 0; }
-  .actions .option.longue .puce { font-size: 1.2em; padding: 1px 5px 0; line-height: 1; }
-  .option.premiere { flex-direction: row; gap: 8px; border-radius: var(--rayon-bouton); }
+  /* Two steps in one button: four lines, whatever the look. */
+  #root & .option.longue { gap: 0; padding: 0 1px; line-height: 1; letter-spacing: -.55px; word-spacing: -2.5px; }
+  #root &:not(.grand) .option.longue .mini { height: 18px; margin: 0; transform: none; }
+  #root &:not(.grand) .option.longue .mini svg { width: 20px; height: 18px; margin: 0 auto; }
+  #root &:not(.grand) .option.longue .mini b { font-size: calc(15px / var(--z)); padding: 0; }
+  #root & .option.longue .mini { margin: 0; transform: none; }
+  #root & .option.longue .puce { font-size: 1.05em; padding: 1px 5px 0; line-height: 1; }
+  .actions .option.premiere { flex-direction: row; gap: calc(8px * var(--k, 1)); padding: 0 6px; border-radius: var(--rayon-bouton); }
 
   /* The big cry, over the board. */
   .cri { position: absolute; z-index: 13; display: grid; place-items: center; font: var(--gras-titre) 52px/1 var(--police-titre); color: var(--action); -webkit-text-stroke: 8px var(--encre); paint-order: stroke fill; pointer-events: none; animation: cri .9s both; }

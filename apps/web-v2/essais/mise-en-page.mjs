@@ -190,8 +190,8 @@ function enlarge(k) {
       if (x.cssRules?.length) go(x.cssRules);
       if (!x.style) continue;
       const raw = x.style.getPropertyValue('font');
-      // "800 37px/38px var(--police)", "700 var(--petit)/1.2 var(--police)", "700 calc(…)/1 var(--police)"
-      if (raw) x.style.setProperty('font', raw.replace(/^((?:var\([^)]*\)|\w+) )((?:calc|var)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|[\d.]+px)(\s*\/\s*[\d.]+px)?/, (_, weight, size, line) => `${weight}${times(size)}${line ? ` / ${times(line.replace(/[\s/]/g, ''))}` : ''}`), x.style.getPropertyPriority('font'));
+      // "100px/1 sans-serif", "800 37px/38px var(--police)", "700 var(--petit)/1.2 var(--police)", "700 calc(…)/1 var(--police)"
+      if (raw) x.style.setProperty('font', raw.replace(/^((?:var\([^)]*\)|\w+) )?((?:calc|var)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|[\d.]+px)(\s*\/\s*[\d.]+px)?/, (_, weight = '', size, line) => `${weight}${times(size)}${line ? ` / ${times(line.replace(/[\s/]/g, ''))}` : ''}`), x.style.getPropertyPriority('font'));
       else if (x.style.fontSize && !/em|%/.test(x.style.fontSize)) x.style.fontSize = times(x.style.fontSize);
       if (!raw && /px/.test(x.style.lineHeight)) x.style.lineHeight = times(x.style.lineHeight);
     }

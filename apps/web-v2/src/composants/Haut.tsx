@@ -59,19 +59,6 @@ export interface HautProps {
 export function Haut({ g, t, help, mine, hinted, lean, scores, points, own, onMenu, onHint }: HautProps) {
   const { LAMPE, jeton, etoiles } = useStyle();
   const row = useRef<HTMLDivElement>(null);
-  // A long name moves the next token away: two names never cover each other. The last one stops before the head across.
-  useLayoutEffect(() => {
-    const all = [...row.current!.querySelectorAll<HTMLElement>('.jeton')];
-    let x = g.scores.x;
-    all.forEach((el, i) => {
-      const name = el.querySelector<HTMLElement>('.qui')!;
-      if (i) x += Math.max(g.scores.pas, (all[i - 1].querySelector<HTMLElement>('.qui')!.offsetWidth + name.offsetWidth) / 2 + 3);
-      el.style.transform = forme({ x, y: g.scores.y });
-      tenir(name, g.n === 2 ? g.L(14, 14, 18) : g.L(15, 15, 18), g.petit, () => x + 24 + name.offsetWidth / 2 <= g.scores.max);
-      const gain = row.current!.querySelector<HTMLElement>(`[data-gain="${el.dataset.jeton}"]`);
-      if (gain) Object.assign(gain.style, g.scores.court ? { left: `${x + 28}px`, top: `${g.scores.y - 1}px` } : { left: `${x - 2}px`, top: `${g.scores.y + g.scores.gain}px` });
-    });
-  });
   const label = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = label.current;
@@ -82,9 +69,30 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, own, onMe
     el.classList.remove('serre');
     tenir(el, g.petit, g.petit, () => el.offsetWidth <= room);
     if (el.offsetWidth > room) el.classList.add('serre');
-    const x = Math.max(0, Math.min(g.indice.x + g.indice.w / 2 - el.offsetWidth / 2, g.W - el.offsetWidth - 4));
-    el.dataset.bord = `${x}`;
-    el.style.transform = forme({ x, y: y - g.L(4, 2) - 32 * (agrandi() - 1) });
+    const x = Math.max(0, Math.min(g.indice.x + g.indice.w / 2 - el.offsetWidth / 2, g.W - el.offsetWidth - (el.offsetWidth > room ? 1 : 4)));
+    const top = y - g.L(4, 2) - 32 * (agrandi() - 1);
+    Object.assign(el.dataset, { bord: `${x}`, haut: `${top}` });
+    el.style.transform = forme({ x, y: top });
+  });
+  // A long name moves the next token away: two names never cover each other. They share a size: the one that lets the last
+  // of them stop before the head across, or before the word under the lamp.
+  useLayoutEffect(() => {
+    const all = [...row.current!.querySelectorAll<HTMLElement>('.jeton')];
+    const names = all.map((el) => el.querySelector<HTMLElement>('.qui')!);
+    const end = Math.min(g.scores.max, g.grand || !label.current ? g.W : Number(label.current.dataset.bord) - 2);
+    const at: number[] = [];
+    const spread = () => {
+      names.forEach((name, i) => (at[i] = i ? at[i - 1] + Math.max(g.scores.pas, (names[i - 1].offsetWidth + name.offsetWidth) / 2 + 3) : g.scores.x));
+      return at[at.length - 1] + 24 + names[names.length - 1].offsetWidth / 2 <= end;
+    };
+    tenir(row.current!, g.n === 2 ? g.L(14, 14, 18) : g.L(15, 15, 18), g.petit, spread);
+    spread();
+    all.forEach((el, i) => {
+      const x = at[i];
+      el.style.transform = forme({ x, y: g.scores.y });
+      const gain = row.current!.querySelector<HTMLElement>(`[data-gain="${el.dataset.jeton}"]`);
+      if (gain) Object.assign(gain.style, g.scores.court ? { left: `${x + 28}px`, top: `${g.scores.y - 1}px` } : { left: `${x - 2}px`, top: `${g.scores.y + g.scores.gain}px` });
+    });
   });
   return (
     <header>

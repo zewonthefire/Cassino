@@ -5,17 +5,23 @@ import { useEffect, useLayoutEffect, type RefObject } from 'react';
 /** Never under 14 px on the glass, nor under its own size when that is smaller. */
 const LEAST = 14;
 
+const scaleOf = (el: HTMLElement) => (el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1);
+
 function fits(el: HTMLElement, range: Range): boolean {
   range.selectNodeContents(el);
   const a = range.getBoundingClientRect();
   const look = getComputedStyle(el);
-  const w = el.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight);
-  const h = el.clientHeight - parseFloat(look.paddingTop) - parseFloat(look.paddingBottom);
+  // The letters are measured on the glass: the game may be enlarged or reduced as a block.
+  const z = scaleOf(el);
+  const w = (el.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight)) * z;
+  const h = (el.clientHeight - parseFloat(look.paddingTop) - parseFloat(look.paddingBottom)) * z;
   // On one line, the letters count, not the empty space the typeface keeps above and below them.
-  const tall = look.whiteSpace === 'nowrap' ? parseFloat(look.fontSize) : a.height;
+  const tall = look.whiteSpace === 'nowrap' ? parseFloat(look.fontSize) * z : a.height;
   return a.width <= w + 0.5 && (tall <= h + 0.5 || el.dataset.pousse !== undefined);
 }
 
+/** Under 360 px wide the page itself is enlarged by its reader: there, the least size is counted before the game is reduced to fit. */
+const floorOf = (el: HTMLElement) => (innerWidth < 360 ? 1 : scaleOf(el));
 /**
  * Every element marked data-ajuste under `root`. Labels side by side share a name, and one size: they shrink together.
  * data-pousse: the box grows downwards with its text, only the width counts.
@@ -29,7 +35,7 @@ function fitLabels(root: HTMLElement): void {
     el.style.removeProperty('--k');
   });
   for (const all of groups.values()) {
-    const least = Math.min(1, Math.max(...all.map((el) => LEAST / ((el.currentCSSZoom ?? 1) * parseFloat(getComputedStyle(el).fontSize)))));
+    const least = Math.min(1, Math.max(...all.map((el) => LEAST / (floorOf(el) * parseFloat(getComputedStyle(el).fontSize)))));
     for (let k = 1; k > least && !all.every((el) => fits(el, range)); ) {
       k = Math.max(least, k - 0.05);
       for (const el of all) el.style.setProperty('--k', k.toFixed(3));

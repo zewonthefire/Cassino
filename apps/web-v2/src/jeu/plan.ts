@@ -137,8 +137,9 @@ export function cadre(w: number, h: number): Cadre {
     const z = borne(Math.min(w / 1180, h / 760), 0.8, 1.7);
     return { W: w / z, H: h / z, z, grand: true };
   }
-  // A tablet: the high phone, enlarged. Below 560 high the game keeps its height and the page scrolls.
-  const z = w >= 600 && h > 844 ? borne(Math.min(w / 480, h / 844), 1, 1.7) : 1;
+  // A tablet: the high phone, enlarged. Under 360 wide, a page enlarged by its reader or a very small phone: the 360 one, reduced.
+  // Below 560 high the game keeps its height and the page scrolls.
+  const z = w >= 600 && h > 844 ? borne(Math.min(w / 480, h / 844), 1, 1.7) : Math.min(1, w / 360);
   return { W: Math.min(w / z, 480), H: Math.max(560, h / z), z, grand: false };
 }
 export const isWide = () => typeof innerWidth !== 'undefined' && ecranLarge(innerWidth, innerHeight);
@@ -229,7 +230,7 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
     }
     // Seven cards on a phone: the fan goes almost to the edges and its cards tighten; each one shows 48 px.
     const plein = !grand && par === 7, place = plein ? W - 10 : dispo, w = Math.min(grand ? 100 : trois ? L(70, 94) : seul ? L(69, 86) : L(68, 81), plein ? place - 6 * 48.5 : 1e3), s = w / CW, pas = Math.min(w + 3, (place - w) / Math.max(1, par - 1)), arc = (n > 7 ? 1.8 : 1) * L(3.5, 5, 3);
-    return Array.from({ length: n }, (_, i) => { const u = par > 1 ? (i - (par - 1) / 2) / ((par - 1) / 2) : 0; return { x: c - w / 2 + (i - (par - 1) / 2) * pas, y: g.mainY + (trois ? L(6, 20, 9) : L(4, 11, 9)) + u * u * arc * 1.6, r: u * arc, s, serre: pas < 77 * s && i < par - 1 }; });
+    return Array.from({ length: n }, (_, i) => { const u = par > 1 ? (i - (par - 1) / 2) / ((par - 1) / 2) : 0; return { x: c - w / 2 + (i - (par - 1) / 2) * pas, y: g.mainY + (trois ? L(6, 20, 9) : L(4, 11, 9)) + u * u * arc * 1.6, r: u * arc, s, serre: pas < (menue(g, s) ? 100 : 81) * s && i < par - 1 }; });
   };
   g.valider = { x: c + ew / 2 + L(12, 14, 20), y: moiY + eh - L(54, 54, 64), w: 0, h: L(52, 52, 56) }; g.valider.w = grand ? 200 : W - g.valider.x - L(10, 14);
   g.message = { x: grand ? zx : L(0, 6), y: moiY + eh - L(51, 51, 60) };

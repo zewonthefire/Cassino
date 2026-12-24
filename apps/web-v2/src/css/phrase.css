@@ -5,7 +5,7 @@
   .phrase .croix { display: inline-grid; place-items: center; width: 1.2em; height: 1.2em; margin-right: .35em; border-radius: .6em; background: var(--papier); color: var(--rouge); vertical-align: middle; }
   .phrase .croix svg { width: .74em; height: .74em; stroke-width: 3.6; }
   /* Too long whatever its wording: two lines, in the same place. */
-  .phrase .double { white-space: normal; text-wrap: balance; line-height: 16px; }
+  .phrase .double { white-space: normal; text-wrap: balance; line-height: calc(15px / var(--z)); }
   .phrase .double .croix { width: 16px; height: 16px; margin-right: 5px; }
   .phrase .double .croix svg { width: 10px; height: 10px; }
   /* The wordings, measured out of sight: the longest one that fits is shown. */

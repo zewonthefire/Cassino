@@ -25,9 +25,11 @@
   .nom.vif > :first-child { opacity: 0; }
   .nom .grande-etiquette { font-size: 17px; line-height: 21px; }
   /* Against a case, its margins tighten. */
-  .nom.serre span { padding: 0 3px; }
-  .nom.serre .allumee { padding: 1px 4px; }
-  .nom-lampe.serre { padding: 0 3px; }
+  /* No room for the word at 14 px: less air around it, then between its letters, whatever the look. */
+  #root & .nom.serre span { padding-inline: 3px; }
+  #root & .nom.serre .allumee { padding-inline: 4px; }
+  #root & .nom.tasse span { padding-inline: 2px; letter-spacing: -.075em; }
+  #root & .nom-lampe.serre { padding-inline: 3px; }
 
   /* The cases: a thick pile, half slipped in, never the look of a card to play. The back, the pile, then the front. */
   .etui-dos { position: absolute; z-index: 6; left: 0; top: 0; pointer-events: none; }

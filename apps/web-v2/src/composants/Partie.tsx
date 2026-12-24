@@ -6,7 +6,7 @@ import type { Level, Order } from '@kassino/bots';
 import { RANK, exactMoveKey, takeoverFrom, type Build, type Move, type State } from '@kassino/engine';
 import { askBot, type BotMove } from '../../../web/src/game/ai.ts';
 import { orderFits } from '../../../web/src/game/useGame.ts';
-import { useFit } from '../jeu/ajuster.ts';
+import { agrandi, useFit } from '../jeu/ajuster.ts';
 import { placeOf, seatAt, tableOf, type Place, type Table as Seats } from '../jeu/convives.ts';
 import { attachDrag } from '../jeu/glisser.ts';
 import { PACES, addResult, modeOf, onOtherTab, recordKey, saveGame, type Settings } from '../jeu/memoire.ts';
@@ -985,15 +985,15 @@ function changesOf({ before, move, seat }: Entry, id: string, seats: Seats): { e
   };
 }
 
-/** The game drawn at its own size in the room there is, then enlarged. */
+/** The game drawn at its own size in the room there is, then enlarged. A new text size of the phone counts as a new frame: every label is fitted again. */
 function useCadre(root: React.RefObject<HTMLElement | null>): Cadre {
-  const [frame, set] = useState<Cadre>(() => cadre(innerWidth, innerHeight));
+  const [frame, set] = useState(() => ({ ...cadre(innerWidth, innerHeight), text: agrandi() }));
   useLayoutEffect(() => {
     const measure = () => {
       const look = getComputedStyle(root.current!);
       const inset = (a: string, b: string) => parseFloat(look.getPropertyValue(a)) + parseFloat(look.getPropertyValue(b));
-      const next = cadre(root.current!.clientWidth - inset('padding-left', 'padding-right'), innerHeight - inset('padding-top', 'padding-bottom'));
-      set((old) => (old.W === next.W && old.H === next.H && old.z === next.z ? old : next));
+      const next = { ...cadre(root.current!.clientWidth - inset('padding-left', 'padding-right'), innerHeight - inset('padding-top', 'padding-bottom')), text: agrandi() };
+      set((old) => (old.W === next.W && old.H === next.H && old.z === next.z && old.text === next.text ? old : next));
     };
     measure();
     window.addEventListener('resize', measure);

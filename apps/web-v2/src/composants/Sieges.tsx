@@ -80,19 +80,21 @@ function Nom({ g, place, name, lit, on }: { g: Geometrie; place: Place; name: st
   useLayoutEffect(() => {
     const el = box.current!;
     const wide = el.lastElementChild as HTMLElement;
-    // Enlarged by the phone, a name grows upwards: never onto the case it stands over. With three players the scores are just above.
-    const rise = (g.n === 3 && place !== 'moi' ? 2 : 18) * (agrandi() - 1);
-    const y = p.y - rise;
+    // Enlarged by the phone, a name grows upwards: never onto the case it stands over. On the left, or with three players, the scores are just above.
+    const rise = (g.n === 3 && place !== 'moi' ? 2 : place === 'gauche' ? g.L(10, 18) : 18) * (agrandi() - 1);
+    // On the right, it stays under the case across when there is room for it there.
+    const under = place === 'droite' && !g.grand && g.n > 3 ? g.etuis.face.y + g.etui.h - 1 : -Infinity;
+    const y = p.y >= under ? Math.max(p.y - rise, under) : p.y - rise;
     el.style.top = `${y}px`;
-    const room = place === 'droite' && besideCase(g, y, p.y + 20) ? g.W - g.etuis.face.x - g.etui.w - 10 : Infinity;
-    el.classList.remove('serre');
+    const room = place === 'droite' && besideCase(g, y, y + 19 * agrandi()) ? g.W - g.etuis.face.x - g.etui.w - 10 : Infinity;
+    el.classList.remove('serre', 'tasse');
     tenir(el, g.L(14, 15, 18), g.petit, () => wide.offsetWidth <= room);
-    if (wide.offsetWidth > room) el.classList.add('serre');
+    for (const less of ['serre', 'tasse']) if (wide.offsetWidth > room) el.classList.add(less);
     if (right !== null) return;
     // It never leaves the screen, and stops before the word under the lamp.
-    const half = wide.offsetWidth / 2 + 4;
+    const half = wide.offsetWidth / 2 + (wide.offsetWidth > room ? 2 : 4);
     const lamp = place === 'face' && !g.grand ? el.closest('.jeu')!.querySelector<HTMLElement>('.nom-lampe') : null;
-    const beside = lamp && p.y + 19 > g.indice.y + g.indice.h - 4 && y + 3 < g.indice.y + g.indice.h + lamp.offsetHeight;
+    const beside = lamp && y + wide.offsetHeight > Number(lamp.dataset.haut) && y < Number(lamp.dataset.haut) + lamp.offsetHeight;
     el.style.left = `${Math.max(half, Math.min((p as { x: number }).x, (beside ? Number(lamp.dataset.bord) - 2 : g.W) - half))}px`;
   });
   return (
