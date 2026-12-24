@@ -73,11 +73,12 @@ interface Around {
   toMove?: number;
   last: number;
   levels: string[];
+  preset?: 'pagat';
 }
 function makeRound(o: Around): State {
   const cards = (t = '') => (t.trim() ? parseCards(t) : []);
   const s: State = {
-    rules: makeRules('khasino'),
+    rules: makeRules(o.preset ?? 'khasino'),
     hands: o.hands.map((x) => cards(x)),
     stock: [],
     loose: cards(o.loose),
@@ -135,6 +136,10 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
   /** Three players, in the middle of the game: a build on each side, two piles to steal from. */
   'trois-joueurs': {
     setup: { hands: ['AS 3D 4C 6H 8C 9D 10C 7S', '8D', '6C'], size: [8, 8, 8], loose: '9S 3H 4D 2C', builds: [{ value: 8, seat: 1, cards: '5D 3S' }, { value: 6, seat: 2, cards: '4H 2H' }], piles: ['10D 10S 2D', '7C AH 5H', '9H 3C'], last: 2, levels: ['', 'sharp', 'rookie'] },
+  },
+  /** Three players with the Pagat rules: spades score too, so both counts stand next to each pile. */
+  'trois-pagat': {
+    setup: { preset: 'pagat', hands: ['3H 6H 8C 9D', '5C 4C', '7H 6C'], size: [4, 4, 4], loose: '9S 4D 2C', piles: ['10D 10S 2D', '7C AH AS AC 2S 5S 5H', '9H AD 3S 6S 3C'], last: 2, levels: ['', 'master', 'casual'] },
   },
   /** Four players: your partner has a build of 7, one opponent a locked build of 9. */
   'quatre-joueurs': {

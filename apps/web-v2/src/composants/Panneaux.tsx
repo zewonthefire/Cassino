@@ -64,6 +64,10 @@ export function Menu({ t, settings, setSettings, onOpen, onQuit, kept, preset, c
         <span>{t.language}</span>
         <b>{t.otherLanguage}</b>
       </button>
+      {/* On a very narrow screen the log has no button of its own. */}
+      <button type="button" className="ligne cahier" onClick={() => onOpen('journal')}>
+        <span>{t.journal}</span>
+      </button>
       <button type="button" className="ligne" onClick={() => onOpen('rules')}>
         <span>{t.rules}</span>
         {preset === 'pagat' && <b>Pagat</b>}

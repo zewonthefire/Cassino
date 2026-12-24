@@ -76,9 +76,31 @@ export const Points = ({ cards, t, fixed }: { cards: number[]; t: Texts; /** At 
   </div>
 );
 
-/** Cards, spades and scoring cards of one side: a seat, or both seats of a team. */
-export function sideOf(s: State, seat: number): { cards: number; spades: number; scoring: number[]; points: number } {
-  const pile = s.piles.flatMap((p, x) => (teamOf(s, x) === teamOf(s, seat) ? p : []));
+const Spade = () => (
+  <svg className="dessin" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 2C9 7 3 10 3 15a4.600 4.600 0 0 0 7.800 3.300L9 22h6l-1.800-3.700A4.600 4.600 0 0 0 21 15c0-5-6-8-9-13z" fill="currentColor" />
+  </svg>
+);
+const Cards = () => (
+  <svg className="dessin" viewBox="0 0 16 13" aria-hidden="true">
+    <rect x="1" y="2" width="8" height="10" rx="1.500" transform="rotate(-9 5 7)" />
+    <rect x="6.500" y="1.500" width="8" height="10" rx="1.500" transform="rotate(9 10.500 6.500)" />
+  </svg>
+);
+/** A count of cards or spades: in words; as a figure and its drawing when the phone enlarges text a lot. */
+export const Tally = ({ n, of, t }: { n: number; of: 'cards' | 'spades'; t: Texts }) => (
+  <>
+    <span className="mots">{t[of](n)}</span>
+    <span className="court" role="img" aria-label={t[of](n)}>
+      {n}
+      {of === 'cards' ? <Cards /> : <Spade />}
+    </span>
+  </>
+);
+
+/** Cards, spades and scoring cards of one side: a seat, or both seats of a team. `alone`: this seat's pile only. */
+export function sideOf(s: State, seat: number, alone = false): { cards: number; spades: number; scoring: number[]; points: number } {
+  const pile = s.piles.flatMap((p, x) => (alone ? x === seat : teamOf(s, x) === teamOf(s, seat)) ? p : []);
   const scoring = pile.filter((c) => POINTS[c] > 0);
   return { cards: pile.length, spades: pile.reduce((n, c) => n + SPADE[c], 0), scoring, points: scoring.reduce((n, c) => n + POINTS[c], 0) };
 }
@@ -119,7 +141,7 @@ export function Haut(p: HautProps) {
         <Icon name="back" />
       </button>
       {!wide && (
-        <button type="button" className="ico" onClick={p.onJournal} aria-label={t.journal}>
+        <button type="button" className="ico cahier" onClick={p.onJournal} aria-label={t.journal}>
           <Icon name="journal" />
         </button>
       )}
@@ -198,27 +220,25 @@ export function Haut(p: HautProps) {
   const side = (place: 'gauche' | 'droite') => {
     const seat = seatOf(place);
     const g = table.guests[seat]!;
-    const own = sideOf(s, seat);
+    // Each scoring card stands under whoever has it: the side's count is in the middle.
+    const own = sideOf(s, seat, true);
     return (
       <div className={`cote ${place}${p.acting === seat ? ' joue' : ''}`} style={{ '--coul': g.colour } as React.CSSProperties}>
         <div className="qui">
           <Face level={g.level} colour={g.colour} mood={p.mood(seat)} />
           <p className="mains" role="img" aria-label={t.inHand(inHand(seat))}>
-            <svg viewBox="0 0 16 13" aria-hidden="true">
-              <rect x="1" y="2" width="8" height="10" rx="1.500" transform="rotate(-9 5 7)" />
-              <rect x="6.500" y="1.500" width="8" height="10" rx="1.500" transform="rotate(9 10.500 6.500)" />
-            </svg>
+            <Cards />
             <b>{inHand(seat)}</b>
           </p>
         </div>
         {pile(seat, g)}
         <div className="fait">
           <b className="nomme" data-ajuste>{g.name[t.lang]}</b>
-          {table.players === 3 && (
-            <p className="gagne" data-ajuste>
-              {t.points(own.points)}
-              {/* With Pagat, five spades score at this table too. */}
-              {pagat && ` · ${t.spades(own.spades)}`}
+          {table.players === 3 && !pagat && <p className="gagne" data-ajuste>{t.points(own.points)}</p>}
+          {/* With Pagat, five spades score at this table too. */}
+          {table.players === 3 && pagat && (
+            <p className="gagne" data-ajuste role="img" aria-label={`${t.points(own.points)}, ${t.spades(own.spades)}`}>
+              {t.pointsShort(own.points)} <i>{own.spades}<Spade /></i>
             </p>
           )}
           <Points cards={own.scoring} t={t} fixed />
@@ -264,9 +284,9 @@ export function Haut(p: HautProps) {
         {them && (
           <ul className="comptes eux" aria-label={t.them}>
             <li data-ajuste><b>{t.them}</b></li>
-            <li data-ajuste>{t.points(them.points)}</li>
-            <li data-ajuste>{t.cards(them.cards)}</li>
-            <li data-ajuste>{t.spades(them.spades)}</li>
+            <li className="mots" data-ajuste>{t.points(them.points)}</li>
+            <li data-ajuste><Tally n={them.cards} of="cards" t={t} /></li>
+            <li data-ajuste><Tally n={them.spades} of="spades" t={t} /></li>
           </ul>
         )}
         {side('droite')}

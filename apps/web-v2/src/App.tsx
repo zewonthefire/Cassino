@@ -40,7 +40,7 @@ function firstScreen(settings: Settings): Screen {
   if (!p) return home();
   const levels = p.levels ?? ['', settings.level === 'rookie' ? 'regular' : settings.level];
   const players = levels.length as Players;
-  return { at: 'game', key: 0, game: restore({ v: 1, players, teams: p.s.teams ?? [0, 1], seed: seed ?? 1, seat: 0, levels, preset: 'khasino', deck: [], moves: [], ...(p.people && { people: p.people }) }, p.s), fresh: false, touches: p.touches, answers: p.answers };
+  return { at: 'game', key: 0, game: restore({ v: 1, players, teams: p.s.teams ?? [0, 1], seed: seed ?? 1, seat: 0, levels, preset: p.s.rules.preset === 'pagat' ? 'pagat' : 'khasino', deck: [], moves: [], ...(p.people && { people: p.people }) }, p.s), fresh: false, touches: p.touches, answers: p.answers };
 }
 
 /** The game kept for this way of playing, if it still replays: a rule change may have made one of its moves illegal. */
@@ -127,6 +127,7 @@ export function App() {
         <ready.Fin
           g={screen.game}
           t={t}
+          speed={speed}
           record={loadRecord()}
           onHome={() => setScreen({ at: 'home' })}
           onAgain={(level) => {

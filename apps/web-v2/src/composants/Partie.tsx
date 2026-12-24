@@ -24,7 +24,7 @@ import { voices, type Voice } from '../jeu/voix.ts';
 import { TEXTS, aloud, type Names, type Quick } from '../textes.ts';
 import { Card, CardFace, Rich, cardClasses, cardLabel } from './dessins.tsx';
 import { Dire } from './Dire.tsx';
-import { Gain, Haut, Points, sideOf, type PileView } from './Haut.tsx';
+import { Gain, Haut, Points, Tally, sideOf, type PileView } from './Haut.tsx';
 import { Hand } from './Main.tsx';
 import { Counter, Journal, Menu, Rules, Sheet } from './Panneaux.tsx';
 import { Phrase, Recit, type Told } from './Phrase.tsx';
@@ -82,7 +82,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   /** Marks of the person's own move, kept on the table while it is told. */
   const [frozen, setFrozen] = useState<View | null>(null);
   /** The answer to the last touch: a refusal, or a yes to a card that was already in the move. */
-  const [reply, setReply] = useState<{ lines: string[]; no: boolean } | null>(null);
+  const [reply, setReply] = useState<{ lines: string[]; no: boolean; /** The refusal leaves nothing to confirm. */ mute?: boolean } | null>(null);
   /** The sentence outside of composing: what is being told, or whose turn it is. */
   const [say, setLine] = useState<Line>(() => () => ['']);
   const setSay = useCallback((line: Line) => setLine(() => line), []);
@@ -464,7 +464,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     setAdvised(null);
     const { t: x, names: who } = now.current;
     setTurn(a.turn);
-    setReply(a.refusal ? { lines: x.refuse(state, a.refusal, who), no: true } : a.yes ? { lines: x.yes(state, a.yes, who), no: false } : null);
+    // Refused at the partner's build: laying the card instead is another move, never offered under the same finger.
+    const mute = a.refusal?.why === 'partnerNeeds' || a.refusal?.why === 'partnerBuild';
+    const told = a.refusal && mute && a.refusal.way?.type === 'discard' ? { ...a.refusal, way: null } : a.refusal;
+    setReply(told ? { lines: x.refuse(state, told, who), no: true, mute } : a.yes ? { lines: x.yes(state, a.yes, who), no: false } : null);
     if (a.pulse) root.current?.querySelector(`[data-item="${a.pulse}"]`)?.animate([{ filter: 'none', scale: 1 }, { scale: 1.07 }, { scale: 1 }], 150);
   };
   /** Refused: the card touched shakes its head. */
@@ -570,7 +573,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   );
 
   const refused = !!reply?.no && mine;
-  const faces = position && view ? buttonFaces(position, turn, view, t, refused, names) : [];
+  const faces = position && view && !reply?.mute ? buttonFaces(position, turn, view, t, refused, names) : [];
   if (advised) {
     const holds = (f: (typeof faces)[number]) => (f.button.kind === 'play' ? f.button.move === advised : f.button.moves.includes(advised));
     faces.sort((a, b) => Number(holds(b)) - Number(holds(a)));
@@ -833,8 +836,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   // Three players: neither cards nor spades score, only the points are counted. Four: the whole side's.
   const counts: ReactNode[] = players === 2 ? [t.cards(ours.cards), t.spades(ours.spades)]
     : players === 3 ? [t.points(ours.points), game.saved.preset === 'pagat' ? t.spades(ours.spades) : t.ofSeven]
-    : [<b key="nous">{t.us}</b>, t.cards(ours.cards), t.spades(ours.spades)];
+    : [<b key="nous">{t.us}</b>, <Tally key="cartes" n={ours.cards} of="cards" t={t} />, <Tally key="piques" n={ours.spades} of="spades" t={t} />];
   const stolenMarks = marksOf(me);
+  /** Somebody just played: the big sentence is about their move, the button says what to do. */
+  const inviting = resting && (listed || (!!last && last.seat !== me));
 
   let sheet: ReactNode = null;
   if (panel === 'menu')
@@ -862,7 +867,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
         <section className="table" ref={table} aria-label={round ? t.tableRound : t.table} onClick={() => phase === 'moving' && stage.current?.hurry()}>
           {sizes.table.w > 0 && (
-            <Table x={screen.x} look={settings.table} seats={seats} size={sizes.table} t={t} stateOf={stateOf} onItem={onItem} onOpen={(build) => setPanel({ build })} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} note={newBuild ? t.buildNote(s, newBuild, !pass && whyOf(position!, newBuild).risk?.kind !== 'card') : tipOnTable ? tip!.at(-1)! : null} losses={losses} saidLoss={lossesSaid} />
+            <Table x={screen.x} look={settings.table} seats={seats} size={sizes.table} t={t} stateOf={stateOf} onItem={onItem} onOpen={(build) => setPanel({ build })} ghost={lay !== null ? { card: lay, slot: nextSlot(screen.x) } : null} note={newBuild && !losses.some((l) => l.from === me) ? t.buildNote(s, newBuild, !pass && whyOf(position!, newBuild).risk?.kind !== 'card') : tipOnTable ? tip!.at(-1)! : null} losses={losses} saidLoss={lossesSaid} />
           )}
           {shownCard !== null && (
             <span className="montre" style={{ left: shownCard.at.x, top: shownCard.at.y, '--cw': `${shownCard.at.w}px`, '--ch': `${shownCard.at.h}px` } as React.CSSProperties}>
@@ -913,8 +918,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
                 </button>
               ))
             ) : (
-              <button type="button" className={`btn repos${listed && resting ? ' toi' : ''}`} data-rove="valider" data-ajuste aria-disabled="true">
-                {listed && resting ? (position!.moves.every((m) => m.type === 'discard') ? t.yourLay : t.yourMove) : t.confirm}
+              <button type="button" className={`btn repos${inviting ? ' toi' : ''}`} data-rove="valider" data-ajuste aria-disabled="true">
+                {inviting ? (position!.moves.every((m) => m.type === 'discard') ? t.yourLay : t.yourMove) : t.confirm}
               </button>
             )}
           </div>

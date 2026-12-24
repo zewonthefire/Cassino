@@ -218,7 +218,7 @@ function round(W: number, H: number, most: number): TablePlan {
     // On a phone every build fills its place. On a wide table its band ends with its cards: the start is what never moves.
     build: (p, count) => {
       const f = fan(Math.min(half, 460), head, count, wide ? FAN_MAX : FAN_ROUND, { w: Math.max(card.w, 26), h: card.h });
-      return { ...at(p), ...f, w: wide ? Math.max(f.w, head + 130) : half, title };
+      return { ...at(p), ...f, w: wide ? Math.max(f.w, head + 84) : half, title };
     },
     note: at('moi'),
     corner,

@@ -227,6 +227,10 @@ export function Accueil({ settings, setSettings, record, saved, onPlay, onResume
           <Icon name="help" />
           {settings.help ? t.helpOn : t.helpOff}
         </button>
+        {/* The next pace at each press: slow comes first. */}
+        <button type="button" onClick={() => setSettings({ ...settings, pace: ({ normal: 'slow', slow: 'fast', fast: 'normal' } as const)[settings.pace] })}>
+          <span>{t.pace.title} {t.pace[settings.pace]}</span>
+        </button>
       </div>
     </main>
   );

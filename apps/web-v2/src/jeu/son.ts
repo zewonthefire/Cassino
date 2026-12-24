@@ -1,8 +1,8 @@
-// Six sounds, one per kind of move, made with Web Audio at the moment the card hits: laying, building, taking,
-// stealing, taking over, sweeping. Loudness stays within 6 dB, the slap is a little louder, and a limiter guards the output.
+// One sound per kind of move, made with Web Audio at the moment the card hits: laying, building, taking,
+// stealing, taking over, sweeping; then a point counted, and a game won. Loudness stays within 6 dB, the slap is a little louder, and a limiter guards the output.
 import type { Lang } from '../textes.ts';
 
-export type Cue = 'pose' | 'construction' | 'prise' | 'vol' | 'reprise' | 'balayage';
+export type Cue = 'pose' | 'construction' | 'prise' | 'vol' | 'reprise' | 'balayage' | 'point' | 'victoire';
 
 /** From one note to the next: two semitones. */
 const TONE = 2 ** (1 / 6);
@@ -101,6 +101,14 @@ export function play(cue: Cue, hard = false, step = 0): void {
     case 'reprise': // a knock, then a note that climbs
       hit(a, t, 1.1, 1000);
       note(a, t + 0.02, 330, 660, 0.26, 0.26);
+      break;
+    case 'point': // a counter laid on the others, higher each time
+      hit(a, t, 0.35, 1800, 0.04);
+      note(a, t, 330 * TONE ** (step / 2), 330 * TONE ** (step / 2), 0.09, 0.13);
+      break;
+    case 'victoire': // four notes going up, the last one held
+      [392, 494, 587, 784].forEach((f, i) => note(a, t + i * 0.1, f, f, i === 3 ? 0.7 : 0.16, 0.2));
+      note(a, t + 0.3, 494, 494, 0.7, 0.1);
       break;
     case 'balayage': // the table brushed clean
       for (let i = 0; i < 5; i++) hit(a, t + i * 0.055, 0.25 + i * 0.03, 2400 - i * 300, 0.09, 0.6);

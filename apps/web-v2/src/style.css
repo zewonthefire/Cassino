@@ -72,7 +72,9 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 
 /* ---------------------------------------------------------------- the game: five bands of fixed height, the table takes the rest */
 .partie { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
-.jeu { height: 100%; max-width: 640px; margin: 0 auto; display: grid; grid-template-rows: 100px minmax(0, 1fr) 60px 52px 124px; row-gap: 4px; padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(8px + env(safe-area-inset-bottom)) env(safe-area-inset-left); }
+.jeu { height: 100%; max-width: 640px; margin: 0 auto; display: grid; grid-template-rows: 100px minmax(0, 1fr) 60px 52px 124px; row-gap: 4px; padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(8px + env(safe-area-inset-bottom)) env(safe-area-inset-left); --bande: 60px; }
+/* Several others: the list of the last moves grows with the phone's text, as far as the table can spare the room. */
+.jeu:has(> .ronde) { --bande: clamp(60px, calc(60px * var(--z)), calc(60px + max(0px, 100dvh - 560px) * 0.4)); grid-template-rows: 100px minmax(0, 1fr) var(--bande) 52px 124px; }
 .haut { grid-row: 1; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; padding: 4px 2px 0; }
 .coin { display: flex; flex-direction: column; }
 .lui { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; min-width: 0; max-width: 400px; width: 100%; margin: 0 auto; }
@@ -130,12 +132,14 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .cote .fait { order: 3; }
 .cote .tas, .cote .tas .vide { width: 48px; height: 48px; }
 .cote .tas .carte { --cw: 48px; --ch: 48px; --fs: 20px; --tb: 25px; }
+/* « dernière » at 12 px is a little wider than the pile. */
+.ronde .tas .derniere { left: -3px; right: -3px; border-radius: 3px; letter-spacing: -0.03em; }
 .qui { display: grid; grid-template: 36px 15px / minmax(0, 1fr); justify-items: center; }
 .qui .visage { width: 36px; height: 36px; }
 .mains { display: flex; align-items: center; gap: 3px; font-size: calc(14px / var(--z)); line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mains svg { width: 16px; height: 13px; fill: var(--papier); stroke: var(--piece); stroke-width: 1; }
 /* Name, points at three, and the cards that score: never more than the height of the pile. */
-.fait { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; height: 50px; min-width: 0; }
+.fait { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; height: 50px; min-width: 0; }
 .fait > * { max-width: 100%; }
 .gagne { font-size: calc(12px * var(--k, 1)); line-height: 13px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .haut .fait .points { height: auto; max-height: 34px; gap: 2px; --p: calc(12px / var(--z)); max-width: none; flex: none; }
@@ -143,7 +147,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .fait .points.serre { gap: 2px 1px; }
 .fait .points.serre .pastille { padding: 0; gap: 0; }
 /* Three players: nothing above but the icons, so that two lines of cards may push the name up. */
-.a3 .fait { height: 66px; margin-top: -16px; align-content: end; }
+.a3 .fait { height: 66px; margin-top: -16px; }
 @media (max-width: 389px) {
   .a4 .rang.bas { padding: 0 2px; }
   .a4 .cote { grid-template-columns: 34px 48px minmax(0, 1fr); column-gap: 3px; }
@@ -151,6 +155,18 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .qui .visage { width: 34px; }
   .fait .nomme, .eux li { letter-spacing: -0.03em; }
 }
+/* « 14 cartes » in words; a figure and its drawing when the phone enlarges text, so that it grows too. */
+.court { display: none; }
+.dessin { display: inline-block; vertical-align: -1px; width: 1em; height: 0.82em; }
+.gagne i { font-style: normal; margin-left: 2px; }
+.gagne .dessin { width: 0.85em; }
+.court .dessin { margin-left: 1px; fill: currentColor; }
+.grand .court { display: inline; }
+.grand .court ~ .mots, .grand .mots { display: none; }
+.grand .ronde .comptes.eux li { font-size: calc(12.5px * var(--k, 1)); line-height: 1; height: 17px; display: grid; place-items: center; }
+.grand .moi.a4 .comptes:not(:has(.plein)) { display: flex; flex-wrap: wrap; gap: 0 4px; }
+.grand .moi.a4 .comptes li:not(.plein) { flex: none; font-size: calc(12px * var(--k, 1)); line-height: 17px; height: 17px; letter-spacing: -0.03em; }
+.grand .moi.a4 .comptes li:not(.plein):first-child { flex: 1 0 100%; }
 /* Whose move it is: the name in ink on paper, whatever the colours. */
 .joue .nomme { justify-self: start; width: max-content; max-width: 100%; padding: 0 3px; margin: 0 -2px; border-radius: 4px; background: var(--papier); color: var(--encre); }
 .sens { left: 0; top: 0; pointer-events: none; }
@@ -173,15 +189,15 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .ronde .tas .volees { --step: 38px; --room: 56px; }
 /* Whoever speaks: over their own figures and the ones beside, never over a face or a pile. */
 .ronde .bulle { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; text-align: center; padding: 2px 5px; font-size: calc(14px * var(--k, 1)); line-height: 1.15; }
-.ronde .bulle.de-gauche { left: 94px; right: -54px; }
-.ronde .bulle.de-droite { left: -54px; right: 94px; }
-.a3 .bulle.de-gauche { right: -14px; }
-.a3 .bulle.de-droite { left: -14px; }
+.ronde .bulle.de-gauche { left: 94px; right: -56px; top: 17px; bottom: -4px; }
+.ronde .bulle.de-droite { left: -56px; right: 94px; top: 17px; bottom: -4px; }
+.ronde.a3 .bulle.de-gauche { right: -14px; top: 1px; bottom: 0; }
+.ronde.a3 .bulle.de-droite { left: -14px; top: 1px; bottom: 0; }
 .ronde .bulle.de-face { inset: 0 0 2px calc(50% + 6px); padding: 0 2px; }
 .ronde .bulle::before { left: -8px; bottom: 18px; border: 6px solid transparent; border-right: 9px solid var(--coul); border-left: 0; }
 .ronde .bulle.de-droite::before { left: auto; right: -8px; border: 6px solid transparent; border-left: 9px solid var(--coul); border-right: 0; }
 
-.explique { padding: 2px 6px; display: grid; align-items: center; border-left: 4px solid var(--papier); background: var(--piece); font-size: calc(14px * var(--k, 1)); line-height: 1.2; font-weight: 600; pointer-events: none; z-index: 8; }
+.explique { padding: 2px 4px 2px 5px; letter-spacing: -0.015em; display: grid; align-items: center; border-left: 4px solid var(--papier); background: var(--piece); font-size: calc(14px * var(--k, 1)); line-height: 1.2; font-weight: 600; pointer-events: none; z-index: 8; }
 .gain { position: absolute; left: 50%; bottom: 2px; padding: 2px 6px; border-radius: 4px; background: var(--encre); box-shadow: 0 0 0 2px var(--papier); color: var(--papier); font: 700 calc(14px / var(--z))/1.2 Hanken, sans-serif; white-space: nowrap; z-index: 8; pointer-events: none; animation: gain 1.3s both; }
 /* The count of what was just taken stands where the label is. */
 .tas:has(.gain) .derniere { visibility: hidden; }
@@ -292,12 +308,13 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .phrase .croix { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 7px; border-radius: 50%; background: var(--papier); color: var(--rouge); vertical-align: -4px; }
 .phrase .croix svg { width: 15px; height: 15px; stroke-width: 3.6; }
 
-/* With several others: the last moves, three lines of 20 px where the big sentence stands. */
-.recit ol { width: 100%; height: 60px; display: grid; grid-template-rows: repeat(var(--places), var(--ligne, 20px)); align-content: center; }
-.recit li { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 6px; align-items: center; padding: 0 6px 0 4px; border-radius: 5px; color: var(--papier); }
-.recit .visage { width: 20px; height: 20px; }
-.recit li p, .recit [data-essai] { font: 650 15px/20px Hanken, sans-serif; letter-spacing: 0; white-space: nowrap; }
-.recit li p { height: var(--ligne, 20px); font-size: calc(15px * var(--k, 1)); text-wrap: nowrap; }
+/* With several others: the last moves, three lines where the big sentence stands. */
+.recit ol { width: 100%; height: var(--bande); --ligne: calc(var(--bande) / 3); display: grid; grid-template-rows: repeat(var(--places), var(--ligne)); align-content: center; }
+.recit li { position: relative; display: grid; grid-template-columns: var(--ligne) minmax(0, 1fr); gap: 6px; align-items: center; padding: 0 6px 0 4px; border-radius: 5px; color: var(--papier); }
+.recit .visage { width: var(--ligne); height: var(--ligne); }
+.recit li p, .recit [data-essai] { font-family: Hanken, sans-serif; font-weight: 650; font-size: var(--corps, 15px); line-height: 1.2; letter-spacing: 0; white-space: nowrap; }
+.recit li p { font-size: calc(var(--corps, 15px) * var(--k, 1)); text-wrap: nowrap; }
+.recit .pastille { font-size: 0.92em; line-height: 1.12; }
 .recit .essai { left: 0; right: auto; }
 .recit [data-essai] { position: absolute; }
 /* What it cost: paper, like your own builds, and not a colour alone. */
@@ -488,11 +505,23 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 .btn.charge i { position: absolute; left: 0; bottom: 0; height: 5px; width: var(--part); background: currentColor; }
 .btn.charge i.sans { animation: passe 1.2s linear infinite; }
 @keyframes passe { from { left: -30%; } to { left: 100%; } }
-.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.duo button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 650; }
+.duo { display: flex; justify-content: space-between; gap: 6px; }
+.duo button { min-height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 650; white-space: nowrap; }
 .duo svg { width: 21px; height: 21px; }
 .titre { font: 700 17px/1 Rowdies, sans-serif; }
 .verdict { outline: none; font-size: 34px; letter-spacing: -0.015em; }
+/* A win: the score climbs where the verdict lands. */
+.fin .verdict { position: relative; }
+.fin .verdict span { display: block; transform-origin: 0 60%; }
+.fin .verdict b { position: absolute; left: 0; top: 0; color: var(--jaune); font-variant-numeric: tabular-nums; }
+.fin.gagne .verdict span { color: var(--jaune); animation: tombe 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.fin.compte .verdict span { opacity: 0; animation: none; }
+.fin.compte .scene .bulle { visibility: hidden; }
+@keyframes tombe { from { transform: scale(1.35); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Whoever lost is not the picture of a win. */
+.fin.gagne .scene:not(.deux) .visage { width: min(calc(100cqh - 12px), 30cqw, 130px); height: min(calc(100cqh - 12px), 30cqw, 130px); }
+.pt .attend { visibility: hidden; }
+.passe { position: fixed; inset: 0; z-index: 30; }
 .belle { font-size: 15px; line-height: 1.4; }
 .decompte { border-collapse: collapse; width: 100%; font-size: 14px; table-layout: fixed; }
 .decompte th, .decompte td { height: 27px; border-top: 1px solid var(--filet); font-weight: 550; padding: 0; text-align: center; }
@@ -520,7 +549,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .tourne svg { width: 56px; height: 56px; transform: rotate(-90deg); }
 }
 /* Too low for the whole game, above all when the browser enlarges the page: it keeps its height and the page scrolls. */
-@media (max-height: 539px) and (max-width: 1023px) and (pointer: fine), (max-height: 479px) and (pointer: fine), (max-height: 539px) and (orientation: portrait) {
+@media (max-height: 539px) and (max-width: 1023px) and (pointer: fine) and (orientation: landscape), (max-height: 479px) and (pointer: fine), (max-height: 479px) and (orientation: portrait) {
   .partie { position: relative; inset: auto; height: 560px; }
 }
 /* short screens: the home and the end keep everything in view */
@@ -538,7 +567,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 /* ---------------------------------------------------------------- computer (same limits as isWide) */
 @media (min-width: 1024px) and (min-height: 480px) {
   .partie.large { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
-  .large .jeu { max-width: 960px; width: 100%; grid-template-rows: 128px minmax(0, 1fr) 60px 56px 152px; padding: 8px 12px; row-gap: 8px; }
+  .large .jeu { max-width: 960px; width: 100%; grid-template-rows: 128px minmax(0, 1fr) var(--bande) 56px 152px; padding: 8px 12px; row-gap: 8px; --bande: 60px; }
   .large .lui { max-width: 520px; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; }
   .large .portrait .visage { width: 104px; height: 96px; }
   .large .portrait .visage svg { height: 104px; margin-top: -6px; }
@@ -573,7 +602,8 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .qui { grid-template: 70px 18px / 70px; }
   .large .qui .visage { width: 70px; height: 70px; }
   .large .mains { font-size: calc(16px / var(--z)); }
-  .large .fait { height: auto; margin: 0; gap: 3px; }
+  /* What they say has its place above the name: nothing they won is ever hidden. */
+  .large .fait, .large .a3 .fait { height: auto; align-self: start; margin: 48px 0 0; gap: 3px; }
   .large .fait .nomme { font-size: calc(16px * var(--k, 1)); line-height: calc(20px / var(--z)); height: 20px; }
   .large .gagne { font-size: calc(14px * var(--k, 1)); line-height: 17px; }
   .large .haut .fait .points { height: auto; max-height: 44px; --p: 14px; }
@@ -584,15 +614,16 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .tas .volees { --room: 210px; }
   .large .ronde .tas .volees { --step: 46px; --room: 120px; }
   .large .ronde .bulle { font-size: calc(16px * var(--k, 1)); }
-  .large .ronde .bulle.de-gauche { left: 148px; right: 0; inset-block: 18px; }
-  .large .ronde .bulle.de-droite { left: 0; right: 148px; inset-block: 18px; }
+  .large .ronde .bulle.de-gauche, .large .ronde.a3 .bulle.de-gauche { left: 148px; right: 0; top: 2px; bottom: auto; height: 43px; }
+  .large .ronde .bulle.de-droite, .large .ronde.a3 .bulle.de-droite { left: 0; right: 148px; top: 2px; bottom: auto; height: 43px; }
+  .large .ronde .bulle::before { bottom: 6px; }
   .large .ronde .centre .comptes { flex-basis: 98px; }
   .large .ronde .comptes li { font-size: calc(14px * var(--k, 1)); line-height: calc(18px / var(--z)); height: 18px; }
   .large .ronde .comptes li.plein { height: 38px; margin-bottom: 0; line-height: 1.15; }
   .large .moi.a4 .comptes li:not(.plein) { font-size: calc(12px * var(--k, 1)); line-height: calc(12.5px / var(--z)); height: 12.5px; }
   .large .recit ol { width: max-content; max-width: 100%; min-width: min(100%, 460px); }
-  .large .recit li p, .large .recit [data-essai] { text-align: left; font-size: calc(16px * var(--k, 1)); line-height: 20px; }
-  .large .recit [data-essai] { font-size: 16px; }
+  .large .recit ol { --corps: 16px; }
+  .large .recit li p { text-align: left; font-size: calc(var(--corps) * var(--k, 1)); line-height: 1.2; }
   .large .moi .points { max-width: none; --p: 13px; gap: 4px; }
   .large .moi .points .pastille { padding: 0 3px; letter-spacing: 0; }
   .large .btn { height: 54px; }
@@ -623,7 +654,7 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
 
 /* A low computer window: the sentence and Confirm share a line, the table gets the room. */
 @media (min-width: 1024px) and (min-height: 480px) and (max-height: 779px) {
-  .large .jeu { grid-template: 100px minmax(0, 1fr) 58px 124px / minmax(0, 1fr) minmax(0, 1.05fr); padding: 4px 12px; row-gap: 6px; }
+  .large .jeu { --bande: 58px; grid-template: 100px minmax(0, 1fr) 58px 124px / minmax(0, 1fr) minmax(0, 1.05fr); padding: 4px 12px; row-gap: 6px; }
   .large .haut, .large .table, .large .causer, .large .main { grid-column: 1 / -1; }
   .large .lui { max-width: 480px; grid-template-columns: 76px minmax(0, 1fr); }
   .large .portrait .visage { width: 76px; height: 74px; }
@@ -632,6 +663,8 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .infos { grid-template-rows: 14px 30px 52px; }
   .large .niveau { font-size: 12px; line-height: 14px; height: 14px; }
   .large .qui { grid-template: 62px 18px / 62px; }
+  .large .fait, .large .a3 .fait { margin-top: 37px; }
+  .large .ronde .bulle.de-gauche, .large .ronde.a3 .bulle.de-gauche, .large .ronde .bulle.de-droite, .large .ronde.a3 .bulle.de-droite { top: 0; height: 35px; }
   .large .cote { grid-template-columns: 62px 56px minmax(0, 1fr); }
   .large .cote.droite { grid-template-columns: minmax(0, 1fr) 56px 62px; }
   .large .qui .visage { width: 62px; height: 62px; }
@@ -658,16 +691,48 @@ h1, h2, h3 { font: 700 19px/1.15 Rowdies, sans-serif; }
   .large .haut.ronde.a3 { grid-template-columns: 44px minmax(0, 1fr) 40px minmax(0, 1fr) 44px; }
 }
 @media (min-width: 1024px) and (max-width: 1199px) and (min-height: 480px) and (max-height: 779px) {
-  .large .jeu { grid-template: 100px minmax(0, 1fr) 54px 56px 116px / minmax(0, 1fr); }
+  .large .jeu { --bande: 54px; grid-template: 100px minmax(0, 1fr) 54px 56px 116px / minmax(0, 1fr); }
   .large .moi { grid-row: 4; }
   .large .main { grid-row: 5; }
   .large .phrase p { text-align: center; }
-  .large .recit ol { --ligne: 18px; height: 54px; }
-  .large .recit li p { line-height: 18px; }
   .large .moi { grid-template-columns: 52px 110px minmax(0, 480px); }
 }
 
+/* A tall window: room for larger lines. */
+@media (min-width: 1200px) and (min-height: 860px) {
+  .large .jeu:has(> .ronde) { --bande: 78px; }
+  .large .recit ol { --corps: 20px; min-width: min(100%, 620px); }
+}
+
+/* Between 480 and 559 px high, as when the browser enlarges a phone's page: every band gives a little, nothing scrolls. */
+@media (max-height: 559px) and (min-height: 480px) and (max-width: 1023px) and (orientation: portrait) {
+  .jeu, .jeu:has(> .ronde) { --bande: 48px; row-gap: 2px; padding-bottom: 4px; grid-template-rows: 100px minmax(0, 1fr) 48px 52px 112px; }
+  .phrase p { font-size: 20px; line-height: 23px; }
+  .phrase p.petite { font-size: 18px; line-height: 21px; }
+  .phrase p.menue { font-size: 16px; line-height: 18px; }
+}
+/* Narrower than any phone at its usual size: the log goes to the menu, and « Eux » to a line under the opponents. */
+.ligne.cahier { display: none; }
+@media (max-width: 339px) {
+  .ico.cahier { display: none; }
+  .haut:not(.ronde) { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .haut:not(.ronde) .lui { grid-template-columns: 62px minmax(0, 1fr); gap: 5px; }
+  .haut:not(.ronde) .portrait .visage { width: 62px; }
+  /* The cards that score stand where the bubble comes. */
+  .haut:not(.ronde) .infos { position: relative; }
+  .haut:not(.ronde) .points { position: absolute; left: 0; right: 0; top: 17px; height: 24px; max-width: none; flex-wrap: nowrap; gap: 2px; --p: 12px; }
+  .haut:not(.ronde) .points .pastille { padding: 0 1.5px; letter-spacing: -0.03em; }
+  .haut:not(.ronde) .dire { position: relative; z-index: 1; }
+  .ligne.cahier { display: flex; }
+  .a4 .rang.bas { grid-template: 48px 15px / minmax(0, 1fr) minmax(0, 1fr); gap: 0 4px; }
+  .jeu:has(> .a4) .haut { grid-template-rows: 44px 63px; }
+  .jeu:has(> .a4) { grid-template-rows: 111px minmax(0, 1fr) 48px 52px 108px !important; }
+  .a4 .cote.droite { grid-column: 2; }
+  .a4 .eux { grid-row: 2; grid-column: 1 / 3; display: flex; justify-content: center; gap: 9px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .fin.gagne .verdict span { animation: none; }
   .gain, .cri { animation-name: fondu; }
   .btn.charge i.sans { animation: none; width: 100%; opacity: 0.4; }
   .gain { transform: translateX(-50%); }

@@ -1,7 +1,7 @@
 // Games around the engine: saving, what is drawn, the table's layout, the prepared positions, the words.
 import { describe, expect, it } from 'vitest';
 import { LEVELS, type Order } from '@kassino/bots';
-import { Rng, exactMoveKey, legalMovesExhaustive, mix, score, teamOf, type State } from '@kassino/engine';
+import { Rng, exactMoveKey, legalMovesExhaustive, mix, parseCards, score, teamOf, type State } from '@kassino/engine';
 import { givenOf, harm, newGame, nextSlot, justAfter, lossesOf, lostBy, nextPeople, nextSeat, places, playOn, playedElsewhere, restore, rewind, resultOf, roundOf, saidTo, showFirst, showNext, type Game, type Result, type Shown } from '../src/jeu/partie.ts';
 import { guestsAt, personGuest, placeOf, placesOf, sameNames, seatAt, tableOf, usualAt, type Place, type Players } from '../src/jeu/convives.ts';
 import { cleanName, recordKey } from '../src/jeu/memoire.ts';
@@ -9,7 +9,7 @@ import { linesOf, repliesOf, type ReplyKind } from '../src/jeu/personnages.ts';
 import { planTable, showAt, type Box } from '../src/jeu/plan.ts';
 import { POSITION_NAMES, flaws, loadPosition } from '../src/jeu/positions.ts';
 import { factsFor } from '../src/jeu/regles.ts';
-import { EMPTY, prepare, touchHand, touchItem, whyOf } from '../src/jeu/tour.ts';
+import { EMPTY, cardsOf as wonBy, prepare, touchHand, touchItem, whyOf } from '../src/jeu/tour.ts';
 import { voices } from '../src/jeu/voix.ts';
 import { REFUSAL_WORDS, TEXTS, wordCount } from '../src/textes.ts';
 
@@ -518,9 +518,57 @@ describe('following a game with several others (cycle 5)', () => {
       for (const x of fr) expect(x).toMatch(/^a (posé|pris|construit|ajouté|agrandi|repris) .*\.$/);
       for (const x of en) expect(x).toMatch(/^(laid|took|built|added|grew) .*\.$/);
       expect([...fr, ...en].join()).not.toMatch(/c’est son|C’est son|rejoint|now/);
-      if (/\+\d/.test(fr[0])) long++;
+      if (fr.some((x) => /\+\d/.test(x))) long++;
     }
     expect(long).toBeGreaterThan(0);
+  });
+
+  it('every wording of a big move is true: what was stolen, the step before, and how many cards', () => {
+    const seen = { more: 0, stolen: 0, step: 0, among: 0 };
+    for (const g of [...games(60, 71, false, 3), ...games(60, 72, false, 4), ...games(30, 73, true, 3), ...games(30, 74, true, 4)]) {
+      const e = g.log.at(-1);
+      if (!e) continue;
+      const { before, move: m, seat } = e;
+      const taken = [...m.preSteals, ...m.steals];
+      const robbed = [...new Set(taken.map((c) => before.piles.findIndex((x) => x.includes(c))))];
+      for (let me = 0; me < g.saved.players; me++) {
+        if (me === seat) continue;
+        for (const lang of ['fr', 'en'] as const) {
+          const lines = TEXTS[lang].did(before, m, { me, of: (x) => NAMES[x] });
+          for (const x of lines) {
+            expect(x).not.toMatch(/ 1 cartes| 1 cards|undefined|NaN/);
+            if (taken.length) {
+              seen.stolen++;
+              expect(x).toMatch(/vol[ée]|tas|stole|pile/);
+              if (robbed.includes(me)) expect(x).toMatch(/de ton tas|t’a volé|à toi|your pile|from you\b/);
+              else if (robbed.length === 1) expect(x).toContain(NAMES[robbed[0]]);
+              else expect(x).not.toMatch(/ton tas|à toi|from you\b/);
+            } else expect(x).not.toMatch(/vol[ée]|stole/);
+            if (m.preValue) {
+              seen.step++;
+              // Two verbs: the build first, then the card.
+              expect(x).toMatch(/^(a (agrandi|construit|ajouté)|grew|built|added) .*(puis| et |,|then| and )/);
+              expect(x).toContain(String(m.preValue));
+            }
+            const more = /^(.*) \+(\d+)( avec| with|\.)/.exec(x);
+            if (more) {
+              seen.more++;
+              expect(m.preValue + m.steals.length).toBe(0);
+              const listed = more[1].match(/(A|10|[2-9])[♠♥♦♣]/g)!.map((c) => parseCards(c.replace('♠', 'S').replace('♥', 'H').replace('♦', 'D').replace('♣', 'C'))![0]);
+              const all = m.type === 'build' ? [m.card, ...m.take] : m.take;
+              for (const c of listed) expect(all).toContain(c);
+              expect(listed.length + Number(more[2])).toBe(all.length);
+            }
+            const among = /(?:pris|took) (\d+) (?:cartes?|cards?) (?:avec|with) [^,]*, (dont|including|\d+ stolen)/.exec(x);
+            if (among) {
+              seen.among++;
+              expect(Number(among[1])).toBe(wonBy(before, m).length - 1);
+            }
+          }
+        }
+      }
+    }
+    for (const n of Object.values(seen)) expect(n).toBeGreaterThan(10);
   });
 
   it('the build your partner takes is said, and costs nothing', () => {
