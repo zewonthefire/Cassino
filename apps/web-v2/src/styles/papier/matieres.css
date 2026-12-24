@@ -1,137 +1,152 @@
-/* "Sous la lampe": what each piece is made of. Places, sizes that hold the 14 px and the 48 px, and states are in
-   src/css; here, grounds, edges, shadows and letters. */
+/* "Théâtre de papier": what each piece is made of. Places, sizes that hold the 14 px and the 48 px, and states are in
+   src/css; here, sheets of paper: grounds, edges, shadows and letters. */
 [data-style='papier'] {
-  .lisere-c { fill: none; stroke: var(--cb); stroke-width: 1.4; opacity: .55; }
-  .bord-etui { stroke: #4A2430; stroke-width: 1.3px; } /* the case stands out from the table under it */
+  :focus-visible { border-radius: 14px; }
+  .clair-c { fill: #fff; opacity: .62; }
 
-  /* Cards */
-  .carte::before { inset: 5px 3px -3px; border-radius: 14px; box-shadow: var(--ombre-posee); }
-  .tassee::before { box-shadow: 0 2px 4px var(--ombre); } /* tight rows: the shadow does not grey the row below */
-  .recto { background: linear-gradient(172deg, var(--papier-haut), #FFF6E7 55%, var(--papier-bas)); box-shadow: inset 0 0 0 1.5px var(--papier-bord), inset 0 -3.5px 0 var(--papier-tranche); }
-  .eteinte { background: var(--papier-eteint); box-shadow: inset 0 0 0 1.5px #8D7567, inset 0 -3.5px 0 #AF9A88; color: var(--encre-eteinte); }
+  /* Cards. Their edge is lighter where the light touches it; the big suit is a hole (carte.ts). */
+  .carte::before { inset: 3px 1px -1px 2px; border-radius: 11px; box-shadow: 3px 7px 11px var(--ombre); }
+  .tassee::before { box-shadow: 1.5px 2px 4px var(--ombre); } /* tight rows: the shadow does not grey the row below */
+  .recto { background: var(--grain), var(--papier); box-shadow: inset 0 0 0 1.4px var(--papier-bord), inset -1px -4px 0 var(--papier-tranche); }
+  .eteinte { background: var(--grain), var(--papier-eteint); box-shadow: inset 0 0 0 1.4px #80626A, inset -1px -4px 0 #A98F8A; color: var(--encre-eteinte); }
   .eteinte.rouge { color: var(--rouge-eteint); }
-  .coin { font: var(--tres-gras) 37px/38px var(--police); }
-  .coin b { font-weight: var(--tres-gras); }
-  .coin .dix { letter-spacing: -3px; margin-right: 2px; font-size: 36.5px; }
-  .coin svg { width: 22px; height: 22px; margin-top: -5px; }
-  .grande { top: 45px; width: 56px; height: 56px; margin-left: -28px; }
-  .grande.basse { top: 41px; width: 42px; height: 42px; margin-left: -21px; }
-  .verso { background: var(--dos) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='9'%3E%3Cg fill='none' stroke='%238FB9C2' stroke-width='1.3'%3E%3Cpath d='M0 9a9 9 0 0 1 18 0M4 9a5 5 0 0 1 10 0M-9 4.5a9 9 0 0 1 18 0M9 4.5a9 9 0 0 1 18 0' opacity='.75'/%3E%3C/g%3E%3C/svg%3E"); box-shadow: inset 0 0 0 1.5px var(--papier-bord), inset 0 0 0 7px #FFF6E7; }
+  .coin { left: 5px; font: 400 36.5px/38px var(--police-titre); }
+  .coin b { font-weight: 400; }
+  .coin .dix { letter-spacing: -3.4px; margin: 0 2px 0 -2px; font-size: 33px; }
+  .coin .as { letter-spacing: -1.5px; font-size: 32px; }
+  .coin svg { width: 20px; height: 20px; margin-top: 1px; }
+  .trou { background: center / 100% 100% no-repeat; }
+  .grande { top: 46px; width: 60px; height: 60px; margin-left: -30px; }
+  .grande.basse { top: 41px; width: 43px; height: 43px; margin-left: -21px; }
+  .verso { background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2284%22 height=%22118%22%3E%3Crect x=%226%22 y=%226%22 width=%2272%22 height=%22106%22 rx=%226%22 fill=%22%235C3A6B%22/%3E%3Cg fill=%22%238D7098%22%3E%3Cpath d=%22M42 13l13 21-13 21-13-21z%22/%3E%3Cpath d=%22M42 63l13 21-13 21-13-21z%22/%3E%3Cpath d=%22M20 38l12 21-12 21-12-21z%22/%3E%3Cpath d=%22M64 38l12 21-12 21-12-21z%22/%3E%3C/g%3E%3Ccircle cx=%2242%22 cy=%2259%22 r=%226%22 fill=%22%23FFF6E8%22/%3E%3C/svg%3E") 0 0 / 84px 118px no-repeat, var(--papier); box-shadow: inset 0 0 0 1.4px var(--papier-bord); }
+  /* One star per point */
   .points { padding: 2px 3px; border-radius: 9px; background: var(--points-fond); color: var(--points); }
   .points svg { width: 13px; height: 13px; margin: 0; }
-  .points b { font: var(--tres-gras) 15px/14px var(--police); padding: 2px 0 0 2px; }
-  .coin .points { margin: -4px 0 0 1px; padding: 3px 2.5px; }
+  .points b { font: 400 15px/14px var(--police-titre); padding: 0 0 1px 2px; }
+  .coin .points { margin: 0; padding: 2.5px 2px; }
   .coin .points svg { width: 15px; height: 15px; margin: 0; }
-  .serree .coin .points { margin: 0; }
-  .puce { padding: 0 5px 0 6px; border-radius: 6px; font-weight: var(--tres-gras); line-height: 1.12; }
-  /* The small card (`--rang`, jeu/plan.ts): same shape, same place for each thing, a larger rank and suit. Its rank is 16 px high on the glass whatever happens; the star goes down to the free corner. */
-  .recto.menue .coin { left: 5px; right: 3px; top: 5px; bottom: 6px; align-items: flex-start; gap: 2px; }
-  .recto.menue .coin b { font-size: var(--rang); line-height: .74; letter-spacing: -1px; }
-  .recto.menue .coin .dix { letter-spacing: -6px; transform: scaleX(.88); transform-origin: 0 0; margin-right: calc(5px - var(--rang) * .1); }
-  .recto.menue .coin > svg { width: 29px; height: 29px; margin-top: 5px; }
-  .recto.menue .coin .dix + svg { width: 24px; height: 24px; margin-top: 7px; }
-  .recto.menue .grande { top: 55px; width: 54px; height: 54px; margin-left: -27px; }
-  .recto.menue .coin .points { position: absolute; left: -1px; bottom: -1px; margin: 0; padding: 3px; border-radius: 11px; }
-  .recto.menue .coin .points svg { width: 19px; height: 19px; }
-  .recto.menue .coin:has(.points) ~ .grande { margin-left: -19px; }
+  /* In the hand the next card covers the right edge: the star is always under the rank, in sight. */
+  .main .coin { z-index: 1; }
+  .main .coin .points { position: absolute; left: 0; top: 39px; margin: 0; flex-direction: row; }
+  .puce { padding: 0 5px 1px; border-radius: 4px; font-family: var(--police-titre); font-weight: 400; letter-spacing: -.3px; line-height: 1.16; }
   /* A stolen card keeps the colour of whoever it belonged to. */
   .carte.cerclee .recto { box-shadow: 0 0 0 5px var(--c), 0 0 0 7.5px var(--cb); }
   .carte.cerclee.de-moi .recto { box-shadow: 0 0 0 5px var(--moi), 0 0 0 9px var(--moi-fonce); }
   .puce.cerclee { box-shadow: 0 0 0 2px var(--c), 0 0 0 3.5px var(--cb); margin: 0 3px 0 4px; }
 
-  /* Possible, chosen, can take */
-  .pose > .cible, .bloc > .cible, .etui > .cible { border: 5px dashed var(--action); border-radius: 19px; box-shadow: 0 0 20px 5px rgba(255, 196, 104, .42), inset 0 0 12px rgba(255, 196, 104, .2); }
-  .pose > .choix, .bloc > .choix, .etui > .choix { border: 6px solid var(--action); border-radius: 19px; box-shadow: 0 0 20px 4px rgba(255, 196, 104, .4); }
+  /* Possible: dashes. Chosen: a full line and a tick. Can take, or be taken: the tab. */
+  .pose > .cible, .bloc > .cible, .etui > .cible { border: 5px dashed var(--action); border-radius: 15px; box-shadow: 0 0 0 2px rgba(42, 7, 22, .55), inset 0 0 0 2px rgba(42, 7, 22, .4); }
+  .pose > .choix, .bloc > .choix, .etui > .choix { border: 6px solid var(--action); border-radius: 15px; box-shadow: 0 0 0 2px rgba(42, 7, 22, .6), 3px 8px 12px var(--ombre); }
   .choix > i { background: var(--encre); color: var(--action); border: 3px solid var(--action); }
-  .main .pose > .choix { border-radius: 16px; border-width: 5px; box-shadow: 0 0 0 1.5px var(--encre); }
-  .bloc > .cible, .bloc > .choix { border-radius: 20px; border-width: 3.5px; }
-  .etui > .cible, .etui > .choix { border-width: 4px; border-radius: 14px; }
+  .main .pose > .choix { border-radius: 13px; border-width: 5px; box-shadow: 0 0 0 1.5px var(--encre); }
+  .bloc > .cible, .bloc > .choix { border-radius: 14px; border-width: 3.5px; }
+  .etui > .cible, .etui > .choix { border-radius: 12px; border-width: 4px; }
   .bloc .choix > i, .etui .choix > i { border-width: 2px; }
-  .languette { border-radius: 9px; background: var(--action); box-shadow: inset 0 0 0 1.5px var(--encre); }
-  .bloc .languette, .etui .languette { border-radius: 7px; }
-  .menue .languette { border-radius: 13px; }
-  .menue > .pose > :is(.cible, .choix) { border-width: 8px; }
-  .menue .choix > i { border-width: 5px; }
+  .languette { border-radius: 5px; background: var(--action); box-shadow: inset 0 0 0 1.5px var(--encre); }
+  .etui .languette { border-radius: 4px; }
   .visee > .pose > .cible, .visee > .cible { opacity: 1; border-style: solid; }
 
-  :is(.jeu, .page, .feuille) {
-    /* People */
-    .siege .ombre { background: radial-gradient(closest-side, rgba(40, 10, 24, .8), rgba(40, 10, 24, .55) 60%, rgba(40, 10, 24, 0)); }
-    .penombre { background: radial-gradient(closest-side, var(--penombre) 74%, var(--penombre-bord)); }
-    .nom span { border-radius: 8px; background: var(--etiquette); color: var(--sur-etiquette); }
-    .nom .allumee { border-radius: 10px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 2px var(--encre), 0 0 0 4px var(--action); }
+  /* The large sheets: one colour, a gradient hardly seen, the grain of the paper. */
+  .decor { position: absolute; left: 0; top: 0; }
+  .decor > * { position: absolute; left: 0; top: 0; overflow: visible; }
+  .salle { background: var(--grain), linear-gradient(var(--piece-haut), var(--piece) 45%); overflow: hidden; }
+  .nappe { width: 100%; height: 100%; background: var(--grain), linear-gradient(transparent calc(var(--sombre) - 36px), var(--table-bas) var(--sombre)), radial-gradient(130% 80% at 18% 8%, rgba(255, 236, 224, .1), rgba(255, 236, 224, 0) 45%), var(--table); }
+  .creux-zone { width: 100%; height: 100%; background: var(--grain), radial-gradient(var(--tour) at var(--milieu), var(--zone-clair), var(--zone) 60%, var(--zone-sombre)); }
 
-    /* Builds */
-    .bloc::before { inset: 6px 4px -3px; border-radius: 16px; box-shadow: var(--ombre-levee); }
-    .valeur { font: var(--tres-gras) 34px/.9 var(--police); }
-    .valeur.dix { letter-spacing: -2px; }
-    .valeur.dix:not(.fermee) { transform: scaleX(.88); }
-    /* Locked: the value is engraved on a riveted plate, it will not change any more. The build can still be taken. */
-    .fermee { border-radius: 7px; background: var(--encre); color: var(--papier); box-shadow: 0 0 0 1.5px var(--papier), 0 2px 4px 1px var(--ombre); }
-    .fermee b { font-weight: var(--tres-gras); padding-top: .08em; }
-    .fermee i { width: 4px; height: 4px; border-radius: 2px; background: var(--moi); }
+  /* What the pages and the sheets show too. */
+  :is(.jeu, .page, .feuille) {
+    /* Builds: a paper pocket */
+    .bloc::before { inset: 12px 5px 0; border-radius: 12px; box-shadow: var(--ombre-levee); }
+    .valeur { font: 400 34px/.9 var(--police-titre); }
+    .valeur.dix { letter-spacing: -2.2px; }
+    .valeur.dix b, .valeur.dix:not(.fermee) { transform: scaleX(.86); }
+    /* Locked: the value is on a plate pinned at its four corners, it will not change any more. The build can still be taken. */
+    .fermee { border-radius: 5px; background: var(--encre); color: var(--papier); box-shadow: 0 0 0 1.5px var(--papier), 1px 3px 4px 1px var(--ombre); }
+    .fermee b { font-weight: 400; padding-bottom: .06em; }
+    .fermee i { width: 4px; height: 4px; border-radius: 2px; background: #E9C9A0; }
     .fermee i:nth-child(1) { left: 2.5px; top: 2.5px; }
     .fermee i:nth-child(2) { right: 2.5px; top: 2.5px; }
     .fermee i:nth-child(3) { left: 2.5px; bottom: 2.5px; }
     .fermee i:nth-child(4) { right: 2.5px; bottom: 2.5px; }
-    .petite .coin { left: 6px; }
-    .petite .coin svg { margin-top: -7px; }
-    .petite .grande { top: 50px; width: 46px; height: 46px; margin-left: -18px; }
-    .paquet { border-radius: 6px; background: linear-gradient(var(--papier-haut), #FFF3E0); box-shadow: inset 0 0 0 1px var(--papier-bord), 2px 1px 0 #FFF3E0, 2.5px 1.5px 0 .5px var(--papier-bord), 5px 2.5px 0 #F4E3CB, 5.5px 3px 0 .5px var(--papier-bord); color: var(--encre); }
+    .petite .coin { left: 6px; top: 1px; font-size: 38px; }
+    .petite .coin :is(.dix, .as) { font-size: 37px; margin-left: 0; }
+    .petite .coin svg { width: 23px; height: 23px; margin-top: -4px; }
+    .paquet { border-radius: 4px; background: var(--grain), var(--papier); box-shadow: inset 0 0 0 1px var(--papier-bord), 2.5px -1px 0 #F6E6D3, 2.5px -1px 0 1px var(--papier-bord), 5px -2px 0 #F6E6D3, 5px -2px 0 1px var(--papier-bord); color: var(--encre); }
     .paquet svg { width: 14px; height: 14px; }
-    .paquet b { font: var(--tres-gras) 21px/1 var(--police); padding-top: .12em; }
-    .points.au-coin { box-shadow: 0 0 0 1.5px var(--papier); }
-    .medaille { border: 2px solid var(--papier); background: var(--cb); box-shadow: 0 1px 3px var(--ombre); }
-    .medaille.toi { background: var(--moi-fonce); color: var(--papier); font: var(--gras) var(--petit)/18px var(--police); }
+    .paquet b { font: 400 20px/1 var(--police-titre); letter-spacing: -.8px; padding-bottom: .06em; }
+    .points.au-coin { z-index: 1; box-shadow: 0 0 0 1.5px var(--papier); }
+    .medaille { border: 2px solid var(--papier); background: var(--cb); box-shadow: .5px 1.5px 0 #C9A894, 1px 3px 4px var(--ombre); }
+    .medaille.toi { padding: 0 6px; border: 0; border-radius: 5px; background: var(--moi-fonce); color: var(--papier); font: 400 var(--petit)/18px var(--police-titre); }
 
-    /* Cases */
-    .tranche { border-radius: 12px; background: #FFF3E0; box-shadow: 0 0 0 1.5px var(--papier-bord), 2px -2px 0 #FFF3E0, 2px -2px 0 1.5px var(--papier-bord), 4px -4px 0 #FFF3E0, 4px -4px 0 1.5px var(--papier-bord); }
-    .tranche.haute { box-shadow: 0 0 0 1.5px var(--papier-bord), 2px -2px 0 #FFF3E0, 2px -2px 0 1.5px var(--papier-bord), 4px -4px 0 #FFF3E0, 4px -4px 0 1.5px var(--papier-bord), 6px -6px 0 #FFF3E0, 6px -6px 0 1.5px var(--papier-bord), 8px -8px 0 #FFF3E0, 8px -8px 0 1.5px var(--papier-bord); }
-    .nombre { color: var(--encre); font: var(--tres-gras) 20px/1 var(--police); }
-    .nombre b { font-weight: var(--tres-gras); padding-top: .12em; }
-    .plus { padding: 1px 8px 0; border-radius: 13px; background: var(--c); color: var(--encre); font: var(--tres-gras) 18px/23px var(--police); box-shadow: 0 0 0 2px var(--encre); }
+    /* Cases: a paper box, the pile slipped in */
+    .tranche { border-radius: 9px; background: #FBEBD8; box-shadow: 0 0 0 1.7px var(--papier-bord), 2.5px -2.5px 0 #FBEBD8, 2.5px -2.5px 0 1.7px var(--papier-bord), 5px -5px 0 #FBEBD8, 5px -5px 0 1.7px var(--papier-bord); }
+    .tranche.haute { box-shadow: 0 0 0 1.7px var(--papier-bord), 2.5px -2.5px 0 #FBEBD8, 2.5px -2.5px 0 1.7px var(--papier-bord), 5px -5px 0 #FBEBD8, 5px -5px 0 1.7px var(--papier-bord), 7.5px -7.5px 0 #FBEBD8, 7.5px -7.5px 0 1.7px var(--papier-bord), 10px -10px 0 #FBEBD8, 10px -10px 0 1.7px var(--papier-bord); }
+    .nombre { color: var(--encre); font: 400 20px/1 var(--police-titre); }
+    .nombre b { font-weight: 400; padding-bottom: .05em; }
+    .plus { padding: 0 5px 2px; border-radius: 5px; background: var(--c); color: var(--encre); font: 400 17px/23px var(--police-titre); box-shadow: 0 0 0 2px var(--encre), 2px 5px 7px var(--ombre); }
+
+    .mini { margin-top: -1px; }
+    .mini b { padding-bottom: 2px; color: var(--encre); font: 400 17px/1 var(--police-titre); }
+    .jeton { color: var(--sur-etiquette); }
+    .jeton .chiffre { color: var(--encre); font: 400 22px/34px var(--police-titre); }
+    .jeton .points { padding: 2px; border-radius: 9px; box-shadow: 0 0 0 1.5px var(--papier); }
+    .jeton .points svg { width: 12px; height: 12px; }
+    .jeton .qui { padding: 0 4px 1px; border-radius: 5px; background: var(--etiquette); font: 400 var(--moyen)/1.07 var(--police-titre); letter-spacing: -.3px; }
+    .points-bulle { fill: var(--encre); }
+    .trait-bulle { fill: none; stroke: var(--encre); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+    .bulle { padding: 5px 12px 6px; border-radius: 9px; background: var(--papier); color: var(--encre); font: var(--gras) 16px/20px var(--police); box-shadow: var(--tranche-ombre) #C9A894, var(--ombre-levee); }
+    .bulle.gauche::after { left: -12px; top: 9px; border-right-color: var(--papier); }
+    .bulle.droite::after { right: -12px; top: 9px; border-left-color: var(--papier); }
+  }
+
+  .jeu {
+    /* People. Whoever plays has a round of cream paper behind them, cut sharp; you, the pool of the spotlight under your hand. */
+    .siege .ombre { background: radial-gradient(closest-side, rgba(42, 7, 22, .5), rgba(42, 7, 22, .3) 60%, rgba(42, 7, 22, 0)); }
+    .penombre { background: radial-gradient(closest-side, var(--penombre) 72%, var(--penombre-bord)); }
+    .lueur { filter: opacity(.55); }
+    .foyer { clip-path: circle(37px at 50% 50%); background: #FFF6E8; }
+    .foyer-moi { clip-path: circle(37px at 50% 50%); filter: opacity(.3); }
+    .nom { color: var(--sur-etiquette); font-family: var(--police-titre); font-weight: 400; letter-spacing: -.4px; }
+    .nom span { padding: 0 5px 1px; border-radius: 5px; background: var(--etiquette); }
+    .nom .allumee { padding: 1px 7px 2px; border-radius: 6px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 2px var(--encre), 0 0 0 4px var(--action); }
 
     /* What happened */
-    .trace > span { border-radius: var(--rayon-etiquette); background: var(--etiquette); color: var(--sur-etiquette); }
-    .trace.derniere > span { background: var(--papier); color: var(--encre); box-shadow: 0 2px 6px var(--ombre); }
-    .trace > i { border-radius: 10px; background: var(--c); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre); font: var(--gras) var(--petit)/22px var(--police); }
+    .trace { color: var(--sur-etiquette); letter-spacing: -.2px; }
+    .trace > span { border-radius: var(--rayon-etiquette); background: var(--etiquette); }
+    .trace.serree > span { letter-spacing: -.4px; }
+    .trace.derniere > span { background: var(--papier); color: var(--encre); box-shadow: var(--tranche-ombre) #C9A894, 2px 5px 7px var(--ombre); }
+    .trace > i { border-radius: 10px; background: var(--c); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre); font: var(--gras) var(--petit)/20px var(--police); }
     .trace .puce { padding: 0 3px 0 4px; border-radius: 5px; line-height: 1.25; }
     .trace.derniere .puce { background: #FFFDF8; box-shadow: 0 0 0 1px var(--papier-bord); }
     .trace .puce.cerclee { box-shadow: 0 0 0 2px var(--c), 0 0 0 3.5px var(--cb); margin: 0 2px 0 3px; }
-    .mini { margin: -1px 0 0; }
-    .mini b { padding-top: 2px; color: var(--encre); font: var(--tres-gras) 17px/1 var(--police); }
-    .empreinte { padding-top: 2px; border-radius: 15px; background: rgba(30, 10, 18, .42); box-shadow: inset 0 3px 6px rgba(20, 5, 12, .6), 0 1px 0 rgba(255, 215, 180, .22); color: #F6E2CC; font: var(--gras) var(--corps, var(--moyen))/1.14 var(--police); }
-    .volee { padding: 3px 4px 0; letter-spacing: -.2px; text-align: center; border-radius: var(--rayon-etiquette); background: var(--c); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre); font: var(--gras) var(--petit)/1.15 var(--police); }
+    .empreinte { padding-top: 2px; border-radius: 9px; background: color-mix(in srgb, var(--zone-trait) 52%, var(--zone)); box-shadow: inset 1.5px 3px 0 var(--zone-trait), 0 0 0 1px rgba(255, 220, 200, .25); color: #F6DDD2; font: var(--gras) var(--moyen)/1.14 var(--police); }
+    .empreinte b { color: var(--papier); font-family: var(--police-titre); font-weight: 400; }
+    .volee { padding: 2px 5px 1px; border-radius: var(--rayon-etiquette); background: var(--c); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre); font: var(--gras) var(--petit)/1.2 var(--police); }
     .volee .puce { font-size: 1.07em; padding: 0 3px; background: #FFFDF8; margin: 0 2px 0 0; }
-    .explique { padding: 2px 6px 0; border-radius: 15px; background: rgba(30, 10, 18, .62); color: #F6E2CC; font: var(--gras) calc(var(--moyen) * var(--k, 1))/1.14 var(--police); }
+    .explique { padding: 1px 6px; border-radius: 9px; background: color-mix(in srgb, var(--zone-trait) 66%, transparent); color: #F6DDD2; font: var(--gras) calc(var(--moyen) * var(--k, 1))/1.14 var(--police); }
 
     /* Scores, buttons, words */
-    .jeton .chiffre { padding-top: 2px; color: var(--encre); font: var(--tres-gras) 23px/36px var(--police); }
-    .jeton .points { padding: 2px; border-radius: 9px; box-shadow: 0 0 0 1.5px var(--papier); }
-    .jeton .points svg { width: 12px; height: 12px; }
-    .jeton .qui { padding: 0 5px; border-radius: 8px; background: var(--etiquette); color: var(--sur-etiquette); font: var(--gras) var(--moyen)/1.07 var(--police); }
-    .valider > span { padding-top: 3px; font: var(--gras) calc(21px * var(--k, 1))/1 var(--police); }
-    .eteint { background: var(--eteint); color: var(--eteint-texte); box-shadow: inset 0 2px 5px rgba(25, 6, 15, .45), 0 1px 0 rgba(255, 220, 200, .12); }
-    .allume { background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: 0 4px 0 var(--action-tranche), 0 8px 18px rgba(255, 190, 90, .28); }
-    .option { border-radius: 16px; background: var(--eteint); color: var(--papier); box-shadow: inset 0 0 0 2.5px var(--action); font: var(--gras) var(--petit)/1.2 var(--police); letter-spacing: -.35px; }
-    .option .puce { font-size: 1.64em; padding: 2px 6px 0; }
-    .option.premiere .puce, .valider .puce { font-size: 1.28em; padding: 2px 6px 0; }
+    .valider > span { padding-bottom: 2px; font: 400 calc(21px * var(--k, 1))/1 var(--police-titre); }
+    .eteint { background: var(--eteint); color: var(--eteint-texte); box-shadow: inset 1.5px 3.5px 0 rgba(20, 4, 12, .5), 0 0 0 1px rgba(255, 220, 210, .2); }
+    .allume { background: var(--grain), var(--action); color: var(--encre); box-shadow: inset 1px 1.5px 0 rgba(255, 255, 255, .6), .8px 4px 0 var(--action-tranche), 3px 9px 11px var(--ombre); }
+    .option { border-radius: 10px; background: var(--eteint); color: var(--papier); box-shadow: inset 0 0 0 2.5px var(--action); font: var(--gras) var(--petit)/1.2 var(--police); letter-spacing: -.35px; }
+    .option .puce { font-size: 23px; padding: 0 6px 2px; }
     .option .mini { transform: scale(1.28); margin: 3px 0 4px; }
-    .option.premiere { border-radius: var(--rayon-bouton); font-size: 18px; background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: 0 4px 0 var(--action-tranche); }
-    .phrase p { font-weight: 600; }
-    .fond-bulle { fill: var(--papier); }
-    .points-bulle { fill: var(--encre); }
-    .trait-bulle { fill: none; stroke: var(--encre); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-    .lampe::before { background: radial-gradient(closest-side, rgba(255, 206, 120, .5), rgba(255, 190, 100, 0)); }
-    .nom-lampe { padding: 0 6px; border-radius: 8px; background: var(--etiquette); color: var(--sur-etiquette); font: var(--gras) var(--petit)/1.2 var(--police); }
-    .bulle { padding: 5px 12px 6px; border-radius: 15px; background: var(--papier); color: var(--encre); font: var(--gras) 16px/20px var(--police); box-shadow: var(--ombre-levee); }
-    .bulle.gauche::after { left: -12px; top: 9px; border-right-color: var(--papier); }
-    .bulle.droite::after { right: -12px; top: 9px; border-left-color: var(--papier); }
-    .gain { padding: 2px 9px 0; border-radius: 16px; background: var(--points-fond); color: var(--points); font: var(--tres-gras) 20px/27px var(--police); box-shadow: 0 0 0 2px var(--points), var(--ombre-levee); }
-    .gain.court { padding: 1px 6px 0; font-size: 16px; line-height: 20px; }
-    .gain svg { width: 17px; height: 17px; margin-top: -2px; }
-    .fantome::before { box-shadow: 0 0 0 3px var(--papier); }
+    .option.premiere { border-radius: var(--rayon-bouton); font-size: 18px; background: var(--grain), var(--action); color: var(--encre); box-shadow: inset 1px 1.5px 0 rgba(255, 255, 255, .6), .8px 4px 0 var(--action-tranche); }
+    /* The sentence is written on a strip of paper. */
+    .phrase { border-radius: 5px; background: var(--grain), var(--papier); color: var(--encre); box-shadow: var(--tranche-ombre) var(--papier-tranche), 2px 5px 8px var(--ombre); }
+    .phrase p { font-weight: 600; letter-spacing: -.1px; }
+    .phrase .puce { box-shadow: 0 0 0 1.5px var(--papier-bord); }
+    .phrase .croix { background: var(--rouge); color: var(--papier); }
+    .lampe svg { position: relative; }
+/* The hint lights the spotlight: its beam is a light sheet. */
+    .lampe.vive::before { left: 6%; right: -12%; top: 74%; height: 84%; clip-path: polygon(14% 0, 70% 0, 100% 100%, 0 100%); background: linear-gradient(rgba(255, 246, 232, .9), rgba(255, 246, 232, .25)); }
+    .lampe.coupee svg { opacity: .5; }
+    .nom-lampe { padding: 0 6px; border-radius: 5px; background: var(--etiquette); color: var(--sur-etiquette); font: 400 var(--petit)/1.25 var(--police-titre); }
+    .gain { padding: 0 9px 2px; border-radius: 7px; background: var(--points-fond); color: var(--points); font: 400 20px/27px var(--police-titre); box-shadow: 0 0 0 2px var(--points), var(--ombre-levee); }
+    .gain svg { width: 17px; height: 17px; margin-top: 1px; }
+    .fantome::before { border-radius: 10px; box-shadow: 0 0 0 3px var(--papier); }
     .tenue::before { inset: 14px 0 -16px 6px; opacity: .8; }
-    .emportee::before { inset: 0; border-radius: var(--rayon-carte); background: rgba(30, 10, 18, .45); box-shadow: inset 0 0 0 2.5px rgba(255, 240, 220, .35); }
+    .emportee::before { inset: 0; border-radius: var(--rayon-carte); background: rgba(42, 7, 22, .5); box-shadow: inset 0 0 0 2.5px rgba(255, 230, 215, .4); }
   }
 }

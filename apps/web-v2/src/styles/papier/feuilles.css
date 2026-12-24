@@ -1,79 +1,71 @@
-/* "Sous la lampe": what opens. A sheet of thick cream paper, brown ink, the choices in sand. */
+/* "Théâtre de papier", what opens over the game and over the pages: messages, tracker, journal, menu, rules, somebody's
+   sheet. Sheets laid down, buttons cut out of paper. Places and sizes are in src/css/feuilles.css. */
 [data-style='papier'] {
   .voile { background: rgba(24, 9, 18, .3); }
-  .feuille { --sable: #F4E4CF; --encre-douce: #5F4350; padding-top: 4px; padding-left: 14px; padding-right: 14px; border-radius: var(--rayon-feuille) var(--rayon-feuille) 0 0; background: var(--papier); color: var(--encre); box-shadow: 0 -6px 26px rgba(20, 5, 12, .5); }
-  .feuille :focus-visible { outline-color: var(--encre); }
-  .feuille.large { padding-top: 8px; padding-left: 22px; padding-right: 22px; border-radius: var(--rayon-feuille); }
-  .feuille h2 { font: var(--tres-gras) 21px/1.1 var(--police); }
-  .feuille h3 { margin: 8px 0 5px; font: var(--gras) 17px/1.2 var(--police); }
-
-  /* Somebody, a build */
-  .titre-joueur small { font: 600 15px/18px var(--police); color: var(--encre-douce); }
-  .nombres li { padding: 2px 4px 0; border-radius: 11px; background: var(--sable); font: var(--gras) 16px/1 var(--police); }
-  .nombres b { font-size: 21px; font-weight: var(--tres-gras); }
-  .nombres svg { margin-top: -2px; }
-  .nombres .etoile { padding: 0; background: none; color: #8A5A12; }
-  .ligne { font: 600 16px/18px var(--police); }
-  .ligne small { font-size: var(--petit); line-height: 16px; color: var(--encre-douce); }
-  .vignette { border-radius: 8px; box-shadow: 0 0 0 1px var(--papier-bord), 0 2px 5px rgba(60, 30, 20, .25); }
+  .feuille { background: var(--grain), var(--papier); color: var(--encre); border-radius: var(--rayon-feuille) var(--rayon-feuille) 0 0; box-shadow: 0 -2px 0 #C9A894, 0 -8px 20px rgba(35, 4, 22, .5); }
+  .feuille.large { border-radius: var(--rayon-feuille); }
+  .feuille h2 { font: 400 21px/1.15 var(--police-titre); }
+  .feuille h3 { font: 400 18px/1.2 var(--police-titre); }
+  .titre-joueur small { font: var(--gras) 14.5px/18px var(--police); letter-spacing: -.3px; color: #6B4657; }
+  .nombres li { border-radius: 6px; background: #F3DFCB; font: var(--gras) 16px/1 var(--police); }
+  .nombres b { font: 400 20px/1 var(--police-titre); padding-bottom: 2px; }
+  .nombres .etoile { color: #8A5A12; }
+  .ligne { font: var(--gras) 16px/18px var(--police); }
+  .groupes li { border-radius: 7px; background: #F3DFCB; }
+  /* A card seen small, its top half */
+  .vignette { border-radius: 4px; box-shadow: 0 0 0 1px var(--papier-bord), 1px 3px 5px rgba(60, 20, 30, .28); }
   .vignette .recto { border-radius: 14px; }
-  .vignette .coin { font-size: 44px; line-height: 40px; }
+  .vignette .coin { left: 9px; top: 4px; font-size: 43px; line-height: 42px; }
   .vignette .coin .dix { font-size: 42px; margin: 0; }
+  .vignette .coin .as { font-size: 43px; }
+  .vignette .coin svg { width: 30px; height: 30px; margin-top: -2px; }
+  .vignette .coin .points { left: 41px; top: 5px; padding: 3px; margin: 0; }
+  .vignette .coin .points svg { width: 22px; height: 22px; margin: 0; }
   .vignette.joueuse { box-shadow: 0 0 0 2.5px var(--encre), 0 2px 5px rgba(60, 30, 20, .25); }
-  .groupes li { border-radius: 12px; background: var(--sable); }
 
   /* Messages */
-  .a-qui { font: 600 16px/19px var(--police); color: var(--encre-douce); }
+  .a-qui { font: var(--gras) 16px/19px var(--police); color: #6B4657; }
   .a-qui b { color: var(--encre); font-weight: var(--gras); }
-  .consignes button { padding: 4px 14px 3px 12px; border-radius: 16px; background: var(--sable); box-shadow: inset 0 -2.5px 0 #E3CBAC; }
-  .consignes b { font: var(--gras) 18px/21px var(--police); }
-  .consignes small { font: 600 15px/18px var(--police); color: var(--encre-douce); }
+  .consignes button { padding: 3px 14px 4px 12px; border-radius: 8px; background: #F3DFCB; box-shadow: inset 0 -2.5px 0 #D5BCA6; }
+  .consignes b { font: 400 18px/22px var(--police-titre); }
+  .consignes small { font: var(--gras) 15px/18px var(--police); color: #6B4657; }
   .consignes [aria-pressed='true'] { box-shadow: inset 0 0 0 3.5px var(--encre); }
-  .repliques button { padding: 2px 4px 0; border-radius: 16px 16px 16px 5px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--papier-bord); font: var(--gras) 16px/18px var(--police); }
+  .repliques button { padding: 0 2px; border-radius: 11px 11px 11px 3px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--papier-bord); font: var(--gras) 16px/18px var(--police); letter-spacing: -.3px; }
 
-  /* Card counter */
-  .mention { font: 600 16px/20px var(--police); color: var(--encre-douce); }
-  .restantes li { padding: 6px 0 7px; border-radius: 13px; background: var(--sable); }
-  .restantes b { font: var(--tres-gras) 25px/26px var(--police); }
+  /* Tracker */
+  .mention { font: var(--gras) 16px/20px var(--police); color: #6B4657; }
+  .restantes li { border-radius: 7px; background: #F3DFCB; }
+  .restantes b { font: 400 25px/26px var(--police-titre); }
   .restantes .rouge { color: var(--rouge); }
-  .restantes .vue-deja { opacity: .16; }
 
   /* Journal */
-  .journal li { padding: 7px 4px 6px; border-top: 1.5px solid #EAD8C0; font: 600 17px/23px var(--police); }
-  .journal li .medaille.toi { font-size: 15px; }
-  .journal .dernier { border: 0; padding: 28px 12px 9px; border-radius: 15px; background: var(--sable); }
-  .journal .dernier::before { font: var(--gras) 15px/18px var(--police); color: var(--encre-douce); }
-  .journal .dernier + li { border-top-color: transparent; }
-  .journal .donne { font: var(--gras) 15px/18px var(--police); color: var(--encre-douce); }
-  .feuille .puce { background: #fff; box-shadow: 0 0 0 1px var(--papier-bord); }
-  .journal .puce { margin: 0 1px; }
+  .journal li { font: var(--gras) 17px/23px var(--police); border-top: 1.5px solid #E9CFB8; }
+  .journal .dernier { border: 0; border-radius: 8px; background: #F3DFCB; }
+  .journal .dernier::before { font: var(--gras) 15px/18px var(--police); color: #6B4657; }
+  .journal .puce { background: #fff; box-shadow: 0 0 0 1px var(--papier-bord); margin: 0 1px; }
 
-  /* To choose */
-  .vues button { font: var(--gras) 15px/18px var(--police); letter-spacing: -.3px; }
-  .vue { border-radius: 13px; box-shadow: 0 0 0 1.5px rgba(60, 30, 40, .45); }
-  .vues [aria-checked='true'] .vue { box-shadow: 0 0 0 2px var(--autour, var(--papier)), 0 0 0 5.5px var(--choisi, var(--encre)); }
-  .vues [aria-checked='true'] .vue::after { background: var(--encre) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.8l4 4L18 8.5' fill='none' stroke='%23FFCF6B' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); box-shadow: 0 0 0 1.5px var(--papier); }
-  .segments { padding: 3px; border-radius: 16px; background: var(--sable, #F4E4CF); }
-  .segments button { padding: 2px 6px 0; border-radius: 13px; font: var(--gras) 16px/18px var(--police); }
-  .feuille .segments [aria-checked='true'] { background: var(--encre); color: var(--papier); }
-  .bascule { padding: 0 12px 0 15px; border-radius: 16px; font: var(--gras) 17px/1.1 var(--police); }
-  .feuille .bascule { background: var(--sable); }
+  /* To choose: pictures, segments, switches */
+  .vues button { font: var(--gras) 15px/18px var(--police); letter-spacing: -.4px; }
+  .vue { border-radius: 7px; box-shadow: 0 0 0 1.5px rgba(60, 30, 40, .45), 1px 4px 6px rgba(60, 20, 30, .3); }
+  .vues [aria-checked='true'] .vue { box-shadow: 0 0 0 2px var(--papier), 0 0 0 5.5px var(--encre); }
+  .vues [aria-checked='true'] .vue::after { background: var(--encre) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.800l4 4L18 8.500' fill='none' stroke='%23FFC857' stroke-width='3.400' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); box-shadow: 0 0 0 1.5px var(--papier); }
+  .segments { border-radius: 10px; background: #F3DFCB; }
+  .segments button { border-radius: 7px; font: var(--gras) 16px/18px var(--police); }
+  .segments [aria-checked='true'] { background: var(--encre); color: var(--papier); }
+  .bascule { border-radius: 10px; background: #F3DFCB; font: var(--gras) 17px/1 var(--police); }
   .bascule i { background: #8D7567; }
   .bascule i::after { background: var(--papier); }
-  .feuille .bascule[aria-checked='true'] i { background: var(--encre); }
+  .bascule[aria-checked='true'] i { background: var(--encre); }
   .ligne-choix { font: var(--gras) 17px/1 var(--police); }
-  .liens button, .quitter { padding: 2px 13px 0; border-radius: 16px; box-shadow: inset 0 0 0 1.5px var(--papier-bord); font: var(--gras) 17px/1.05 var(--police); }
-  .quitter small { font: 600 15px/18px var(--police); color: var(--encre-douce); }
+  .liens button, .quitter { border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--papier-bord); font: var(--gras) 17px/1 var(--police); }
+  .quitter small { font: var(--gras) 15px/18px var(--police); color: #6B4657; }
 
   /* Rules */
-  .liste-regles h3 { margin: 0 0 4px; font: var(--tres-gras) 20px/1.2 var(--police); }
-  .liste-regles :is(p, li, th, td) { font: 600 17px/24px var(--police); }
-  .image-regle { border-radius: 16px; background: var(--zone); color: var(--papier); }
-  .image-regle em { font: var(--tres-gras) 25px/1 var(--police); }
-  .fleche-image { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 24'%3E%3Cpath d='M3 12h18M14 5l7 7-7 7' fill='none' stroke='%23FFF8EC' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-  .place-vide { border-radius: 9px; border: 2.5px dashed var(--papier); opacity: .8; }
-  .touches kbd { padding: 2px 7px 0; border-radius: 7px; background: var(--sable); font: var(--gras) 15px/22px var(--police); }
-
-  /* A computer */
-  .large :is(.vues button, .segments button, .repliques button, .nombres li, .ligne, .ligne small, .titre-joueur small, .a-qui, .mention, .consignes small, .quitter small, .bascule, .journal .dernier::before, .touches kbd) { font-size: 18px; line-height: 21px; }
+  .liste-regles h3 { font: 400 20px/1.2 var(--police-titre); }
+  .liste-regles :is(p, li) { font: var(--gras) 17px/24px var(--police); }
+  .liste-regles .puce { background: #fff; box-shadow: 0 0 0 1px var(--papier-bord); }
+  .image-regle { border-radius: 8px; background: var(--grain), var(--zone); box-shadow: inset 2px 4px 0 var(--zone-trait), 0 0 0 2.5px var(--zone-bord-bas); }
+  .image-regle em { font: 400 25px/1 var(--police-titre); color: var(--papier); }
+  .fleche-image { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 24'%3E%3Cpath d='M3 12h18M14 5l7 7-7 7' fill='none' stroke='%23FFF6E8' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .place-vide { border-radius: 6px; border: 2.5px dashed var(--papier); }
 }

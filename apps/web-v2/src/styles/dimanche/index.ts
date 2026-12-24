@@ -1,4 +1,4 @@
-// "Dimanche midi": PROVISIONAL, the drawings of Sous la lampe until its own come (see STYLES.md).
+// "Dimanche midi": a lunch in broad daylight, a grenadine cloth, a blue place mat, wooden boxes and glazed earthenware.
 import type { Style } from '../contrat.ts';
 import { enseigne, etoiles, recto, verso } from './carte.ts';
 import { buste, perso, poing, visages } from './bustes.ts';
@@ -13,7 +13,7 @@ import './feuilles.css';
 
 const dimanche: Style = {
   nom: 'dimanche',
-  polices: ["600 16px 'Baloo 2'"],
+  polices: ["400 16px 'Dimanche Caprasimo'", "600 16px 'Dimanche Hanken'"],
   recto, verso, enseigne, etoiles,
   perso, poing, buste, visages,
   construction, medaille, mini, PAQUET,

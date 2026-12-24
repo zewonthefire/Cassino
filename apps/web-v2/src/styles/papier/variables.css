@@ -1,53 +1,59 @@
-/* "Sous la lampe": its colours, radii and shadows. Every look sets the same names (STYLES.md); test/couleurs.test.ts
-   reads this file and measures the contrasts. Baloo 2: SIL Open Font License 1.1, public/OFL-Baloo2.txt. */
-@font-face { font-family: 'Baloo 2'; font-weight: 400 800; font-display: block; src: url('./baloo2.woff2') format('woff2'); }
+/* "Théâtre de papier": a little theatre cut out of paper, under a spotlight. Every look sets the same names (STYLES.md);
+   test/couleurs.test.ts reads this file and measures the contrasts.
+   Everything is a sheet: one flat colour, a grain hardly seen, a thread of light at the top left, an edge at the bottom right.
+   Caprasimo and Hanken Grotesk: SIL Open Font License 1.1, public/OFL-Caprasimo.txt and public/OFL-HankenGrotesk.txt. */
+/* Names of their own: another look may bring the same typeface, cut differently. */
+@font-face { font-family: 'Papier Caprasimo'; font-weight: 400 900; font-display: block; src: url('./caprasimo.woff2') format('woff2'); }
+@font-face { font-family: 'Papier Hanken'; font-weight: 100 900; font-display: block; src: url('./hanken.woff2') format('woff2'); }
 
 [data-style='papier'], [data-style='papier'] [data-table='grenadine'] {
-  /* The room and the table */
-  --piece: #2B1624; /* behind everything */
-  --piece-haut: #4A2B40; --piece-milieu: #38202F; /* the wall, from top to bottom */
-  --table: #6B2439; --table-bas: #4B1627; /* the cloth; darker under the sentence and the hand */
-  --table-tranche: #4B1B2B; --table-motif: #FFD9C2; --table-lisere: #F2B8A0;
-  /* The play area: always there, even empty */
-  --zone-clair: #80503A; --zone: #693E2D; --zone-sombre: #553024; /* its ground, from the middle to the edges */
-  --zone-bord-haut: #F3CFA6; --zone-bord-bas: #DDA978; --zone-bord-tranche: #9A6A45; /* its rim: 3:1 at least on both sides */
-  --zone-trait: #2B0F1C;
+  /* The house and the table */
+  --piece: #351426; /* behind everything */
+  --piece-haut: #4A2239; --piece-milieu: #3F1B30; /* the house; the folds of the curtain take --piece-haut */
+  --sur-piece: #FFF6E8; --sur-piece-doux: #EBCBD0; /* words on the house */
+  --table: #97394E; --table-bas: #7E2B41; /* the sheet of the table; darker under the sentence and the hand */
+  --table-tranche: #5A1D30; --table-motif: #FFFFFF; --table-lisere: #F0B7AC;
+  /* The play area: a window cut in the table. Always there, even empty */
+  --zone-clair: #7A2A42; --zone: #72253C; --zone-sombre: #641D33; /* the sheet below */
+  --zone-bord-haut: #F8E6D0; --zone-bord-bas: #EFD5BB; --zone-bord-tranche: #A9796B; /* its cut edge: 3:1 at least on both sides */
+  --zone-trait: #2A0716; /* the shadow that falls on the sheet below */
   /* The card */
-  --papier: #FFF8EC; --papier-haut: #FFFCF5; --papier-bas: #FAEBD6; --papier-tranche: #D9BFA3; --papier-bord: #A98A74;
-  --encre: #3A1F2C; --rouge: #9C1F18;
-  --papier-eteint: #D8CCBF; --encre-eteinte: #33182A; --rouge-eteint: #74100F; /* a card in the half-light: 7:1 holds */
-  --dos: #2F5566; --dos-motif: #8FB9C2;
+  --papier: #FFF6E8; --papier-haut: #FFF9EF; --papier-bas: #FBEBD8; --papier-tranche: #D5BCA6; --papier-bord: #9A736A;
+  --encre: #33182A; --rouge: #A1231A;
+  --papier-eteint: #DACBC2; --encre-eteinte: #33182A; --rouge-eteint: #690B0B; /* a card in the half-light: 7:1 holds */
+  --dos: #5C3A6B; --dos-motif: #8D7098;
   /* To act, to count */
-  --action: #FFCF6B; --action-haut: #FFD983; --action-bas: #FFC858; --action-tranche: #C78A35; /* only for: possible, chosen, confirm, can take */
-  --points: #FFCF6B; --points-fond: #4A2233; /* the star: what is worth a point */
-  --eteint: #4B1D2D; --eteint-texte: #EBCFC4; /* a button with nothing to do yet */
-  --etiquette: rgba(30, 12, 24, .78); --sur-etiquette: #FFF8EC; /* behind names and traces, and their words */
-  --sur-piece: #FFF8EC; --sur-piece-doux: #EBCFC4; /* text on the room, and quiet text there: dark on a light wall */
-  --doux: #EBCFC4; /* quiet text on the table */
-  /* The light on whoever plays: red, green, blue, since the round spots are drawn once */
-  --lumiere: 255, 206, 128; --lueur: 255, 140, 88;
-  --penombre: rgba(56, 30, 48, .5); --penombre-bord: rgba(56, 30, 48, 0);
-  --ombre: rgba(32, 8, 20, .5);
+  --action: #FFC857; --action-haut: #FFD377; --action-bas: #FFC857; --action-tranche: #B87A24; /* only for: possible, chosen, confirm, can take */
+  --points: #FFC857; --points-fond: #4A1F38; /* the star: what is worth a point */
+  --eteint: #3B1429; --eteint-texte: #EBCBD0; /* a button with nothing to do yet */
+  --etiquette: #3E1930; --sur-etiquette: #FFF6E8; /* behind names and traces */
+  --doux: #F3D9DA; /* quiet text on the table */
+  /* The light on whoever plays: red, green, blue, since the round spots are drawn once, then cut sharp */
+  --lumiere: 255, 246, 232; --lueur: 236, 128, 122;
+  --penombre: rgba(58, 20, 46, .46); --penombre-bord: rgba(58, 20, 46, 0);
+  --ombre: rgba(35, 4, 22, .42);
   /* Each one's colour: the ground, then its dark edge */
-  --moi: #F0D9BC; --moi-bord: #B98F6B; --moi-fonce: #7A5638;
-  --nuage: #F9C3DD; --nuage-bord: #B9638F; --gourmand: #AEDAE9; --gourmand-bord: #4F92AC; --virgule: #DACCF2; --virgule-bord: #8E74BE;
-  --malice: #FCBDAC; --malice-bord: #C55F4D; --legende: #B5E3D8; --legende-bord: #46907F; --enigme: #D8E6A4; --enigme-bord: #7F8F3C;
+  --moi: #B0D494; --moi-bord: #6B9552; --moi-fonce: #41601F;
+  --nuage: #F5B5D1; --nuage-bord: #B05385; --gourmand: #9CD0E2; --gourmand-bord: #437F98; --virgule: #CDB9EC; --virgule-bord: #8467B8;
+  --malice: #F79A84; --malice-bord: #B34E3B; --legende: #98D8CE; --legende-bord: #3C8573; --enigme: #E0DF86; --enigme-bord: #86852E;
   --bis: #E6E4EC; --bis-bord: #8B8798; /* the same character a second time; the third one borrows a free colour */
-  /* Writing: to read; for ranks, figures, buttons and titles */
-  --police: 'Baloo 2', sans-serif; --police-titre: 'Baloo 2', sans-serif; --gras: 700; --tres-gras: 800; --gras-titre: 800;
-  --rayon-carte: 12px; --rayon-bouton: 27px; --rayon-feuille: 22px; --rayon-etiquette: 9px;
-  --ombre-posee: 0 5px 13px var(--ombre); --ombre-levee: 0 4px 12px var(--ombre);
+  /* Writing: Hanken Grotesk to read; titles, names and figures in Caprasimo, which has only one weight */
+  --police: 'Papier Hanken', sans-serif; --police-titre: 'Papier Caprasimo', 'Papier Hanken', serif; --gras: 600; --tres-gras: 400; --gras-titre: 400;
+  --rayon-carte: 9px; --rayon-bouton: 14px; --rayon-feuille: 14px; --rayon-etiquette: 6px;
+  --ombre-posee: 2px 5px 9px var(--ombre); --ombre-levee: 2px 5px 10px var(--ombre);
+  --grain: url('./grain.webp'); /* a 192 px tile of paper, over every large sheet */
+  --tranche-ombre: .6px 2px 0; /* the thickness of a sheet: the light comes from the top left */
 }
 /* The two other tables: these variables change, and the material in table.ts; places and cards stay the same. */
-[data-style='papier'][data-table='vert'], [data-style='papier'] [data-table='vert'] { /* mahogany, felt, brass */
-  --piece: #17211F; --piece-haut: #2C403C; --piece-milieu: #202F2C; --penombre: rgba(24, 42, 38, .5); --penombre-bord: rgba(24, 42, 38, 0);
-  --table: #5C2C1D; --table-bas: #3E1B11; --table-tranche: #2E130B; --table-motif: #FFC79A; --table-lisere: #E8BE74;
-  --zone-clair: #2C7354; --zone: #1F5B42; --zone-sombre: #174734; --zone-bord-haut: #F0D08E; --zone-bord-bas: #CFA257; --zone-bord-tranche: #8A6530; --zone-trait: #0B2419;
-  --eteint: #33160E; --eteint-texte: #EFD3BE; --points-fond: #2B2019; --doux: #EFD3BE; --sur-piece-doux: #EFD3BE;
+[data-style='papier'][data-table='vert'], [data-style='papier'] [data-table='vert'] { /* mahogany inlay, green paper, a golden thread */
+  --piece: #14231F; --piece-haut: #27423A; --piece-milieu: #1D322C; --sur-piece-doux: #CFE0D6; --penombre: rgba(20, 38, 33, .5); --penombre-bord: rgba(20, 38, 33, 0);
+  --table: #6B3322; --table-bas: #4D2216; --table-tranche: #341509; --table-motif: #FFD3A4; --table-lisere: #EFC88A;
+  --zone-clair: #29684D; --zone: #1F5842; --zone-sombre: #184634; --zone-bord-haut: #F4DDA8; --zone-bord-bas: #E2C084; --zone-bord-tranche: #94713C; --zone-trait: #071F16;
+  --eteint: #2B1710; --eteint-texte: #F0D8C4; --points-fond: #2B2019; --etiquette: #1C2D28; --doux: #F0D8C4;
 }
-[data-style='papier'][data-table='ancienne'], [data-style='papier'] [data-table='ancienne'] { /* old planks, blue canvas, a glass and an ashtray */
-  --piece: #1F1510; --piece-haut: #46332A; --piece-milieu: #33241C; --penombre: rgba(45, 31, 24, .5); --penombre-bord: rgba(45, 31, 24, 0);
-  --table: #75502F; --table-bas: #42291A; --table-tranche: #342012; --table-motif: #FFDDB0; --table-lisere: #F0CFA0;
-  --zone-clair: #3F6470; --zone: #2F4E5A; --zone-sombre: #243F4A; --zone-bord-haut: #EFDDBD; --zone-bord-bas: #CDB490; --zone-bord-tranche: #87704F; --zone-trait: #0F2028;
-  --eteint: #342013; --eteint-texte: #EED8C2; --points-fond: #33241C; --doux: #EED8C2; --sur-piece-doux: #EED8C2;
+[data-style='papier'][data-table='ancienne'], [data-style='papier'] [data-table='ancienne'] { /* brown cardboard planks, stitched blue paper, a glass and an ashtray */
+  --piece: #22170F; --piece-haut: #4A3626; --piece-milieu: #36271B; --sur-piece-doux: #E8D6C2; --penombre: rgba(45, 31, 22, .5); --penombre-bord: rgba(45, 31, 22, 0);
+  --table: #7D5533; --table-bas: #5A3A22; --table-tranche: #352010; --table-motif: #FFDDB0; --table-lisere: #F3D5A8;
+  --zone-clair: #3D6274; --zone: #2F5061; --zone-sombre: #25414F; --zone-bord-haut: #F5E6CB; --zone-bord-bas: #E3CDA9; --zone-bord-tranche: #94795A; --zone-trait: #0C1E28;
+  --eteint: #2E1D12; --eteint-texte: #F0DCC6; --points-fond: #33241C; --etiquette: #31231A; --doux: #F6E3CE;
 }
