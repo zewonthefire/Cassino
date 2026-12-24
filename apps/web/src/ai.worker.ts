@@ -1,7 +1,7 @@
 // Bots think here, off the main thread. The worker only ever receives a determinized view:
 // the opponent's hand and the stock re-dealt at random from the unseen cards.
 import { Rng, type Move, type State } from '@kassino/engine';
-import { BEST_WEIGHTS, levelBot, makeBot, masterNet, masterSpec, needsNet, type Level, type MasterNet, type Net } from '@kassino/bots';
+import { BEST_WEIGHTS, levelBot, makeBot, masterNet, masterSpec, needsNet, type Level, type MasterNet, type Net, type Said } from '@kassino/bots';
 import { loadMasterNet } from '@kassino/bots/master-net';
 
 export interface AiRequest {
@@ -10,6 +10,8 @@ export interface AiRequest {
   seat: number;
   level: Level;
   seed: number;
+  /** What the person asked of their computer partner aloud (four players). */
+  said?: Said;
 }
 
 export interface AiAnswer {
@@ -50,15 +52,15 @@ async function network(entry: MasterNet): Promise<Net | null> {
   return got;
 }
 
-async function think({ id, view, seat, level, seed }: AiRequest): Promise<AiAnswer> {
+async function think({ id, view, seat, level, seed, said }: AiRequest): Promise<AiAnswer> {
   const rng = new Rng(seed);
   if (needsNet(level)) {
     const entry = masterNet(view.hands.length, view.rules.preset);
     const net = entry && (await network(entry));
-    if (net) return { id, move: makeBot(masterSpec(entry, net, BEST_WEIGHTS, level === 'deep')).choose(view, seat, rng), level };
+    if (net) return { id, move: makeBot(masterSpec(entry, net, BEST_WEIGHTS, level === 'deep')).choose(view, seat, rng, said), level };
     level = 'sharp';
   }
-  return { id, move: levelBot(level, view.hands.length).choose(view, seat, rng), level };
+  return { id, move: levelBot(level, view.hands.length).choose(view, seat, rng, said), level };
 }
 
 self.onmessage = async (e: MessageEvent<AiRequest>) => {

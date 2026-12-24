@@ -702,6 +702,24 @@ button.card {
   box-shadow: inset 0 0 0 3px rgba(127, 209, 255, 0.6), inset 0 0 30px rgba(0, 0, 0, 0.35);
 }
 
+/* What your computer partner was asked to do (four players) */
+.chip.order {
+  color: inherit;
+  font-weight: 600;
+  min-height: 32px;
+}
+.talk-picks.orders {
+  margin-bottom: 0.8rem;
+}
+.orders .pick small {
+  display: block;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.orders .pick:disabled {
+  opacity: 0.45;
+}
+
 /* Turn in progress */
 .turn .steps {
   display: flex;

@@ -1,5 +1,5 @@
 import { determinize, Rng, type Move, type State } from '@kassino/engine';
-import { levelBot, needsNet, type Level } from '@kassino/bots';
+import { levelBot, needsNet, type Level, type Said } from '@kassino/bots';
 import type { AiAnswer, AiRequest } from '../ai.worker.ts';
 
 export interface BotMove {
@@ -17,9 +17,9 @@ function answerHere(id: number): void {
   const p = pending.get(id);
   if (!p) return;
   pending.delete(id);
-  const { view, seat, seed } = p.req;
+  const { view, seat, seed, said } = p.req;
   const level = needsNet(p.req.level) ? 'sharp' : p.req.level;
-  p.done({ move: levelBot(level, view.hands.length).choose(view, seat, new Rng(seed)), level });
+  p.done({ move: levelBot(level, view.hands.length).choose(view, seat, new Rng(seed), said), level });
 }
 
 function getWorker(): Worker {
@@ -43,12 +43,15 @@ function getWorker(): Worker {
   return worker;
 }
 
-/** Asks a bot for a move. The real state never leaves this thread; the worker gets a determinized view. */
-export function askBot(real: State, level: Level, seed: number): Promise<BotMove> {
+/**
+ * Asks a bot for a move. The real state never leaves this thread; the worker gets a determinized view.
+ * `said`: what the person asked of their computer partner aloud; every computer at the table hears it.
+ */
+export function askBot(real: State, level: Level, seed: number, said?: Said): Promise<BotMove> {
   const seat = real.toMove;
   const view = determinize(real, seat, new Rng(seed ^ 0x9e3779b9));
   const id = nextId++;
-  const req: AiRequest = { id, view, seat, level, seed };
+  const req: AiRequest = { id, view, seat, level, seed, said };
   return new Promise((done) => {
     pending.set(id, { req, done });
     getWorker().postMessage(req);

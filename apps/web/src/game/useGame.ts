@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apply, clone, dealFromDeck, fullDeck, legalMovesExhaustive, makeRules, exactMoveKey, mix, Rng, scoreDetail, teamOf, type Move, type State } from '@kassino/engine';
-import { levelFor, type Level } from '@kassino/bots';
+import { levelFor, type Level, type Order } from '@kassino/bots';
 import { askBot } from './ai.ts';
 
 export type Mode = 'solo' | 'local';
@@ -48,6 +48,9 @@ export interface GameView {
   pending: Move | null;
   play: (m: Move) => boolean;
   restart: () => void;
+  /** Four players: what the computer partner was asked to do and still follows. */
+  order: Order | null;
+  setOrder: (o: Order | null) => void;
   legal: Move[];
 }
 
@@ -83,6 +86,21 @@ const botDelay = (m: Move) => (m.type === 'discard' ? 450 : 750);
 /** How long the computer's move stays lit before it is played. */
 const SHOW_MOVE = 900;
 
+/**
+ * What remains of an order after a move: "take it" is for the partner's next move, "leave it" lasts as long as the
+ * person's build, "protect the points" until the game ends.
+ */
+export function orderAfter(order: Order | null, before: State, after: State, you: number): Order | null {
+  if (!order || after.done) return null;
+  if (order === 'take' && before.toMove !== you && teamOf(before, before.toMove) === teamOf(before, you)) return null;
+  if (order === 'leave' && !after.builds.some((b) => b.owner === you)) return null;
+  return order;
+}
+
+/** Can this order be given now? "Leave it" needs a build of yours, "take it" any build. */
+export const orderFits = (order: Order, s: State, you: number): boolean =>
+  order === 'protect' || (order === 'leave' ? s.builds.some((b) => b.owner === you) : s.builds.length > 0);
+
 export function useGame(cfg: GameConfig): GameView {
   const seedRef = useRef((Math.random() * 2 ** 32) >>> 0);
   // The first leader is random (random first dealer). After that the loser of a game leads.
@@ -94,6 +112,7 @@ export function useGame(cfg: GameConfig): GameView {
   const [pending, setPending] = useState<Move | null>(null);
   const [wins, setWins] = useState<[number, number]>([0, 0]);
   const [level, setLevel] = useState<Level>(() => levelOf(cfg));
+  const [order, setOrder] = useState<Order | null>(null);
   const gameNo = useRef(0);
   const humans = cfg.mode === 'local' ? [0, 1] : [side0Seat];
 
@@ -108,6 +127,7 @@ export function useGame(cfg: GameConfig): GameView {
       if (r !== 0) setWins((w) => (r > 0 ? [w[0] + 1, w[1]] : [w[0], w[1] + 1]));
     }
     setLog((l) => [...l, entry]);
+    setOrder((o) => orderAfter(o, state, next, side0Seat));
     setS(next);
   }, [side0Seat]);
 
@@ -121,6 +141,9 @@ export function useGame(cfg: GameConfig): GameView {
     return true;
   }, [s, humans, thinking, doMove]);
 
+  // Said aloud: the partner follows it, the opponents hear it too. Given while a computer thinks, it makes it think again.
+  const heard = n === 4 && !s.done && s.toMove !== side0Seat ? order : null;
+
   // Bot turns.
   useEffect(() => {
     if (s.done || humans.includes(s.toMove)) return;
@@ -129,7 +152,7 @@ export function useGame(cfg: GameConfig): GameView {
     const started = performance.now();
     const game = gameNo.current;
     // Hashed: with a seed close to the deck's, the first deal the computer imagines looks like the real one.
-    askBot(s, levelOf(cfg), mix(seedRef.current, s.ply, 0xb07)).then(({ move: m, level: played }) => {
+    askBot(s, levelOf(cfg), mix(seedRef.current, s.ply, 0xb07), heard ? { order: heard, by: side0Seat } : undefined).then(({ move: m, level: played }) => {
       if (!cancelled) setLevel(played);
       // Let the cards be dealt before the computer plays its first card of a deal.
       const dealPause = log.length === 0 || log[log.length - 1].secondDeal ? 1500 : 0;
@@ -156,7 +179,7 @@ export function useGame(cfg: GameConfig): GameView {
       setThinking(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s, cfg.level, cfg.mode, side0Seat]);
+  }, [s, cfg.level, cfg.mode, side0Seat, heard]);
 
   const restart = useCallback(() => {
     // Winner deals, so the loser leads (seat 0). On a draw the same side leads again.
@@ -172,10 +195,11 @@ export function useGame(cfg: GameConfig): GameView {
     seedRef.current = (Math.random() * 2 ** 32) >>> 0;
     setSide0Seat(nextSide0);
     setLog([]);
+    setOrder(null);
     setThinking(false);
     setPending(null);
     setS(deal(cfg, seedRef.current));
   }, [cfg, s, side0Seat, n]);
 
-  return { s, log, humans, thinking, level, wins, side0Seat, pending, play, restart, legal };
+  return { s, log, humans, thinking, level, wins, side0Seat, pending, play, restart, legal, order, setOrder };
 }

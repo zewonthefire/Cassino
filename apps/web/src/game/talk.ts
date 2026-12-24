@@ -6,7 +6,8 @@
 // - hint: at 4 players, the computer partner says which build it keeps for the team (public facts only,
 //   never its hand).
 // - announce: a computer lays a card alone as a build and says so (Alex: the build must be announced).
-// Bots never read chat; it changes nothing in their play.
+// Bots never read these phrases. Only the three orders to a computer partner (packages/bots/src/orders.ts) change how
+// computers play: the partner follows them, and the opponents hear them.
 import { takeoverFrom, teamOf, type Move, type State } from '@kassino/engine';
 import { sweptCount } from './narrate.ts';
 
