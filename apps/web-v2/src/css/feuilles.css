@@ -17,6 +17,7 @@
 .titre-joueur small { display: block; }
 .titre-joueur .medaille { position: static; width: 42px; height: 42px; border-radius: 21px; flex: none; }
 .titre-joueur .mini { flex: none; transform: scale(1.4); margin: 0 6px; }
+.titre-joueur .mini b { font-size: calc(17px / var(--z)); }
 .nombres { display: flex; gap: 8px; margin: 2px 0 6px; }
 .nombres li { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; }
 .nombres svg { width: 16px; height: 16px; }
@@ -45,6 +46,7 @@
 .consignes b, .consignes small { display: block; }
 .repliques { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .repliques button { min-height: 48px; text-align: center; }
+html.texte-agrandi .repliques { grid-template-columns: 1fr 1fr; }
 
 /* Card counter */
 .mention { margin-bottom: 9px; }
@@ -101,19 +103,22 @@ html.texte-agrandi .vues button > span:last-child { font-size: 1em; white-space:
 .touches th { width: 128px; white-space: nowrap; }
 .touches kbd { display: inline-block; min-width: 28px; margin-right: 4px; text-align: center; }
 
-/* A computer: windows in the middle of the screen */
+/* A computer: windows in the middle of the screen. The page is drawn at 80 % when it is low: nothing under 60 px to touch
+   nor 17.6 px to read, whatever the look asks for. */
 :root .feuille.large { max-height: calc(100% - 60px); align-self: center; width: 620px; padding-bottom: 22px; }
 :root .feuille.large.menu { width: 520px; }
 :root .feuille.large:is(.messages, .compteur) { width: 560px; }
 :root .feuille.large.regles { width: 720px; height: auto; }
 :root .feuille.large {
-  .rond { width: 57px; height: 57px; }
-  .segments button, .bascule, .liens button, .repliques button { min-height: 57px; }
-  .consignes button, .quitter { min-height: 58px; }
+  .rond { width: 60px; height: 60px; }
+  button { min-height: 60px; }
   .nombres li { min-height: 40px; }
-  .journal li .medaille.toi { width: 46px; }
+  .journal li .medaille.toi { width: 50px; }
   .image-regle { zoom: 1.2; }
+  :is(h3, .liste-regles :is(p, li, th, td), .journal li, .medaille.toi, .liens button, .quitter, .ligne-choix) { font-size: 18px; }
+  :is(.vues button, .nombres li, .ligne, .ligne small, .titre-joueur small, .a-qui, .mention, .consignes small, .quitter small, .journal .donne, .journal .dernier::before, .touches kbd, .repliques button) { font-size: 18px; line-height: 21px; }
 }
+:root .large :is(.vues button, .segments button, .bascule) { font-size: 18px; line-height: 21px; }
 :root .large .vue { height: 70px; }
 @media (prefers-reduced-motion: reduce) {
   .bascule i::after { transition: none; }

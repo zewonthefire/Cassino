@@ -33,9 +33,9 @@
   /* What you choose */
   .fiche { padding: 11px 15px 13px; border-radius: 16px; background: var(--papier); color: var(--encre); box-shadow: 3px 4px 8px rgba(44, 8, 20, .28); }
   .fiche h2 { font: 400 20px/24px var(--police-titre); }
-  .fiche h2 small { margin-left: 6px; font: 600 16px/18px var(--police); color: #5B4650; }
-  .fiche p { font: 500 16px/21px var(--police); color: #47333D; }
-  .fiche .bilan { color: #5B4650; }
+  .fiche h2 small { margin-left: 6px; font: 600 16px/18px var(--police); color: var(--sur-panneau-doux); }
+  .fiche p { font: 500 16px/21px var(--police); color: var(--sur-panneau); }
+  .fiche .bilan { color: var(--sur-panneau-doux); }
   .page .segments, .page .bascule { background: var(--papier); color: var(--encre); }
   .niveaux button { padding: 0 4px 0 6px; border-radius: 14px; background: var(--papier); color: var(--encre); font: var(--gras) 15px/1 var(--police); letter-spacing: -.02em; }
   .niveaux [aria-checked='true'] { background: var(--moi-fonce); color: var(--papier); box-shadow: 0 0 0 2px var(--papier); }
@@ -49,8 +49,8 @@
   .principal { padding: 3px 16px 5px; border-radius: 29px; background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: inset 0 -4px 0 var(--action-tranche); font: 400 21px/24px var(--police-titre); }
   .principal small, .secondaire small { font: 600 15px/17px var(--police); }
   /* A strong level on its way: a light band moves over the lemon. */
-  .jauge { background: #FFF3CF; }
-  .principal.charge { background: #F2B94F; box-shadow: none; }
+  .jauge { background: var(--attente-clair); }
+  .principal.charge { background: var(--attente); box-shadow: none; }
   .principal.charge::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 -4px 0 var(--action-tranche); }
   .secondaire { padding: 2px 16px; border-radius: 26px; background: var(--table-page); color: var(--papier); box-shadow: inset 0 0 0 2px var(--papier); font: 400 18px/21px var(--police-titre); }
   .page.large .secondaire { background: var(--papier); color: var(--encre); box-shadow: inset 0 0 0 2px var(--encre); }
@@ -59,9 +59,9 @@
   .prenoms { position: relative; }
   .page:not(.large) .prenoms::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: 56%; height: 1px; box-shadow: 0 1000px 0 1000px var(--table-page), 0 995px 0 1000px var(--table-tranche); }
   .tete .medaille { border-width: 3px; }
-  .personne input { padding: 0 16px; border-radius: 14px; background: #E4EDF0; box-shadow: inset 0 0 0 1.5px #7E99A6; color: var(--encre); font: 400 20px/1 var(--police-titre); }
+  .personne input { padding: 0 16px; border-radius: 14px; background: var(--papier-creux); box-shadow: inset 0 0 0 1.5px #7E99A6; color: var(--encre); font: 400 20px/1 var(--police-titre); }
   .personne input::placeholder { color: #4C4550; opacity: 1; }
-  .fiche .memes { padding: 8px 12px; border-radius: 11px; background: #E4EDF0; }
+  .fiche .memes { padding: 8px 12px; border-radius: 11px; background: var(--papier-creux); }
   .passage .milieu { color: var(--sur); }
   .passage h1 { font: 400 28px/32px var(--police-titre); }
   .passage p { font: 500 18px/24px var(--police); }

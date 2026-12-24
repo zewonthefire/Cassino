@@ -28,6 +28,10 @@
   --eteint: #3B1429; --eteint-texte: #EBCBD0; /* a button with nothing to do yet */
   --etiquette: #3E1930; --sur-etiquette: #FFF6E8; /* behind names and traces */
   --doux: #F3D9DA; /* quiet text on the table */
+  /* The pages and the sheets around the game */
+  --panneau: var(--papier); --sur-panneau: #6B4657; --sur-panneau-doux: #6B4657; /* a panel on a page, its words, its quiet words */
+  --papier-creux: #F3DFCB; --encre-douce: #6B4657; /* a row set in a sheet of paper; quiet words on both */
+  --attente: #F0B64C; --attente-clair: #FFF0C4; /* the main button while a strong level is on its way: what is left, what is there */
   /* The light on whoever plays: red, green, blue, since the round spots are drawn once, then cut sharp */
   --lumiere: 255, 246, 232; --lueur: 236, 128, 122;
   --penombre: rgba(58, 20, 46, .46); --penombre-bord: rgba(58, 20, 46, 0);

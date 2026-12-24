@@ -24,6 +24,10 @@
   --etiquette: rgba(30, 12, 24, .78); --sur-etiquette: #FFF8EC; /* behind names and traces, and their words */
   --sur-piece: #FFF8EC; --sur-piece-doux: #EBCFC4; /* text on the room, and quiet text there: dark on a light wall */
   --doux: #EBCFC4; /* quiet text on the table */
+  /* The pages and the sheets around the game */
+  --panneau: rgba(20, 8, 15, .38); --sur-panneau: #F7E7D8; --sur-panneau-doux: #F1D9C6; /* a panel on a page, its words, its quiet words */
+  --papier-creux: #F4E4CF; --encre-douce: #5F4350; /* a row set in a sheet of paper; quiet words on both */
+  --attente: #F0B64C; --attente-clair: #FFF0C4; /* the main button while a strong level is on its way: what is left, what is there */
   /* The light on whoever plays: red, green, blue, since the round spots are drawn once */
   --lumiere: 255, 206, 128; --lueur: 255, 140, 88;
   --penombre: rgba(56, 30, 48, .5); --penombre-bord: rgba(56, 30, 48, 0);

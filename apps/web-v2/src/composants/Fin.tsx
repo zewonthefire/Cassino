@@ -188,7 +188,7 @@ export function Fin({ g: ended, t, table, speed, record, onAgain, onHome }: Prop
                     <span className={`jeton de-${x.cle}`}>
                       <Dessin html={jeton(x.camp)} />
                       <b className="chiffre">{soFar(i)}</b>
-                      <span className="qui">{x.name}</span>
+                      <span className="qui" {...(players === 3 && { 'data-ajuste': 'noms', 'data-pousse': true })}>{x.name}</span>
                     </span>
                   </th>,
                 ])}
