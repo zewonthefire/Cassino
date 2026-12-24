@@ -29,7 +29,7 @@ import { Dire } from './Dire.tsx';
 import { Fond } from './Fond.tsx';
 import { Haut, scoresOf, type Points } from './Haut.tsx';
 import { Hand } from './Main.tsx';
-import { BuildSheet, Counter, Journal, Menu, Rules, Sheet } from './Panneaux.tsx';
+import { BuildSheet, Counter, Journal, Menu, PlayerSheet, Rules, Sheet } from './Panneaux.tsx';
 import { Phrase } from './Phrase.tsx';
 import { Bulle, Pieces, Sieges, campDe, cleDe, type Ecart, type PileView, type Trace } from './Sieges.tsx';
 import { Table, cardsIn, rangees, type ItemState } from './Table.tsx';
@@ -62,7 +62,7 @@ interface Screen {
 type Says = ({ kind: 'dit'; q: Quick; seat: number } | { kind: 'understood'; seat: number } | { kind: 'coup' | 'line' | 'cry' | 'announce'; i: number; seat: number } | { kind: 'start'; seat: number } | { kind: 'reply'; q: ReplyKind; pick: number; seat: number }) | null;
 /** A sentence kept as a function, so that changing the language changes it too. */
 type Line = (lang: Settings['lang']) => string[];
-type Panel = 'menu' | 'journal' | 'rules' | 'counter' | { build: Build } | null;
+type Panel = 'menu' | 'journal' | 'rules' | 'counter' | { build: Build } | { seat: number } | null;
 
 export function Partie({ game, fresh, speed, settings, setSettings, touches, answers, onHome, onEnd, pass, told: saidBefore, onMoved }: PartieProps) {
   const t = TEXTS[settings.lang];
@@ -123,6 +123,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const [gains, setGains] = useState<{ ecarts: Ecart[]; points: Points[] }>({ ecarts: [], points: [] });
   const [panel, setPanel] = useState<Panel>(null);
   const openBuild = useCallback((build: Build) => setPanel({ build }), []);
+  const openSeat = useCallback((seat: number) => setPanel({ seat }), []);
   useLayer(onHome, false);
 
   const root = useRef<HTMLDivElement>(null);
@@ -884,7 +885,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
             {/* Before the table in the document: what just happened is read before the cards. */}
             <Phrase g={g} lines={lines} t={t} refused={refused} />
-            <Sieges g={g} seats={seats} t={t} acting={s.done ? null : acting} mood={moodOf} pile={pileOf} lastCapturer={s.lastCapturer} stateOf={stateOf} takeable={takeable} traces={bubble && says ? traces.filter((x) => x.seat !== says.seat) : traces} ecarts={gains.ecarts} stay={touching} busy={faces.length > 1} onItem={onItem} />
+            <Sieges g={g} seats={seats} t={t} acting={s.done ? null : acting} mood={moodOf} pile={pileOf} lastCapturer={s.lastCapturer} stateOf={stateOf} takeable={takeable} traces={bubble && says ? traces.filter((x) => x.seat !== says.seat) : traces} ecarts={gains.ecarts} stay={touching} busy={faces.length > 1} onItem={onItem} onOpen={openSeat} />
 
             <section className="table" style={{ left: g.zone.x, top: g.zone.y, width: g.zone.w, height: g.zone.h }} aria-label={round ? t.tableRound : t.table} onClick={() => phase === 'moving' && stage.current?.hurry()}>
               <div className="repere" style={{ left: -g.zone.x, top: -g.zone.y }}>
@@ -926,7 +927,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
         </div>
       </div>
 
-      {typeof panel === 'object' && panel && <BuildSheet b={panel.build} seats={seats} t={t} low={g.feuille.y} onClose={() => setPanel(null)} />}
+      {typeof panel === 'object' && panel && ('build' in panel ? <BuildSheet b={panel.build} seats={seats} t={t} low={g.feuille.y} onClose={() => setPanel(null)} /> : <PlayerSheet g={screen.g} seat={panel.seat} seats={seats} t={t} low={g.feuille.y} onClose={() => setPanel(null)} />)}
       {typeof panel === 'string' && (
         <Sheet key={panel} title={titles[panel]} kind={panel === 'rules' ? 'regles' : panel === 'counter' ? 'compteur' : panel} t={t} onClose={() => setPanel(null)}>
           {sheet}
