@@ -97,7 +97,8 @@ function Nom({ g, place, name, lit, on, help }: { g: Geometrie; place: Place; na
     const lamp = place === 'face' && !g.grand ? el.closest('.jeu')!.querySelector<HTMLElement>('.nom-lampe') : null;
     const beside = lamp && y + wide.offsetHeight > Number(lamp.dataset.haut) && y < Number(lamp.dataset.haut) + lamp.offsetHeight;
     el.style.left = `${Math.max(half, Math.min((p as { x: number }).x, (beside ? Number(lamp.dataset.bord) - 2 : g.W) - half))}px`;
-  }, [g, place, right, name, lit, help, style]);
+    // Its turn beginning or ending writes the classes again: the narrow ones are put back.
+  }, [g, place, right, name, lit, on, help, style]);
   return (
     <div data-nom={place} className={`nom${right === null ? '' : ' cale'}${on ? ' vif' : ''}`} ref={box} style={right === null ? undefined : { right: g.W - right }} aria-hidden="true">
       <span>{name}</span>
