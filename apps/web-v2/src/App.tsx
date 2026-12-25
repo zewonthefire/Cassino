@@ -5,7 +5,7 @@ import { Dessin, Icon } from './composants/dessins.tsx';
 import { MainButton } from './composants/Page.tsx';
 import { Rules, Sheet } from './composants/Panneaux.tsx';
 import { placeOf, placesOf, type Person, type Place, type Players } from './jeu/convives.ts';
-import { levelAt as levelOf, MODES, modeOf, forgetGame, loadGame, loadOpener, loadRecord, loadSettings, modeChosen, onOtherTab, saveGame, saveOpener, saveSettings, type Mode, type Settings } from './jeu/memoire.ts';
+import { levelAt as levelOf, MODES, modeOf, forgetGame, loadGame, loadOpener, loadRecord, loadSettings, loadTurn, modeChosen, onOtherTab, saveGame, saveOpener, saveSettings, saveTurn, type Mode, type Settings } from './jeu/memoire.ts';
 import { newGame, nextSeat, openerOf, restore, seatAfter, seated, type Game } from './jeu/partie.ts';
 import { loadPosition } from './jeu/positions.ts';
 import { warmUp } from './jeu/reseau.ts';
@@ -117,6 +117,8 @@ export function App() {
 
   const mode = modeChosen(settings);
   const saved = useMemo(() => (screen.at === 'home' ? savedGame(mode) : null), [screen, mode]);
+  /** Who the home screen shows for the next game: the same people until another screen is there. */
+  const turn = useMemo(() => loadTurn(), [screen]);
   const showEnd = useCallback((game: Game) => setScreen({ at: 'end', game }), []);
   const goHome = useCallback(() => setScreen(() => ({ ...home(), back: true }) as Screen), []);
   // Another tab played on: the home screen shows the game as it is now.
@@ -130,7 +132,13 @@ export function App() {
     if (game.saved.players === 2) saveOpener(modeOf(game.saved), openerOf(game.saved));
     sit(game, true);
   };
-  const play = (level: string | ((p: Place) => string), players: Players, seat?: number) => deal(newGame({ level, players, preset: settings.preset, seed, seat: players === 2 ? seatAfter(loadOpener('2')) : seat }));
+  const play = (level: string | ((p: Place) => string), players: Players, who: number, seat?: number) => deal(newGame({ level, players, turn: who, preset: settings.preset, seed, seat: players === 2 ? seatAfter(loadOpener('2')) : seat }));
+  // Others of the same levels come next time.
+  const playNew = () => {
+    if (opening) return;
+    saveTurn(turn + 1);
+    play(levelAt, settings.players, turn);
+  };
   // A network takes seconds to load on a slow line: it starts as soon as the character sits down.
   const playHere = (people: Person[]) => deal(newGame({ level: '', preset: settings.preset, seed, seat: 0, people: seated(people, loadOpener('ici')) }));
   const waiting = saved ? [...new Set(saved.saved.levels)].join() : '';
@@ -148,7 +156,7 @@ export function App() {
       <Dessin html={style.visages()} />
       {screen.at === 'home' && (
         <div inert={rules}>
-          <Accueil back={screen.back} settings={shown} setSettings={change} record={loadRecord()} saved={saved} speed={speed} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : play(levelAt, settings.players))} onResume={() => saved && !opening && sit(saved, false)} onRules={() => setRules(true)} />
+          <Accueil back={screen.back} settings={shown} setSettings={change} record={loadRecord()} turn={turn} saved={saved} speed={speed} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : playNew())} onResume={() => saved && !opening && sit(saved, false)} onRules={() => setRules(true)} />
         </div>
       )}
       {screen.at !== 'home' && (!screens || screens === 'failed') && (
@@ -175,10 +183,10 @@ export function App() {
           onHome={() => setScreen({ at: 'home' })}
           onAgain={(level) => {
             if (screen.game.saved.people) return playHere(screen.game.saved.people);
-            const { players, seat, levels } = screen.game.saved;
+            const { players, seat, levels, turn: who = 0 } = screen.game.saved;
             if (level) setSettings({ ...settings, level });
             // The same people keep their places around the person, whoever leads.
-            play(level ?? ((p) => levels.find((_, x) => x !== seat && placeOf(x, seat, players) === p) ?? ''), players, nextSeat(screen.game));
+            play(level ?? ((p) => levels.find((_, x) => x !== seat && placeOf(x, seat, players) === p) ?? ''), players, who, nextSeat(screen.game));
           }}
         />
       )}

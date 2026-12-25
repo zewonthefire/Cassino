@@ -5,7 +5,7 @@ import { useFit } from '../jeu/ajuster.ts';
 import { guestsAt, personAt, personGuest, sameNames, seatAt, tableOf, type Guest, type Place, type Players } from '../jeu/convives.ts';
 import { canSave, cleanName, levelAt as levelOf, recordKey, type Record2, type Settings } from '../jeu/memoire.ts';
 import { rivals, sideOf, type Game } from '../jeu/partie.ts';
-import { linesOf, personaOf } from '../jeu/personnages.ts';
+import { linesOf, peopleOf, personaOf } from '../jeu/personnages.ts';
 import { useLoad } from '../jeu/reseau.ts';
 import { TEXTS, type Names, type Texts } from '../textes.ts';
 import { Icon, Medal, Rich, cleOf } from './dessins.tsx';
@@ -36,7 +36,7 @@ function Picker({ preset, players, level, onPick, record, t }: { preset: Preset;
         const p = personaOf(l);
         const r = record[recordKey(2, () => l)];
         return (
-          <button type="button" key={l} role="radio" aria-checked={l === level} tabIndex={l === level ? 0 : -1} className={`de-${cleOf(l)}`} data-niveau={l} onClick={() => onPick(l)} aria-label={`${p.name[t.lang]}, ${p.level[t.lang]}${players > 2 ? '' : `, ${r ? t.record(r.won, r.played) : t.never}`}`}>
+          <button type="button" key={l} role="radio" aria-checked={l === level} tabIndex={l === level ? 0 : -1} className={`de-${cleOf(l)}`} data-niveau={l} onClick={() => onPick(l)} aria-label={`${p.level[t.lang]} : ${peopleOf(l).map((x) => x[t.lang]).join(', ')}${players > 2 ? '' : `, ${r ? t.record(r.won, r.played) : t.never}`}`}>
             <Medal cle={cleOf(l)} t={t} />
             <span>{(p.short ?? p.level)[t.lang]}</span>
           </button>
@@ -79,6 +79,8 @@ interface Props {
   settings: Settings;
   setSettings: (s: Settings) => void;
   record: Record2;
+  /** Which of the three people of each level come to the next game: see guestsAt. */
+  turn: number;
   saved: Game | null;
   speed: number;
   onPlay: () => void;
@@ -88,7 +90,7 @@ interface Props {
   back?: boolean;
 }
 
-export function Accueil({ back, settings, setSettings, record, saved, speed, onPlay, onResume, onRules }: Props) {
+export function Accueil({ back, settings, setSettings, record, turn, saved, speed, onPlay, onResume, onRules }: Props) {
   const root = useRef<HTMLElement>(null);
   const room = useRoom();
   useFit(root);
@@ -104,7 +106,7 @@ export function Accueil({ back, settings, setSettings, record, saved, speed, onP
   const [spot, setSpot] = useState<Place>('droite');
   const at: Place = round ? (players === 3 && spot === 'face' ? 'droite' : spot) : 'face';
   const levelAt = (p: Place) => levelOf(settings, p);
-  const guests = guestsAt(players, levelAt);
+  const guests = guestsAt(players, levelAt, turn);
   const chosen = guests.find((g) => g.place === at)!;
   const p = personaOf(chosen.level);
   const kept = saved ? tableOf(saved.saved) : null;
@@ -199,7 +201,7 @@ export function Accueil({ back, settings, setSettings, record, saved, speed, onP
                 {round && <small> {placeName(chosen)}</small>}
               </h2>
               <p>{p.about[lang]}</p>
-              {score && <p className="bilan">{t.recordAgainst(guests.filter((g) => !round || g.place !== 'face').map((g) => g.name[lang]), players === 4 ? guests.find((g) => g.place === 'face')!.name[lang] : null, score.won, score.played)}</p>}
+              {score && <p className="bilan">{t.recordAgainst(guests.filter((g) => !round || g.place !== 'face').map((g) => personaOf(g.level).level[lang]), players === 4 ? personaOf(levelAt('face')).level[lang] : null, score.won, score.played)}</p>}
             </section>
           )
         )}

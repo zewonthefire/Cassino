@@ -24,6 +24,8 @@ export interface Saved {
   seat: number;
   /** The level of each seat; empty for a person. */
   levels: string[];
+  /** Which of the three people of each level came: see guestsAt in convives.ts. Missing in games saved before they took turns. */
+  turn?: number;
   /** Two people on one phone, by seat. `seat` is then whoever holds it. */
   people?: Person[];
   /** A level could not load and another one played for it: the game does not count. */
@@ -62,12 +64,12 @@ export const freshSeed = () => (Math.random() * 2 ** 32) >>> 0;
 const TEAMS: Record<Players, number[]> = { 2: [0, 1], 3: [0, 1, 2], 4: [0, 1, 0, 1] };
 
 /** `level`: one for everybody, or one for each place around the table. */
-export function newGame(o: { level: string | ((p: Place) => string); players?: Players; preset?: Preset; seed?: number; seat?: number; people?: Person[] }): Game {
+export function newGame(o: { level: string | ((p: Place) => string); players?: Players; preset?: Preset; seed?: number; seat?: number; people?: Person[]; turn?: number }): Game {
   const seed = o.seed ?? freshSeed();
   const players = o.players ?? 2;
   const seat = o.seat ?? (players === 2 ? (seed & 1 ? 0 : 1) : seed % players);
   const levels = TEAMS[players].map((_, x) => (o.people || x === seat ? '' : typeof o.level === 'string' ? o.level : o.level(placeOf(x, seat, players))));
-  const saved: Saved = { v: 1, id: `${Date.now().toString(36)}${freshSeed().toString(36)}`, players, teams: TEAMS[players], seed, seat, levels, preset: o.preset ?? 'khasino', deck: new Rng(seed).shuffle(fullDeck()), moves: [], ...(o.people && { people: o.people }) };
+  const saved: Saved = { v: 1, id: `${Date.now().toString(36)}${freshSeed().toString(36)}`, players, teams: TEAMS[players], seed, seat, levels, preset: o.preset ?? 'khasino', deck: new Rng(seed).shuffle(fullDeck()), moves: [], ...(o.turn && { turn: o.turn }), ...(o.people && { people: o.people }) };
   return restore(saved);
 }
 

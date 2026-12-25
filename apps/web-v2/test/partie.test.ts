@@ -5,7 +5,7 @@ import { Rng, cardName, exactMoveKey, legalMovesExhaustive, mix, parseCards, sco
 import { givenOf, harm, newGame, nextSlot, justAfter, lossesOf, nextSeat, openerOf, places, playOn, playedElsewhere, restore, rewind, resultOf, roundOf, saidTo, seatAfter, seated, showFirst, showNext, sinceMine, type Game, type Result, type Shown } from '../src/jeu/partie.ts';
 import { guestsAt, personGuest, placeOf, placesOf, sameNames, seatAt, tableOf, usualAt, type Place, type Players } from '../src/jeu/convives.ts';
 import { cleanName, recordKey } from '../src/jeu/memoire.ts';
-import { linesOf, repliesOf, type ReplyKind } from '../src/jeu/personnages.ts';
+import { linesOf, peopleOf, repliesOf, type ReplyKind } from '../src/jeu/personnages.ts';
 import { POSITION_NAMES, flaws, loadPosition, scripted } from '../src/jeu/positions.ts';
 import { factsFor } from '../src/jeu/regles.ts';
 import { EMPTY, cardsOf as wonBy, prepare, touchHand, touchItem, whyOf } from '../src/jeu/tour.ts';
@@ -111,7 +111,7 @@ describe('around the table', () => {
     }
   });
 
-  it('gives the same character twice another name and another colour', () => {
+  it('gives the same level twice another name and another colour', () => {
     for (const levels of [['rookie', 'rookie', 'rookie'], ['casual', 'sharp', 'casual'], ['sharp', 'casual', 'sharp'], ['deep', 'deep', 'master']]) {
       const places: Place[] = ['droite', 'face', 'gauche'];
       const guests = guestsAt(4, (p) => levels[places.indexOf(p)]);
@@ -120,7 +120,33 @@ describe('around the table', () => {
       expect(new Set(guests.map((g) => g.name.fr)).size).toBe(3);
       expect(new Set(guests.map((g) => g.name.en)).size).toBe(3);
     }
-    expect(guestsAt(3, () => 'regular').map((g) => g.name)).toEqual([{ fr: 'Virgule', en: 'Digit' }, { fr: 'Virgule bis', en: 'Digit II' }]);
+    expect(guestsAt(3, () => 'regular').map((g) => g.name)).toEqual([{ fr: 'Virgule', en: 'Digit' }, { fr: 'Tiret', en: 'Dash' }]);
+    // Everybody the game can name: a name belongs to one level only, and none is long enough to be cut beside a face.
+    for (const lang of ['fr', 'en'] as const) {
+      const all = LEVELS.flatMap((l) => peopleOf(l).map((x) => x[lang]));
+      expect(new Set(all).size).toBe(3 * LEVELS.length);
+      for (const name of all) expect(name).toMatch(/^\p{L}{4,8}$/u);
+    }
+  });
+
+  it('sends another of the three people of a level at each game, always with the same face, never two of one colour', () => {
+    const colour = (cle: string) => (cle.endsWith('-bis') ? 'bis' : cle === 'malice-ter' ? 'gourmand' : cle.endsWith('-ter') ? 'malice' : cle);
+    const faces = new Map<string, string>();
+    for (const a of LEVELS) {
+      expect([0, 1, 2].map((turn) => guestsAt(2, () => a, turn)[0].name)).toEqual(peopleOf(a));
+      for (const b of LEVELS) for (const c of LEVELS) for (const turn of [0, 1, 2]) {
+        const guests = guestsAt(4, (p) => ({ droite: a, face: b, gauche: c })[p as 'face'], turn);
+        expect(new Set(guests.map((g) => colour(g.cle))).size).toBe(3);
+        for (const g of guests) {
+          expect(peopleOf(g.level)).toContainEqual(g.name);
+          expect(faces.get(g.name.fr) ?? g.cle).toBe(g.cle);
+          faces.set(g.name.fr, g.cle);
+        }
+      }
+    }
+    // Kept with the game: whoever resumes it finds the same people.
+    const g = newGame({ level: 'regular', players: 3, seat: 0, turn: 1 });
+    expect(tableOf(restore(JSON.parse(JSON.stringify(g.saved))).saved).guests.map((x) => x?.name.fr)).toEqual([undefined, 'Tiret', 'Crayon']);
   });
 
   it('two people on one phone: names, the move before, and who leads next', () => {
@@ -287,7 +313,7 @@ describe('words', () => {
         const t = TEXTS[lang];
         const n = g.saved.players;
         const me = (e.seat + 1 + (i % (n - 1))) % n;
-        const names = { me, of: (x: number) => ['Virgule', 'Nuage bis', 'Malice', 'Gourmand'][x] };
+        const names = { me, of: (x: number) => ['Virgule', 'Brume', 'Malice', 'Gourmand'][x] };
         const losses = lossesOf(e, me);
         for (const l of losses) if (l.build !== undefined || l.cards.length) expect(teamOf(e.before, l.from)).not.toBe(teamOf(e.before, e.seat));
         for (const line of [...t.yourTurnAfter(e.before, e.move, names, losses, ([undefined, 'idle', 'first'] as const)[i % 3]), ...t.advice(e.before, e.move, names, whyOf(prepare(e.before), e.move)), ...t.mine(e.before, e.move, { ...names, me: e.seat }), ...t.theirs(e.before, e.move, names), t.bubble(e.before, e.move, names)]) {
@@ -320,7 +346,7 @@ describe('words', () => {
 });
 
 describe('what the reviewers of cycle 4 found', () => {
-  const NAMES = ['Virgule', 'Nuage bis', 'Malice', 'Gourmand'];
+  const NAMES = ['Virgule', 'Brume', 'Malice', 'Gourmand'];
   const result = (mine: number, a: number, b: number): Result => {
     const best = Math.max(mine, a, b);
     return { mine, theirs: Math.max(a, b), rank: 1 + [a, b].filter((x) => x > mine).length, tied: [a, b].includes(mine), won: mine > Math.max(a, b), first: [mine, a, b].flatMap((x, i) => (x === best ? [i] : [])) };
@@ -328,9 +354,9 @@ describe('what the reviewers of cycle 4 found', () => {
 
   it('three players: two leaders level are both named, and a gap is never read as a score', () => {
     const { fr, en } = TEXTS;
-    const both = ['Virgule bis', 'Virgule'];
-    expect(fr.verdict(result(0, 4, 4), 3, both)).toBe('Égalité en tête : Virgule bis et Virgule, 4 points');
-    expect(en.verdict(result(0, 4, 4), 3, ['Digit II', 'Digit'])).toBe('Level at the top: Digit II and Digit, 4 points');
+    const both = ['Tiret', 'Virgule'];
+    expect(fr.verdict(result(0, 4, 4), 3, both)).toBe('Égalité en tête : Tiret et Virgule, 4 points');
+    expect(en.verdict(result(0, 4, 4), 3, ['Dash', 'Digit'])).toBe('Level at the top: Dash and Digit, 4 points');
     expect(fr.rank(result(0, 4, 4), both)).toBe('Troisième : tu as 0 point, les premiers en ont 4.');
     expect(fr.rank(result(0, 7, 0), ['Virgule'])).toBe('Deuxième à égalité : tu as 0 point, le premier en a 7.');
     expect(en.rank(result(3, 4, 0), ['Digit'])).toBe('Second: you have 3 points, the winner has 4.');
@@ -355,7 +381,7 @@ describe('what the reviewers of cycle 4 found', () => {
           const names = { me, of: (x: number) => NAMES[x] };
           const said = me === seat ? t.mine(before, move, names) : [...t.theirs(before, move, names), ...t.yourTurnAfter(before, move, names, lossesOf(e, me)).slice(0, 3)];
           for (const line of said) for (const x of robbed) expect(line).toMatch(x === me ? /de ton tas|t’a volé|te vole|your pile|from you\b/ : new RegExp(NAMES[x]));
-          for (const line of said) expect(line).not.toMatch(/ à (?:Virgule|Nuage bis|Malice|Gourmand) à (?:son|ton) |Tu vole /);
+          for (const line of said) expect(line).not.toMatch(/ à (?:Virgule|Brume|Malice|Gourmand) à (?:son|ton) |Tu vole /);
         }
       }
     }
@@ -386,8 +412,8 @@ describe('what the reviewers of cycle 4 found', () => {
     const { s, answers } = loadPosition('vol-aux-deux')!;
     const m = scripted(s, answers[0])!;
     const said = (lang: 'fr' | 'en') => TEXTS[lang].yourTurnAfter(s, m, { me: 0, of: (x) => NAMES[x] }, lossesOf({ before: s, move: m, seat: 1 }, 0)).at(-1);
-    expect(said('fr')).toBe('Nuage bis t’a volé 10♥ et volé 10♦ à Malice avec 10♠.');
-    expect(said('en')).toBe('Nuage bis stole 10♥ from you and stole 10♦ from Malice with 10♠.');
+    expect(said('fr')).toBe('Brume t’a volé 10♥ et volé 10♦ à Malice avec 10♠.');
+    expect(said('en')).toBe('Brume stole 10♥ from you and stole 10♦ from Malice with 10♠.');
   });
 
   it('the shortest sentence of a build that grows never says that one begins', () => {
@@ -445,7 +471,7 @@ describe('what the reviewers of cycle 4 found', () => {
 });
 
 describe('following a game with several others (cycle 5)', () => {
-  const NAMES = ['Virgule', 'Nuage bis', 'Malice', 'Gourmand'];
+  const NAMES = ['Virgule', 'Brume', 'Malice', 'Gourmand'];
   const names = (g: Game) => ({ me: g.saved.seat, of: (x: number) => NAMES[x] });
 
   it('a move of the round starts with its verb, and never says who holds what now', () => {

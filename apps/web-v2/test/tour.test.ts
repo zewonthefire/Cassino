@@ -162,7 +162,7 @@ describe('the reason of a refusal is the rule that forbids it', () => {
     expect(refused(s, '3D', ['L:5C'])).toMatchObject({ why: 'valueTaken' });
   });
   it('the partner’s build, added up to without the card that takes it', () => {
-    // 3♦, 4♠ and an ace make the 8 of Virgule bis, and there is no 8 in the hand.
+    // 3♦, 4♠ and an ace make the 8 of Tiret, and there is no 8 in the hand.
     for (const keys of [['L:4S', 'L:AH', 'B:8'], ['L:AH', 'L:4S', 'B:8']]) {
       const { s } = loadPosition('quatre-constructions')!;
       const r = refused(s, '3D', keys);

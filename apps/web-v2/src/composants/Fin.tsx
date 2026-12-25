@@ -3,7 +3,7 @@ import { levelsFor } from '@kassino/bots';
 import { POINTS, scoreDetail, teamOf } from '@kassino/engine';
 import { useEffect, useRef, useState } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
-import { personAt, placeOf, seatAt, tableOf } from '../jeu/convives.ts';
+import { guestsAt, personAt, placeOf, seatAt, tableOf } from '../jeu/convives.ts';
 import { forgetGame, modeOf, recordKey, type Record2 } from '../jeu/memoire.ts';
 import { cardsOnly, justAfter, resultOf, rivals, roundOf, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf, type Mood } from '../jeu/personnages.ts';
@@ -136,8 +136,10 @@ export function Fin({ g: ended, t, table, speed, record, onAgain, onHome }: Prop
   const winner = people && r.mine !== r.theirs ? (r.won ? face! : guest) : null;
   const boast = winner && (winner.level[1] === '=' ? linesOf(winner.level.slice(2), t.lang, 'won') : t.pair.won)[g.saved.seed % 2];
   const score = record[recordKey(players, (p) => g.saved.levels[seatAt(p, me, players)])];
-  const rivalNames = players === 3 ? against.map(names.of) : [names.of(against[0])];
-  const mate = partner === null ? null : names.of(partner);
+  // Results are kept by level: whoever came this time, the others of the level share them.
+  const levelName = (seat: number) => personaOf(g.saved.levels[seat]).level[t.lang];
+  const rivalLevels = players === 3 ? against.map(levelName) : [levelName(against[0])];
+  const mateLevel = partner === null ? null : levelName(partner);
   const verdict = face ? t.verdictPair(r.won ? face.name[t.lang] : names.of(against[0]), Math.max(r.mine, r.theirs), Math.min(r.mine, r.theirs)) : t.verdict(r, players, leaders);
   // Read aloud: with several others, their last moves, which no turn of the person's came to tell; who picked the
   // table up at the very end; then the result.
@@ -176,7 +178,7 @@ export function Fin({ g: ended, t, table, speed, record, onAgain, onHome }: Prop
           <Scene w={w} h={h} text={room.text} around={around} table={table} />
           <h1 className="verdict apres" tabIndex={-1} ref={title}>{verdict}</h1>
           {players === 3 && <p className="rang-final apres">{t.rank(r, leaders)}</p>}
-          {score?.beatenBy && score.beatenBy === g.saved.id && <p className="nouveau apres">{t.newBest(rivalNames, mate, r.mine)}</p>}
+          {score?.beatenBy && score.beatenBy === g.saved.id && <p className="nouveau apres">{t.newBest(rivalLevels, mateLevel, r.mine)}</p>}
         </div>
         <div className="cote-choix">
           <table className={players === 3 ? 'trois' : undefined}>
@@ -224,11 +226,11 @@ export function Fin({ g: ended, t, table, speed, record, onAgain, onHome }: Prop
               <Rich text={best ? t.best(t.mine(best.before, best.move, names)[0]) : t.noBest} t={t} />
             </p>
           )}
-          {g.saved.standIn ? <p className="bilan apres">{t.notCounted(names.of(g.saved.absent ?? g.saved.levels.findIndex((x) => x === 'master' || x === 'deep')))}</p> : score && !people && <p className="bilan apres">{t.recordAgainst(rivalNames, mate, score.won, score.played)}</p>}
+          {g.saved.standIn ? <p className="bilan apres">{t.notCounted(names.of(g.saved.absent ?? g.saved.levels.findIndex((x) => x === 'master' || x === 'deep')))}</p> : score && !people && <p className="bilan apres">{t.recordAgainst(rivalLevels, mateLevel, score.won, score.played)}</p>}
         </div>
         <footer>
           <MainButton onClick={() => onAgain()}>{!duel || people ? t.againTable : t.again(names.of(against[0]))}</MainButton>
-          {above ? <OtherButton onClick={() => onAgain(above)}>{t.against(personaOf(above).name[t.lang])}</OtherButton> : <OtherButton onClick={onHome}>{duel && !people ? t.changeOne : t.changeTable}</OtherButton>}
+          {above ? <OtherButton onClick={() => onAgain(above)}>{t.against(guestsAt(2, () => above, g.saved.turn)[0].name[t.lang])}</OtherButton> : <OtherButton onClick={onHome}>{duel && !people ? t.changeOne : t.changeTable}</OtherButton>}
         </footer>
         {counting && <div className="passe" onClick={skip} />}
       </main>
