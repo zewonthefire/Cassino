@@ -224,8 +224,8 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
   };
   g.aCote = (bloc, n, k) => {
     if (k < 2 || g.pleine(n)) return bloc;
-    const fin = z.x + z.w - pad - (k * CW * g.prises.moi.s + 2 * (k - 1) + L(12, 16, 16)), w = borne(fin - bloc.x, Math.min(bloc.w, 150), bloc.w);
-    // Under 150 px wide a build no longer shows its cards: it moves aside instead, as far as the edge of the board.
+    const fin = z.x + z.w - pad - (k * CW * g.prises.moi.s + 2 * (k - 1) + L(12, 16, 16)), w = borne(fin - bloc.x, Math.min(bloc.w, 151), bloc.w);
+    // Up to 150 px wide a build no longer shows its cards: it moves aside instead, as far as the edge of the board.
     return { ...bloc, w, x: Math.min(bloc.x, Math.max(z.x + pad, fin - w)) };
   };
   // The hand: a gentle fan up to seven cards; past that, on a phone, two straight rows. Cards are always whole, 84 by 118.

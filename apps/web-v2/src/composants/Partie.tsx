@@ -763,6 +763,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const drawn = view ?? frozen;
   const stateOf = (k: string): ItemState => (drawn?.done.has(k) ? 'done' : help && view?.possible.has(k) ? 'possible' : '');
   const composed = !!position && (turn.card !== null || turn.touched.length > 0);
+  /** The tabs of the hand are out, until the first touch. */
+  const tabsOut = composed ? null : tabs;
   const coming = slow !== null && load?.state === 'loading';
   // Before the first touch everything that can be taken has its tab; after it, what goes with the cards chosen lights up.
   const takeables = useMemo(() => (position && help ? takeableOf(position) : null), [position, help]);
@@ -898,7 +900,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   return (
     <div className={`partie${wide ? ' large' : ''}`} ref={root} onKeyDown={onKey} onFocus={onFocus}>
       <div className="cadre" style={{ width: frame.W * frame.z, height: frame.H * frame.z }}>
-        <div className={`jeu${wide ? ' grand' : ''}${players === 2 ? ' a-deux' : ''}${acting === me ? ' a-moi' : ''}${touchedYet ? '' : ' eveil'}`} style={{ width: frame.W, height: frame.H, '--rythme': 1 / pace, transform: frame.z === 1 ? undefined : `scale(${frame.z})` } as CSSProperties}>
+        <div className={`jeu${wide ? ' grand' : ''}${players === 2 ? ' a-deux' : ''}${acting === me ? ' a-moi' : ''}${touchedYet ? '' : ' eveil'}${tabsOut ? ' languettes' : ''}`} style={{ width: frame.W, height: frame.H, '--rythme': 1 / pace, transform: frame.z === 1 ? undefined : `scale(${frame.z})` } as CSSProperties}>
           <Fond g={g} table={settings.table} turn={acting === null || s.done ? null : place(acting)} />
           <main inert={!!panel}>
             <Haut g={g} t={t} help={help} mine={mine} hinted={!!advised} lean={g.lumieres[acting === null || s.done ? 'centre' : place(acting)].a} scores={scoresOf(seats, pointsNow, t)} points={gains.points} own={!!gains.own} onMenu={() => setPanel('menu')} onHint={hint} />
@@ -918,7 +920,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
             <section className={`main${waiting && acting !== me ? ' repos' : ''}`} ref={hand} style={{ left: 0, top: g.mainY, width: g.W, height: g.H - g.mainY }} aria-label={t.yourHand(s.hands[me].length)}>
               <div className="repere" style={{ left: 0, top: -g.mainY }}>
-                <Hand g={g} places={places(screen.g, s, row)} t={t} chosen={turn.card} possible={help && turn.card === null && turn.touched.length && view ? view.hand : null} tabs={turn.card === null && !turn.touched.length ? tabs : null} resting={waiting && acting !== me && turn.card === null} onCard={onHand} />
+                <Hand g={g} places={places(screen.g, s, row)} t={t} chosen={turn.card} possible={help && turn.card === null && turn.touched.length && view ? view.hand : null} tabs={tabsOut} resting={waiting && acting !== me && turn.card === null} onCard={onHand} />
               </div>
             </section>
 

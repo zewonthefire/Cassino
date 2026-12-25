@@ -56,6 +56,28 @@ describe.each(STYLES)('the builds of the look %s', (nom) => {
     expect(seen).toBeGreaterThan(100);
   });
 
+  // Phones between those of the list too: the width left to your build slides with that of the screen.
+  it.each([...WINDOWS, [360, 700], [375, 667], [375, 812], [384, 854]] as const)('%i x %i: the cards of your build stay in sight, whole, while you steal others beside it', async (w, h) => {
+    const { construction, CHIFFRES } = await load();
+    const f = cadre(w, h);
+    for (const n of [2, 3, 4]) {
+      const g = geometrie(f.W, f.H, n, f.grand, f.z);
+      for (const cartes of HANDS) for (const stolen of [1, 2, 3]) {
+        const usual = ajuster(g.rangMoi(4), cartes.length, 'moi');
+        const box = g.aCote(usual, 4, stolen);
+        const seen = (z: Boite) => figures(construction({ perso: 'moi', camp: 'nous', valeur: 10, cartes, bloquee: false }, z, false, 'Toi').html, cartes, CHIFFRES);
+        const all = seen(box);
+        const where = `${n} players, ${stolen} stolen beside ${cartes.join(' ')} in ${box.w.toFixed(1)}x${box.h.toFixed(0)}, ${usual.w.toFixed(1)} before`;
+        expect(all.length, where).toBe(seen(usual).length);
+        all.forEach((x, i) => {
+          expect(x.high * f.z, where).toBeGreaterThanOrEqual(14 * Math.min(1, f.z));
+          expect(x.left, where).toBeGreaterThanOrEqual(x.card - 0.1);
+          expect(x.right, where).toBeLessThanOrEqual((all[i + 1]?.card ?? box.w) + 0.1);
+        });
+      }
+    }
+  });
+
   it('one card alone stands against the value', async () => {
     const { construction } = await load();
     const box = { w: 132, h: 63 };

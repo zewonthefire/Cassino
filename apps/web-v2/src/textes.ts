@@ -740,15 +740,17 @@ const fr: Texts = {
   },
   yourTurnAfter: (s, m, names, losses, how) => {
     const past = toldFr(s, m, names, true);
+    // With somebody else to rob, a card stolen from you says so: beside one of your partner's, it would read as theirs.
+    const others = s.hands.length > 2;
     const what = losses.flatMap((l) => {
       const theirs = l.from === names.me ? '' : names.of(l.from);
-      return [l.build !== undefined && `${l.raised ? 'repris' : 'pris'} ${theirs ? `le ${l.build} ${de(theirs)}` : `ton ${l.build}`}`, l.cards.length > 0 && `volé ${l.cards.length > 2 ? `${l.cards.length} cartes` : joinList(l.cards.map(cardName), 'fr')}${theirs ? ` à ${theirs}` : ''}`];
+      return [l.build !== undefined && `${l.raised ? 'repris' : 'pris'} ${theirs ? `le ${l.build} ${de(theirs)}` : `ton ${l.build}`}`, l.cards.length > 0 && `${theirs || !others ? 'volé' : 't’a volé'} ${l.cards.length > 2 ? `${l.cards.length} cartes` : joinList(l.cards.map(cardName), 'fr')}${theirs ? ` à ${theirs}` : ''}`];
     });
     // The card played goes with the build it took; what was stolen comes after.
     const hit = what.filter((x, i) => x && i % 2 === 0) as string[];
     const stolen = what.filter((x, i) => x && i % 2 === 1) as string[];
     const all = hit.length ? [`${joinList(hit, 'fr')} avec ${cardName(m.card)}`, ...stolen] : stolen.length ? [`${joinList(stolen, 'fr')} avec ${cardName(m.card)}`] : [];
-    const said = [past[0], past[1], ...(all.length && s.hands.length === 2 ? [] : [past[2]]), ...(all.length ? [`${names.of(s.toMove)} a ${joinList(all, 'fr')}.`] : [])];
+    const said = [past[0], past[1], ...(all.length && !others ? [] : [past[2]]), ...(all.length ? [`${names.of(s.toMove)} ${all[0].startsWith('t’a') ? '' : 'a '}${joinList(all, 'fr')}.`] : [])];
     return how === 'first' ? endings(said, [fr.yourTurn[0], 'Touche une carte.', 'À toi.']) : endings(said, how ? ['Rien à prendre : pose une carte.', 'Pose une carte.', 'À toi.'] : ['À toi.']);
   },
   round: (x) => ['À toi.', ...x].join(' '),
@@ -1290,14 +1292,15 @@ const en: Texts = {
   },
   yourTurnAfter: (s, m, names, losses, how) => {
     const past = toldEn(s, m, names, true);
+    const others = s.hands.length > 2;
     const what = losses.flatMap((l) => {
       const theirs = l.from === names.me ? '' : names.of(l.from);
-      return [l.build !== undefined && `${l.raised ? 'took over' : 'took'} ${theirs ? `${theirs}’s` : 'your'} ${l.build}`, l.cards.length > 0 && `stole ${l.cards.length > 2 ? `${l.cards.length} cards` : joinList(l.cards.map(cardName), 'en')}${theirs ? ` from ${theirs}` : ''}`];
+      return [l.build !== undefined && `${l.raised ? 'took over' : 'took'} ${theirs ? `${theirs}’s` : 'your'} ${l.build}`, l.cards.length > 0 && `stole ${l.cards.length > 2 ? `${l.cards.length} cards` : joinList(l.cards.map(cardName), 'en')}${others ? ` from ${theirs || 'you'}` : ''}`];
     });
     const hit = what.filter((x, i) => x && i % 2 === 0) as string[];
     const stolen = what.filter((x, i) => x && i % 2 === 1) as string[];
     const all = hit.length ? [`${joinList(hit, 'en')} with ${cardName(m.card)}`, ...stolen] : stolen.length ? [`${joinList(stolen, 'en')} with ${cardName(m.card)}`] : [];
-    const said = [past[0], past[1], ...(all.length && s.hands.length === 2 ? [] : [past[2]]), ...(all.length ? [`${names.of(s.toMove)} ${joinList(all, 'en')}.`] : [])];
+    const said = [past[0], past[1], ...(all.length && !others ? [] : [past[2]]), ...(all.length ? [`${names.of(s.toMove)} ${joinList(all, 'en')}.`] : [])];
     return how === 'first' ? endings(said, [en.yourTurn[0], 'Tap a card.', 'Your turn.']) : endings(said, how ? ['Nothing to capture: lay a card.', 'Lay a card.', 'Your turn.'] : ['Your turn.']);
   },
   round: (x) => ['Your turn.', ...x].join(' '),

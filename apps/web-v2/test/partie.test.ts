@@ -362,6 +362,34 @@ describe('what the reviewers of cycle 4 found', () => {
     expect(seen).toBeGreaterThan(150);
   });
 
+  it('your turn opens on what your side lost: a stolen card is said to be yours, and your partner’s are theirs by name', () => {
+    const seen = { mine: 0, both: 0 };
+    for (const g of [...games(25, 21, false, 3), ...games(60, 21, false, 4)]) {
+      const e = g.log.at(-1);
+      if (!e) continue;
+      for (let me = 0; me < g.saved.players; me++) {
+        const robbed = lossesOf(e, me).filter((l) => l.cards.length);
+        if (!robbed.length) continue;
+        if (robbed.some((l) => l.from === me)) seen[robbed.length > 1 ? 'both' : 'mine']++;
+        // Every wording, down to the shortest: a phone often has no room for another one.
+        for (const lang of ['fr', 'en'] as const) for (const how of [undefined, 'idle', 'first'] as const) {
+          for (const line of TEXTS[lang].yourTurnAfter(e.before, e.move, { me, of: (x) => NAMES[x] }, lossesOf(e, me), how)) {
+            for (const l of robbed) expect(line).toMatch(l.from === me ? /de ton tas|t’a volé|your pile|from you\b/ : new RegExp(NAMES[l.from]));
+            expect(line).not.toMatch(/ a t’a | a volé t’a |volé à toi/);
+          }
+        }
+      }
+    }
+    expect(seen.mine).toBeGreaterThan(100);
+    expect(seen.both).toBeGreaterThan(20);
+    // The table of the reviewers: 10♠ takes 10♥ from you and 10♦ from your partner.
+    const { s, answers } = loadPosition('vol-aux-deux')!;
+    const m = scripted(s, answers[0])!;
+    const said = (lang: 'fr' | 'en') => TEXTS[lang].yourTurnAfter(s, m, { me: 0, of: (x) => NAMES[x] }, lossesOf({ before: s, move: m, seat: 1 }, 0)).at(-1);
+    expect(said('fr')).toBe('Nuage bis t’a volé 10♥ et volé 10♦ à Malice avec 10♠.');
+    expect(said('en')).toBe('Nuage bis stole 10♥ from you and stole 10♦ from Malice with 10♠.');
+  });
+
   it('the shortest sentence of a build that grows never says that one begins', () => {
     for (const g of games(25, 22, false, 4)) {
       const e = g.log[g.log.length - 1];

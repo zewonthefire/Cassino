@@ -1,7 +1,7 @@
 /* The game: one box, drawn at the size worked out by jeu/plan.ts and enlarged as a block on a computer. Everything in it
    is placed by its own coordinates; these rules only say in which order things lie over each other. From bottom to top:
    0 room and table, 1 glow, 2 people, 3 board, 4 marks on the board, 5 builds, 6 backs of the cases, 7 cards,
-   8 fronts of the cases, 9 hand, 10 words and buttons, 11 bubbles, 12 cards in flight, 20 sheets. */
+   8 fronts of the cases, and your own name while the tabs of the hand are out, 9 hand, 10 words and buttons, 11 bubbles, 12 cards in flight, 20 sheets. */
 .partie { position: fixed; inset: 0; overflow: hidden; display: grid; place-items: center; user-select: none; -webkit-user-select: none; background: var(--piece); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 /* Too low for the whole game, above all when the browser enlarges the page: it keeps its height and the page scrolls. */
 @media (max-height: 559px) { .partie { position: relative; inset: auto; overflow: visible; } }

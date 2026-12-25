@@ -20,6 +20,8 @@
   /* A name, and the same one lit when it is their turn. Lit on whoever plays, in place of an arrow. */
   .nom { position: absolute; z-index: 10; display: grid; transform: translate(-50%, 0); font-weight: var(--gras); line-height: 18px; white-space: nowrap; pointer-events: none; }
   .nom.cale { transform: none; justify-items: end; }
+  /* Yours stands against your hand: under it while the tabs are out, so that it hides none; over a card that rises once chosen. */
+  &.languettes .nom.cale { z-index: 8; }
   .nom span { grid-area: 1 / 1; padding: 0 5px; align-self: end; transition: opacity var(--d-nom) linear; }
   .nom .allumee { justify-self: center; margin: -1px; padding: 1px 7px; opacity: 0; }
   .nom.cale .allumee { justify-self: end; }

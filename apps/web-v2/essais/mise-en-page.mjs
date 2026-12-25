@@ -3,7 +3,7 @@
 // Fails when something overflows or covers something else, when the board, the hand or Confirm moves between two states,
 // when a finger finds less than 48 px, when a sentence, a button or a label is cut or under 14 px, or when a button of
 // any move of thirty-six whole games does not hold in its frame, in either language. The top card of each pile, which can be
-// stolen, keeps a figure 16 px high, whole above the case, with nothing over it or against it.
+// stolen, keeps a figure 16 px high, whole above the case, with nothing over it or against it. Nothing hides the tab of a card of the hand.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -251,6 +251,40 @@ function measure(least) {
     const at = document.elementFromPoint(b.right - 0.2 * Math.min(b.width, b.height), (b.top + b.height / 2));
     if (at && !card.contains(at)) fault(`${id(card)}: its star is under the next card`);
   }
+  // Any card of the hand may wear the tab that says it can take: its place is in sight, lit or not, as long as none is chosen. It leaves « À toi » whole.
+  if (!document.querySelector('[inert]')) {
+    const chosen = document.querySelector('[data-hand][aria-pressed="true"]');
+    // A pointer goes through most of what is drawn, and does not meet the edge of a lit name, which is a shadow. Here it meets both.
+    const solid = document.createElement('style');
+    solid.textContent = '* { pointer-events: auto !important } .nom .allumee { position: relative } .nom .allumee::after { content: ""; position: absolute; inset: -4.5px }';
+    document.head.append(solid);
+    /** What is drawn over `e` in this place, point by point, among what counts. */
+    const over = (e, b, counts) => {
+      const met = [];
+      for (let i = 0.5; i < 12; i++) for (let j = 0.5; j < 5; j++) {
+        const at = document.elementsFromPoint(b.left + ((b.right - b.left) * i) / 12, b.top + ((b.bottom - b.top) * j) / 5);
+        if (at.includes(e)) met.push(at.slice(0, at.indexOf(e)).find(counts));
+      }
+      return met;
+    };
+    for (const card of chosen ? [] : all('[data-hand]')) {
+      const tab = card.querySelector('.languette');
+      // What shows of a tab is above the card. In a fan, the next card may take its corner.
+      const met = over(tab, { ...box(tab).toJSON(), bottom: box(card).top }, (x) => !card.contains(x) && shown(x));
+      const share = met.filter(Boolean).length / met.length;
+      const by = met.find((x) => x && !x.closest('[data-hand]')) ?? (share > 0.1 ? met.find(Boolean) : null);
+      if (!met.length) fault(`${id(card)}: no tab found above it`);
+      if (by) fault(`${id(card)}: ${Math.round(100 * share)} % of the place of its tab is under ${id(by)}`);
+    }
+    for (const e of all('.nom.cale > .allumee')) {
+      // What lies over it is your hand: a card, or the tab of one, lit or not.
+      const met = over(e, letters(e), (x) => x.closest('[data-hand]') && (shown(x) || (!chosen && x.matches('.languette'))));
+      const by = met.find(Boolean);
+      if (!met.length) fault(`${id(e)}: no letters found`);
+      if (by) fault(`${id(e)}: its letters are under ${id(by.closest('[data-hand]'))}`);
+    }
+    solid.remove();
+  }
   // What is printed on a card stays on it, the text enlarged too. The card may lean: the middle of a thing stays its middle.
   for (const e of all('.jeu .carte .recto:not(.nuit) .coin > *')) {
     const card = e.closest('.recto');
@@ -354,6 +388,16 @@ async function size([w, h, k = 1]) {
     await mine();
     await page.waitForTimeout(80);
     await look(`deux-gourmands-${lang}`);
+    // The first deal of a real game, ten cards in hand: with three players, the one above.
+    for (const n of [2, 4]) {
+      await page.goto(`${base}?joueurs=${n}&graine=5&vitesse=20&style=${style}`);
+      await page.evaluate(() => document.fonts.ready);
+      if (k !== 1) await page.evaluate(enlarge, k);
+      await page.click('.principal');
+      await mine();
+      await page.waitForTimeout(80);
+      await look(`premiere-donne-${n}-${lang}`);
+    }
   }
   // Every row of buttons the moves of whole games can ask for, in the real frames, with the real way of shrinking to fit.
   if (k === 1) {
