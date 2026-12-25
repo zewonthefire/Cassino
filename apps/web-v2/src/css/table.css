@@ -25,7 +25,7 @@
   .petite { position: absolute; width: 84px; height: 118px; transform-origin: 0 0; }
   /* Its figure and its suit under it: sizes and places come with each card (styles/petites.ts). */
   .petite .coin { inset: 0; display: block; }
-  .petite .coin b { position: absolute; left: var(--fx); top: var(--fy); margin: 0; padding: 0; font-size: var(--rang); line-height: 1; letter-spacing: 0; white-space: nowrap; transform: scaleX(var(--serre)); transform-origin: 0 0; }
+  .petite .coin b { position: absolute; left: var(--fx); top: var(--fy); margin: 0; padding: 0; font-size: calc(var(--rang) / var(--z)); line-height: 1; letter-spacing: 0; white-space: nowrap; transform: scaleX(var(--serre)); transform-origin: 0 0; }
   .petite .coin .dix { letter-spacing: -.06em; }
   .petite .coin svg { position: absolute; left: var(--sx); top: var(--sy); width: var(--signe); height: var(--signe); margin: 0; }
   .paquet { position: absolute; right: 13px; width: 41px; display: flex; align-items: center; justify-content: center; gap: 3px; }
