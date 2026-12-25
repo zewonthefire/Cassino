@@ -46,6 +46,12 @@
   .couvert .recto.menue .coin .points { left: -3px; top: 44px; flex-direction: row; padding: 2px; } /* the lower row covers the foot of this card */
   .couvert .recto.menue .coin .points svg { width: 24px; height: 24px; margin: 0; }
   .recto.menue .coin:has(.points) ~ .grande { left: auto; right: 4px; top: 58px; width: 47px; height: 50px; margin: 0; }
+  /* The top card of a pile (css/cartes.css): its star is on the same line. */
+  .recto.tas .coin { --bas: 4px; left: 4px; top: 1px; gap: 0; }
+  .recto.tas .coin .dix { margin-left: -1px; }
+  .recto.tas .coin:has(.points) > svg { width: 24px; height: 24px; margin-top: 5px; }
+  .recto.tas .coin:has(.points) .dix { transform: scaleX(.82); margin-right: calc(var(--rang, 54px) * -.12); }
+  .recto.tas .coin:has(.points) .dix + svg { width: 20px; height: 20px; margin-top: 7px; }
   .puce { padding: 0 5px 1px; border-radius: 4px; font-family: var(--police-titre); font-weight: 400; letter-spacing: -.3px; line-height: 1.16; }
   /* A stolen card keeps the colour of whoever it belonged to. */
   .carte.cerclee .recto { box-shadow: 0 0 0 5px var(--c), 0 0 0 7.5px var(--cb); }

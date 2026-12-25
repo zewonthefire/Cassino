@@ -37,7 +37,9 @@
   .etui-dos { position: absolute; z-index: 6; left: 0; top: 0; pointer-events: none; }
   .etui-dos svg, .etui svg { overflow: visible; }
   .pile { position: absolute; z-index: 7; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
-  .tranche { position: absolute; left: 0; top: 0; width: 84px; height: 100px; }
+  /* A card is taller than its case: its foot never shows under it. */
+  .pile, .dedans-etuis > .vol-copie { clip-path: inset(-22px -22px 22px); }
+  .tranche { position: absolute; left: 0; top: 0; width: 84px; height: 118px; }
   .etui { position: absolute; z-index: 8; left: 0; top: 0; display: block; }
   /* The card on top of it can be carried away. */
   .etui[data-item] { touch-action: none; }

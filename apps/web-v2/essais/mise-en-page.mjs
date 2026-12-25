@@ -11,7 +11,7 @@ import { inPlaces, inShort } from '../src/jeu/phrase.ts';
 import { rowsOfButtons } from './boutons.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const SIZES = [[360, 560], [360, 640], [360, 800], [390, 610], [390, 664], [390, 844], [412, 915], [768, 1024], [1024, 640], [1280, 610], [1280, 800], [1366, 650]];
+const SIZES = [[360, 560], [360, 640], [360, 800], [390, 610], [390, 640], [390, 664], [390, 844], [412, 915], [768, 1024], [1024, 640], [1280, 610], [1280, 800], [1366, 650]];
 const POSITIONS = process.argv[5]?.split(',') ?? ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'trois-pagat', 'quatre-joueurs', 'quatre-constructions', 'table-pleine', 'cinquieme-carte', 'sixieme-carte', 'perte-double', 'pertes-et-points', 'coups-longs', 'partenaire-perd-deux', 'vols-en-chaine', 'vols-subis', 'vols-a-trois', 'main-13', 'passage'];
 const shots = process.argv[2] === '-' ? undefined : process.argv[2];
 const style = process.argv[4] ?? 'lampe';
@@ -135,8 +135,8 @@ function measure(least) {
     }
   }
 
-  // The cards of a build: each figure is 14 px high at least, and whole: not under the next card, the stars at the corner, or whose build it is.
-  for (const e of all('.bloc .petite .coin b')) {
+  /** What is drawn of a figure, without the empty space its typeface keeps around it. */
+  const figure = (e) => {
     const r = document.createRange();
     r.selectNodeContents(e);
     const b = r.getBoundingClientRect();
@@ -144,7 +144,31 @@ function measure(least) {
     pen.font = `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`;
     const m = pen.measureText(e.textContent);
     const k = b.height / (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent);
-    const seen = { left: b.left, right: b.right, top: b.top + (m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) * k, bottom: b.top + (m.fontBoundingBoxAscent + m.actualBoundingBoxDescent) * k };
+    return { left: b.left, right: b.right, top: b.top + (m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) * k, bottom: b.top + (m.fontBoundingBoxAscent + m.actualBoundingBoxDescent) * k };
+  };
+  // The top card of each pile can be stolen: its figure is 16 px high at least, whole above the case with its suit, clear of its stars.
+  for (const e of all('.pile[data-tas] .recto')) {
+    const [rank, suit, stars] = [e.querySelector('.coin > b'), e.querySelector('.coin > svg path, .coin > .dessin path'), e.querySelector('.coin .points')];
+    const seen = figure(rank);
+    const sign = suit && box(suit);
+    const name = `pile « ${rank.textContent} »`;
+    const small = W < 360 ? W / 360 : 1;
+    const high = seen.bottom - seen.top;
+    if (high < (jeu.matches('.grand') ? 16.8 : 16) * small - 0.1) fault(`${high.toFixed(1)} px figure: ${name}`);
+    if (box(e).width < 46 * small) fault(`${box(e).width.toFixed(1)} px wide: ${name}`);
+    const front = document.querySelectorAll(`[data-etui="${e.closest('.pile').dataset.tas}"] > .dessin path`);
+    const edge = Math.min(...[...front].map((x) => box(x).top));
+    if (!sign) fault(`no suit: ${name}`);
+    for (const [what, x] of [['figure', seen], ['suit', sign]]) if (x) {
+      if (x.bottom > edge + 0.5 || x.top < box(e).top) fault(`${what} cut by the case, by ${(x.bottom - edge).toFixed(1)}: ${name}`);
+      if (stars && meet(x, box(stars), 0.5)) fault(`star over the ${what}: ${name}`);
+    }
+    if (stars && (box(stars).bottom > edge + 0.5 || box(stars).right > box(e).right + 0.5 || box(stars).top < box(e).top - 0.5)) fault(`star cut: ${name}`);
+  }
+
+  // The cards of a build: each figure is 14 px high at least, and whole: not under the next card, the stars at the corner, or whose build it is.
+  for (const e of all('.bloc .petite .coin b')) {
+    const seen = figure(e);
     const card = e.closest('.petite');
     const name = `${card.querySelector('.coin').textContent.trim()} in ${id(e.closest('.bloc'))}`;
     if (seen.bottom - seen.top < Math.min(13.9, 13.9 * z)) fault(`${(seen.bottom - seen.top).toFixed(1)} px figure: ${name}`);

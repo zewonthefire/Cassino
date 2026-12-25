@@ -153,8 +153,8 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
   // Filled field by field, in the order of the mock-up.
   const g = { W, H, k, c, n, grand, loupe, L } as Geometrie, seul = n === 2, trois = n === 3, haut = grand ? Math.max(0, (H - 760) / 2) : 0, bas = grand ? H - haut : H;
   // The bottom, from your chair to the middle: your hand, your case, the sentence.
-  const ew = L(50, 58, 68), eh = L(61, 73, 84);
-  g.etui = { w: ew, h: eh, devant: L(35, 43, 48) };
+  const ew = L(55, 62, 70), eh = L(61, 73, 84);
+  g.etui = { w: ew, h: eh, devant: L(34, 42, 47) };
   g.mainY = bas - (grand ? 172 : trois ? L(118, 176) : seul ? L(112, 150) : L(110, 142));
   const moiY = g.mainY - eh - L(1, 2, 8);
   g.phrase = { x: grand ? c - 310 : 8, w: grand ? 620 : W - 16, y: moiY - L(27, 33, 38), h: L(26, 30, 32) };
@@ -168,12 +168,13 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
   g.bustes = { face: { x: cf - B / 2, y: hautV }, gauche: { x: gx0, y: coteY }, droite: { x: W - B - gx0, y: coteY } };
   // The cases, against each person, on the side of the middle; yours in the centre, in front of your hand.
   const ex = gx0 + B + L(4, 6, 10), basCote = coteY + Bh - eh;
-  g.etuis = { gauche: { x: ex, y: basCote }, droite: { x: W - ex - ew, y: basCote }, face: { x: cf + B / 2 + L(2, 2, 8), y: hautV + Bh - eh }, moi: { x: c - ew / 2, y: moiY } };
-  g.sp = L(40, 48, 56) / CW;
-  g.tas = Object.fromEntries(Object.entries(g.etuis).map(([q, e]) => [q, { x: e.x + (ew - CW * g.sp) / 2 - 1.5, y: e.y + 4.5 }])) as Geometrie['tas'];
+  const pose = basCote + L(2, 1, 0); // on a low phone, a little closer to the board: the traces above keep their room
+  g.etuis = { gauche: { x: ex, y: pose }, droite: { x: W - ex - ew, y: pose }, face: { x: cf + B / 2 + (grand ? 8 : seul ? -4 : -1), y: hautV + Bh - eh }, moi: { x: c - ew / 2, y: moiY } };
+  g.sp = L(47, 53, 60) / CW;
+  g.tas = Object.fromEntries(Object.entries(g.etuis).map(([q, e]) => [q, { x: e.x + (ew - CW * g.sp) / 2 - 1.5, y: e.y + 3 }])) as Geometrie['tas'];
   // A name stands on its middle (`x`) or ends at `droite`.
   const nx = grand ? gx0 + B / 2 : L(26, 42);
-  g.noms = { gauche: { x: nx, y: coteY - L(17, 19, 22) }, droite: { x: grand ? W - nx : W - L(38, 43), y: coteY - L(17, 18, 22) }, face: { x: g.etuis.face.x + ew / 2, y: g.etuis.face.y - L(17, 18, 21) }, moi: { droite: g.etuis.moi.x - L(5, 5, 9), y: moiY + eh - L(25, 28, 28) } };
+  g.noms = { gauche: { x: nx, y: coteY - L(17, 19, 22) }, droite: { x: grand ? W - nx : W - L(38, 43), y: coteY - L(17, 18, 22) }, face: { x: g.etuis.face.x + ew / 2, y: g.etuis.face.y - L(19, 20, 22) }, moi: { droite: g.etuis.moi.x - L(5, 5, 9), y: moiY + eh - L(25, 28, 28) } };
   // The trace of the last move: against each one's case, and in front of whoever sits across, like a sign.
   g.traces = { gauche: { x: ex - L(21, 27), large: c - ex + L(21, 27) - 2, y: basCote - L(24, 31) }, droite: { droite: W - ex + L(21, 27), large: c - ex + L(21, 27) - 12, y: basCote - L(24, 31) }, face: { milieu: cf, max: g.etuis.face.x - 3, y: hautV + Bh - L(24, 7, 14) } };
   // Two players, a new deal: the same one plays twice in a row. The two moves are written one under the other beside them, never on their face.
@@ -235,12 +236,12 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
     return Array.from({ length: n }, (_, i) => { const u = par > 1 ? (i - (par - 1) / 2) / ((par - 1) / 2) : 0; return { x: c - w / 2 + (i - (par - 1) / 2) * pas, y: g.mainY + (trois ? L(6, 20, 9) : L(5, 11, 9)) + u * u * arc * 1.6, r: u * arc, s, leve: L(5, 12), serre: pas < (menue(g, s) ? 100 : 81) * s && i < par - 1 }; });
   };
   // Confirm and the other answers keep 12 px from the cards, the chosen one risen: a finger that misses a card plays nothing.
-  const pied = g.mainY - L(13, 14, 19), hv = L(48, 52, 56), yv = pied - hv, vx = c + ew / 2 + L(12, 14, 20);
+  const pied = g.mainY - L(13, 14, 19), hv = L(48, 52, 56), yv = pied - hv, vx = c + L(37, 43, 54);
   g.valider = { x: vx, y: yv, w: grand ? 200 : W - vx - L(10, 14), h: hv };
   g.message = { x: grand ? zx : L(0, 6), y: yv + (hv - rond(grand)) / 2 };
   // Several possible moves: the first one stands where Confirm does, the second one between the bubble and your case. On a phone a third one shares
   // the place of the first; on a computer the room on the left is enough for two.
-  const gx1 = g.message.x + rond(grand) + L(6, 8, 10), large = g.etuis.moi.x - L(6, 7, 10) - gx1, dx = g.etuis.moi.x + ew + L(5, 7), dw = (W - L(4, 9) - dx - 8) / 2;
+  const gx1 = g.message.x + rond(grand) + L(6, 8, 10), large = g.etuis.moi.x - L(4, 5, 9) - gx1, dx = g.etuis.moi.x + ew + L(3, 5), dw = (W - L(4, 9) - dx - 8) / 2;
   const at = (x: number, w: number): Box => ({ x, y: yv, w, h: hv }), demi = (large - 8) / 2;
   g.reponses = (m) => (m < 3 ? [g.valider, at(gx1, large)].slice(0, m) : grand ? [g.valider, at(gx1, demi), at(gx1 + demi + 8, demi)] : [at(dx + dw + 8, dw), at(dx, dw), at(gx1, large)]);
   g.feuille = { x: grand ? zx : 0, y: g.phrase.y - L(6, 10), w: grand ? zw : W, h: H - g.phrase.y + L(6, 10) };
@@ -307,6 +308,12 @@ export interface Petite {
  * suit. Under 38 px, "etroite" too: a "10" takes the whole width, its small suit goes. Null: the usual drawing.
  */
 export const menue = (g: Geometrie, s: number): Petite | null => (s * g.loupe < 0.7 ? { cl: s * g.loupe < 0.45 ? 'menue etroite' : 'menue', rang: `${Math.max(54, 25.4 / g.loupe / s).toFixed(1)}px` } : null);
+
+/**
+ * The card on top of a pile. It can be stolen, so its value reads as well as that of a loose card: 16 px high at least, at every
+ * size. Always the small drawing; its star stands beside the suit (`tas`), for the case hides the foot of the card.
+ */
+export const dessus = (g: Geometrie): Petite => ({ cl: 'menue tas', rang: `${(Math.max(g.L(26.4, 28, 30), g.grand ? 28 / g.loupe : 0) / g.sp).toFixed(1)}px` });
 
 /** The transform of something placed in the game. */
 export const forme = (e: { x: number; y: number; s?: number; r?: number }) => `translate(${e.x.toFixed(2)}px, ${e.y.toFixed(2)}px)${e.r ? ` rotate(${e.r.toFixed(2)}deg)` : ''}${e.s === undefined || e.s === 1 ? '' : ` scale(${e.s.toFixed(4)})`}`;

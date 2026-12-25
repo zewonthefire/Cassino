@@ -37,6 +37,10 @@
   .recto.menue .coin .points { position: absolute; left: -1px; bottom: -1px; margin: 0; padding: 3px; border-radius: 11px; }
   .recto.menue .coin .points svg { width: 19px; height: 19px; }
   .recto.menue .coin:has(.points) ~ .grande { margin-left: -19px; }
+  /* The top card of a pile (css/cartes.css): its star is on the same line. */
+  .recto.tas .coin { gap: 1px; left: 4px; }
+  .recto.tas .coin:has(.points) > svg { width: 26px; height: 26px; margin-top: 6px; }
+  .recto.tas .coin:has(.points) .dix + svg { width: 21px; height: 21px; margin: 8px 0 0 -1px; }
   /* A stolen card keeps the colour of whoever it belonged to. */
   .carte.cerclee .recto { box-shadow: 0 0 0 5px var(--c), 0 0 0 7.5px var(--cb); }
   .carte.cerclee.de-moi .recto { box-shadow: 0 0 0 5px var(--moi), 0 0 0 9px var(--moi-fonce); }

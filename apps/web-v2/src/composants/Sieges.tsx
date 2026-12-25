@@ -4,7 +4,7 @@ import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactN
 import { placeOf, type Guest, type Place, type Table } from '../jeu/convives.ts';
 import type { Mood } from '../jeu/personnages.ts';
 import { agrandi, mesurer, tenir } from '../jeu/ajuster.ts';
-import { besideCase, forme, type Geometrie, type PlaceTrace } from '../jeu/plan.ts';
+import { besideCase, dessus, forme, type Geometrie, type PlaceTrace } from '../jeu/plan.ts';
 import { useStyle } from '../styles/charger.ts';
 import type { Camp, Cle } from '../styles/contrat.ts';
 import type { Piece, Texts } from '../textes.ts';
@@ -138,6 +138,7 @@ export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top,
   const e = g.etuis[place];
   const size = { width: g.etui.w, height: g.etui.h };
   const pile = { ...g.tas[place], s: g.sp };
+  const small = dessus(g);
   const front = (
     <>
       <Dessin html={etuiDevant(g.etui, camp)} />
@@ -155,7 +156,7 @@ export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top,
       {count > 1 && <div className={`pile tranche${count > 4 ? ' haute' : ''}`} style={at(pile)} aria-hidden="true" />}
       {/* The top card lies in the case: the copy that flies in lands here. */}
       <div className="pile" data-tas={seat} style={at(pile, { width: 84, height: 118 })} aria-hidden="true">
-        {top !== undefined && <Dessin className="carte" html={recto(nomDe(top))} />}
+        {top !== undefined && <Dessin className={`carte ${small.cl}`} style={{ '--rang': small.rang } as CSSProperties} html={recto(nomDe(top), undefined, undefined, small.cl)} />}
       </div>
       {onItem && top !== undefined ? (
         <button type="button" className={`etui dessus de-${cle}${state === 'possible' ? ' possible' : ''}`} style={at(e, size)} data-etui={seat} data-item={`P:${top}`} data-rove="tas" aria-label={label} onClick={() => onItem(`P:${top}`)}>

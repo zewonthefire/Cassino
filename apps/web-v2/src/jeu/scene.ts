@@ -266,7 +266,7 @@ function fan(g: Geometrie, place: Place, i: number, n: number): Etat {
   return { x: p.x + u * w * step - w / 2, y: p.y - (CH * p.s) / 2 + Math.abs(u) * 1.5, s: p.s, r: n > 6 ? u : u * 3 };
 }
 /** Above a case, clear of its front; then in it. Across, the name stands above: cards come straight in. */
-const over = (g: Geometrie, place: Place, out = false): Etat => ({ ...g.tas[place], y: g.tas[place].y - (place === 'face' && !out ? 0 : g.etui.h * 0.42), s: g.sp, r: 0 });
+const over = (g: Geometrie, place: Place, out = false): Etat => ({ ...g.tas[place], y: g.tas[place].y - (place === 'face' && !out ? 0 : g.etui.h * 0.4), s: g.sp, r: 0 });
 const within = (g: Geometrie, place: Place): Etat => ({ ...g.tas[place], s: g.sp, r: 0 });
 
 /** One by one into the case: over everything as far as its edge, then behind its front. */

@@ -56,6 +56,11 @@
   .couvert .recto.menue .coin .points { left: -2px; top: 42px; flex-direction: row; padding: 2px; } /* the lower row covers the foot of this card */
   .recto.menue.vaut { background: linear-gradient(var(--points-bande) 48px, transparent 48px), linear-gradient(115deg, var(--papier-haut) 30%, var(--papier-bas)); }
   .recto.menue.eteinte.vaut { background: linear-gradient(var(--points-bande-eteinte) 48px, var(--papier-eteint) 48px); }
+  /* The top card of a pile (css/cartes.css): its star is on the same line. */
+  .recto.tas .coin { left: 3px; }
+  .recto.tas .coin:has(.points) svg { width: 22px; height: 22px; }
+  .recto.tas .coin:has(.points) .dix { transform: scaleX(.8); margin-right: calc(-1px - .16em); }
+  .recto.tas .coin:has(.points) .dix ~ svg { width: 20px; height: 20px; margin-left: 0; }
   .puce { padding: 0 4px 0 5px; border-radius: 5px; font-family: var(--police-titre); font-weight: 400; line-height: 1.16; }
   /* A stolen card keeps the colour of whoever it belonged to. */
   .carte.cerclee .recto { box-shadow: 0 0 0 5px var(--c), 0 0 0 7.5px var(--cb); }
