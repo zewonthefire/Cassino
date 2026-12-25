@@ -1,6 +1,8 @@
 /* The person's hand. */
 .jeu {
   .main { position: absolute; z-index: 9; }
+  /* Before the first deal: not seen, but it can already receive the focus. */
+  [data-avant-donne] & .main { opacity: 0; }
   /* While the others play it stays a little lower, in the half-light. */
   .main > .repere { transition: transform 220ms var(--arrive); }
   .main.repos > .repere { transform: translateY(4px); }

@@ -1423,21 +1423,28 @@ await Promise.all([
     await h.page.click('[data-hand]');
     h.is((await h.page.locator('.volee').innerText()).replace(/\s+/g, ' '), /5.*9.*6.*volés par Virgule/, 'cards lost, on the mat while composing');
   }),
-  ...[2, 3, 4].map((players) => step(`the deal, ${players} players: never the foot of a big sign under a card of the row below`, async (h) => {
+  ...[2, 3, 4].map((players) => step(`the deal, ${players} players: no face before the cards turn, never the foot of a big sign under a card of the row below`, async (h) => {
     // Slowly: a busy machine draws fewer frames.
     h.page.setDefaultTimeout(20000);
     await h.open(`?graine=5&joueurs=${players}&vitesse=0.4`);
     await h.page.waitForSelector('footer .principal');
     // Every frame, on the cards one sees: the copies that fly, then the hand itself once it is there.
     await h.page.evaluate(() => {
-      const seen = (window.__seen = { faces: 0, feet: [] });
+      const seen = (window.__seen = { faces: 0, feet: [], backs: 0, early: 0 });
       const look = () => {
         const cards = [...document.querySelectorAll('.vol-copie.en-rang, [data-hand]')]
           .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
           .map((e) => ({ e, r: (e.querySelector('.recto') ?? e).getBoundingClientRect() }));
         for (const { e, r } of cards) {
           const flip = e.querySelector('.flip');
-          if (flip && new DOMMatrix(getComputedStyle(flip).transform).m11 <= 0) continue;
+          if (flip && new DOMMatrix(getComputedStyle(flip).transform).m11 <= 0) {
+            // From behind, the face is not drawn: no browser has to hide it.
+            seen.backs++;
+            if (flip.querySelector('.recto').checkVisibility({ opacityProperty: true })) seen.early++;
+            continue;
+          }
+          // The hand itself, for an instant, before the deal.
+          if (!seen.backs) seen.early++;
           seen.faces++;
           const big = e.querySelector('.grande');
           if (!big || getComputedStyle(big).display === 'none') continue;
@@ -1452,8 +1459,10 @@ await Promise.all([
     await h.page.click('footer .principal');
     await h.mine();
     await h.page.waitForTimeout(300);
-    const { faces, feet } = await h.page.evaluate(() => window.__seen);
+    const { faces, feet, backs, early } = await h.page.evaluate(() => window.__seen);
     h.is(faces > 200, true, `cards looked at (${faces})`);
+    h.is(backs > 50, true, `cards seen from behind (${backs})`);
+    h.is(early, 0, 'faces in sight before the cards turn');
     h.is(feet.length, 0, `feet of a sign in sight (${[...new Set(feet)].join(' ')})`);
   }, { viewport: { width: 390, height: 640 } })),
   step('the yellow tab of a hand card says that it can take now, and nothing else', async (h) => {
