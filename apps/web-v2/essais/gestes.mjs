@@ -3,7 +3,9 @@
 //   node apps/web-v2/essais/gestes.mjs [words of one step's name]      in another look: STYLE=papier node ...
 import { createRequire } from 'node:module';
 import { legalMovesExhaustive, score } from '../../../packages/engine/src/index.ts';
+import { LEVELS } from '../../../packages/bots/src/index.ts';
 import { harm, lossesOf, newGame, playOn, restore, roundOf } from '../src/jeu/partie.ts';
+import { peopleOf } from '../src/jeu/personnages.ts';
 import { serve } from './serveur.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -924,7 +926,7 @@ await Promise.all([
   }, { viewport: { width: 740, height: 360 } }),
   step('the very first game: the sentence always says what the others just did, before « touch a card »', async (h) => {
     let [told, taken] = [0, 0];
-    const who = ['Virgule', 'Digit', 'Malice', 'Mischief', 'Gourmand', 'Munch', 'Nuage', 'Cloudy'];
+    const who = LEVELS.flatMap((l) => peopleOf(l).flatMap((x) => [x.fr, x.en]));
     for (const lang of ['fr', 'en']) for (const [width, height] of [[360, 560], [390, 640]]) for (const players of [2, 4]) {
       await h.page.setViewportSize({ width, height });
       await h.open('');
