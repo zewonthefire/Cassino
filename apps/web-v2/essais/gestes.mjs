@@ -27,11 +27,14 @@ async function step(name, run, options = {}) {
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  /** What a step cuts on purpose, the browser tells as an error. */
+  let cut = null;
+  page.on('console', (m) => m.type() === 'error' && !cut?.test(m.text()) && errors.push(m.text()));
   page.on('request', (r) => !r.url().startsWith(base) && !/^(blob|data):/.test(r.url()) && errors.push(`outside request ${r.url()}`));
   const h = {
     page,
     context,
+    cut: (told) => (cut = told),
     open: async (query) => {
       await page.goto(base + query);
       await page.evaluate(() => document.fonts.ready);
@@ -355,6 +358,28 @@ await Promise.all([
       h.is(await h.page.locator('.main .points, .libre .points').count() > 0 || query.includes('graine'), true, 'scoring cards in sight without help');
     }
   }),
+  ...[[360, 560], [1366, 650]].map(([width, height]) => step(`a refusal says why, then what to do, in 14 px at least: ${width}x${height}`, async (h) => {
+    const said = async () => {
+      await h.page.waitForSelector('.phrase .refus');
+      return h.page.evaluate(() => {
+        const p = document.querySelector('.phrase .refus');
+        const z = document.querySelector('.jeu').getBoundingClientRect().width / document.querySelector('.jeu').offsetWidth;
+        return { text: p.textContent, size: parseFloat(getComputedStyle(p).fontSize) * z, over: p.scrollWidth - p.clientWidth };
+      });
+    };
+    const read = async (words, when) => {
+      const { text, size, over } = await said();
+      h.is(text, words, when);
+      h.is(size >= 13.95 && over <= 0, true, `letters of ${size.toFixed(1)} px, ${over} px too wide, ${when}`);
+    };
+    await h.open('?position=refus');
+    await read(/trop haut\. Ton 8 prend/, 'too high');
+    await h.open('?position=quatre-constructions');
+    await h.mine();
+    // The locked build of 8, that no card of the hand takes: the longest reason of all.
+    await h.page.evaluate(() => document.querySelector('.construction[data-item="B:8"] button').click());
+    await read(/^Bloquée\s: .+ Aucune carte de ta main/, 'on a locked build');
+  }, { viewport: { width, height } })),
   step('dragging a refused card prepares nothing, and the refusal stays', async (h) => {
     await h.open('?position=repos');
     await h.mine();
@@ -1419,6 +1444,56 @@ await Promise.all([
       }
     });
     await h.page.waitForTimeout(200);
+  }),
+  step('the look kept on this device does not come at the start: another one is shown, the page says so, and the choice stays', async (h) => {
+    const kept = () => h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.reglages')).style);
+    const shown = () => h.page.evaluate(() => document.documentElement.dataset.style);
+    await h.page.addInitScript(() => localStorage.getItem('cassino40.v2.reglages') ?? localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ lang: 'fr', style: 'papier' })));
+    await h.page.route('**/papier-*', (r) => r.abort());
+    h.cut(/ERR_FAILED/);
+    await h.open('');
+    await h.page.waitForSelector('.accueil');
+    h.is(await shown(), 'lampe', 'the look on screen');
+    h.is(await h.page.locator('.avis').innerText(), /Théâtre de papier.+pas arrivé/, 'told');
+    h.is(await h.page.locator('.styles [aria-checked="true"]').getAttribute('data-choix'), 'lampe', 'the look in use is the one ticked');
+    // Another setting changes: the look kept is not lost with it.
+    await h.page.click('.langue');
+    await h.page.waitForFunction(() => document.documentElement.lang === 'en');
+    h.is(await kept(), 'papier', 'kept');
+    // Asked for again while it still does not come, then once it does.
+    await h.page.click('[data-choix="papier"]');
+    await h.page.waitForFunction(() => /did not arrive/.test(document.querySelector('.avis').textContent));
+    h.is([await shown(), await kept()], ['lampe', 'papier'], 'asked for again');
+    await h.page.unroute('**/papier-*');
+    await h.page.reload();
+    await h.page.waitForSelector('.accueil');
+    h.is([await shown(), await kept(), await h.page.locator('.avis').innerText()], ['papier', 'papier', ''], 'once it comes');
+  }),
+  step('another look in the middle of a move: the move stays; when it does not come, neither the look nor the setting changes', async (h) => {
+    const at = () => h.page.evaluate(() => [document.documentElement.dataset.style, JSON.parse(localStorage.getItem('cassino40.v2.reglages')).style, document.querySelector('.styles [aria-checked="true"]').dataset.choix]);
+    const move = () => h.page.evaluate(() => [document.querySelector('.main .dedans').dataset.hand, ...[...document.querySelectorAll('.table .dedans')].map((e) => e.dataset.item)]);
+    h.cut(/ERR_FAILED/);
+    await h.open('?position=vol&style=lampe');
+    await h.mine();
+    await h.page.waitForSelector('.main .dedans');
+    const before = await move();
+    await h.page.click('.menu');
+    await h.page.click('[data-choix="dimanche"]');
+    await h.page.waitForFunction(() => document.documentElement.dataset.style === 'dimanche');
+    await h.page.waitForTimeout(100);
+    h.is(await at(), ['dimanche', 'dimanche', 'dimanche'], 'changed');
+    h.is(await move(), before, 'the move being prepared');
+    await h.page.route('**/papier-*', (r) => r.abort());
+    await h.page.click('[data-choix="papier"]');
+    await h.page.waitForFunction(() => /pas arrivé/.test(document.querySelector('.avis').textContent));
+    h.is(await at(), ['dimanche', 'dimanche', 'dimanche'], 'it did not come');
+    // Two looks asked for one after the other: the last one wins.
+    await h.page.unroute('**/papier-*');
+    await h.page.evaluate(() => ['papier', 'lampe'].forEach((x) => document.querySelector(`[data-choix="${x}"]`).click()));
+    await h.page.waitForFunction(() => document.documentElement.dataset.style === 'lampe');
+    await h.page.waitForTimeout(400);
+    h.is(await at(), ['lampe', 'lampe', 'lampe'], 'the last one asked for');
+    h.is(await move(), before, 'the move, still');
   }),
   step('four players: closed by the last cards, the result tells the last moves', async (h) => {
     await openWith(h, ended({ level: 'regular', preset: 'khasino', players: 4, seat: 0 }));

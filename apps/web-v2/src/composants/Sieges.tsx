@@ -23,7 +23,7 @@ export interface Trace {
   seat: number;
   pieces: Piece[];
 }
-/** What the last move changed on a case: "+3", "−1" in the colour of whoever lost it. */
+/** What the last move changed on a case: "+3" cards, "−1" in the colour of whoever lost it. */
 export interface Ecart {
   seat: number;
   text: string;
@@ -46,10 +46,15 @@ export function Pieces({ pieces, seats, t }: { pieces: Piece[]; seats: Table; t:
 
 const HUMEUR = { oh: 'aie', aie: 'aie', content: 'content', '': 'content' } as const;
 /** The bust: at rest, and the face that answers what just happened, one over the other. */
-const Buste = memo(function Buste({ g, seat, guest, mood, dim, on, label, onOpen }: { g: Geometrie; seat: number; guest: Guest; mood: Mood; dim: 0 | 0.5 | 1; /** They play: they lean in. */ on: boolean; label: string; onOpen: (seat: number) => void }) {
+const Buste = memo(function Buste({ g, seat, guest, cards, mood, dim, on, label, onOpen }: { g: Geometrie; seat: number; guest: Guest; /** In their hand, up to the five that are drawn. */ cards: number; mood: Mood; dim: 0 | 0.5 | 1; /** They play: they lean in. */ on: boolean; label: string; onOpen: (seat: number) => void }) {
   const { perso, poing, buste } = useStyle();
   const q = guest.place as Exclude<Place, 'moi'>;
-  const [calm, moved, hand] = useMemo(() => [perso(guest.cle, ''), perso(guest.cle, HUMEUR[mood]), poing(guest.cle)], [perso, poing, guest.cle, mood]);
+  // Going back to rest, the face it had stays drawn for as long as it fades.
+  const last = useRef<Mood>('');
+  if (mood) last.current = mood;
+  const felt = HUMEUR[last.current];
+  const [calm, moved] = useMemo(() => [perso(guest.cle, ''), perso(guest.cle, felt)], [perso, guest.cle, felt]);
+  const hand = useMemo(() => poing(guest.cle, cards), [poing, guest.cle, cards]);
   // Everybody faces the table.
   const mirror = (q === 'gauche' || q === 'droite') && buste(guest.cle).regard === q;
   return (
@@ -173,7 +178,7 @@ export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top,
 
 /** The move of somebody since the person's last one, beside them. The latest one is light. */
 function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: Geometrie; place: Exclude<Place, 'moi'>; /** The same one played twice: the first line or the second, beside their face. */ line?: number; rank: string; latest: boolean; pieces: Piece[]; seats: Table; seat: number; t: Texts }) {
-  const p: PlaceTrace = line === undefined ? g.traces[place] : { ...g.tracesDeux[line], large: g.tracesDeux[line].droite - 2 };
+  const p: PlaceTrace = line === undefined ? g.traces[place] : { ...g.tracesDeux[line], large: g.tracesDeux[line].droite - 11 };
   const box = useRef<HTMLDivElement>(null);
   const style = useStyle();
   const written = JSON.stringify(pieces);
@@ -188,13 +193,13 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
     // Across: between the name on the left, when it is as high, and the case.
     const left = place === 'face' && !g.grand ? el.closest('.jeu')!.querySelector<HTMLElement>('[data-nom="gauche"]') : null;
     let [room, wide, pad] = [Infinity, 0, 0];
-    // The order comes first: the words begin after it, and on the sides it stands out on the left.
+    // The order comes first: the words begin after it, and it stands out by 8 px on the left (plan.ts keeps them for it).
     const read = () => {
       const start = left && p.max && p.y + 4 < left.offsetTop + left.offsetHeight ? left.offsetLeft + left.offsetWidth / 2 + (order ? 11 : 3) : 0;
       room = p.large ?? (p.max && start ? p.max - start : Infinity);
       pad = order ? order.offsetWidth - (el.classList.contains('serree') ? 5 : 3) : 0;
       wide = el.offsetWidth + pad;
-      return wide + (order && p.large ? order.offsetWidth - 7 : 0) - room;
+      return wide - room;
     };
     yield* tenir(el, g.petit, g.petit, () => read() <= 0);
     yield;
@@ -223,13 +228,14 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
   );
 }
 
-/** "+3" on a case, for as long as it takes to read it. */
+/** "+3" on a case, for as long as it takes to read it. The small cards of the case say what is counted: points have their star, on the scores. */
 function Plus({ g, ecart: { seat, text, of }, own, seats, place }: { g: Geometrie; ecart: Ecart; own: boolean; seats: Table; place: Place }) {
   const e = g.etuis[place];
   // On the side where nothing is written: past the case of who sits across come the lamp and its word.
   const left = place !== 'gauche';
   return (
     <span className={`plus${own ? '' : ' sien'} de-${cleDe(seats, of)}`} style={{ top: e.y + 4, ...(left ? { right: g.W - e.x - 3 } : { left: e.x + g.etui.w - 3 }) }} aria-hidden="true">
+      <Dessin html={useStyle().PAQUET} />
       {text}
     </span>
   );
@@ -282,6 +288,8 @@ export interface SiegesProps {
   acting: number | null;
   mood: (seat: number) => Mood;
   pile: (seat: number) => PileView;
+  /** How many cards they still have. */
+  inHand: (seat: number) => number;
   lastCapturer: number;
   stateOf: (key: string) => ItemState;
   /** The moves since the person's last one, in the order they were played. */
@@ -298,7 +306,7 @@ export interface SiegesProps {
   onOpen: (seat: number) => void;
 }
 
-export function Sieges({ g, seats, t, help, acting, mood, pile, lastCapturer, stateOf, traces, stay, ecarts, own, busy, onItem, onOpen }: SiegesProps) {
+export function Sieges({ g, seats, t, help, acting, mood, pile, inHand, lastCapturer, stateOf, traces, stay, ecarts, own, busy, onItem, onOpen }: SiegesProps) {
   const { me, players, guests } = seats;
   const place = (seat: number) => placeOf(seat, me, players);
   const twice = traces.length > 1 && traces.every((x) => x.seat === traces[0].seat);
@@ -312,7 +320,7 @@ export function Sieges({ g, seats, t, help, acting, mood, pile, lastCapturer, st
         const what = view.top === undefined ? t.emptyPile : `${t.cards(view.count)}, ${cardLabel(view.top, t, [state === 'possible' && t.state.possible, lastCapturer === seat && t.lastTaker].filter(Boolean).join(', '))}`;
         return (
           <section key={seat} className={guest ? 'assis' : 'toi'} aria-label={name}>
-            {guest && <Buste g={g} seat={seat} guest={guest} mood={mood(seat)} dim={acting === null || acting === seat ? 0 : acting === me ? 0.5 : 1} on={acting === seat} label={t.about(name)} onOpen={onOpen} />}
+            {guest && <Buste g={g} seat={seat} guest={guest} cards={Math.min(5, inHand(seat))} mood={mood(seat)} dim={acting === null || acting === seat ? 0 : acting === me ? 0.5 : 1} on={acting === seat} label={t.about(name)} onOpen={onOpen} />}
             {!(busy && !guest) && <Nom g={g} place={place(seat)} name={name} lit={guest ? name : t.yourTurnShort} on={acting === seat} help={help} />}
             <Etui g={g} place={place(seat)} seat={seat} cle={cleDe(seats, seat)} camp={campDe(seats, seat)} view={view} state={state} label={guest ? t.says(t.theirPile(name), what) : `${t.says(t.yourPile, what)}. ${t.about(null)}`} onItem={guest ? onItem : undefined} onOpen={guest ? undefined : onOpen} />
           </section>

@@ -27,7 +27,7 @@
   .coin .points svg { width: 15px; height: 15px; margin: 0; }
   /* In the hand the next card covers the right edge: the star is always under the rank, in sight. */
   .main .coin { z-index: 1; }
-  .main .coin .points { position: absolute; left: 0; top: 39px; margin: 0; flex-direction: row; }
+  .main .coin .points { position: absolute; left: 0; top: calc(3px + 36px * var(--z, 1)); margin: 0; flex-direction: row; }
   /* The small card of the board (class `menue`, `--rang`: the size of its figure, 16 px high on the screen): the same shape,
      whole, one big suit cut out under the rank. */
   .recto.menue { box-shadow: inset 0 0 0 2px var(--papier-bord), inset -1.5px -5px 0 var(--papier-tranche); }
@@ -163,7 +163,7 @@
     .allume { background: var(--grain), var(--action); color: var(--encre); box-shadow: inset 1px 1.5px 0 rgba(255, 255, 255, .6), .8px 4px 0 var(--action-tranche), 3px 9px 11px var(--ombre); }
     .option { border-radius: 10px; background: var(--eteint); color: var(--papier); box-shadow: inset 0 0 0 2.5px var(--action); font: var(--gras) calc(var(--petit) * var(--k, 1))/1.2 var(--police); letter-spacing: -.35px; }
     .option .puce { font-size: 1.64em; padding: 0 6px 2px; }
-    .option.premiere .puce, .valider .puce { font-size: 1.28em; }
+    .option.premiere .puce, .valider .puce { font-size: calc(1.28em * (.4 + .6 * var(--k, 1))); }
     .option .mini { transform: scale(1.28); margin: 3px 0 4px; }
     /* Long words, on a phone 360 px wide: closer letters, a flatter small card. */
     .actions .valider > .mots { letter-spacing: -.45px; }

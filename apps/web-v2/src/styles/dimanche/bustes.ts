@@ -1,7 +1,7 @@
 // The six players from the waist up, arms crossed on the Sunday table. Drawn for Cassino 40, after "La tablée".
 // Four moods: none (at rest), `joue` (eyes on the cards), `content`, `aie` (upset). Frame 120 x 112; the edge of the
 // table is near y = 92. Daylight comes from a window on the left: the shade is on the right.
-import type { Cle, Humeur } from '../contrat.ts';
+import { eventail, type Cle, type Humeur } from '../contrat.ts';
 
 type XY = readonly [number, number];
 const ENCRE = '#33222B', PAPIER = '#FFFCF5', FAIENCE = '#2C5D86';
@@ -18,7 +18,7 @@ const bras = (manche: string, ombre: string, clair: string, peau: string, ombreP
 /** The body, cut straight behind the forearms. */
 const torse = (d: string) => { const id = `dt${++suite}`; return `<clipPath id="${id}"><path d="M0-20h120v121H0z"/></clipPath><g clip-path="url(#${id})">${d}</g>`; };
 /** Five backs of cards, held by the thumb: the hand is already drawn at the end of the arm. */
-const main = (x: number, y: number, r: number, peau: string, ombre: string) => `<g transform="translate(${x} ${y}) rotate(${r})">${[-28, -14, 0, 14, 28].map((a) => `<g transform="rotate(${a} 0 15)"><rect x="-8.500" y="-15" width="17" height="24" rx="2.600" fill="${PAPIER}" stroke="#9C8084" stroke-width=".8"/><rect x="-6.300" y="-12.800" width="12.600" height="19.600" rx="1.400" fill="${FAIENCE}"/><path d="M0-9l2.600 6L0 3l-2.600-6z" fill="${PAPIER}"/></g>`).join('')}<path d="M-9 13q-2-7 4-8 8-1 11 3 3 5-2 8-8 3-13-3z" fill="${peau}"/>${trait('M-3 9q4-1 7 2', 1.500, ombre)}</g>`;
+const main = (n: number, x: number, y: number, r: number, peau: string, ombre: string) => `<g transform="translate(${x} ${y}) rotate(${r})">${eventail(n, 14).map((a) => `<g transform="rotate(${a} 0 15)"><rect x="-8.500" y="-15" width="17" height="24" rx="2.600" fill="${PAPIER}" stroke="#9C8084" stroke-width=".8"/><rect x="-6.300" y="-12.800" width="12.600" height="19.600" rx="1.400" fill="${FAIENCE}"/><path d="M0-9l2.600 6L0 3l-2.600-6z" fill="${PAPIER}"/></g>`).join('')}<path d="M-9 13q-2-7 4-8 8-1 11 3 3 5-2 8-8 3-13-3z" fill="${peau}"/>${trait('M-3 9q4-1 7 2', 1.500, ombre)}</g>`;
 
 function gourmand(h: Humeur) {
   const visage = {
@@ -145,6 +145,6 @@ const teindre = (cle: Cle, svg: string) => {
   return ombres.reduce((x, o) => x.replaceAll(o, peau[2]), svg.replaceAll(poing[3], peau[0]).replaceAll(poing[4], peau[1]));
 };
 /** Their cards, apart: they only come with the deal. */
-export const poing = (cle: Cle) => `<svg class="poing" viewBox="0 0 120 112" aria-hidden="true">${teindre(cle, main(...buste(cle).poing))}</svg>`;
+export const poing = (cle: Cle, n = 5) => `<svg class="poing" viewBox="0 0 120 112" aria-hidden="true">${teindre(cle, main(n, ...buste(cle).poing))}</svg>`;
 export const perso = (cle: Cle, humeur: Humeur) => `<svg class="buste ${humeur || 'calme'}" viewBox="0 0 120 112" aria-hidden="true"><g>${teindre(cle, buste(cle).dessin(humeur))}</g></svg>`;
 export const visages = () => `<svg class="visages" width="0" height="0" aria-hidden="true"><defs>${Object.keys(BUSTES).flatMap((p) => [p, `${p}-bis`, `${p}-ter`]).map((c) => `<g id="vis-${c}">${teindre(c, buste(c).dessin(''))}</g>`).join('')}</defs></svg>`;

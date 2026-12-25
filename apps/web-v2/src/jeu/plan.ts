@@ -175,7 +175,7 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
   const nx = grand ? gx0 + B / 2 : L(26, 42);
   g.noms = { gauche: { x: nx, y: coteY - L(17, 19, 22) }, droite: { x: grand ? W - nx : W - L(38, 43), y: coteY - L(17, 18, 22) }, face: { x: g.etuis.face.x + ew / 2, y: g.etuis.face.y - L(17, 18, 21) }, moi: { droite: g.etuis.moi.x - L(5, 5, 9), y: moiY + eh - L(25, 28, 28) } };
   // The trace of the last move: against each one's case, and in front of whoever sits across, like a sign.
-  g.traces = { gauche: { x: ex - L(21, 27), large: c - ex + L(21, 27), y: basCote - L(24, 31) }, droite: { droite: W - ex + L(21, 27), large: c - ex + L(21, 27) - 11, y: basCote - L(24, 31) }, face: { milieu: cf, max: g.etuis.face.x - 3, y: hautV + Bh - L(24, 7, 14) } };
+  g.traces = { gauche: { x: ex - L(21, 27), large: c - ex + L(21, 27) - 2, y: basCote - L(24, 31) }, droite: { droite: W - ex + L(21, 27), large: c - ex + L(21, 27) - 12, y: basCote - L(24, 31) }, face: { milieu: cf, max: g.etuis.face.x - 3, y: hautV + Bh - L(24, 7, 14) } };
   // Two players, a new deal: the same one plays twice in a row. The two moves are written one under the other beside them, never on their face.
   g.tracesDeux = [0, 1].map((i) => ({ droite: cf - B / 2 + L(16, 20, -10), y: hautV + L(58, 84, 60) + i * L(26, 30, 38) }));
   if (grand) { g.traces.gauche = { milieu: (gx0 + zx - 14) / 2, max: zx - 14, y: coteY + Bh + 14 }; g.traces.droite = { milieu: W - (gx0 + zx - 14) / 2, max: W - gx0, y: coteY + Bh + 14 }; }
@@ -232,7 +232,7 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
     }
     // Seven cards on a phone: the fan goes almost to the edges and its cards tighten; each one shows 48 px.
     const plein = !grand && par === 7, place = plein ? W - 10 : dispo, w = Math.min(grand ? 100 : trois ? L(70, 94) : seul ? L(69, 86) : L(68, 81), plein ? place - 6 * 48.5 : 1e3), s = w / CW, pas = Math.min(w + 3, (place - w) / Math.max(1, par - 1)), arc = (n > 7 ? 1.8 : 1) * L(3.5, 5, 3);
-    return Array.from({ length: n }, (_, i) => { const u = par > 1 ? (i - (par - 1) / 2) / ((par - 1) / 2) : 0; return { x: c - w / 2 + (i - (par - 1) / 2) * pas, y: g.mainY + (trois ? L(6, 20, 9) : L(6, 11, 9)) + u * u * arc * 1.6, r: u * arc, s, leve: L(6, 12), serre: pas < (menue(g, s) ? 100 : 81) * s && i < par - 1 }; });
+    return Array.from({ length: n }, (_, i) => { const u = par > 1 ? (i - (par - 1) / 2) / ((par - 1) / 2) : 0; return { x: c - w / 2 + (i - (par - 1) / 2) * pas, y: g.mainY + (trois ? L(6, 20, 9) : L(5, 11, 9)) + u * u * arc * 1.6, r: u * arc, s, leve: L(5, 12), serre: pas < (menue(g, s) ? 100 : 81) * s && i < par - 1 }; });
   };
   // Confirm and the other answers keep 12 px from the cards, the chosen one risen: a finger that misses a card plays nothing.
   const pied = g.mainY - L(13, 14, 19), hv = L(48, 52, 56), yv = pied - hv, vx = c + ew / 2 + L(12, 14, 20);

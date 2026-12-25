@@ -5,7 +5,11 @@ import { useEffect, useLayoutEffect, type RefObject } from 'react';
 /** Never under 14 px on the glass, nor under its own size when that is smaller. */
 const LEAST = 14;
 
-const scaleOf = (el: HTMLElement) => (el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1);
+/** How much the game is drawn larger or smaller. `offsetWidth` is a whole number: a small label would find 1.005 for 1. */
+const scaleOf = (el: HTMLElement) => {
+  const z = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+  return Math.abs(z - 1) < 0.02 ? 1 : z;
+};
 
 function fits(el: HTMLElement, range: Range): boolean {
   range.selectNodeContents(el);
@@ -62,7 +66,7 @@ function* fitLabels(root: HTMLElement): Mesure {
     if (!left.length) return;
     for (const group of left) {
       group.k = Math.max(group.least, group.k - 0.05);
-      for (const el of group.all) el.style.setProperty('--k', group.k.toFixed(3));
+      for (const el of group.all) el.style.setProperty('--k', String(Math.ceil(group.k * 1000) / 1000));
     }
     yield;
   }

@@ -34,6 +34,13 @@ describe.each(STYLES)('the look %s', (nom) => {
     for (const cle of keys) {
       for (const mood of ['', 'joue', 'content', 'aie'] as Humeur[]) sound(s.perso(cle, mood));
       sound(s.poing(cle));
+      // As many cards as they have, down to the empty hand.
+      const long = [0, 1, 2, 3, 4, 5].map((n) => s.poing(cle, n));
+      long.forEach(sound);
+      const card = (long[1].match(/<rect/g) ?? []).length;
+      expect(card).toBeGreaterThan(0);
+      expect(long.map((x) => (x.match(/<rect/g) ?? []).length)).toEqual([0, 1, 2, 3, 4, 5].map((n) => n * card));
+      expect(s.poing(cle)).toBe(long[5]);
       expect(s.buste(cle).poing.length).toBeGreaterThanOrEqual(2);
       for (const camp of ['nous', 'eux'] as const)
         for (const serre of [false, true]) {

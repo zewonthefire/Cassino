@@ -242,6 +242,8 @@ export interface Texts {
   them: string;
   /** After "2 points", when everybody plays alone. */
   ofSeven: string;
+  /** Over the same points, line by line, at the end. */
+  outOf: string;
   threeTip: (preset: Preset) => string;
   /** What a yellow tab on a card of the hand means. */
   tabTip: string;
@@ -517,6 +519,7 @@ const fr: Texts = {
   us: 'Nous',
   them: 'Eux',
   ofSeven: 'sur 7',
+  outOf: 'Points sur 7',
   threeTip: (p) => (p === 'pagat' ? 'À trois, seuls 10♦, 2♠, les as et 5 piques comptent.' : 'À trois, seuls 10♦, 2♠ et les as comptent.'),
   tabTip: 'Languette jaune : cette carte peut prendre.',
   starts: (n) => (n ? `${n} commence.` : 'Tu commences.'),
@@ -1071,6 +1074,7 @@ const en: Texts = {
   us: 'Us',
   them: 'Them',
   ofSeven: 'of 7',
+  outOf: 'Points out of 7',
   threeTip: (p) => (p === 'pagat' ? 'With three players, only 10♦, 2♠, the aces and 5 spades score.' : 'With three players, only 10♦, 2♠ and the aces score.'),
   tabTip: 'Yellow tab: this card can capture.',
   starts: (n) => (n ? `${n} goes first.` : 'You go first.'),

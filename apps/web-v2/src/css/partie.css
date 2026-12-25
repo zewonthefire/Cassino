@@ -36,6 +36,10 @@
 
   /* « +3 » jumps in a place that does not grow either: large enough as it is. */
   #root & .plus { font-size: calc(18px / var(--z)); line-height: calc(23px / var(--z)); }
+  .plus svg { width: 14px; height: 14px; }
+  /* Between the figure of its own token and the figure of the next one. */
+  #root & .gain.court { padding: 1px 3px 0 2px; font-size: 16px; line-height: 20px; letter-spacing: -.3px; }
+  #root & .gain.court svg { width: 12px; height: 12px; margin: 0; }
   #root &:not(.grand) .mini b { font-size: calc(17px / var(--z)); }
 
   /* What to do: Confirm, or up to three possible moves. */
@@ -45,7 +49,9 @@
   .valider > .allume { padding-inline: 5px; opacity: 0; transition: opacity var(--d-touche) linear; }
   .valider > .allume.active { opacity: 1; }
   .valider .dit { display: flex; align-items: center; justify-content: center; gap: calc(8px * var(--k, 1) * var(--k, 1)); }
-  .actions .valider > .mots { font-size: calc(18px * var(--k, 1)); letter-spacing: -.35px; }
+  /* When it has to shrink to 14 px, its letters keep that height and get narrower: they stay clear of the round corners. */
+  .valider .dit > span:first-child { transform: scaleX(calc(.6 + .4 * var(--k, 1))); }
+  .actions .valider > .mots { padding-inline: 4px; font-size: calc(18px * var(--k, 1)); letter-spacing: -.35px; }
   /* The card can still go with something on the table: paper, not yellow, until that is touched or the button pressed. */
   #root & .claire { background: var(--papier); color: var(--encre); box-shadow: inset 0 0 0 1.5px var(--papier-bord), 0 4px 0 var(--papier-tranche); }
   .option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; }
@@ -61,12 +67,17 @@
   &.grand :is(.rond, .valider, .option, .bloc .detail)::after { content: ''; position: absolute; inset: -2px; }
   &.grand .bloc .detail::after { inset: -6px; }
   /* Two steps in one button: four lines, whatever the look. */
-  #root & .option.longue { gap: 0; padding: 0 1px; line-height: 1; letter-spacing: -.55px; word-spacing: -2.5px; }
+  #root & .option.longue { white-space: pre-line; gap: 0; padding: 0 1px; line-height: .95; letter-spacing: -.55px; }
   #root &:not(.grand) .option.longue .mini { height: 18px; margin: 0; transform: none; }
   #root &:not(.grand) .option.longue .mini svg { width: 20px; height: 18px; margin: 0 auto; }
   #root &:not(.grand) .option.longue .mini b { font-size: calc(15px / var(--z)); padding: 0; }
   #root & .option.longue .mini { margin: 0; transform: none; }
-  #root & .option.longue .puce { font-size: 1.05em; padding: 1px 5px 0; line-height: 1; }
+  #root &.grand .option.longue .mini { height: 20px; }
+  #root &.grand .option.longue .mini svg { width: 23px; height: 20px; margin: 0 auto; }
+  /* The same height of letters, narrower; more so beside the first answer, 64 px wide on the narrowest phones. */
+  #root & .option.longue > span:first-child { white-space: pre; transform: scaleX(.93); }
+  #root & .option.longue.mince > span:first-child { transform: scaleX(.76); }
+  #root & .option.longue .puce { font-size: 1.05em; padding: 1px 5px 0; line-height: .98; margin-top: 1px; }
   .actions .option.premiere { flex-direction: row; gap: calc(8px * var(--k, 1)); padding: 0 6px; border-radius: var(--rayon-bouton); }
 
   /* The big cry, over the board. */

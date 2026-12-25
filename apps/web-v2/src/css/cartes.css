@@ -35,4 +35,7 @@
 .menue .choix > i { right: -30px; top: 40px; width: 52px; height: 52px; border-radius: 26px; }
 .pose > .active, .bloc > .active, .etui > .active { opacity: 1; }
 /* Under 38 px wide, a "10" takes the whole width: its large suit is enough. */
+/* A ten grows in height with the text, not in width: its suit stays inside the card. */
+#root .menue .dix { scale: calc(1.4 - .4 * var(--z, 1)) 1; }
+#root .menue .dix + * { margin-left: calc(28px - 28px * var(--z, 1)); }
 .menue.etroite .dix + svg { display: none; }
