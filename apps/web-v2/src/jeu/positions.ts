@@ -171,6 +171,16 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
     setup: { hands: ['8C 9D 2D 5C', '10H', '3C 3S 10S', '9C'], size: [4, 4, 4, 4], loose: '9S 4H', builds: [{ value: 8, seat: 0, cards: '6H 2H' }, { value: 10, seat: 2, cards: '7H 3H' }], piles: ['AC 6D 5H', 'AS 2S 10D', '6C', 'AH AD 4C'], toMove: 1, last: 0, levels: ['', 'casual', 'regular', 'sharp'] },
     answers: [(m) => m.type === 'capture' && m.value === 10 && !m.steals.length, (m) => m.type === 'build' && m.value === 3, (m) => m.type === 'capture' && m.value === 9 && m.steals.length === 1],
   },
+  /** The three longest moves at once: your partner's 5 raised with a card of each of you stolen, your 10 grown, then taken with two more cards. */
+  'coups-longs': {
+    setup: { hands: ['10H 2D 8C', '4H 9C', '10S 3H 5S', '10C'], size: [5, 6, 6, 6], loose: '4S 2H 7D', builds: [{ value: 10, seat: 0, cards: '6S 4C' }, { value: 9, seat: 1, cards: '5D 4D' }, { value: 5, seat: 2, cards: '3C 2C' }], piles: ['7S 6H 9H', 'AS', '7H 8H 9S', 'AH'], toMove: 1, last: 0, levels: ['', 'casual', 'regular', 'sharp'] },
+    answers: [(m) => m.type === 'takeover' && m.value === 9 && m.steals.length === 2 && !m.take.length, (m) => m.type === 'build' && m.value === 10 && m.take.length === 1 && !m.steals.length, (m) => m.type === 'capture' && m.value === 10 && m.steals.length === 2 && m.take.length === 2],
+  },
+  /** Your partner loses two builds in a round, one to each opponent, next to a build that stays. */
+  'partenaire-perd-deux': {
+    setup: { hands: ['8C 9D 2D 5C', '10H 6S', '3C 3S 10S', '3D 7C'], size: [4, 4, 4, 4], loose: '9S 4H', builds: [{ value: 6, seat: 1, cards: '4D 2S' }, { value: 10, seat: 2, cards: '7H 3H' }], piles: ['AC 6D 5H', 'AS 10D', '6C', 'AH AD 4C'], toMove: 1, last: 0, levels: ['', 'casual', 'regular', 'sharp'] },
+    answers: [(m) => m.type === 'capture' && m.value === 10 && !m.steals.length, (m) => m.type === 'build' && m.value === 3, (m) => m.type === 'capture' && m.value === 3 && !m.steals.length],
+  },
   /** 9♦ takes 9♠ and digs into the pile: 5♥ with 4♥, 9♣ by itself, 6♠ with 3♣. */
   'vols-en-chaine': {
     setup: { me: '9D 2C 3D 7H 10S', loose: '9S 4H 3C', mine: '5S 8D', theirs: '2D 6S 9C 5H', oppCards: 6, deal: 2, last: 1 },

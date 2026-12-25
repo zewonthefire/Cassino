@@ -20,13 +20,33 @@ function fits(el: HTMLElement, range: Range): boolean {
   return a.width <= w + 0.5 && (tall <= h + 0.5 || el.dataset.pousse !== undefined);
 }
 
+/**
+ * A label that finds its size and its place, in turns: it writes, yields, reads, yields, writes... They all take the same
+ * turn together, or the browser would lay the page out again for each of them: a slow phone stops for that long.
+ */
+export type Mesure = Generator<undefined, void>;
+const attente: { rang: number; el: Element; mesure: () => Mesure }[] = [];
+/** From a layout effect. `rang`: a label is measured after those of a lower rank, whose place it needs. */
+export function mesurer(rang: number, el: Element, mesure: () => Mesure): void {
+  if (!attente.length) queueMicrotask(mesures);
+  attente.push({ rang, el, mesure });
+}
+/** Before anything else reads a place on the page; at the latest before the next image. */
+export function mesures(): void {
+  const all = attente.splice(0).filter((x) => x.el.isConnected);
+  for (const rang of [...new Set(all.map((x) => x.rang))].sort()) {
+    let left = all.filter((x) => x.rang === rang).map((x) => x.mesure());
+    while (left.length) left = left.filter((x) => !x.next().done);
+  }
+}
+
 /** Under 360 px wide the page itself is enlarged by its reader: there, the least size is counted before the game is reduced to fit. */
 const floorOf = (el: HTMLElement) => (innerWidth < 360 ? 1 : scaleOf(el));
 /**
  * Every element marked data-ajuste under `root`. Labels side by side share a name, and one size: they shrink together.
  * data-pousse: the box grows downwards with its text, only the width counts.
  */
-function fitLabels(root: HTMLElement): void {
+function* fitLabels(root: HTMLElement): Mesure {
   const range = document.createRange();
   const groups = new Map<string, HTMLElement[]>();
   root.querySelectorAll<HTMLElement>('[data-ajuste]').forEach((el, i) => {
@@ -34,27 +54,37 @@ function fitLabels(root: HTMLElement): void {
     groups.set(name, [...(groups.get(name) ?? []), el]);
     el.style.removeProperty('--k');
   });
-  for (const all of groups.values()) {
-    const least = Math.min(1, Math.max(...all.map((el) => LEAST / (floorOf(el) * parseFloat(getComputedStyle(el).fontSize)))));
-    for (let k = 1; k > least && !all.every((el) => fits(el, range)); ) {
-      k = Math.max(least, k - 0.05);
-      for (const el of all) el.style.setProperty('--k', k.toFixed(3));
+  yield;
+  let left = [...groups.values()].map((all) => ({ all, k: 1, least: Math.min(1, Math.max(...all.map((el) => LEAST / (floorOf(el) * parseFloat(getComputedStyle(el).fontSize))))) }));
+  for (;;) {
+    left = left.filter(({ all, k, least }) => k > least && !all.every((el) => fits(el, range)));
+    yield;
+    if (!left.length) return;
+    for (const group of left) {
+      group.k = Math.max(group.least, group.k - 0.05);
+      for (const el of group.all) el.style.setProperty('--k', group.k.toFixed(3));
     }
+    yield;
   }
 }
 
 /** How much the phone enlarges every text. */
 let texte = 1;
 export const agrandi = () => texte;
+
 /**
  * Letters in a place that cannot grow: from `usual` down to `least` pixels on the glass, until `fits`. The style sheet
- * reads the size in `--corps`; the phone multiplies it again.
+ * reads the size in `--corps`; the phone multiplies it again. It begins and ends on a turn to write.
  */
-export function tenir(el: HTMLElement, usual: number, least: number, fits: () => boolean): void {
+export function* tenir(el: HTMLElement, usual: number, least: number, fits: () => boolean): Mesure {
   const end = Math.min(usual, least / texte);
   for (let size = usual; ; size = Math.max(end, size - 0.5)) {
     el.style.setProperty('--corps', `${size}px`);
-    if (size === end || fits()) return;
+    if (size === end) return;
+    yield;
+    const ok = fits();
+    yield;
+    if (ok) return;
   }
 }
 
@@ -78,11 +108,16 @@ export function watchTextSize(): void {
 
 /** After every change on the page, or of `what` when it names all that these labels depend on, and once the typeface is there. */
 export function useFit(root: RefObject<HTMLElement | null>, what?: readonly unknown[]): void {
-  useLayoutEffect(() => {
-    if (root.current) fitLabels(root.current);
-  }, what);
+  const fit = () => {
+    const el = root.current;
+    if (!el) return;
+    mesurer(1, el, () => fitLabels(el));
+    // With those of the page under it, which registered first.
+    mesures();
+  };
+  useLayoutEffect(fit, what);
   useEffect(() => {
-    const again = () => root.current && fitLabels(root.current);
+    const again = fit;
     document.fonts.addEventListener('loadingdone', again);
     window.addEventListener('resize', again);
     return () => {

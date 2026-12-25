@@ -455,7 +455,12 @@ export async function tellDeal(stage: Stage, { root, g, fists, again }: DealScen
   }
   // In two rows, the lower one lies over the foot of the upper one.
   const upper = Math.max(...cards.map((x) => x.home.y)) - Math.min(...cards.map((x) => x.home.y)) > 30 ? Math.ceil(cards.length / 2) : 0;
-  const lies = (el: HTMLElement, i: number) => (el.style.zIndex = upper && i >= upper ? '1' : '0');
+  // A card is drawn for the place it is at, not for the one it will have once sorted: no foot of a big sign under the lower row, none missing on it.
+  const rank = (i: number) => (upper && i >= upper ? '1' : '0');
+  const lies = (el: HTMLElement, i: number) => {
+    el.style.zIndex = rank(i);
+    el.classList.toggle('couvert', cards[i].el.classList.contains('couvert'));
+  };
   dealt.forEach(({ copy }, k) => lies(copy.el, k));
   // One other only: they get their cards one by one, like you. Several: one each time stands for all, or the deal would last.
   const [far, near] = [50, 33];
@@ -491,7 +496,10 @@ export async function tellDeal(stage: Stage, { root, g, fists, again }: DealScen
   await Promise.all(flights);
   await Promise.all(dealt.map(({ copy }, i) => stage.run(copy.el.querySelector<HTMLElement>('.flip')!, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }], 120, GLISSE, i * 15)));
   await Promise.all(cards.map(({ copy, home }, i) => {
-    void stage.wait(105 + i * 9).then(() => lies(copy.el, i));
+    // Halfway, it takes the look of the place it goes to: the big sign goes a little before it slips under the lower row, or comes back once nothing lies over it.
+    const under = cards[i].el.classList.contains('couvert');
+    void stage.wait(105 + i * 9).then(() => (copy.el.style.zIndex = rank(i)));
+    void stage.wait((under ? 70 : 134) + i * 9).then(() => copy.el.classList.toggle('couvert', under));
     return stage.fly(copy, home, 210, { delay: i * 9 });
   }));
   stage.clear();

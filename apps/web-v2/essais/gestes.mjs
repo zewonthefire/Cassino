@@ -1359,6 +1359,67 @@ await Promise.all([
     await h.page.click('[data-hand]');
     h.is((await h.page.locator('.volee').innerText()).replace(/\s+/g, ' '), /5.*9.*6.*volés par Virgule/, 'cards lost, on the mat while composing');
   }),
+  ...[2, 3, 4].map((players) => step(`the deal, ${players} players: never the foot of a big sign under a card of the row below`, async (h) => {
+    await h.open(`?graine=5&joueurs=${players}`);
+    await h.page.waitForSelector('footer .principal');
+    // Every frame, on the cards one sees: the copies that fly, then the hand itself once it is there.
+    await h.page.evaluate(() => {
+      const seen = (window.__seen = { faces: 0, feet: [] });
+      const look = () => {
+        const cards = [...document.querySelectorAll('.vol-copie.en-rang, [data-hand]')]
+          .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+          .map((e) => ({ e, r: (e.querySelector('.recto') ?? e).getBoundingClientRect() }));
+        for (const { e, r } of cards) {
+          const flip = e.querySelector('.flip');
+          if (flip && new DOMMatrix(getComputedStyle(flip).transform).m11 <= 0) continue;
+          seen.faces++;
+          const big = e.querySelector('.grande');
+          if (!big || getComputedStyle(big).display === 'none') continue;
+          const b = big.getBoundingClientRect();
+          const over = cards.filter((o) => o.e !== e && o.r.top > r.top + 8 && o.r.left < b.right && o.r.right > b.left && o.r.top < b.bottom);
+          if (over.length && Math.min(...over.map((o) => o.r.top)) - b.top > 0.5) seen.feet.push(e.querySelector('.coin')?.textContent);
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await h.page.click('footer .principal');
+    await h.mine();
+    await h.page.waitForTimeout(300);
+    const { faces, feet } = await h.page.evaluate(() => window.__seen);
+    h.is(faces > 200, true, `cards looked at (${faces})`);
+    h.is(feet.length, 0, `feet of a sign in sight (${[...new Set(feet)].join(' ')})`);
+  }, { viewport: { width: 390, height: 640 } })),
+  step('the yellow tab of a hand card says that it can take now, and nothing else', async (h) => {
+    await h.open('?position=repos');
+    await h.mine();
+    const tabs = () => h.page.$$eval('[data-hand]', (x) => x.filter((e) => e.querySelector('.languette.active')).map((e) => Number(e.dataset.hand)));
+    h.is((await tabs()).join(), ['3♠', '5♣', '7♥', '8♣', '9♦'].map(card).join(), 'cards with a tab');
+  }),
+  step('two people on one phone: a finger still on the hand when the turn passes breaks nothing', async (h) => {
+    await h.open('?graine=9&vitesse=4');
+    await h.page.click('.joueurs button:nth-child(4)');
+    await h.page.click('footer .principal');
+    await h.page.waitForSelector('.passage');
+    await h.page.waitForTimeout(250);
+    await h.page.click('text=C’est moi');
+    await h.mine();
+    await h.page.click('[data-hand]');
+    await h.page.waitForTimeout(320);
+    await h.page.evaluate(() => document.querySelector('[data-hand]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: 60, clientY: 600 })));
+    await h.page.evaluate(() => document.querySelector('.actions .btn').click());
+    await h.page.waitForSelector('.siege, .trace', { state: 'attached' });
+    // The finger rises at every moment of the change, until the other person's screen is there.
+    await h.page.evaluate(async () => {
+      while (!document.querySelector('.passage')) {
+        const card = document.querySelector('[data-hand]');
+        card?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, pointerType: 'touch', isPrimary: true }));
+        window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, pointerType: 'touch', isPrimary: true }));
+        await new Promise(requestAnimationFrame);
+      }
+    });
+    await h.page.waitForTimeout(200);
+  }),
   step('four players: closed by the last cards, the result tells the last moves', async (h) => {
     await openWith(h, ended({ level: 'regular', preset: 'khasino', players: 4, seat: 0 }));
     await h.page.waitForTimeout(300);

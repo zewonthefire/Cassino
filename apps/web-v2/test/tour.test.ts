@@ -231,8 +231,8 @@ describe('what the reviewers of cycle 3 found', () => {
     const m = scripted(s, answers[0])!;
     const losses = lossesOf({ before: s, move: m, seat: 1 }, 0);
     const names = { me: 0, of: () => 'Virgule' };
-    expect(TEXTS.fr.yourTurnAfter(s, m, names, losses, false)).toContain('Virgule a pris ton 9 avec 9♥ et volé 6♥ et 7♣. À toi.');
-    expect(TEXTS.en.yourTurnAfter(s, m, names, losses, false)).toContain('Virgule took your 9 with 9♥ and stole 6♥ and 7♣. Your turn.');
+    expect(TEXTS.fr.yourTurnAfter(s, m, names, losses)).toContain('Virgule a pris ton 9 avec 9♥ et volé 6♥ et 7♣. À toi.');
+    expect(TEXTS.en.yourTurnAfter(s, m, names, losses)).toContain('Virgule took your 9 with 9♥ and stole 6♥ and 7♣. Your turn.');
   });
   it('the hint says why in four words, and the risk', () => {
     const { s } = loadPosition('repos')!;
@@ -399,6 +399,63 @@ describe('sentences and buttons', () => {
     expect(more).toBeGreaterThan(100);
     expect(lays).toBeGreaterThan(100);
   }, 60_000);
+});
+
+describe('one card of the hand, nothing touched yet', () => {
+  const names = { me: 0, of: () => 'Virgule' };
+  const hand = (s: State, name: string) => s.hands[0].find((c) => cardName(c) === name)!;
+
+  it('the button stays light while the card can still take: yellow never gets ahead of a capture', () => {
+    // Two 2s in hand, one on the table: by itself 2♥ builds 2, but it can take 2♣.
+    const s = clone(loadPosition('repos')!.s);
+    const [card, other, there] = parseCards('2H 2S 2C');
+    s.hands[0] = [card, other, ...s.hands[0].filter((c) => RANK[c] !== 2)];
+    s.piles = s.piles.map((x) => x.filter((c) => RANK[c] !== 2));
+    s.hands[1] = s.hands[1].filter((c) => RANK[c] !== 2);
+    s.loose = [there, ...s.loose];
+    const p = prepare(s);
+    const turn = touchHand(p, EMPTY, card).turn;
+    const view = read(p, turn);
+    for (const lang of ['fr', 'en'] as const) {
+      const [face, ...more] = buttonFaces(p, turn, view, TEXTS[lang]);
+      expect(more).toEqual([]);
+      expect(face.label).toMatch(/2$/);
+      expect(face.ready).toBe(false);
+    }
+    expect(composing(p, turn, view, TEXTS.fr, names, { help: true })[1]).toBe('2♥ : touche 2♣ pour prendre.');
+    const both = touchItem(p, turn, `L:${there}`).turn;
+    expect(buttonFaces(p, both, read(p, both), TEXTS.fr).every((f) => f.ready)).toBe(true);
+  });
+
+  it('the sentence only ever asks for something that does something', () => {
+    let named = 0;
+    for (const s of positions('khasino', 60, 47, 3)) {
+      const p = prepare(s);
+      for (const card of s.hands[s.toMove]) {
+        const { turn, refusal } = touchHand(p, EMPTY, card);
+        if (refusal) continue;
+        const view = read(p, turn);
+        const who = { me: s.toMove, of: () => 'Virgule' };
+        for (const help of [true, false]) for (const x of composing(p, turn, view, TEXTS.fr, who, { help })) {
+          expect(x).not.toMatch(/la table|undefined/);
+          const on = /touche (?:((?:A|\d+)[♠♥♦♣])|(?:le|ton) (\d+))/.exec(x);
+          if (!on) continue;
+          expect(help).toBe(true);
+          named++;
+          const key = on[1] ? `L:${s.loose.find((c) => cardName(c) === on[1])}` : `B:${on[2]}`;
+          expect(touchItem(p, turn, key).refusal).toBeUndefined();
+        }
+      }
+    }
+    expect(named).toBeGreaterThan(500);
+  }, 60_000);
+
+  it('a build of the card alone is never "with 1 cards"', () => {
+    const { s } = loadPosition('deux-coups')!;
+    const p = prepare(s);
+    const alone = p.moves.find((m) => m.card === hand(s, '10♣') && m.type === 'build' && !m.take.length && !m.steals.length && !m.preValue)!;
+    for (const t of [TEXTS.fr, TEXTS.en]) for (const x of [...t.mine(s, alone, names), ...t.advice(s, alone, names, whyOf(p, alone))]) expect(x).not.toMatch(/ 1 (cartes|cards)/);
+  });
 });
 
 describe('steps', () => {

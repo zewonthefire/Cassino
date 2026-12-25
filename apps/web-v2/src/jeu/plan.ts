@@ -31,8 +31,9 @@ export interface PoseMain extends Pose {
   /** The lower row covers its foot; it covers the foot of the upper row. */
   couvert?: boolean;
   devant?: boolean;
-  /** Chosen: how much it rises, and how much the cards that covered it go down. */
-  leve?: number;
+  /** Chosen: how much it rises. */
+  leve: number;
+  /** And how much the cards that covered it go down. */
   pousse?: number;
 }
 /** A loose card is always whole, with the shape of a real one. `t`: how far a finger may land beside it, before `s`; `serre`: a tight row. */
@@ -102,8 +103,9 @@ export interface Geometrie {
   rangMoi: (n: number) => Box;
   main: (n: number) => PoseMain[];
   valider: Box;
+  /** Where up to three possible moves stand: the first one is under the finger that would confirm, and the bubble always keeps its place. */
+  reponses: (n: number) => Box[];
   message: Point;
-  choix: Box[];
   feuille: Box;
   menu: Point;
   indice: Box;
@@ -173,7 +175,7 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
   const nx = grand ? gx0 + B / 2 : L(26, 42);
   g.noms = { gauche: { x: nx, y: coteY - L(17, 19, 22) }, droite: { x: grand ? W - nx : W - L(38, 43), y: coteY - L(17, 18, 22) }, face: { x: g.etuis.face.x + ew / 2, y: g.etuis.face.y - L(17, 18, 21) }, moi: { droite: g.etuis.moi.x - L(5, 5, 9), y: moiY + eh - L(25, 28, 28) } };
   // The trace of the last move: against each one's case, and in front of whoever sits across, like a sign.
-  g.traces = { gauche: { x: ex - L(17, 24), large: c - ex + L(17, 24) - 2, y: basCote - L(24, 31) }, droite: { droite: W - ex + L(17, 24), large: c - ex + L(17, 24) - 10, y: basCote - L(24, 31) }, face: { milieu: cf, max: g.etuis.face.x - 3, y: hautV + Bh - L(24, 7, 14) } };
+  g.traces = { gauche: { x: ex - L(21, 27), large: c - ex + L(21, 27), y: basCote - L(24, 31) }, droite: { droite: W - ex + L(21, 27), large: c - ex + L(21, 27) - 11, y: basCote - L(24, 31) }, face: { milieu: cf, max: g.etuis.face.x - 3, y: hautV + Bh - L(24, 7, 14) } };
   // Two players, a new deal: the same one plays twice in a row. The two moves are written one under the other beside them, never on their face.
   g.tracesDeux = [0, 1].map((i) => ({ droite: cf - B / 2 + L(16, 20, -10), y: hautV + L(58, 84, 60) + i * L(26, 30, 38) }));
   if (grand) { g.traces.gauche = { milieu: (gx0 + zx - 14) / 2, max: zx - 14, y: coteY + Bh + 14 }; g.traces.droite = { milieu: W - (gx0 + zx - 14) / 2, max: W - gx0, y: coteY + Bh + 14 }; }
@@ -224,18 +226,23 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
     if (deux) {
       const y = g.mainY + L(1, 4), A = bas - L(2, 4) - y, w = Math.min(68, (dispo - (par - 1) * 3) / par, ((A / 1.66) * CW) / CH, ((A - 45) * CW) / CH), s = w / CW, h = CH * s, o = Math.min(h + 4, A - h), pas = Math.min(w + 16, (dispo - w) / (par - 1)), y0 = y + (A - h - o) / 2;
       // One card fewer below: each upper card shows its foot between two lower ones, and is touched there; beside a lower card, only further down.
-      // Chosen in the upper row, a card shows whole: it rises a little (`leve`), the lower cards that covered it go down (`pousse`); their rank stays in sight.
-      const couvert = o < h, leve = couvert ? 3 : 0, pousse = couvert ? h - o - 2 : 0;
-      return Array.from({ length: n }, (_, i) => { const dessous = i >= par, r = dessous ? i - par : i, nb = dessous ? n - par : par; return { x: c - w / 2 + (r - (nb - 1) / 2) * pas, y: y0 + (dessous ? o : 0), r: 0, s, t: (pas - w) / 2 / s, u: !dessous ? 4 / s : couvert && nb < par ? (o - h) / s : 0, rang: dessous ? 'bas' : 'haut', couvert: couvert && !dessous, devant: couvert && dessous, leve, pousse, serre: false } satisfies PoseMain; });
+      // Chosen in the upper row, a card shows whole: it rises a little (`leve`), never near the answers above; the lower cards that covered it go down (`pousse`); their rank stays in sight.
+      const couvert = o < h, pousse = couvert ? h - o - 1 : 0;
+      return Array.from({ length: n }, (_, i) => { const dessous = i >= par, r = dessous ? i - par : i, nb = dessous ? n - par : par; return { x: c - w / 2 + (r - (nb - 1) / 2) * pas, y: y0 + (dessous ? o : 0), r: 0, s, t: (pas - w) / 2 / s, u: !dessous ? 4 / s : couvert && nb < par ? (o - h) / s : 0, rang: dessous ? 'bas' : 'haut', couvert: couvert && !dessous, devant: couvert && dessous, leve: dessous ? 4 : 2, pousse, serre: false } satisfies PoseMain; });
     }
     // Seven cards on a phone: the fan goes almost to the edges and its cards tighten; each one shows 48 px.
     const plein = !grand && par === 7, place = plein ? W - 10 : dispo, w = Math.min(grand ? 100 : trois ? L(70, 94) : seul ? L(69, 86) : L(68, 81), plein ? place - 6 * 48.5 : 1e3), s = w / CW, pas = Math.min(w + 3, (place - w) / Math.max(1, par - 1)), arc = (n > 7 ? 1.8 : 1) * L(3.5, 5, 3);
-    return Array.from({ length: n }, (_, i) => { const u = par > 1 ? (i - (par - 1) / 2) / ((par - 1) / 2) : 0; return { x: c - w / 2 + (i - (par - 1) / 2) * pas, y: g.mainY + (trois ? L(6, 20, 9) : L(4, 11, 9)) + u * u * arc * 1.6, r: u * arc, s, serre: pas < (menue(g, s) ? 100 : 81) * s && i < par - 1 }; });
+    return Array.from({ length: n }, (_, i) => { const u = par > 1 ? (i - (par - 1) / 2) / ((par - 1) / 2) : 0; return { x: c - w / 2 + (i - (par - 1) / 2) * pas, y: g.mainY + (trois ? L(6, 20, 9) : L(6, 11, 9)) + u * u * arc * 1.6, r: u * arc, s, leve: L(6, 12), serre: pas < (menue(g, s) ? 100 : 81) * s && i < par - 1 }; });
   };
-  g.valider = { x: c + ew / 2 + L(12, 14, 20), y: moiY + eh - L(54, 54, 64), w: 0, h: L(52, 52, 56) }; g.valider.w = grand ? 200 : W - g.valider.x - L(10, 14);
-  g.message = { x: grand ? zx : L(0, 6), y: moiY + eh - L(51, 51, 60) };
-  // Several possible moves: the first one stands where Confirm does, the others in place of the bubble and your name. Your case stays in sight.
-  const lo = (g.etuis.moi.x - 6 - L(3, 6, 0) - 8 - (grand ? zx + 60 : 0)) / 2; g.choix = [0, 1].map((i) => ({ x: (grand ? zx + 60 : L(3, 6)) + i * (lo + 8), y: moiY + eh - L(64, 66, 74), w: lo, h: L(62, 64, 72) }));
+  // Confirm and the other answers keep 12 px from the cards, the chosen one risen: a finger that misses a card plays nothing.
+  const pied = g.mainY - L(13, 14, 19), hv = L(48, 52, 56), yv = pied - hv, vx = c + ew / 2 + L(12, 14, 20);
+  g.valider = { x: vx, y: yv, w: grand ? 200 : W - vx - L(10, 14), h: hv };
+  g.message = { x: grand ? zx : L(0, 6), y: yv + (hv - rond(grand)) / 2 };
+  // Several possible moves: the first one stands where Confirm does, the second one between the bubble and your case. On a phone a third one shares
+  // the place of the first; on a computer the room on the left is enough for two.
+  const gx1 = g.message.x + rond(grand) + L(6, 8, 10), large = g.etuis.moi.x - L(6, 7, 10) - gx1, dx = g.etuis.moi.x + ew + L(5, 7), dw = (W - L(4, 9) - dx - 8) / 2;
+  const at = (x: number, w: number): Box => ({ x, y: yv, w, h: hv }), demi = (large - 8) / 2;
+  g.reponses = (m) => (m < 3 ? [g.valider, at(gx1, large)].slice(0, m) : grand ? [g.valider, at(gx1, demi), at(gx1 + demi + 8, demi)] : [at(dx + dw + 8, dw), at(dx, dw), at(gx1, large)]);
   g.feuille = { x: grand ? zx : 0, y: g.phrase.y - L(6, 10), w: grand ? zw : W, h: H - g.phrase.y + L(6, 10) };
   g.menu = { x: grand ? gx0 : L(0, 8), y: haut + L(2, 10) };
   g.indice = { x: grand ? W - gx0 - 92 : W - L(seul ? 64 : 74, 72), y: haut + L(-6, -2), w: L(72, 72, 88), h: L(48, 52, 64) };
