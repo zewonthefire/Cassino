@@ -49,7 +49,9 @@
   .valider > .allume { padding-inline: 5px; opacity: 0; transition: opacity var(--d-touche) linear; }
   .valider > .allume.active { opacity: 1; }
   .valider .dit { display: flex; align-items: center; justify-content: center; gap: calc(8px * var(--k, 1) * var(--k, 1)); }
-  .actions .valider > .mots { font-size: calc(18px * var(--k, 1)); letter-spacing: -.35px; }
+  /* When it has to shrink to 14 px, its letters keep that height and get narrower: they stay clear of the round corners. */
+  .valider .dit > span:first-child { transform: scaleX(calc(.6 + .4 * var(--k, 1))); }
+  .actions .valider > .mots { padding-inline: 4px; font-size: calc(18px * var(--k, 1)); letter-spacing: -.35px; }
   /* The card can still go with something on the table: paper, not yellow, until that is touched or the button pressed. */
   #root & .claire { background: var(--papier); color: var(--encre); box-shadow: inset 0 0 0 1.5px var(--papier-bord), 0 4px 0 var(--papier-tranche); }
   .option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; }

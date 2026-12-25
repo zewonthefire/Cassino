@@ -1475,12 +1475,12 @@ await Promise.all([
     h.cut(/ERR_FAILED/);
     await h.open('?position=vol&style=lampe');
     await h.mine();
-    await h.page.click('[data-hand]:has(.languette.active)');
     await h.page.waitForSelector('.main .dedans');
     const before = await move();
     await h.page.click('.menu');
     await h.page.click('[data-choix="dimanche"]');
     await h.page.waitForFunction(() => document.documentElement.dataset.style === 'dimanche');
+    await h.page.waitForTimeout(100);
     h.is(await at(), ['dimanche', 'dimanche', 'dimanche'], 'changed');
     h.is(await move(), before, 'the move being prepared');
     await h.page.route('**/papier-*', (r) => r.abort());
