@@ -4,7 +4,7 @@ import { LEVELS } from '@kassino/bots';
 import { teamOf } from '@kassino/engine';
 import type { Lang } from '../textes.ts';
 import type { Saved } from './partie.ts';
-import { personaOf } from './personnages.ts';
+import { peopleOf, personaOf, type Drawing } from './personnages.ts';
 import type { Cle } from '../styles/contrat.ts';
 
 export type Players = 2 | 3 | 4;
@@ -20,7 +20,7 @@ export interface Guest {
   place: Place;
   level: string;
   name: Record<Lang, string>;
-  /** Their drawing and their colours, in every look: "virgule", "virgule-bis" for the same character sitting twice. */
+  /** Their drawing and their colours, in every look: "virgule", "virgule-bis" for the second one of the same level. */
   cle: Cle;
   /** Somebody on this phone who chose no face: their initial stands for it, in the colours of `cle`. */
   initiale?: string;
@@ -37,21 +37,26 @@ export function usualAt(level: string, place: Place): string {
   return place === 'gauche' ? near[0] : place === 'face' ? near[1] : level;
 }
 
-const AGAIN: Record<Lang, string[]> = { fr: ['', ' bis', ' ter'], en: ['', ' II', ' III'] };
-/** The same character again: another skin, see base.css. */
+/** The three people of a level: the same drawing in three skins, see base.css. */
 const CLES = ['', '-bis', '-ter'];
+/** The colour each of the three wears: the second ones all wear the same, the third ones borrow one. */
+const colourOf = (drawing: Drawing, who: number) => ['own ' + drawing, 'bis', drawing === 'malice' ? 'own gourmand' : 'own malice'][who];
 
 /**
- * The computers around the table, from the levels chosen for their places. The same character may sit twice:
- * the second one takes another skin and says so in its name.
+ * The computers around the table, from the levels chosen for their places. A level always sends one of its own three
+ * people, each with a name and a skin that never change: `turn`, one more at each new game, says who comes.
+ * Two people never wear the same colour at one table: the next of the three comes instead. Two others take two
+ * colours at most, so one of the three is always free.
  */
-export function guestsAt(players: Players, levelAt: (p: Place) => string): Guest[] {
+export function guestsAt(players: Players, levelAt: (p: Place) => string, turn = 0): Guest[] {
+  const worn = new Set<string>();
   const out: Guest[] = [];
   const list = PLACES[players].slice(1).map((place) => ({ place, level: levelAt(place) }));
   for (const { place, level } of list) {
     const p = personaOf(level);
-    const n = out.filter((g) => g.level === level).length;
-    out.push({ place, level, name: { fr: p.name.fr + AGAIN.fr[n], en: p.name.en + AGAIN.en[n] }, cle: p.drawing + CLES[n] });
+    const who = [0, 1, 2].map((x) => (turn + x) % 3).find((x) => !worn.has(colourOf(p.drawing, x)))!;
+    worn.add(colourOf(p.drawing, who));
+    out.push({ place, level, name: peopleOf(level)[who], cle: p.drawing + CLES[who] });
   }
   return out;
 }
@@ -86,10 +91,10 @@ export interface Table {
   partner: number | null;
 }
 
-export function tableOf(g: Pick<Saved, 'players' | 'seat' | 'levels' | 'teams' | 'people'>): Table {
+export function tableOf(g: Pick<Saved, 'players' | 'seat' | 'levels' | 'teams' | 'people' | 'turn'>): Table {
   const { players, seat: me } = g;
   if (g.people) return { players, me, guests: g.people.map((_, seat) => (seat === me ? null : personAt(g, seat))), partner: null };
-  const around = guestsAt(players, (p) => g.levels[seatAt(p, me, players)]);
+  const around = guestsAt(players, (p) => g.levels[seatAt(p, me, players)], g.turn);
   const guests = g.levels.map((_, seat) => around.find((x) => x.place === placeOf(seat, me, players)) ?? null);
   const partner = g.teams.findIndex((team, seat) => seat !== me && team === g.teams[me]);
   return { players, me, guests, partner: partner < 0 ? null : partner };

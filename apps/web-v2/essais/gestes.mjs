@@ -3,7 +3,9 @@
 //   node apps/web-v2/essais/gestes.mjs [words of one step's name]      in another look: STYLE=papier node ...
 import { createRequire } from 'node:module';
 import { legalMovesExhaustive, score } from '../../../packages/engine/src/index.ts';
+import { LEVELS } from '../../../packages/bots/src/index.ts';
 import { harm, lossesOf, newGame, playOn, restore, roundOf } from '../src/jeu/partie.ts';
+import { peopleOf } from '../src/jeu/personnages.ts';
 import { serve } from './serveur.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -646,7 +648,7 @@ await Promise.all([
     h.is(await h.page.locator('.convive.gauche').getAttribute('aria-label'), /Gourmand, Détendu/, 'three different characters');
     await h.page.click('.convive.gauche');
     await h.page.click('.niveaux button:nth-child(4)');
-    h.is(await h.page.locator('.convive.gauche').getAttribute('aria-label'), /Malice bis/, 'the same character twice, when chosen');
+    h.is(await h.page.locator('.convive.gauche').getAttribute('aria-label'), /Ruse, Redoutable/, 'the same level twice, when chosen: another name');
     await h.page.click('.principal');
     for (let i = 0; i < 3; i++) await h.play();
     await h.mine();
@@ -924,7 +926,7 @@ await Promise.all([
   }, { viewport: { width: 740, height: 360 } }),
   step('the very first game: the sentence always says what the others just did, before « touch a card »', async (h) => {
     let [told, taken] = [0, 0];
-    const who = ['Virgule', 'Digit', 'Malice', 'Mischief', 'Gourmand', 'Munch', 'Nuage', 'Cloudy'];
+    const who = LEVELS.flatMap((l) => peopleOf(l).flatMap((x) => [x.fr, x.en]));
     for (const lang of ['fr', 'en']) for (const [width, height] of [[360, 560], [390, 640]]) for (const players of [2, 4]) {
       await h.page.setViewportSize({ width, height });
       await h.open('');
@@ -1228,9 +1230,32 @@ await Promise.all([
     h.is(lines.filter((x) => /\b(Tu|ton|ta)\b/.test(x)).length, 0, 'lines that say “tu”');
     h.is(['Naledi', 'Joueur 2'].every((n) => lines.some((x) => x.includes(n))), true, 'both names');
   }),
+  step('a new game brings another player of the same level; resuming and playing again keep the same one', async (h) => {
+    const seated = () => h.page.locator('.reprise h2').innerText();
+    await h.open('?vitesse=20&joueurs=2');
+    const button = () => h.page.locator('footer button').innerText();
+    for (const [name, next] of [['Nuage', 'Brume'], ['Brume', 'Flocon'], ['Flocon', 'Nuage']]) {
+      if (name === 'Nuage') await h.page.click('.principal');
+      else {
+        await h.page.click('footer .secondaire');
+        await h.page.waitForTimeout(700);
+        await h.page.click('footer .secondaire');
+      }
+      await h.mine();
+      await h.home();
+      h.is(await seated(), new RegExp(name), 'the game to resume');
+      h.is(await button(), new RegExp(`contre ${next}`), 'who comes next');
+    }
+    await openWith(h, ended({ level: 'rookie', seat: 0, turn: 2 }));
+    h.is(await h.page.locator('.fin .principal').first().innerText(), 'Rejouer contre Flocon', 'again');
+    await h.page.locator('.fin .principal').first().click();
+    await h.mine();
+    await h.home();
+    h.is(await seated(), /Flocon/, 'the same one again');
+  }),
   step('three players: two winners level are both named, and nobody speaks as the winner', async (h) => {
     await openWith(h, ended({ level: 'regular', players: 3, seat: 0 }, (g) => { const [a, b, c] = score(g.s); return b === c && a < b; }));
-    h.is(await h.page.locator('.verdict').innerText(), /^Égalité en tête : Virgule(?: bis)? et Virgule(?: bis)?, \d+ points/, 'the result');
+    h.is(await h.page.locator('.verdict').innerText(), /^Égalité en tête : (?:Virgule et Tiret|Tiret et Virgule), \d+ points/, 'the result');
     h.is(await h.page.locator('.rang-final').innerText(), /tu as \d+ points?, les premiers en ont \d+/, 'the rank');
     h.is(await h.page.locator('.scene .bulle').count(), 0, 'bubble');
   }),

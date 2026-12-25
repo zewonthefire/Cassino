@@ -9,6 +9,8 @@ export interface Persona {
   /** The name of their drawing, and of their colours, in every look (src/styles). */
   drawing: Drawing;
   name: Record<Lang, string>;
+  /** The two others who play at this level, and at no other: see guestsAt in convives.ts. Never the name of a suit or of a card. */
+  others: Record<Lang, [string, string]>;
   /** The level, written next to the name. */
   level: Record<Lang, string>;
   /** The same, where six levels stand side by side. */
@@ -20,36 +22,42 @@ const PERSONAS: Record<string, Persona> = {
   rookie: {
     drawing: 'nuage',
     name: { fr: 'Nuage', en: 'Cloudy' },
+    others: { fr: ['Brume', 'Flocon'], en: ['Misty', 'Drizzle'] },
     level: { fr: 'Débutant', en: 'Rookie' },
     about: { fr: 'Rate des sommes, ne construit pas, vole très rarement.', en: 'Misses sums, never builds, very rarely steals.' },
   },
   casual: {
     drawing: 'gourmand',
     name: { fr: 'Gourmand', en: 'Munch' },
+    others: { fr: ['Miette', 'Tartine'], en: ['Nibble', 'Muffin'] },
     level: { fr: 'Détendu', en: 'Casual' },
     about: { fr: 'Prend la plus belle prise du moment. Ne construit pas.', en: 'Grabs the best capture of the moment. Never builds.' },
   },
   regular: {
     drawing: 'virgule',
     name: { fr: 'Virgule', en: 'Digit' },
+    others: { fr: ['Tiret', 'Crayon'], en: ['Dash', 'Pencil'] },
     level: { fr: 'Habitué', en: 'Regular' },
     about: { fr: 'Pèse ses constructions et prévoit ta réponse.', en: 'Weighs each build and plans for your reply.' },
   },
   sharp: {
     drawing: 'malice',
     name: { fr: 'Malice', en: 'Mischief' },
+    others: { fr: ['Ruse', 'Filou'], en: ['Rascal', 'Caper'] },
     level: { fr: 'Redoutable', en: 'Sharp' },
     about: { fr: 'Imagine de nombreuses donnes avant chaque coup.', en: 'Plays out many deals before each move.' },
   },
   master: {
     drawing: 'legende',
     name: { fr: 'Légende', en: 'Legend' },
+    others: { fr: ['Mythe', 'Saga'], en: ['Myth', 'Saga'] },
     level: { fr: 'Maître', en: 'Master' },
     about: { fr: 'A appris sur un très grand nombre de parties.', en: 'Learned from a very large number of games.' },
   },
   deep: {
     drawing: 'enigme',
     name: { fr: 'Énigme', en: 'Riddle' },
+    others: { fr: ['Mystère', 'Rébus'], en: ['Mystery', 'Puzzle'] },
     level: { fr: 'Expérimental', en: 'Experimental' },
     short: { fr: 'Essai', en: 'Trial' },
     about: { fr: 'Voit plus loin que Maître. À l’essai, plus lent.', en: 'Looks further ahead than Master. Still being tested, a bit slower.' },
@@ -58,7 +66,13 @@ const PERSONAS: Record<string, Persona> = {
 
 /** Whatever levels the bots' package lists, each one gets a persona. */
 export function personaOf(level: string): Persona {
-  return PERSONAS[level] ?? { ...PERSONAS.deep, name: { fr: level, en: level }, level: { fr: level, en: level }, about: { fr: 'Un nouveau niveau, à l’essai.', en: 'A new level, still being tested.' } };
+  return PERSONAS[level] ?? { ...PERSONAS.deep, name: { fr: level, en: level }, others: { fr: [`${level} 2`, `${level} 3`], en: [`${level} 2`, `${level} 3`] }, level: { fr: level, en: level }, about: { fr: 'Un nouveau niveau, à l’essai.', en: 'A new level, still being tested.' } };
+}
+
+/** The three who play at a level, always the same ones. */
+export function peopleOf(level: string): Record<Lang, string>[] {
+  const { name, others } = personaOf(level);
+  return [name, ...[0, 1].map((i) => ({ fr: others.fr[i], en: others.en[i] }))];
 }
 
 /** Lines of character, rare and always alone (see voix.ts). First pair of each list: the culture review's annex. */

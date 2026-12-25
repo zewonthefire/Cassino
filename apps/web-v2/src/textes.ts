@@ -57,6 +57,9 @@ const W: Record<Lang, Words> = {
   en: { stolen: (c, x) => (!x ? `stolen ${c}` : 'mine' in x ? `${c} from your pile` : `${c} from ${x.name}’s pile`), and: ' and ' },
 };
 const joinList = (parts: string[], lang: Lang) => (parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + W[lang].and + parts[parts.length - 1]);
+const once = (x: string[]) => [...new Set(x)];
+/** The levels of two others, the same one said once: « niveaux » for two. */
+const plural = (levels: string[]) => (once(levels).length > 1 ? 'x' : '');
 const joinOr = (parts: string[], lang: Lang) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} ${lang === 'fr' ? 'ou' : 'or'} ${parts[parts.length - 1]}`);
 type Say = (c: number) => string;
 const sumText = (set: readonly number[], stolen: readonly number[], say: Say) =>
@@ -228,8 +231,9 @@ export interface Texts {
   otherLanguage: string;
   otherLanguageShort: string;
   record: (won: number, played: number) => string;
-  recordAgainst: (names: string[], partner: string | null, won: number, played: number) => string;
-  newBest: (names: string[], partner: string | null, points: number) => string;
+  /** Levels, not people: the three of a level share their results. */
+  recordAgainst: (levels: string[], partner: string | null, won: number, played: number) => string;
+  newBest: (levels: string[], partner: string | null, points: number) => string;
   notCounted: (name: string) => string;
   /** Places around the table. */
   seats: Record<Place, string>;
@@ -509,8 +513,8 @@ const fr: Texts = {
   otherLanguage: 'English',
   otherLanguageShort: 'EN',
   record: (w, p) => (w > 1 ? `${w} gagnées sur ${p}` : `${w} gagnée sur ${p}`),
-  recordAgainst: (o, x, w, n) => `${x ? `Avec ${x}` : `Contre ${joinList(o, 'fr')}`} : ${fr.record(w, n)}`,
-  newBest: (o, x, n) => `Nouveau record ${x ? `avec ${x}` : `contre ${joinList(o, 'fr')}`} : ${fr.points(n)} !`,
+  recordAgainst: (o, x, w, n) => `${x ? `Partenaire ${x}` : `Niveau${plural(o)} ${joinList(once(o), 'fr')}`} : ${fr.record(w, n)}`,
+  newBest: (o, x, n) => `Nouveau record, ${x ? `partenaire ${x}` : `niveau${plural(o)} ${joinList(once(o), 'fr')}`} : ${fr.points(n)} !`,
   notCounted: (n) => `Un autre niveau a joué à la place ${de(n)} : partie non comptée.`,
   seats: { moi: 'Toi', droite: 'À ta droite', face: 'En face', gauche: 'À ta gauche' },
   partner: 'Ton partenaire',
@@ -1066,8 +1070,8 @@ const en: Texts = {
   otherLanguage: 'Français',
   otherLanguageShort: 'FR',
   record: (w, p) => `${w} won of ${p}`,
-  recordAgainst: (o, x, w, n) => `${x ? `With ${x}` : `Against ${joinList(o, 'en')}`}: ${en.record(w, n)}`,
-  newBest: (o, x, n) => `New best ${x ? `with ${x}` : `against ${joinList(o, 'en')}`}: ${en.points(n)}!`,
+  recordAgainst: (o, x, w, n) => `${x ? `${x} partner` : `${joinList(once(o), 'en')} level${once(o).length > 1 ? 's' : ''}`}: ${en.record(w, n)}`,
+  newBest: (o, x, n) => `New best, ${x ? `${x} partner` : `${joinList(once(o), 'en')} level${once(o).length > 1 ? 's' : ''}`}: ${en.points(n)}!`,
   notCounted: (n) => `Another level played for ${n}: this game is not counted.`,
   seats: { moi: 'You', droite: 'On your right', face: 'Across', gauche: 'On your left' },
   partner: 'Your partner',
