@@ -415,6 +415,11 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Until the deal begins, just after the first picture, the hand would show its faces for an instant.
+  useLayoutEffect(() => {
+    if (fresh && !game.log.length) root.current!.setAttribute('data-avant-donne', '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     const st = new Stage(layer.current!, inside.current!, speed, pace);
     stage.current = st;
@@ -440,7 +445,10 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
         // The hand is drawn once its zone is measured, at the end of this same task.
         await null;
         refocus();
-        await tellDeal(st, dealOf(false));
+        const dealt = tellDeal(st, dealOf(false));
+        // The deal hides the cards itself from here on.
+        root.current!.removeAttribute('data-avant-donne');
+        await dealt;
       }
       // The hand must be there to receive the keyboard's focus.
       await null;

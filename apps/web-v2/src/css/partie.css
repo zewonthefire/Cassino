@@ -88,9 +88,9 @@
   /* What falls into a case: between its back and its front. No box of its own order for the copies. */
   .calque.dedans-etuis { z-index: 7; }
 
-  .calque .a-dos .flip { transform-style: preserve-3d; backface-visibility: visible; }
-  .calque .a-dos :is(.recto, .verso) { backface-visibility: hidden; }
-  .calque .a-dos .verso { transform: rotateY(180deg); }
+  /* A card seen from behind: its face is not drawn at all until it turns (jeu/scene.ts), rather than left to the browser to hide in 3D. */
+  .calque .a-dos .flip > .recto { opacity: 0; }
+  .calque .a-dos .verso { transform: scaleX(-1); }
   .vol-copie { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; outline: none; }
   /* A card on its way to a small place or to a pile: the drawing it has there comes over the one it had, rank included. */
   .fondu { position: absolute; z-index: 1; inset: 0; opacity: 0; }

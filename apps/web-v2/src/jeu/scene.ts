@@ -140,10 +140,16 @@ export class Stage {
     c.el.querySelector('.pose')!.appendChild(over);
     void this.run(over, [{ opacity: 0 }, { opacity: 1 }], 140, 'linear', delay);
   }
-  /** Shows its face while it flies. */
-  turn(c: Copy, ms: number, delay: number): void {
+  /** Shows its face: the back until it stands on its edge, the face from there on. */
+  async turn(c: Copy, ms: number, delay: number): Promise<void> {
     const flip = c.el.querySelector<HTMLElement>('.flip')!;
-    void this.run(flip, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }], this.still ? 1 : ms, GLISSE, delay);
+    const swap = (from: number): Keyframe[] => [{ opacity: from }, { opacity: from, offset: 0.5 }, { opacity: 1 - from, offset: 0.5 }, { opacity: 1 - from }];
+    const time = this.still ? 1 : ms;
+    await Promise.all([
+      this.run(flip, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }], time, GLISSE, delay),
+      this.run(flip.querySelector<HTMLElement>(':scope > .recto')!, swap(0), time, GLISSE, delay),
+      this.run(flip.querySelector<HTMLElement>(':scope > .verso')!, swap(1), time, GLISSE, delay),
+    ]);
   }
 
   /** Moves a copy. Reduced motion: it fades, changes place half way and comes back, in the same time. */
@@ -352,7 +358,7 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
   const start = mine ? q(root, `[data-hand="${m.card}"]`) : null;
   const card = start ? stage.copy(start) : stage.card(o.name(m.card), o.fist, { back: true, small: menue(g, fallen.s) });
   if (start) stage.shrink(card, o.name(m.card), menue(g, fallen.s), 120);
-  else stage.turn(card, T.turn, T.turnAt);
+  else void stage.turn(card, T.turn, T.turnAt);
   card.el.style.zIndex = '40';
   o.onPlay();
   await stage.fly(card, fallen, mine ? T.mine : T.play, { easing: mine ? GLISSE : ARRIVE });
@@ -511,7 +517,7 @@ export async function tellDeal(stage: Stage, { root, g, fists, again }: DealScen
   });
   left.reverse().forEach((c, i) => void stage.run(c.el, [{ opacity: 1 }, { opacity: 0 }], 1, 'linear', Math.max(0, t - 200 + i * 45)));
   await Promise.all(flights);
-  await Promise.all(dealt.map(({ copy }, i) => stage.run(copy.el.querySelector<HTMLElement>('.flip')!, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }], 120, GLISSE, i * 15)));
+  await Promise.all(dealt.map(({ copy }, i) => stage.turn(copy, 120, i * 15)));
   await Promise.all(cards.map(({ copy, home }, i) => {
     // Halfway, it takes the look of the place it goes to: the big sign goes a little before it slips under the lower row, or comes back once nothing lies over it.
     const under = cards[i].el.classList.contains('couvert');
