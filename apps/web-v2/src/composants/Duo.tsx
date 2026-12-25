@@ -58,7 +58,8 @@ function Pass({ g, seat, t, table, speed, onHome, onMe }: { g: Game; seat: numbe
   const root = useRef<HTMLElement>(null);
   useFit(root);
   const title = useRef<HTMLHeadingElement>(null);
-  const since = useRef(0);
+  // Closed until its clock starts: the page can be touched a moment before.
+  const since = useRef(Infinity);
   useEffect(() => {
     since.current = performance.now();
     title.current?.focus({ preventScroll: true });
