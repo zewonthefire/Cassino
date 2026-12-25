@@ -46,6 +46,7 @@
   .recto.menue .coin .dix { font-size: 1em; letter-spacing: -6px; transform: scaleX(.86); transform-origin: 0 50%; margin-right: calc(3px - .16em); }
   .recto.menue .coin svg { width: 26px; height: 26px; margin-left: 1px; }
   .recto.menue .coin .dix ~ svg, .recto.menue .coin .dix ~ .dessin > svg { width: 23px; height: 23px; }
+  .menue.etroite { --fin: .92; --fin-marge: 5px; } /* under 38 px wide, the ace of this typeface leaves its suit no room */
   .recto.menue .grande { top: 56px; width: 56px; height: 56px; margin-left: -28px; }
   .recto.menue .filet { stroke-width: 1.3; }
   .recto.menue .grande.fete { left: auto; right: -10px; top: 48px; width: 76px; height: 76px; margin: 0; }

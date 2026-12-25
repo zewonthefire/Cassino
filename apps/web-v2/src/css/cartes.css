@@ -41,8 +41,8 @@
 /* With larger text, a ten grows in height and not in width, and the other ranks less in width: the suit stays inside the card. */
 #root .menue .coin b { scale: calc(1.3 - .3 * var(--z, 1)) 1; transform-origin: 0 50%; }
 #root .menue .coin b + * { margin-left: calc(18px - 18px * var(--z, 1)); }
-#root .menue.etroite .coin b:not(.dix) { scale: calc(1.7 - .7 * var(--z, 1)) 1; }
-#root .menue.etroite .coin b:not(.dix) + * { margin-left: calc(48px - 48px * var(--z, 1)); }
+#root .menue.etroite .coin b:not(.dix) { scale: calc((1.7 - .7 * var(--z, 1)) * var(--fin, 1)) 1; }
+#root .menue.etroite .coin b:not(.dix) + * { margin-left: calc(48px - 48px * var(--z, 1) - var(--fin-marge, 0px)); }
 #root .menue .coin .dix { scale: calc(1.4 - .4 * var(--z, 1)) 1; }
 #root .menue .coin .dix + * { margin-left: calc(28px - 28px * var(--z, 1)); }
 .menue.etroite .dix + svg { display: none; }

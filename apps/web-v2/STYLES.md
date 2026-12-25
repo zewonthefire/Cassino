@@ -30,7 +30,7 @@ the `Style` interface, with a comment on each drawing.
 - **Text has the colour of its ground**: `--sur-piece` and `--sur-piece-doux` on the room (`body` takes the first), `--papier` and `--doux` on the cloth, `--sur-etiquette` on `--etiquette`, `--encre` on paper and on the colour of a person.
 - **On the pages and the sheets**, words have their own grounds: `--sur-panneau` and `--sur-panneau-doux` on `--panneau`, `--encre` and `--encre-douce` on `--papier` and on `--papier-creux` (a row set in a sheet), `--encre` on `--attente` and `--attente-clair` (the main button while a strong level is on its way).
 - **Words in a place that cannot grow** (names, traces, counts, bubbles, prints) get their size from the game in `--corps`: `src/css/` applies it, a look only sets their weight and typeface.
-- **A phone that enlarges its texts** by 15 % or more puts `texte-agrandi` on `<html>`: the common sheets then take two lines, or one column less.
+- **A phone that enlarges its texts** by 15 % or more puts `texte-agrandi` on `<html>`: the common sheets then take two lines, or one column less. From 3 %, `texte-large`: the star of a large card goes under its rank (`css/cartes.css`).
 - `foyer-moi` is the light that falls on the person; `bord-etui` the edge that sets a case off from the table under it.
 - **Only `transform` and `opacity` move**, and nothing moves at rest. No `backdrop-filter`, no filter on something that moves.
 - **A drawing never holds words from outside**, such as a name: the components write those.
