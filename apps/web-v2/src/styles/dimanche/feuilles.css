@@ -1,0 +1,77 @@
+/* "Dimanche midi", what opens over the game and over the pages: messages, tracker, journal, menu, rules, somebody's
+   sheet. Paper, pale earthenware tiles, blue for what is chosen. Places and sizes are in src/css/feuilles.css. */
+[data-style='dimanche'] {
+  .voile { background: rgba(40, 18, 28, .34); }
+  .feuille { padding-top: 4px; padding-left: 14px; padding-right: 14px; background: var(--papier); color: var(--encre); border-radius: var(--rayon-feuille) var(--rayon-feuille) 0 0; box-shadow: 0 -6px 26px rgba(20, 5, 12, .42); }
+  .feuille :focus-visible { outline-color: var(--encre); }
+  .feuille.large { padding-top: 8px; padding-left: 22px; padding-right: 22px; border-radius: var(--rayon-feuille); }
+  .feuille h2 { font: 400 21px/1.1 var(--police-titre); }
+  .feuille h3 { margin: 8px 0 6px; font: 400 17px/1.2 var(--police-titre); }
+  .titre-joueur small { font: 600 15px/18px var(--police); color: var(--encre-douce); }
+  .nombres li { border-radius: 9px; background: var(--papier-creux); font: var(--gras) 16px/1 var(--police); }
+  .nombres b { font: 400 21px/1 var(--police-titre); }
+  .nombres .etoile { padding: 0; background: none; color: var(--points-fond); }
+  .ligne { font: 600 16px/18px var(--police); }
+  .ligne small { font-size: var(--petit, 14px); line-height: 16px; color: var(--encre-douce); }
+  .groupes li { border-radius: 11px; background: var(--papier-creux); }
+  /* A card seen small, its top half */
+  .vignette { border-radius: 7px; box-shadow: 0 0 0 1px var(--papier-bord), 2px 3px 5px rgba(60, 30, 20, .22); }
+  .vignette .recto { border-radius: 14px; box-shadow: none; }
+  .vignette .coin { font-size: 42px; line-height: 40px; }
+  .vignette .coin .dix { font-size: 38px; margin: 0; }
+  .vignette.joueuse { box-shadow: 0 0 0 2.5px var(--encre), 2px 3px 5px rgba(60, 30, 20, .22); }
+
+  /* Messages */
+  .a-qui { font: 600 16px/19px var(--police); color: var(--encre-douce); }
+  .a-qui b { color: var(--encre); font-weight: var(--gras); }
+  .consignes button { padding: 3px 14px 4px 12px; border-radius: 14px; background: var(--papier-creux); box-shadow: inset 0 -2.5px 0 #BFD2DA; }
+  .consignes b { font: 400 18px/21px var(--police-titre); }
+  .consignes small { font: 600 15px/18px var(--police); color: #4C4550; }
+  .consignes [aria-pressed='true'] { box-shadow: inset 0 0 0 3.5px var(--dos); }
+  .repliques button { padding: 0 4px 1px; border-radius: 16px 16px 16px 4px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--papier-bord); font: var(--gras) 16px/18px var(--police); letter-spacing: -.01em; }
+
+  /* Tracker */
+  .mention { font: 600 16px/20px var(--police); color: var(--encre-douce); }
+  .restantes li { padding: 6px 0 7px; border-radius: 11px; background: var(--papier-creux); }
+  .restantes b { font: 400 25px/27px var(--police-titre); }
+  .restantes .rouge { color: var(--rouge); }
+  .restantes .vue-deja { opacity: .16; }
+
+  /* Journal */
+  .journal li { padding: 6px 4px 7px; font: 500 17px/23px var(--police); border-top: 1.5px solid #E2D8D0; }
+  .journal li .medaille.toi { font-size: 15px; }
+  .journal .dernier { border: 0; padding: 28px 12px 9px; border-radius: 14px; background: var(--papier-creux); }
+  .journal .dernier::before { font: var(--gras) 15px/18px var(--police); color: #4C4550; }
+  .journal .dernier + li { border-top-color: transparent; }
+  .journal .donne { font: 400 16px/19px var(--police-titre); color: var(--encre-douce); }
+  .feuille .puce { background: #fff; box-shadow: 0 0 0 1px var(--papier-bord); }
+  .journal .puce { margin: 0 1px; }
+
+  /* To choose: pictures, segments, switches */
+  .vues button { font: var(--gras) 15px/18px var(--police); letter-spacing: -.4px; }
+  .vue { border-radius: 11px; box-shadow: 0 0 0 1.5px rgba(51, 34, 43, .5); }
+  .vues [aria-checked='true'] .vue { box-shadow: 0 0 0 2px var(--papier), 0 0 0 5.5px var(--dos); }
+  .vues [aria-checked='true'] .vue::after { background: var(--dos) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.800l4 4L18 8.500' fill='none' stroke='%23FFFCF5' stroke-width='3.400' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); box-shadow: 0 0 0 1.5px var(--papier); }
+  .segments { padding: 3px; border-radius: 15px; background: var(--papier-creux); }
+  .segments button { padding: 0 6px 1px; border-radius: 12px; font: var(--gras) 16px/18px var(--police); letter-spacing: -.01em; }
+  .segments [aria-checked='true'] { background: var(--moi-fonce); color: var(--papier); }
+  .bascule { padding: 0 12px 0 15px; border-radius: 15px; background: var(--papier-creux); font: var(--gras) 17px/1.1 var(--police); }
+  .bascule i { background: #857379; }
+  .bascule i::after { background: var(--papier); }
+  .bascule[aria-checked='true'] i { background: var(--dos); }
+  .ligne-choix { font: var(--gras) 17px/1 var(--police); }
+  .liens button, .quitter { padding: 0 13px; border-radius: 15px; box-shadow: inset 0 0 0 1.5px var(--papier-bord); font: var(--gras) 17px/1.05 var(--police); }
+  .quitter small { font: 600 15px/18px var(--police); color: var(--encre-douce); }
+
+  /* Rules */
+  .liste-regles h3 { font: 400 21px/1.2 var(--police-titre); }
+  .liste-regles :is(p, li, th, td) { font: 500 17px/24px var(--police); }
+  .image-regle { border-radius: 12px; background: linear-gradient(120deg, var(--zone-clair), var(--zone-sombre)); box-shadow: inset 0 0 0 3px var(--zone-bord-haut), inset 0 0 0 4px var(--zone-trait), 1px 2px 4px rgba(60, 30, 20, .3); }
+  .image-regle em { font: 400 24px/1 var(--police-titre); color: var(--papier); }
+  .fleche-image { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 24'%3E%3Cpath d='M3 12h18M14 5l7 7-7 7' fill='none' stroke='%23FFFCF5' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .place-vide { border-radius: 8px; border: 2.5px dashed var(--papier); opacity: .85; }
+  .touches kbd { padding: 0 7px 1px; border-radius: 6px; background: var(--papier-creux); box-shadow: inset 0 0 0 1px #BFD2DA; font: var(--gras) 15px/22px var(--police); }
+
+  /* A computer */
+  .large :is(.vues button, .segments button, .repliques button, .nombres li, .ligne, .ligne small, .titre-joueur small, .a-qui, .mention, .consignes small, .quitter small, .bascule, .journal .dernier::before, .touches kbd) { font-size: 18px; line-height: 21px; }
+}

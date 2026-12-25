@@ -1,5 +1,9 @@
-// Drag and drop without React: while the finger moves, one copy follows with a transform and nothing else runs.
+// Drag and drop without React: while the finger moves, one copy follows with a transform and nothing else runs. The
+// finger is measured in the window, the copy is placed in the game, which may be enlarged: `layer` gives the scale.
 // Dropping prepares the turn, it never plays it.
+
+import { CH, CW } from '../styles/contrat.ts';
+import { etatDe } from './scene.ts';
 
 export interface DragEvents {
   /** May this element be dragged now? */
@@ -50,18 +54,25 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
     let x = x0;
     let y = y0;
     const above = e.pointerType === 'mouse' ? 0 : ABOVE;
-    const w = Math.min(origin.width, 72);
-    const h = Math.min(origin.height, 96);
+    const frame = layer.getBoundingClientRect();
+    const zoom = frame.width / layer.offsetWidth;
+    const pile = el.dataset.etui && root.querySelector<HTMLElement>(`[data-tas="${el.dataset.etui}"]`);
+    // Out of a case comes the card on top of it, not the case.
+    const card = pile ? pile.querySelector<HTMLElement>('.carte')! : el;
+    // A little smaller than where it lay, and tilted: it is held.
+    const s = 0.94 * (pile ? etatDe(pile) : etatDe(el)).s;
+    const w = CW * s * zoom;
+    const h = Math.min(card.offsetHeight, CH) * s * zoom;
 
     const begin = () => {
       ev.lift(key);
-      ghost = el.cloneNode(true) as HTMLElement;
-      ghost.removeAttribute('data-hand');
-      ghost.removeAttribute('data-item');
+      ghost = card.cloneNode(true) as HTMLElement;
+      for (const k of ['data-hand', 'data-item', 'data-rove', 'aria-pressed']) ghost.removeAttribute(k);
+      for (const p of ghost.querySelectorAll<HTMLElement>('.pose')) p.style.transform = '';
+      ghost.classList.remove('dedans', 'possible');
       ghost.classList.add('vol-copie', 'tenue');
-      ghost.style.cssText += `;position:absolute;left:0;top:0;margin:0;width:${w}px;height:${h}px;--ch:${h}px;will-change:transform;`;
       layer.appendChild(ghost);
-      el.classList.add('emportee');
+      if (!pile) el.classList.add('emportee');
       scan();
     };
     /** The table may change under the finger, when the opponent plays: places are read again now and then. */
@@ -99,7 +110,7 @@ export function attachDrag(root: HTMLElement, layer: HTMLElement, ev: DragEvents
         begin();
       }
       m.preventDefault();
-      ghost!.style.transform = `translate(${x - w / 2}px, ${above ? y - above - h : y - h / 2}px)`;
+      ghost!.style.transform = `translate(${(x - w / 2 - frame.left) / zoom}px, ${((above ? y - above - h : y - h / 2) - frame.top) / zoom}px) rotate(5deg) scale(${s})`;
       const next = aim();
       if (next?.key !== over?.key) {
         over?.el.classList.remove('visee');

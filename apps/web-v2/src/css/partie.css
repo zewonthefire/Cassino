@@ -1,0 +1,104 @@
+/* The game: one box, drawn at the size worked out by jeu/plan.ts and enlarged as a block on a computer. Everything in it
+   is placed by its own coordinates; these rules only say in which order things lie over each other. From bottom to top:
+   0 room and table, 1 glow, 2 people, 3 board, 4 marks on the board, 5 builds, 6 backs of the cases, 7 cards,
+   8 fronts of the cases, and your own name while the tabs of the hand are out, 9 hand, 10 words and buttons, 11 bubbles, 12 cards in flight, 20 sheets. */
+.partie { position: fixed; inset: 0; overflow: hidden; display: grid; place-items: center; user-select: none; -webkit-user-select: none; background: var(--piece); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+/* Too low for the whole game, above all when the browser enlarges the page: it keeps its height and the page scrolls. */
+@media (max-height: 559px) { .partie { position: relative; inset: auto; overflow: visible; } }
+/* The place the game takes in the window; the game itself is drawn at its own size, then enlarged. */
+.cadre { position: relative; flex: none; overflow: hidden; }
+/* `--rythme`: how long the others take, for the pace chosen; 1 is the usual one. The light goes to them fast, and settles on the person. */
+.jeu { --petit: 14px; --moyen: 15px; --d-lumiere: calc(210ms * var(--rythme)); --d-nom: calc(110ms * var(--rythme)); --d-vite: calc(100ms * var(--rythme)); color: var(--papier); position: absolute; left: 0; top: 0; transform-origin: 0 0; isolation: isolate; contain: layout style; }
+.jeu.a-moi { --d-lumiere: 520ms; --d-nom: 420ms; }
+.jeu.grand { --petit: 17.6px; --moyen: 18px; }
+/* A section of the document, with no box of its own: its parts are placed in the game. */
+.jeu :is(main, header, .scores, .assis, section.toi) { display: contents; }
+.jeu {
+  .fond, .plateau { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .fond { z-index: 0; }
+  .plateau { z-index: 3; }
+  /* The light: a round spot in a small picture, enlarged. Nothing is drawn again when it slides. */
+  /* The glass of the old table jumps from its foot, when somebody slaps a card. */
+  [data-objet] { transform-box: fill-box; transform-origin: 50% 100%; }
+  .lumiere { position: absolute; left: 0; top: 0; width: 200px; height: 200px; transform-origin: 0 0; pointer-events: none; }
+  .lueur { z-index: 1; transition: transform var(--d-lumiere) var(--glisse); }
+  .foyer { z-index: 2; opacity: 0; transition: opacity var(--d-nom) linear; }
+  .foyer.vif { opacity: 1; }
+
+  .place { position: absolute; left: 0; top: 0; }
+  .rond { position: absolute; z-index: 10; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; }
+  &.grand .rond { width: 56px; height: 56px; border-radius: 28px; } /* the game may be reduced to 80 %: 44 px at least on the glass */
+  .rond svg { width: 26px; height: 26px; }
+  .parler svg { width: 48px; height: 48px; }
+
+  /* Words in a place that cannot grow: the game works out their size (`tenir`, jeu/ajuster.ts), whatever the look asks. */
+  #root & :is(.nom, .nombre, .trace, .empreinte, .bulle, .nom-lampe, .jeton .qui) { font-size: var(--corps); }
+
+  /* « +3 » jumps in a place that does not grow either: large enough as it is. */
+  #root & .plus { font-size: calc(18px / var(--z)); line-height: calc(23px / var(--z)); }
+  .plus svg { width: 14px; height: 14px; }
+  /* Between the figure of its own token and the figure of the next one. */
+  #root & .gain.court { padding: 1px 3px 0 2px; font-size: 16px; line-height: 20px; letter-spacing: -.3px; }
+  #root & .gain.court svg { width: 12px; height: 12px; margin: 0; }
+  #root &:not(.grand) .mini b { font-size: calc(17px / var(--z)); }
+
+  /* What to do: Confirm, or up to three possible moves. */
+  .actions { display: contents; }
+  .valider, .option { position: absolute; z-index: 10; }
+  .valider > span { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; border-radius: var(--rayon-bouton); font-size: calc(21px * var(--k, 1)); line-height: 1; }
+  .valider > .allume { padding-inline: 5px; opacity: 0; transition: opacity var(--d-touche) linear; }
+  .valider > .allume.active { opacity: 1; }
+  .valider .dit { display: flex; align-items: center; justify-content: center; gap: calc(8px * var(--k, 1) * var(--k, 1)); }
+  /* When it has to shrink to 14 px, its letters keep that height and get narrower: they stay clear of the round corners. */
+  .valider .dit > span:first-child { transform: scaleX(calc(.6 + .4 * var(--k, 1))); }
+  .actions .valider > .mots { padding-inline: 4px; font-size: calc(18px * var(--k, 1)); letter-spacing: -.35px; }
+  /* The card can still go with something on the table: paper, not yellow, until that is touched or the button pressed. */
+  #root & .claire { background: var(--papier); color: var(--encre); box-shadow: inset 0 0 0 1.5px var(--papier-bord), 0 4px 0 var(--papier-tranche); }
+  .option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; }
+  .option:not(.premiere) { padding: 0 2px; }
+  /* Three answers on a phone: the first two share the place of Confirm, a word over a drawing. */
+  #root &:not(.grand) .n3 .option { letter-spacing: -.7px; }
+  #root &:not(.grand) .n3 .option.premiere { flex-direction: column; gap: 1px; padding: 0 2px; font: var(--gras) calc(var(--petit) * var(--k, 1))/1.1 var(--police); }
+  #root &:not(.grand) .option:not(.longue) { line-height: 1.1; }
+  #root &:not(.grand) .actions:not(.n2) .option .mini, #root &:not(.grand) .option:not(.premiere) .mini { transform: none; margin: 0; }
+  #root &:not(.grand) .option:not(.premiere, .longue) .puce, #root &:not(.grand) .n3 .option.premiere .puce { font-size: 1.3em; }
+  /* On a low computer screen the whole game is drawn smaller, down to 0.8: words stay 14 px high and targets 48 px on the glass. */
+  #root &.grand :is(.mini b, .nom .grande-etiquette) { font-size: 17.6px; }
+  &.grand :is(.rond, .valider, .option, .bloc .detail)::after { content: ''; position: absolute; inset: -2px; }
+  &.grand .bloc .detail::after { inset: -6px; }
+  /* Two steps in one button: four lines, whatever the look. */
+  #root & .option.longue { white-space: pre-line; gap: 0; padding: 0 1px; line-height: .95; letter-spacing: -.55px; }
+  #root &:not(.grand) .option.longue .mini { height: 18px; margin: 0; transform: none; }
+  #root &:not(.grand) .option.longue .mini svg { width: 20px; height: 18px; margin: 0 auto; }
+  #root &:not(.grand) .option.longue .mini b { font-size: calc(15px / var(--z)); padding: 0; }
+  #root & .option.longue .mini { margin: 0; transform: none; }
+  #root &.grand .option.longue .mini { height: 20px; }
+  #root &.grand .option.longue .mini svg { width: 23px; height: 20px; margin: 0 auto; }
+  /* The same height of letters, narrower; more so beside the first answer, 64 px wide on the narrowest phones. */
+  #root & .option.longue > span:first-child { white-space: pre; transform: scaleX(.93); }
+  #root & .option.longue.mince > span:first-child { transform: scaleX(.76); }
+  #root & .option.longue .puce { font-size: 1.05em; padding: 1px 5px 0; line-height: .98; margin-top: 1px; }
+  .actions .option.premiere { flex-direction: row; gap: calc(8px * var(--k, 1)); padding: 0 6px; border-radius: var(--rayon-bouton); }
+
+  /* The big cry, over the board. */
+  .cri { position: absolute; z-index: 13; display: grid; place-items: center; font: var(--gras-titre) 52px/1 var(--police-titre); color: var(--action); -webkit-text-stroke: 8px var(--encre); paint-order: stroke fill; pointer-events: none; animation: cri .9s both; }
+
+  /* Copies in flight, and the card that follows the finger. */
+  .calque { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
+  /* What falls into a case: between its back and its front. No box of its own order for the copies. */
+  .calque.dedans-etuis { z-index: 7; }
+
+  .calque .a-dos .flip { transform-style: preserve-3d; backface-visibility: visible; }
+  .calque .a-dos :is(.recto, .verso) { backface-visibility: hidden; }
+  .calque .a-dos .verso { transform: rotateY(180deg); }
+  .vol-copie { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; outline: none; }
+  /* A card on its way to a small place or to a pile: the drawing it has there comes over the one it had, rank included. */
+  .fondu { position: absolute; z-index: 1; inset: 0; opacity: 0; }
+  .vol-copie .languette, .vol-copie .cible, .vol-copie .choix, .vol-copie .nuit { display: none; }
+  /* What a dragged card leaves in the hand. */
+  .emportee > .pose { visibility: hidden; }
+}
+/* What appears: a move told, beside whoever played it; what somebody says. */
+@keyframes ecrit { from { translate: 0 6px; opacity: 0; } }
+@keyframes parle { from { scale: .9; opacity: 0; } }
+@keyframes cri { 0% { transform: scale(.6) rotate(-5deg); opacity: 0; } 18% { transform: scale(1.08) rotate(-5deg); opacity: 1; } 30%, 80% { transform: scale(1) rotate(-5deg); opacity: 1; } 100% { transform: scale(1) rotate(-5deg); opacity: 0; } }

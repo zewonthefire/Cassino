@@ -1,16 +1,23 @@
+// The sentence above your hand: one line that says what is going on, or what to do.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Guest } from '../jeu/convives.ts';
+import { agrandi } from '../jeu/ajuster.ts';
+import type { Geometrie } from '../jeu/plan.ts';
 import type { Texts } from '../textes.ts';
-import { Face, Icon, Rich } from './dessins.tsx';
+import { Icon, Rich } from './dessins.tsx';
 
-/** Classes of style.css, from two large lines to three small ones. */
-const SIZES = ['', 'petite', 'menue', 'infime'];
-
-/** The big sentence: two lines at most, in a height that never changes. The longest wording that fits is kept. */
-export function Phrase({ lines: given, t, refused, width }: { lines: string[]; t: Texts; refused?: boolean; width: number }) {
+/**
+ * The longest wording that fits on one line; else the shortest one, smaller, then on two lines. The place never changes.
+ * A refusal says what to do before it is short: its longest wording goes on two lines before it is given up.
+ */
+export function Phrase({ g, lines: given, t, refused }: { g: Geometrie; lines: string[]; t: Texts; refused?: boolean }) {
   const lines = [...new Set(given)];
+  // On the glass, 14 px on two lines and 15 on one, even where the whole game is drawn smaller. The phone multiplies what is asked for.
+  const small = g.petit / agrandi();
+  const least = (15 / 14) * small;
   const probe = useRef<HTMLDivElement>(null);
-  const [pick, setPick] = useState({ i: 0, size: 0 });
+  // Enlarged by the phone, it grows until it fills its line.
+  const usual = Math.min(g.L(19, 21, 24), (0.86 * g.phrase.h) / agrandi());
+  const [pick, setPick] = useState({ i: 0, size: usual, two: false });
   const key = lines.join('|');
   // Measured again once the typeface is there: the first measure may have used the system's.
   const [fonts, setFonts] = useState(0);
@@ -20,102 +27,55 @@ export function Phrase({ lines: given, t, refused, width }: { lines: string[]; t
     return () => document.fonts.removeEventListener('loadingdone', again);
   }, []);
   useLayoutEffect(() => {
-    const el = probe.current;
-    if (!el) return;
-    const all = [...el.children] as HTMLElement[];
-    const n = all.length / SIZES.length;
-    const room = el.parentElement!.clientHeight;
-    // Every wording at full size first, the longest that fits; then the same a little smaller, twice.
-    const at = all.findIndex((x) => x.offsetHeight <= room && x.scrollWidth <= x.clientWidth + 1);
-    const i = at < 0 ? n - 1 : at % n;
-    const size = at < 0 ? SIZES.length - 1 : Math.floor(at / n);
-    setPick((old) => (old.i === i && old.size === size ? old : { i, size }));
-  }, [key, width, refused, fonts]);
+    const all = [...probe.current!.children] as HTMLElement[];
+    const widths = all.slice(0, lines.length).map((x) => x.offsetWidth);
+    const room = g.phrase.w - 4;
+    const sizes = [1, 0.92, 0.84].map((k) => usual * k).filter((x) => x === usual || x >= least);
+    const last = widths.length - 1;
+    let [i, size, two] = [-1, usual, false];
+    if (refused) {
+      // Two lines hold in the place of one, at their least size.
+      const tall = all.slice(lines.length).map((x) => x.offsetHeight < 2.5 * g.petit);
+      const one = widths.map((w) => [...sizes, least].find((x) => w * (x / usual) <= room));
+      i = widths.findIndex((_, n) => one[n] || tall[n]);
+      if (i >= 0) [size, two] = [one[i] ?? small, !one[i]];
+    }
+    // Three sizes for every wording before giving up the longest ones.
+    else for (const x of sizes) if (i < 0) [i, size] = [widths.findIndex((w) => w * (x / usual) <= room), x];
+    if (i < 0) {
+      [i, size] = [last, Math.max(least, (usual * room) / widths[last])];
+      two = widths[i] * (size / usual) > room;
+      if (two) size = small;
+    }
+    setPick((old) => (old.i === i && old.size === size && old.two === two ? old : { i, size, two }));
+  }, [key, g, usual, small, least, refused, fonts]);
   const cross = refused && (
     <span className="croix">
-      <Icon name="cross" />
+      <Icon name="croix" />
     </span>
   );
-  const line = lines[Math.min(pick.i, lines.length - 1)];
+  const line = lines[Math.min(pick.i, lines.length - 1)] ?? '';
   return (
-    <div className="phrase" aria-hidden="true">
-      <p className={SIZES[pick.size]}>
+    <div className="phrase" style={{ left: g.phrase.x, top: g.phrase.y, width: g.phrase.w, height: g.phrase.h, '--corps': `${usual}px` } as React.CSSProperties} aria-hidden="true">
+      {/* A new sentence comes in while the old one goes. */}
+      <p key={line} className={`${refused ? 'refus' : ''}${pick.two ? ' double' : ''}`} style={{ '--corps': `${pick.size}px` } as React.CSSProperties}>
         {cross}
         <Rich text={line} t={t} />
       </p>
       <div className="essai" ref={probe}>
-        {SIZES.map((size) =>
-          lines.map((x) => (
-            <p key={`${size}${x}`} className={size}>
-              {cross}
-              <Rich text={x} t={t} />
-            </p>
-          )),
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** A move of the round, as it stays written. */
-export interface Told {
-  key: string;
-  guest: Guest;
-  /** Read aloud: on screen, the face says it. */
-  name: string;
-  lines: string[];
-  /** It took something from the person's side. */
-  bad: boolean;
-}
-/** From the usual size down to 12 px, on a phone that enlarges text too. */
-const SMALLER = [1, 0.93, 0.86, 0.8, 0.74, 0.68, 0.62, 0.56, 0.5];
-
-/**
- * With several others: the last moves one under the other, each with the face of whoever played, at the place of the
- * big sentence. Every line keeps its longest wording that fits; all have the same size.
- */
-export function Recit({ told, places, t, width }: { told: Told[]; /** A line for each of the others: none moves when the next one comes. */ places: number; t: Texts; width: number }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [pick, setPick] = useState<{ size: number; lines: number[] }>({ size: 1, lines: [] });
-  const [fonts, setFonts] = useState(0);
-  useEffect(() => {
-    const again = () => setFonts((n) => n + 1);
-    document.fonts.addEventListener('loadingdone', again);
-    return () => document.fonts.removeEventListener('loadingdone', again);
-  }, []);
-  const key = told.map((x) => x.lines.join('|')).join('/');
-  useLayoutEffect(() => {
-    const rows = [...box.current!.querySelectorAll<HTMLElement>('li')].map((li) => ({ room: li.querySelector('p')!.clientWidth, widths: [...li.querySelectorAll<HTMLElement>('.essai span[data-essai]')].map((x) => x.offsetWidth) }));
-    const at = (size: number) => rows.map((r) => r.widths.findIndex((w) => w * size <= r.room));
-    const usual = parseFloat(getComputedStyle(box.current!.querySelector('[data-essai]')!).fontSize);
-    // A line of the list is as high as it is: letters enlarged by the phone stop there.
-    const high = parseFloat(getComputedStyle(box.current!).height) / 3;
-    const sizes = SMALLER.filter((k) => k * usual >= 12 && k * usual <= high * 0.84);
-    const size = sizes.find((k) => at(k).every((i) => i >= 0)) ?? sizes[sizes.length - 1] ?? 12 / usual;
-    const lines = at(size).map((i, n) => (i < 0 ? rows[n].widths.length - 1 : i));
-    setPick((old) => (old.size === size && old.lines.join() === lines.join() ? old : { size, lines }));
-  }, [key, width, fonts]);
-  const lineOf = (x: Told, n: number) => x.lines[Math.min(pick.lines[n] ?? 0, x.lines.length - 1)];
-  return (
-    <div className="phrase recit" ref={box}>
-      <ol style={{ '--k': pick.size, '--places': places } as React.CSSProperties}>
-        {told.map((x, n) => (
-          <li key={x.key} className={x.bad ? 'mal' : undefined}>
-            <Face level={x.guest.level} colour={x.guest.colour} />
-            <p>
-              {x.name && !lineOf(x, n).startsWith(x.name) && <span className="hors">{x.name} </span>}
-              <Rich text={lineOf(x, n)} t={t} />
-            </p>
-            <div className="essai" aria-hidden="true">
-              {x.lines.map((l) => (
-                <span key={l} data-essai>
-                  <Rich text={l} t={t} />
-                </span>
-              ))}
-            </div>
-          </li>
+        {lines.map((x) => (
+          <p key={x}>
+            {cross}
+            <Rich text={x} t={t} />
+          </p>
         ))}
-      </ol>
+        {refused && lines.map((x) => (
+          <p key={`2${x}`} className="double" style={{ '--corps': `${small}px`, width: g.phrase.w - 4 } as React.CSSProperties}>
+            {cross}
+            <Rich text={x} t={t} />
+          </p>
+        ))}
+      </div>
     </div>
   );
 }

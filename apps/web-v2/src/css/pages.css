@@ -1,0 +1,143 @@
+/* The pages around the game: home, end, the phone that changes hands (composants/Page.tsx). One column on a phone, two on
+   a computer; the page scrolls when the screen is low, and its main button stays at the bottom, in sight. Places and
+   sizes only: grounds, edges and letters come from pages.css of the look in use. */
+.page, .feuille { --petit: 14px; --moyen: 15px; --nom: 16px; }
+.page.large, .feuille.large { --petit: 17.6px; --moyen: 18px; --nom: 18px; }
+/* `--cote`: from the edge of the window to the column, worked out by useRoom. */
+.page { position: fixed; inset: 0; isolation: isolate; overflow: hidden auto; overscroll-behavior: contain; scroll-padding-bottom: 96px; display: flex; flex-direction: column; gap: 10px; padding: env(safe-area-inset-top) var(--cote, 12px) 0; user-select: none; -webkit-user-select: none; }
+.haut-page { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 60px; }
+.outils { display: flex; gap: 8px; }
+/* Enlarged texts: the title and the two buttons stand on two rows; titles, large already, hardly grow. */
+html.texte-agrandi .page:not(.large) { .scene > .bulle { padding-left: 8px; padding-right: 8px; } .haut-page { row-gap: 6px; padding-top: 8px; } .verdict, h1[tabindex] { font-size: calc(33px / var(--z)); line-height: calc(37px / var(--z)); } }
+:is(.page, .feuille) .rond { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 24px; }
+:is(.page, .feuille) .rond svg { width: 26px; height: 26px; }
+.haut-page .rond { margin: 0 -6px; }
+.contour { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; text-align: center; }
+.contour svg { width: 23px; height: 23px; flex: none; }
+.contour small { display: block; font-size: 14px; line-height: 15px; }
+.cote-scene, .cote-choix { flex: none; display: flex; flex-direction: column; gap: 10px; }
+
+/* The small table */
+.scene { position: relative; flex: none; }
+.scene > *, .scene > .dessin > * { position: absolute; }
+.halo-scene { left: 50%; top: 4%; width: 340px; height: 210px; margin-left: -170px; pointer-events: none; }
+.convive { display: block; z-index: 1; }
+.convive .corps { position: absolute; inset: 0; }
+.convive .miroir { transform: scaleX(-1); }
+.convive svg { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 20px); overflow: visible; }
+/* An initial on a token leans on the table like a bust. */
+.convive .corps > svg[class] { transform: translateY(13%) scale(1.12); }
+.convive::before { content: ''; position: absolute; left: 6%; right: 6%; bottom: 6px; height: 30px; }
+.convive.choisi::after { content: ''; position: absolute; inset: -4px -4px -5px; pointer-events: none; }
+.convive.absent .corps { opacity: .38; }
+.etiquette { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); white-space: nowrap; }
+/* A long name gets smaller, down to 14 px, rather than leave the page. */
+.page .convive .etiquette { max-width: calc(100% + 26px); font-size: calc(var(--nom) * var(--k, 1)); }
+.etiquette small { display: block; font-size: 14px; line-height: 16px; text-align: center; }
+.convive .etiquette.double { top: calc(100% - 21px); bottom: auto; line-height: 17px; }
+.scene > .toi { bottom: 5px; }
+.scene > .bulle { opacity: 1; left: auto; top: auto; width: max-content; white-space: normal; text-wrap: balance; pointer-events: none; }
+
+/* What is chosen */
+.segments { display: flex; flex: 1; }
+.page .segments { flex: none; }
+.segments button { flex: 1 1 auto; min-height: 48px; min-width: 48px; text-align: center; }
+.niveaux { display: grid; grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.niveaux button { display: flex; align-items: center; gap: 6px; min-height: 50px; min-width: 0; white-space: nowrap; }
+.niveaux .medaille { position: static; flex: none; width: 38px; height: 38px; border-radius: 19px; }
+/* A name does not hold beside its face any more: two on a row. */
+.niveaux.par-deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.deux-choix { display: grid; gap: 10px; }
+@media (max-width: 400px) {
+  .niveaux { gap: 6px; }
+  .niveaux button { gap: 5px; }
+  .niveaux .medaille { width: 32px; height: 32px; }
+}
+
+/* The main button */
+.page > footer { flex: none; margin: auto calc(-1 * var(--cote, 12px)) 0; padding: 14px var(--cote, 12px) calc(14px + env(safe-area-inset-bottom)); position: sticky; bottom: 0; z-index: 2; display: grid; gap: 9px; }
+.principal, .secondaire { display: block; width: 100%; text-align: center; }
+.principal { position: relative; overflow: hidden; min-height: 56px; }
+.secondaire { min-height: 52px; }
+/* A question before something is erased: both sentences stand in the same place, one of them seen. */
+.sur { display: grid; align-items: center; }
+.sur > span { grid-area: 1 / 1; visibility: hidden; }
+.sur:not(.demande) > :first-child, .demande > :last-child { visibility: visible; }
+:root .page .demande { background: var(--papier); color: var(--encre); }
+.principal span { position: relative; }
+.principal small, .secondaire small { display: block; }
+/* A strong level on its way: a light band fills the button, at the pace of the download. */
+.jauge { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform: scaleX(var(--part)); transform-origin: 0 0; }
+.fiche .principal { margin-top: 10px; }
+
+/* Two people */
+.personne { display: flex; align-items: center; gap: 12px; margin-top: 11px; }
+.tete { flex: none; width: 60px; height: 60px; }
+.tete .medaille { position: static; display: block; width: 60px; height: 60px; border-radius: 30px; }
+.personne input { flex: 1; min-width: 0; width: 100%; min-height: 52px; border: 0; user-select: text; -webkit-user-select: text; }
+.memes { margin-top: 11px; }
+.passage .milieu { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; padding-bottom: 60px; text-align: center; }
+/* On a phone "It's me" stays in the upper three quarters: whoever hands it over holds the bottom. */
+.passage:not(.large) .milieu { padding-bottom: min(120px, 17vh); }
+.passage h1 { overflow-wrap: anywhere; }
+.passage p { max-width: 330px; }
+.passage .principal { width: 240px; margin-top: 8px; }
+
+/* The end */
+.page [tabindex='-1']:focus { outline: none; }
+.verdict, .rang-final, .nouveau, .belle, .fin .bilan { text-align: center; }
+.verdict, .passage h1 { text-wrap: balance; }
+.rang-final { margin-top: -7px; }
+.fin table { width: 100%; border-collapse: collapse; }
+.fin tbody th, .fin tbody td { height: 37px; vertical-align: middle; text-align: center; }
+.fin tbody td { width: 27%; white-space: nowrap; }
+.fin td > span { vertical-align: middle; }
+.fin td .points { vertical-align: middle; }
+.fin td .points svg { width: 17px; height: 17px; }
+.fin thead th { padding-bottom: 7px; vertical-align: top; font-weight: inherit; }
+.fin .jeton { position: relative; display: block; width: auto; margin: 0 auto; }
+.fin .jeton > .dessin > svg { margin: 0 auto; }
+.fin .jeton .qui { width: fit-content; max-width: 100%; margin: 1px auto 0; transform: none; }
+/* Three columns: the names shrink together, down to 14 px, then take two lines. */
+.fin .trois { table-layout: fixed; width: calc(100% + 8px); margin: 0 -4px; }
+.fin .trois thead td { width: 39.5%; }
+:root .fin .trois .en-jeu { padding: 0 0 6px 2px; text-align: left; vertical-align: bottom; font-size: calc(var(--moyen) * var(--k, 1)); font-weight: var(--gras); line-height: 1.1; }
+:root .fin .trois tbody th { text-align: left; padding: 0 0 0 2px; letter-spacing: -.2px; }
+:root .fin .trois tbody .puce { padding-left: 4px; padding-right: 3px; }
+html:not(.texte-agrandi) .fin .trois tbody th { white-space: nowrap; }
+:root .fin .trois tbody td { width: auto; padding-left: 2px; padding-right: 2px; }
+:root .fin .trois .jeton .qui { padding: 0 2px; font-size: calc(var(--moyen) * var(--k, 1)); }
+/* The count: a line at a time; what it leads to comes last. */
+.fin tbody tr, .fin .apres { opacity: 1; transition: opacity 160ms linear; }
+.fin .apres { transition-duration: 320ms; }
+.fin.compte tbody tr:not(.vu), .fin.compte .apres { opacity: 0; }
+.fin.compte .vu .points { animation: etoile 220ms both; }
+.passe { position: fixed; inset: 0; z-index: 30; }
+@keyframes etoile { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } 100% { transform: none; } }
+/* A low screen: the two buttons side by side, to leave the count in sight. */
+.fin.basse > footer { grid-template-columns: 1.35fr 1fr; padding-top: 10px; }
+
+/* A computer: the small table on the left, the choices on the right, the button under them. Drawn in 1180 x 760 at least,
+   then enlarged or reduced down to 80 %: nothing here goes under 60 px to touch nor 17.6 px to read. */
+:root .page.large { display: grid; grid-template-columns: 540px 500px; grid-template-rows: auto auto auto; column-gap: 56px; justify-content: center; align-content: safe center; padding: 18px 20px 26px; }
+:root .page.large {
+  .haut-page { grid-column: 1 / -1; margin-bottom: 8px; }
+  .cote-scene { grid-row: 2 / span 2; align-self: center; }
+  .cote-choix { align-self: center; gap: 15px; }
+  > footer { position: static; margin: 0; padding: 22px 0 0; }
+  .rond { width: 60px; height: 60px; }
+  button, .personne input { min-height: 60px; }
+  .etiquette small { font-size: 18px; line-height: 20px; }
+  .contour small { font-size: 17.6px; line-height: 17px; }
+  .deux-choix h2 { font-size: 18px; }
+  &.fin td .points b { font-size: 18px; line-height: 17px; }
+  &.passage { display: flex; align-items: center; }
+  &.passage .haut-page { width: 100%; }
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.page, .feuille) button:not([aria-disabled='true'], [aria-checked='true']):hover { filter: brightness(1.07); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fin tbody tr, .fin .apres { transition: none; }
+  .fin.compte .vu .points { animation: none; }
+}

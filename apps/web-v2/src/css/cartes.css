@@ -1,0 +1,56 @@
+/* Cards, anywhere in the app. Drawn at 84 x 118 and reduced by `scale`; what they are made of comes from the look. */
+.carte { position: relative; display: block; flex: none; width: 84px; height: 118px; transform-origin: 0 0; }
+.pose, .flip { display: block; width: 100%; height: 100%; position: relative; }
+.recto, .verso { position: absolute; left: 0; top: 0; width: 84px; height: 118px; border-radius: var(--rayon-carte); overflow: hidden; }
+.recto { color: var(--encre); }
+.recto.rouge { color: var(--rouge); }
+.carte::before { content: ''; position: absolute; }
+/* Its rank and suit stay in the corner, where a card covered by another one still reads. */
+.coin { position: absolute; left: 6px; top: 3px; display: flex; align-items: center; gap: 1px; letter-spacing: -.5px; }
+.coin svg { flex: none; }
+.grande { position: absolute; left: 50%; }
+.points { display: inline-flex; align-items: center; gap: 1px; font-style: normal; }
+.points svg { flex: none; }
+.points.debout { flex-direction: column; }
+/* In the half-light the card changes face, instead of a veil: its rank keeps its contrast. */
+.nuit { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity var(--d-touche) linear; pointer-events: none; }
+.nuit.active { opacity: 1; }
+/* A small card inside a sentence. */
+.puce { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; vertical-align: baseline; background: var(--papier); color: var(--encre); }
+.puce.rouge { color: var(--rouge); }
+.puce svg { width: .72em; height: .72em; }
+/* On paper, its own colour, it keeps an edge. */
+.bulle .puce { box-shadow: 0 0 0 1px var(--papier-bord); }
+.colle { white-space: nowrap; }
+
+/* Possible: dashes. Chosen: a full line and a tick. Can take, or can be taken: the tab. */
+.pose > .cible, .pose > .choix, .bloc > .cible, .bloc > .choix, .etui > .cible, .etui > .choix { position: absolute; inset: -8px; opacity: 0; pointer-events: none; transition: opacity var(--d-touche) linear; }
+.choix > i { position: absolute; right: -11px; top: -9px; width: 34px; height: 34px; border-radius: 18px; }
+.choix > i svg { width: 100%; height: 100%; }
+.languette { position: absolute; left: 24px; top: -8px; width: 36px; height: 24px; opacity: 0; pointer-events: none; transition: opacity var(--d-touche) linear; }
+/* The same marks on a small card (jeu/plan.ts, `menue`): the tick stands outside, clear of its large rank. */
+.eveil .languette.active { transition-delay: 300ms; } /* the person's turn begins: their name first */
+.menue .languette { left: 17px; top: -13px; width: 50px; height: 36px; }
+.menue > .pose > :is(.cible, .choix) { inset: -9px; }
+.menue .choix > i { right: -30px; top: 40px; width: 52px; height: 52px; border-radius: 26px; }
+.pose > .active, .bloc > .active, .etui > .active { opacity: 1; }
+/* Under 38 px wide, a "10" takes the whole width: its large suit is enough. */
+/* With larger text, a rank and its suit fill the width of a large card: the star goes under them, wherever the card is. */
+.texte-large #root .jeu .carte:not(.menue, .couvert) .coin { z-index: 1; }
+.texte-large #root .jeu .carte:not(.menue, .couvert) .coin .points { position: absolute; left: 0; top: calc(3px + 36px * var(--z, 1)); margin: 0; flex-direction: row; }
+/* With larger text, a ten grows in height and not in width, and the other ranks less in width: the suit stays inside the card. */
+#root .menue .coin b { scale: calc(1.3 - .3 * var(--z, 1)) 1; transform-origin: 0 50%; }
+#root .menue .coin b + * { margin-left: calc(18px - 18px * var(--z, 1)); }
+#root .menue.etroite .coin b:not(.dix) { scale: calc((1.7 - .7 * var(--z, 1)) * var(--fin, 1)) 1; }
+#root .menue.etroite .coin b:not(.dix) + * { margin-left: calc(48px - 48px * var(--z, 1) - var(--fin-marge, 0px)); }
+#root .menue .coin .dix { scale: calc(1.4 - .4 * var(--z, 1)) 1; }
+#root .menue .coin .dix + * { margin-left: calc(28px - 28px * var(--z, 1)); }
+.menue.etroite .dix + svg { display: none; }
+/* The top card of a pile (jeu/plan.ts, `dessus`): the case hides its foot, so the star stands at the top, past the suit. Its
+   figure is as large as the case allows: with larger text it stays so, and nothing else moves. */
+#root .recto.tas { --gros: calc(var(--rang) / var(--z, 1)); }
+#root .recto.tas .coin { --z: 1; right: 3px; bottom: auto; }
+#root .recto.tas .coin b { font-size: var(--gros); }
+#root .recto.tas .coin .points { position: absolute; left: auto; right: 0; top: calc(5px + var(--bas, 0px)); bottom: auto; flex-direction: column; gap: 0; margin: 0; padding: 2px; border-radius: 12px; }
+#root .recto.tas .coin .points svg { width: 16px; height: 16px; margin: 0; }
+#root .recto.tas .coin .points:has(svg + svg) { top: calc(-2px + var(--bas, 0px)); }

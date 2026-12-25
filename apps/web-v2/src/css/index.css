@@ -1,0 +1,11 @@
+/* In this order: what is common to everything, the cards, the game zone by zone, then the pages. What things are made of
+   comes with the look in use (src/styles), whose rules are always stronger. */
+@import './base.css';
+@import './cartes.css';
+@import './partie.css';
+@import './sieges.css';
+@import './table.css';
+@import './main.css';
+@import './phrase.css';
+@import './pages.css';
+@import './feuilles.css';

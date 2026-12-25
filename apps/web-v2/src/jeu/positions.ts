@@ -128,6 +128,8 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
   'derniere-carte': {
     setup: { me: '6D', opp: '4C', loose: '4H 2D 9H', mine: '3S 6S 8S 10S 10D AH AD 2C 5D 7C 7D 8D 9C 3H 5H 10H 6H', theirs: '4S 5S 2S 7S 9S AS AC 3C 5C 6C 8C 10C 2H 7H 8H 3D 4D 9D', oppCards: 1, deal: 2, last: 0 },
   },
+  /** One card each at the end of the first deal: whoever plays the last one also opens the second. */
+  'fin-de-donne': { setup: { me: '9S', opp: '4C', loose: '3H 6C', mine: '5S 3C AS AC 6D 9H 4H 8D', theirs: '10D 2D 5C 8H 7H 4D 8S 2S', oppCards: 1, deal: 1, last: 0 } },
   /** The computer is about to take your build of 7 over, with 3♣: it becomes its 10. */
   'reprise-montee': {
     setup: { me: 'AS 2D 4C 5C 7H 9D', opp: '3C 10S', loose: '9S 3H 2C', builds: [{ value: 7, mine: true, cards: '5D 2H' }], mine: '6S 8S', theirs: '4S 5S 2S', oppCards: 7, deal: 2, toMove: 1, last: 0 },
@@ -149,6 +151,16 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
   'quatre-constructions': {
     setup: { hands: ['5S 9D 3D 10C', '10D', '8S', '6H'], size: [4, 4, 4, 4], loose: 'AH 4S', builds: [{ value: 5, seat: 0, cards: '3C 2C' }, { value: 10, seat: 1, cards: '6S 4D 7C 3H 9C AS', sets: 3 }, { value: 8, seat: 2, cards: '5C 3S 8H 7H AC', sets: 3 }, { value: 6, seat: 3, cards: '4H 2H' }], piles: ['2D 7D', '9S 9H', '10S', '5D 5H'], last: 1, levels: ['', 'regular', 'regular', 'regular'] },
   },
+  /** Four players, the fullest board: eight loose cards, a build for each. */
+  'table-pleine': {
+    setup: { hands: ['5S 9D 3D', '10D', '8S', '6H'], size: [3, 3, 3, 3], loose: '3H 5H 8D 10S AH 4S 9C 2C', builds: [{ value: 5, seat: 0, cards: '3C 2D' }, { value: 10, seat: 1, cards: '6S 4D' }, { value: 8, seat: 2, cards: '5C 3S' }, { value: 6, seat: 3, cards: '4H 2H' }], piles: ['2S 7D', '9S 9H', 'AS', '5D 7H'], last: 1, levels: ['', 'casual', 'regular', 'sharp'] },
+  },
+  /** The row is full: 8♠ waits on your own row, and the board makes room for it once you confirm. */
+  'cinquieme-carte': { setup: { me: '8S 3S 4D 5C 10C', opp: '7S', loose: '10S 9C 7D 6H', mine: '2H 2D', theirs: '9H 5H', oppCards: 5, deal: 2, last: 0 }, touches: ['H:8S'] },
+  'sixieme-carte': {
+    setup: { hands: ['8S 3S 4D 5C', '9D', '7S', ''], size: [4, 4, 4, 4], loose: '10S 9C 7D 6H 5D', builds: [{ value: 9, seat: 1, cards: '5S 4H' }, { value: 7, seat: 2, cards: '4C 3H' }], piles: ['2H', '9S 9H', '10D', '5H 10H'], last: 1, levels: ['', 'casual', 'regular', 'sharp'] },
+    touches: ['H:8S'],
+  },
   /** One after the other, two opponents take from you: your build of 9, then the top of your pile. */
   'perte-double': {
     setup: { hands: ['AS 9D 2D 5C 8C', '9C', '8D', '10C'], size: [5, 6, 6, 6], loose: '10S 3H 2H', builds: [{ value: 9, seat: 0, cards: '5D 4D' }], piles: ['6S 8S 6D 5H', '4S 2S', 'AH', '7D 7S'], toMove: 1, last: 0, levels: ['', 'sharp', 'rookie', 'casual'] },
@@ -158,6 +170,21 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
   'pertes-et-points': {
     setup: { hands: ['8C 9D 2D 5C', '10H', '3C 3S 10S', '9C'], size: [4, 4, 4, 4], loose: '9S 4H', builds: [{ value: 8, seat: 0, cards: '6H 2H' }, { value: 10, seat: 2, cards: '7H 3H' }], piles: ['AC 6D 5H', 'AS 2S 10D', '6C', 'AH AD 4C'], toMove: 1, last: 0, levels: ['', 'casual', 'regular', 'sharp'] },
     answers: [(m) => m.type === 'capture' && m.value === 10 && !m.steals.length, (m) => m.type === 'build' && m.value === 3, (m) => m.type === 'capture' && m.value === 9 && m.steals.length === 1],
+  },
+  /** The three longest moves at once: your partner's 5 raised with a card of each of you stolen, your 10 grown, then taken with two more cards. */
+  'coups-longs': {
+    setup: { hands: ['10H 2D 8C', '4H 9C', '10S 3H 5S', '10C'], size: [5, 6, 6, 6], loose: '4S 2H 7D', builds: [{ value: 10, seat: 0, cards: '6S 4C' }, { value: 9, seat: 1, cards: '5D 4D' }, { value: 5, seat: 2, cards: '3C 2C' }], piles: ['7S 6H 9H', 'AS', '7H 8H 9S', 'AH'], toMove: 1, last: 0, levels: ['', 'casual', 'regular', 'sharp'] },
+    answers: [(m) => m.type === 'takeover' && m.value === 9 && m.steals.length === 2 && !m.take.length, (m) => m.type === 'build' && m.value === 10 && m.take.length === 1 && !m.steals.length, (m) => m.type === 'capture' && m.value === 10 && m.steals.length === 2 && m.take.length === 2],
+  },
+  /** The longest theft: the first to play takes a 10 from you and one from your partner. */
+  'vol-aux-deux': {
+    setup: { hands: ['8C 2D 5H', '10S', '7C', '9D'], size: [4, 5, 5, 5], loose: '4H 10C', piles: ['6S 10H', 'AS', '9H 10D', 'AH'], toMove: 1, last: 0, levels: ['', 'casual', 'regular', 'sharp'] },
+    answers: [(m) => m.type === 'capture' && m.steals.length === 2 && m.steals.every((c) => c % 10 === 9), (m) => m.type === 'discard', (m) => m.type === 'discard'],
+  },
+  /** Your partner loses two builds in a round, one to each opponent, next to a build that stays. */
+  'partenaire-perd-deux': {
+    setup: { hands: ['8C 9D 2D 5C', '10H 6S', '3C 3S 10S', '3D 7C'], size: [4, 4, 4, 4], loose: '9S 4H', builds: [{ value: 6, seat: 1, cards: '4D 2S' }, { value: 10, seat: 2, cards: '7H 3H' }], piles: ['AC 6D 5H', 'AS 10D', '6C', 'AH AD 4C'], toMove: 1, last: 0, levels: ['', 'casual', 'regular', 'sharp'] },
+    answers: [(m) => m.type === 'capture' && m.value === 10 && !m.steals.length, (m) => m.type === 'build' && m.value === 3, (m) => m.type === 'capture' && m.value === 3 && !m.steals.length],
   },
   /** 9♦ takes 9♠ and digs into the pile: 5♥ with 4♥, 9♣ by itself, 6♠ with 3♣. */
   'vols-en-chaine': {
@@ -171,6 +198,11 @@ const SETUPS: Record<string, { setup: Setup | Around; touches?: string[]; answer
   /** The same with three players: 5♥ and 4♣, the tops of two piles, go together, then the cards beneath. */
   'vols-a-trois': {
     setup: { hands: ['9D 2C 3D 7H 10S', '', ''], size: [5, 5, 5], loose: '9S 3H', piles: ['5S 8D', '2S 9C 5H', '2D 6D 4C'], last: 1, levels: ['', 'sharp', 'rookie'] },
+  },
+  /** 10♠ takes your build of 10 and the two tens on top of the other pile: they wait beside its four cards. */
+  'vols-a-cote': {
+    setup: { me: '10S 2C 3D 7H 8D', loose: '4H 9S', builds: [{ value: 10, mine: true, cards: '3C AH 2D 4C' }], mine: '5S 2S', theirs: '6S 10D 10C', oppCards: 5, deal: 2, last: 1 },
+    touches: ['H:10S', 'B:10', 'P:10C', 'P:10D'],
   },
   /** Two people on one phone: the screen that asks to pass it. */
   passage: { setup: { ...REST, last: 0 }, people: [{ n: 1, name: 'Naledi' }, { n: 2, name: '' }] },
@@ -187,7 +219,7 @@ export function loadPosition(name: string): TestPosition | null {
   if (!x) return null;
   const around = 'hands' in x.setup;
   const s = around ? makeRound(x.setup as Around) : make(x.setup as Setup);
-  const touches = (x.touches ?? []).map((k) => `${k[0]}:${parseCards(k.slice(2))[0]}`);
+  const touches = (x.touches ?? []).map((k) => (k[0] === 'B' ? k : `${k[0]}:${parseCards(k.slice(2))[0]}`));
   return { s, touches, answers: x.answers ?? [], levels: around ? (x.setup as Around).levels : x.people ? ['', ''] : undefined, people: x.people };
 }
 

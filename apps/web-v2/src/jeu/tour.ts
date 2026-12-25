@@ -441,6 +441,17 @@ export function tabsOf(p: Position): Map<number, Tabs> {
   return out;
 }
 
+/** What stands on the table and can be taken now, alone or with others, by a card of the hand: the tabs of the table. A card to steal has none. */
+export function takeableOf(p: Position): Set<Item> {
+  const out = new Set<Item>();
+  for (const m of p.moves) {
+    if (m.type !== 'capture' || m.preValue) continue;
+    for (const c of m.take) out.add(`L:${c}`);
+    if (p.s.builds.some((b) => b.value === m.value)) out.add(`B:${m.value}`);
+  }
+  return out;
+}
+
 /** Cards a move wins, points included: used by the end sheet and the talk. */
 export function cardsOf(s: State, m: Move): number[] {
   if (m.type !== 'capture') return [];

@@ -1,0 +1,65 @@
+/* "Dimanche midi": a lunch in broad daylight, a grenadine cloth, blue earthenware. Every look sets the same names
+   (STYLES.md); test/couleurs.test.ts reads this file and measures the contrasts.
+   Lemon yellow (--action, --lumiere) means two things only: "you can act here" and "it is their turn".
+   Caprasimo and Hanken Grotesk: SIL Open Font License 1.1, public/OFL-Caprasimo.txt and public/OFL-HankenGrotesk.txt. */
+/* Names of their own: another look may bring the same typeface, cut differently. */
+@font-face { font-family: 'Dimanche Caprasimo'; font-weight: 400 900; font-display: block; src: url('./caprasimo.woff2') format('woff2'); }
+@font-face { font-family: 'Dimanche Hanken'; font-weight: 100 900; font-display: block; src: url('./hanken.woff2') format('woff2'); }
+
+[data-style='dimanche'], [data-style='dimanche'] [data-table='grenadine'] {
+  /* The room and the table */
+  --piece: #C3D6D1; /* behind everything */
+  --piece-haut: #EAF1EB; --piece-milieu: #D9E6E1; /* the light wall */
+  --sur-piece: #33222B; --sur-piece-doux: #4F3A45; /* words on the wall: dark */
+  --table: #9C3247; --table-bas: #64202F; /* the cloth; darker under the sentence and the hand */
+  --table-tranche: #4A1420; --table-motif: #FFFFFF; --table-lisere: #F6CDBE;
+  --table-bois: #5A3320; /* the frame around the green baize */
+  --table-page: #8E2C40; /* the cloth under the choices of the home screen: light words hold 7:1 on it */
+  /* The play area: a blue place mat with two cream stripes. Always there, even empty */
+  --zone-clair: #2D6080; --zone: #265370; --zone-sombre: #1B3F58; /* its ground, from the light to the shade */
+  --zone-bord-haut: #FFF3DE; --zone-bord-bas: #F3DFC0; --zone-bord-tranche: #B08F75; /* its rim: 3:1 at least on both sides */
+  --zone-trait: #0D2231;
+  /* The card */
+  --papier: #FFFCF5; --papier-haut: #FFFEFA; --papier-bas: #F9F0E2; --papier-tranche: #D2BFB1; --papier-bord: #9C8084;
+  --encre: #33222B; --rouge: #A0261A;
+  --papier-eteint: #D3CBC4; --encre-eteinte: #2A1822; --rouge-eteint: #6E1009; /* a card in the half-light: 7:1 holds */
+  --dos: #2C5D86; --dos-motif: #F3F7F6;
+  /* To act, to count */
+  --action: #FFD45E; --action-haut: #FFDE80; --action-bas: #FFCF4D; --action-tranche: #B87F1F; /* only for: possible, chosen, confirm, can take */
+  --points: #FFFCF5; --points-fond: #2C5D86; /* the star: what is worth a point, white on blue */
+  --points-bande: #D5E6EE; --points-bande-eteinte: #CBD6DC; --points-rouge: #8A1A10; /* the band behind the rank of a card worth a point, and the red on it */
+  --eteint: #4E1826; --eteint-texte: #F0D2CF; /* a button with nothing to do yet */
+  --etiquette: #FFFCF5; --sur-etiquette: #33222B; /* behind names and traces: a paper label */
+  --doux: #F0D2CF; /* quiet text on the table */
+  /* The pages and the sheets around the game */
+  --panneau: var(--papier); --sur-panneau: #47333D; --sur-panneau-doux: #5B4650; /* a panel on a page, its words, its quiet words */
+  --papier-creux: #E4EDF0; --encre-douce: #5B4650; /* a row set in a sheet of paper; quiet words on both */
+  --attente: #F2B94F; --attente-clair: #FFF3CF; /* the main button while a strong level is on its way: what is left, what is there */
+  /* The light on whoever plays: red, green, blue, since the round spots are drawn once */
+  --lumiere: 255, 212, 94; --lueur: 255, 226, 178;
+  --penombre: rgba(40, 60, 62, 0); --penombre-bord: rgba(40, 60, 62, 0); /* in daylight the others stay clear */
+  --ombre: rgba(28, 8, 18, .42);
+  /* Each one's colour: the ground, then its dark edge */
+  --moi: #FBF1DC; --moi-bord: #2C5D86; --moi-fonce: #234B6E;
+  --nuage: #F7CADD; --nuage-bord: #A84C7E; --gourmand: #BFE0EA; --gourmand-bord: #2F7690; --virgule: #DDD3F0; --virgule-bord: #6C54A4;
+  --malice: #F9C3B2; --malice-bord: #B24E38; --legende: #BEE3D6; --legende-bord: #2F7565; --enigme: #DDE6A8; --enigme-bord: #66752A;
+  --bis: #E7E2D6; --bis-bord: #6B6353; /* the same character a second time; the third one borrows a free colour */
+  /* Writing: to read; for ranks, figures, buttons and titles */
+  --police: 'Dimanche Hanken', sans-serif; --police-titre: 'Dimanche Caprasimo', 'Dimanche Hanken', serif; --gras: 700; --tres-gras: 800; --gras-titre: 400;
+  --rayon-carte: 10px; --rayon-bouton: 29px; --rayon-feuille: 24px; --rayon-etiquette: 6px;
+  /* The window is on the left: shadows fall to the right. */
+  --ombre-posee: 4px 6px 9px var(--ombre); --ombre-levee: 5px 7px 11px var(--ombre);
+}
+/* The two other tables: the same house, another piece of furniture. The table, the mat and the wall change; the cards, the colours of people and the lemon stay. */
+[data-style='dimanche'][data-table='vert'], [data-style='dimanche'] [data-table='vert'] { /* baize in a walnut frame, a dark green mat */
+  --piece: #D3C6BC; --piece-haut: #F5ECE4; --piece-milieu: #E8DBD0;
+  --table: #2B7A59; --table-bas: #14402F; --table-tranche: #2E170C; --table-lisere: #E9F0D9; --table-bois: #6B3D25; --table-page: #1F5E44;
+  --zone-clair: #14523F; --zone: #0F4434; --zone-sombre: #0A3227; --zone-trait: #031A12;
+  --eteint: #0B2C20; --eteint-texte: #D5E8DB; --doux: #EAF6EE;
+}
+[data-style='dimanche'][data-table='ancienne'], [data-style='dimanche'] [data-table='ancienne'] { /* planks, the blue mat, a mug and an ashtray */
+  --piece: #CFCDB8; --piece-haut: #F4F0E0; --piece-milieu: #E4DFCB;
+  --table: #9A5D34; --table-bas: #4C2B18; --table-tranche: #2C150A; --table-lisere: #F0D2A6; --table-page: #7A4626;
+  --zone-clair: #2D6080; --zone: #265370; --zone-sombre: #1B3F58; --zone-trait: #0D2231; /* said again for its picture, when the table in use is the green one */
+  --eteint: #2F190D; --eteint-texte: #F0DBC4; --doux: #FCF3E7;
+}

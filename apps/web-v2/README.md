@@ -10,11 +10,13 @@ npm install                              # once, at the root
 npm run dev -w @kassino/web-v2           # while working
 npm run build -w @kassino/web-v2         # writes apps/web-v2/dist, which works from any folder
 npx vitest run apps/web-v2               # tests
-node apps/web-v2/essais/mise-en-page.mjs # layout at ten window sizes, and three with text at 130 % (build first)
-node apps/web-v2/essais/gestes.mjs       # drag, keyboard, resume, sheets, in a real browser (build first)
+node apps/web-v2/essais/mise-en-page.mjs # layout at thirteen window sizes, and four with text at 130 % (build first): `- 360x560 papier vol,repos` for less
+node apps/web-v2/essais/gestes.mjs       # drag, keyboard, resume, sheets, in a real browser (build first); STYLE=papier in front for another look
+node apps/web-v2/essais/pages.mjs        # the pages and sheets around the game, ten sizes, both languages: `- 360x560 papier` for less
+node apps/web-v2/essais/contrastes.mjs   # every word of those pages against the picture under it, three looks, three tables
 ```
 
-The two browser scripts need Playwright and its Chromium, which are not dependencies of this repository.
+The browser scripts need Playwright and its Chromium, which are not dependencies of this repository.
 
 ## Test helpers
 
@@ -26,6 +28,7 @@ Add these to the address. They can be combined.
 | `?vitesse=4` | Plays every animation and wait 4 times faster (0.25 to 20). |
 | `?graine=123` | Deals the same cards at every new game, and the computer answers the same way. |
 | `?joueurs=3` | Sets the number of players: 2, 3 or 4. Works with `?graine`. |
+| `?style=dimanche` | Opens in that look: `lampe`, `dimanche` or `papier`. Kept too. |
 | `?table=vert` | Opens on that table: `grenadine`, `vert` or `ancienne`. It is kept, like a choice made on the home screen. |
 
 Positions:
@@ -45,6 +48,8 @@ Positions:
 | `trois-pagat` | Three players with the Pagat rules, where spades score too |
 | `quatre-joueurs` | Four players: your partner's build and a locked one against you |
 | `quatre-constructions` | Four players: every place taken, two builds summed up |
+| `table-pleine` | Four players, the fullest board: eight loose cards and four builds |
+| `cinquieme-carte`, `sixieme-carte` | With two players, then with four: the row is full, the card to lay waits on your own row |
 | `perte-double` | Four players: a card is stolen from you, then your build is taken, in the same round |
 | `pertes-et-points` | Four players: losses next to builds that stand, and many scoring cards won |
 | `vols-en-chaine` | 9♦ takes 9♠ and three cards of the same pile |
@@ -61,15 +66,20 @@ Positions:
 | `src/jeu/partie.ts` | One game: deal, moves, saving, what is drawn where |
 | `src/jeu/convives.ts` | Who sits where: places, names and colours around the table, the partner |
 | `src/jeu/regles.ts` | What the rules in use allow, asked to the engine: the refusals and the Rules sheet read it |
-| `src/jeu/plan.ts` | Places of cards and builds on the table |
+| `src/jeu/plan.ts` | Every place on screen, from the size of the window and the number of players |
+| `src/styles/` | The three looks, one folder each, loaded on demand: see `STYLES.md` |
+| `src/css/` | The style sheets common to the three looks, one per zone |
 | `src/jeu/scene.ts` | Moves told beat by beat; one clock for every wait and animation |
 | `src/jeu/retour.ts` | What Escape and the phone's back button close |
 | `src/jeu/reseau.ts` | The networks of the strongest levels: how far their download is, and waiting for them |
 | `src/ecrans.ts` | The game and its result, in a second script loaded right after the home screen |
-| `src/jeu/ajuster.ts` | Labels that get smaller when the phone enlarges text |
-| `src/jeu/tables.ts`, `src/composants/Tapis.tsx` | The three tables; their colours are in `src/style.css`, their contrasts in `test/couleurs.test.ts` |
+| `src/jeu/ajuster.ts` | Labels that get smaller when they do not fit: `data-ajuste` on the element (the same name on several: they shrink together), `data-pousse` when it may take a second line; never under 14 px on the glass |
+| `src/jeu/tables.ts`, `src/composants/Tapis.tsx` | The three tables, and the pickers of a table and of a look; contrasts are measured in `test/couleurs.test.ts` |
+| `src/composants/Partie.tsx` | The game screen: `Fond` (room and table), `Sieges` (people, cases, traces), `Haut` (scores, menu, lamp), `Table` (the play area), `Main`, `Phrase` |
 | `src/composants/Duo.tsx` | Two people on one phone: no hand is on the page before "It's me" |
-| `src/composants/Dire.tsx` | The button that talks |
+| `src/composants/Dire.tsx` | The button that talks, and the sheet of messages it opens |
+| `src/composants/Page.tsx` | What the pages around the game share: their width, the small table with its people, tabs, switches, the two buttons |
+| `src/composants/Panneaux.tsx`, `Fin.tsx`, `Accueil.tsx` | The sheets, the result, the home screen |
 | `src/jeu/glisser.ts`, `son.ts`, `voix.ts`, `personnages.ts` | Dragging, sounds, table talk, characters |
 | `src/jeu/positions.ts` | The prepared tables above |
 | `src/textes.ts` | Every word, French and English. A sentence is a list, longest first: the first that fits is shown. |
@@ -90,4 +100,4 @@ A window lower than the game, such as a browser enlarged to 175 or 200 %, scroll
 
 ## Typefaces
 
-Rowdies and Hanken Grotesk, both under the SIL Open Font License 1.1. The files are in `src/polices`, the licences in `public`.
+Each look brings its own, under the SIL Open Font License 1.1, in its folder; the licences are in `public`.

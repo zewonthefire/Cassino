@@ -1,0 +1,143 @@
+/* "Sous la lampe": what each piece is made of. Places, sizes that hold the 14 px and the 48 px, and states are in
+   src/css; here, grounds, edges, shadows and letters. */
+[data-style='lampe'] {
+  .lisere-c { fill: none; stroke: var(--cb); stroke-width: 1.4; opacity: .55; }
+  .bord-etui { stroke: #4A2430; stroke-width: 1.3px; } /* the case stands out from the table under it */
+
+  /* Cards */
+  .carte::before { inset: 5px 3px -3px; border-radius: 14px; box-shadow: var(--ombre-posee); }
+  .tassee::before { box-shadow: 0 2px 4px var(--ombre); } /* tight rows: the shadow does not grey the row below */
+  .recto { background: linear-gradient(172deg, var(--papier-haut), #FFF6E7 55%, var(--papier-bas)); box-shadow: inset 0 0 0 1.5px var(--papier-bord), inset 0 -3.5px 0 var(--papier-tranche); }
+  .eteinte { background: var(--papier-eteint); box-shadow: inset 0 0 0 1.5px #8D7567, inset 0 -3.5px 0 #AF9A88; color: var(--encre-eteinte); }
+  .eteinte.rouge { color: var(--rouge-eteint); }
+  .coin { font: var(--tres-gras) 37px/38px var(--police); }
+  .coin b { font-weight: var(--tres-gras); }
+  .coin .dix { letter-spacing: -3px; margin-right: 2px; font-size: 36.5px; }
+  .coin svg { width: 22px; height: 22px; margin-top: -5px; }
+  .grande { top: 45px; width: 56px; height: 56px; margin-left: -28px; }
+  .grande.basse { top: 41px; width: 42px; height: 42px; margin-left: -21px; }
+  .verso { background: var(--dos) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='9'%3E%3Cg fill='none' stroke='%238FB9C2' stroke-width='1.3'%3E%3Cpath d='M0 9a9 9 0 0 1 18 0M4 9a5 5 0 0 1 10 0M-9 4.5a9 9 0 0 1 18 0M9 4.5a9 9 0 0 1 18 0' opacity='.75'/%3E%3C/g%3E%3C/svg%3E"); box-shadow: inset 0 0 0 1.5px var(--papier-bord), inset 0 0 0 7px #FFF6E7; }
+  .points { padding: 2px 3px; border-radius: 9px; background: var(--points-fond); color: var(--points); }
+  .points svg { width: 13px; height: 13px; margin: 0; }
+  .points b { font: var(--tres-gras) 15px/14px var(--police); padding: 2px 0 0 2px; }
+  .coin .points { margin: -4px 0 0 1px; padding: 3px 2.5px; }
+  .coin .points svg { width: 15px; height: 15px; margin: 0; }
+  .serree > .pose .coin .points { margin: 0; }
+  /* The upper row of the hand: the star under the rank, above the lower row; the tab below it moves aside. */
+  .couvert .recto.menue .coin .points { bottom: auto; left: -3px; top: 42px; flex-direction: row; padding: 2px; }
+  .devant.menue .languette { left: 26px; top: -10px; width: 42px; }
+  .puce { padding: 0 5px 0 6px; border-radius: 6px; font-weight: var(--tres-gras); line-height: 1.12; }
+  /* The small card (`--rang`, jeu/plan.ts): same shape, same place for each thing, a larger rank and suit. Its rank is 16 px high on the glass whatever happens; the star goes down to the free corner. */
+  .recto.menue .coin { left: 5px; right: 3px; top: 5px; bottom: 6px; align-items: flex-start; gap: 2px; }
+  .recto.menue .coin b { font-size: var(--rang); line-height: .74; letter-spacing: -1px; }
+  .recto.menue .coin .dix { letter-spacing: -6px; transform: scaleX(.88); transform-origin: 0 0; margin-right: calc(5px - var(--rang) * .1); }
+  .recto.menue .coin > svg { width: 29px; height: 29px; margin-top: 5px; }
+  .recto.menue .coin .dix + svg { width: 24px; height: 24px; margin-top: 7px; }
+  .recto.menue .grande { top: 55px; width: 54px; height: 54px; margin-left: -27px; }
+  .recto.menue .coin .points { position: absolute; left: -1px; bottom: -1px; margin: 0; padding: 3px; border-radius: 11px; }
+  .recto.menue .coin .points svg { width: 19px; height: 19px; }
+  .recto.menue .coin:has(.points) ~ .grande { margin-left: -19px; }
+  /* The top card of a pile (css/cartes.css): its star is on the same line. */
+  .recto.tas .coin { gap: 1px; left: 4px; }
+  .recto.tas .coin:has(.points) > svg { width: 26px; height: 26px; margin-top: 6px; }
+  .recto.tas .coin:has(.points) .dix + svg { width: 21px; height: 21px; margin: 8px 0 0 -1px; }
+  /* A stolen card keeps the colour of whoever it belonged to. */
+  .carte.cerclee .recto { box-shadow: 0 0 0 5px var(--c), 0 0 0 7.5px var(--cb); }
+  .carte.cerclee.de-moi .recto { box-shadow: 0 0 0 5px var(--moi), 0 0 0 9px var(--moi-fonce); }
+  .puce.cerclee { box-shadow: 0 0 0 2px var(--c), 0 0 0 3.5px var(--cb); margin: 0 3px 0 4px; }
+
+  /* Possible, chosen, can take */
+  .pose > .cible, .bloc > .cible, .etui > .cible { border: 5px dashed var(--action); border-radius: 19px; box-shadow: 0 0 20px 5px rgba(255, 196, 104, .42), inset 0 0 12px rgba(255, 196, 104, .2); }
+  .pose > .choix, .bloc > .choix, .etui > .choix { border: 6px solid var(--action); border-radius: 19px; box-shadow: 0 0 20px 4px rgba(255, 196, 104, .4); }
+  .choix > i { background: var(--encre); color: var(--action); border: 3px solid var(--action); }
+  .main .pose > .choix { border-radius: 16px; border-width: 5px; box-shadow: 0 0 0 1.5px var(--encre); }
+  .bloc > .cible, .bloc > .choix { border-radius: 20px; border-width: 3.5px; }
+  .etui > .cible, .etui > .choix { border-width: 4px; border-radius: 14px; }
+  .bloc .choix > i, .etui .choix > i { border-width: 2px; }
+  .languette { border-radius: 9px; background: var(--action); box-shadow: inset 0 0 0 1.5px var(--encre); }
+  .bloc .languette { border-radius: 7px; }
+  .menue .languette { border-radius: 13px; }
+  .menue > .pose > :is(.cible, .choix) { border-width: 8px; }
+  .menue .choix > i { border-width: 5px; }
+  .visee > .pose > .cible, .visee > .cible { opacity: 1; border-style: solid; }
+
+  :is(.jeu, .page, .feuille) {
+    /* People */
+    .siege .ombre { background: radial-gradient(closest-side, rgba(40, 10, 24, .8), rgba(40, 10, 24, .55) 60%, rgba(40, 10, 24, 0)); }
+    .penombre { background: radial-gradient(closest-side, var(--penombre) 74%, var(--penombre-bord)); }
+    .nom span { border-radius: 8px; background: var(--etiquette); color: var(--sur-etiquette); }
+    .nom .allumee { border-radius: 10px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 2px var(--encre), 0 0 0 4px var(--action); }
+
+    /* Builds */
+    .bloc::before { inset: 6px 4px -3px; border-radius: 16px; box-shadow: var(--ombre-levee); }
+    .valeur { font: var(--tres-gras) 34px/.9 var(--police); }
+    .valeur.dix { letter-spacing: -2px; }
+    .valeur.dix:not(.fermee) { transform: scaleX(.88); }
+    /* Locked: the value is engraved on a riveted plate, it will not change any more. The build can still be taken. */
+    .fermee { border-radius: 7px; background: var(--encre); color: var(--papier); box-shadow: 0 0 0 1.5px var(--papier), 0 2px 4px 1px var(--ombre); }
+    .fermee b { font-weight: var(--tres-gras); padding-top: .08em; }
+    .fermee i { width: 4px; height: 4px; border-radius: 2px; background: var(--moi); }
+    .fermee i:nth-child(1) { left: 2.5px; top: 2.5px; }
+    .fermee i:nth-child(2) { right: 2.5px; top: 2.5px; }
+    .fermee i:nth-child(3) { left: 2.5px; bottom: 2.5px; }
+    .fermee i:nth-child(4) { right: 2.5px; bottom: 2.5px; }
+    .paquet { border-radius: 6px; background: linear-gradient(var(--papier-haut), #FFF3E0); box-shadow: inset 0 0 0 1px var(--papier-bord), 2px 1px 0 #FFF3E0, 2.5px 1.5px 0 .5px var(--papier-bord), 5px 2.5px 0 #F4E3CB, 5.5px 3px 0 .5px var(--papier-bord); color: var(--encre); }
+    .paquet svg { width: 14px; height: 14px; }
+    .paquet b { font: var(--tres-gras) 21px/1 var(--police); padding-top: .12em; }
+    .points.au-coin { box-shadow: 0 0 0 1.5px var(--papier); }
+    .medaille { border: 2px solid var(--papier); background: var(--cb); box-shadow: 0 1px 3px var(--ombre); }
+    .medaille.toi { background: var(--moi-fonce); color: var(--papier); font: var(--gras) var(--petit)/18px var(--police); }
+
+    /* Cases */
+    .tranche { border-radius: 12px; background: #FFF3E0; box-shadow: 0 0 0 1.5px var(--papier-bord), 2px -2px 0 #FFF3E0, 2px -2px 0 1.5px var(--papier-bord), 4px -4px 0 #FFF3E0, 4px -4px 0 1.5px var(--papier-bord); }
+    .tranche.haute { box-shadow: 0 0 0 1.5px var(--papier-bord), 2px -2px 0 #FFF3E0, 2px -2px 0 1.5px var(--papier-bord), 4px -4px 0 #FFF3E0, 4px -4px 0 1.5px var(--papier-bord), 6px -6px 0 #FFF3E0, 6px -6px 0 1.5px var(--papier-bord), 8px -8px 0 #FFF3E0, 8px -8px 0 1.5px var(--papier-bord); }
+    .nombre { color: var(--encre); font: var(--tres-gras) 20px/1 var(--police); }
+    .nombre b { font-weight: var(--tres-gras); padding-top: .12em; }
+    .plus { padding: 1px 8px 0; border-radius: 13px; background: var(--c); color: var(--encre); font: var(--tres-gras) 18px/23px var(--police); box-shadow: 0 0 0 2px var(--encre); }
+
+    /* What happened */
+    .trace > span { border-radius: var(--rayon-etiquette); background: var(--etiquette); color: var(--sur-etiquette); }
+    .trace.derniere > span { background: var(--papier); color: var(--encre); box-shadow: 0 2px 6px var(--ombre); }
+    .trace > i { border-radius: 10px; background: var(--c); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre); font: var(--gras) var(--petit)/22px var(--police); }
+    .trace .puce { padding: 0 3px 0 4px; border-radius: 5px; line-height: 1.25; }
+    .trace.derniere .puce { background: #FFFDF8; box-shadow: 0 0 0 1px var(--papier-bord); }
+    .trace .puce.cerclee { box-shadow: 0 0 0 2px var(--c), 0 0 0 3.5px var(--cb); margin: 0 2px 0 3px; }
+    .mini { margin-top: -1px; }
+    .mini b { padding-top: 2px; color: var(--encre); font: var(--tres-gras) 17px/1 var(--police); }
+    .empreinte { padding-top: 2px; border-radius: 15px; background: rgba(30, 10, 18, .42); box-shadow: inset 0 3px 6px rgba(20, 5, 12, .6), 0 1px 0 rgba(255, 215, 180, .22); color: #F6E2CC; font: var(--gras) var(--corps, var(--moyen))/1.14 var(--police); }
+    .volee { padding: 3px 4px 0; letter-spacing: -.2px; text-align: center; border-radius: var(--rayon-etiquette); background: var(--c); color: var(--encre); box-shadow: 0 0 0 1.5px var(--encre); font: var(--gras) var(--petit)/1.15 var(--police); }
+    .volee .puce { font-size: 1.07em; padding: 0 3px; background: #FFFDF8; margin: 0 2px 0 0; }
+    .explique { padding: 2px 6px 0; border-radius: 15px; background: rgba(30, 10, 18, .62); color: #F6E2CC; font: var(--gras) calc(var(--moyen) * var(--k, 1))/1.14 var(--police); }
+
+    /* Scores, buttons, words */
+    .jeton .chiffre { padding-top: 2px; color: var(--encre); font: var(--tres-gras) 23px/36px var(--police); }
+    .jeton .points { padding: 2px; border-radius: 9px; box-shadow: 0 0 0 1.5px var(--papier); }
+    .jeton .points svg { width: 12px; height: 12px; }
+    .jeton .qui { padding: 0 5px; border-radius: 8px; background: var(--etiquette); color: var(--sur-etiquette); font: var(--gras) var(--moyen)/1.07 var(--police); }
+    .valider > span { padding-top: 3px; font: var(--gras) calc(21px * var(--k, 1))/1 var(--police); }
+    .eteint { background: var(--eteint); color: var(--eteint-texte); box-shadow: inset 0 2px 5px rgba(25, 6, 15, .45), 0 1px 0 rgba(255, 220, 200, .12); }
+    .allume { background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: 0 4px 0 var(--action-tranche), 0 8px 18px rgba(255, 190, 90, .28); }
+    .option { border-radius: 16px; background: var(--eteint); color: var(--papier); box-shadow: inset 0 0 0 2.5px var(--action); font: var(--gras) calc(var(--petit) * var(--k, 1))/1.2 var(--police); letter-spacing: -.35px; }
+    .option .puce { font-size: 1.64em; padding: 2px 6px 0; }
+    .option.premiere .puce, .valider .puce { font-size: max(1em, 1.28em * (.4 + .6 * var(--k, 1))); padding: 2px 6px 0; }
+    .option .mini { transform: scale(1.28); margin: 3px 0 4px; }
+    .option.premiere { border-radius: var(--rayon-bouton); font-size: calc(18px * var(--k, 1)); background: linear-gradient(var(--action-haut), var(--action-bas)); color: var(--encre); box-shadow: 0 4px 0 var(--action-tranche); }
+    .phrase p { font-weight: 600; }
+    .fond-bulle { fill: var(--papier); }
+    .points-bulle { fill: var(--encre); }
+    .trait-bulle { fill: none; stroke: var(--encre); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    .lampe::before { background: radial-gradient(closest-side, rgba(255, 206, 120, .5), rgba(255, 190, 100, 0)); }
+    .lampe.vive::before { left: -42%; right: -80%; height: 200%; background: radial-gradient(closest-side, rgba(255, 214, 140, .8), rgba(255, 190, 100, 0)); }
+    .lampe.coupee svg { opacity: .55; }
+    .nom-lampe { padding: 0 6px; border-radius: 8px; background: var(--etiquette); color: var(--sur-etiquette); font: var(--gras) var(--petit)/1.2 var(--police); }
+    .bulle { padding: 5px 12px 6px; border-radius: 15px; background: var(--papier); color: var(--encre); font: var(--gras) 16px/20px var(--police); box-shadow: var(--ombre-levee); }
+    .bulle.gauche::after { left: -12px; top: 9px; border-right-color: var(--papier); }
+    .bulle.droite::after { right: -12px; top: 9px; border-left-color: var(--papier); }
+    .gain { padding: 2px 9px 0; border-radius: 16px; background: var(--points-fond); color: var(--points); font: var(--tres-gras) 20px/27px var(--police); box-shadow: 0 0 0 2px var(--points), var(--ombre-levee); }
+    .gain.court { padding: 1px 6px 0; font-size: 16px; line-height: 20px; }
+    .gain svg { width: 17px; height: 17px; margin-top: -2px; }
+    .fantome::before { box-shadow: 0 0 0 3px var(--papier); }
+    .tenue::before { inset: 14px 0 -16px 6px; opacity: .8; }
+    .emportee::before { inset: 0; border-radius: var(--rayon-carte); background: rgba(30, 10, 18, .45); box-shadow: inset 0 0 0 2.5px rgba(255, 240, 220, .35); }
+  }
+}

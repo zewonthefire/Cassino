@@ -1,0 +1,27 @@
+/* The person's hand. */
+.jeu {
+  .main { position: absolute; z-index: 9; }
+  /* While the others play it stays a little lower, in the half-light. */
+  .main > .repere { transition: transform 220ms var(--arrive); }
+  .main.repos > .repere { transform: translateY(4px); }
+  .main .carte { z-index: 9; }
+  .main .pose { transition: transform var(--d-leve) var(--arrive); transform-origin: 50% 80%; }
+  /* The next card covers the right edge: the tick goes to the left, under the rank. */
+  .main .pose > .choix { inset: -4px; }
+  /* The tick hides neither the star under the rank nor, on a small card, the one at its foot. */
+  .main .choix > i { right: auto; left: -17px; top: 64px; }
+  .main .menue .choix > i { left: auto; right: -30px; }
+  /* A tight fan: the next card covers the right edge, the star goes under the rank. */
+  .serree:not(.menue) > .pose .coin .points { position: absolute; left: 0; top: calc(3px + 36px * var(--z, 1)); margin: 0; flex-direction: row; }
+  .serree > .pose .coin { z-index: 1; }
+  /* Two rows: a card is touched as far as the next one, and 3 px above. Under the lower row, no large suit: a piece of it would stick out. */
+  .en-rang::after { content: ''; position: absolute; inset: var(--u, 0px) var(--t, 0px) 0; }
+  .en-rang { transition: transform var(--d-leve) var(--arrive); }
+  .en-rang .languette { pointer-events: none; }
+  .couvert .grande { display: none; }
+  .main .sortie { z-index: 10; }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .main .carte[aria-pressed='false']:hover .pose { transform: translateY(-4px); }
+  }
+  @media (prefers-reduced-motion: reduce) { .main .pose, .main > .repere, .en-rang { transition: none; } }
+}
