@@ -68,7 +68,7 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, own, onMe
       const x = at.current[i];
       el.style.transform = forme({ x, y: g.scores.y });
       const gain = row.current!.querySelector<HTMLElement>(`[data-gain="${el.dataset.jeton}"]`);
-      if (gain) Object.assign(gain.style, g.scores.court ? { left: `${x + 32}px`, top: `${g.scores.y - 1}px` } : { left: `${x - 2}px`, top: `${g.scores.y + g.scores.gain}px` });
+      if (gain) Object.assign(gain.style, g.scores.court ? { left: `${x + 32}px`, top: `${g.scores.y - 1}px` } : { left: `${x - 2}px`, top: `${g.scores.y + g.scores.gain + 24 * (agrandi() - 1)}px` });
     });
   useLayoutEffect(() => {
     const el = label.current;

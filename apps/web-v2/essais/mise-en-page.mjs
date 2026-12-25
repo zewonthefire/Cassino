@@ -98,7 +98,8 @@ function measure(least) {
   }
 
   // Words stay clear of each other, of the cases and of the rank that shows above a case. A bubble covers no face.
-  const ink = (e) => (e.matches('.chiffre, .phrase p') ? letters(e) : box(e));
+  // A written move may be drawn narrower than its box, from its left: it ends where its words end.
+  const ink = (e) => (e.matches('.chiffre, .phrase p') ? letters(e) : e.matches('.trace') ? { ...box(e).toJSON(), right: box(e.lastElementChild).right } : box(e));
   const words = all('.nom.vif .allumee, .nom:not(.vif) > :first-child, .nom-lampe, .jeton .chiffre, .jeton .qui, .trace, .bulle, .phrase p');
   const gone = all('.gain, .plus');
   const cases = all('.etui');

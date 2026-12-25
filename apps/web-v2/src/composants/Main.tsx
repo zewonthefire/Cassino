@@ -26,8 +26,8 @@ export function Hand({ g, places, t, chosen, possible, tabs, resting, onCard }: 
   const held = places.filter((c) => c !== null);
   const plan = g.main(places.length);
   const picked = chosen === null ? undefined : plan[places.indexOf(chosen)];
-  /** Enlarged by the phone or the browser, a rank and its star need more room: up to the next card, or up to the edge of their own. */
-  const tight = (i: number) => !plan[i].couvert && (plan[i].rang || i === plan.length - 1 ? CW : (plan[i + 1].x - plan[i].x) / plan[i].s) < 81 * agrandi();
+  /** Enlarged by the phone, a rank and its star need more room beside the next card. */
+  const tight = (i: number) => !plan[i].rang && i < plan.length - 1 && plan[i + 1].x - plan[i].x < 81 * agrandi() * plan[i].s;
   /** The lower card in front of an upper one: until it is played, its foot shows nothing. */
   const hidden = (p: PoseMain) => !!p.couvert && plan.some((q, j) => q.rang === 'bas' && places[j] !== null && Math.abs(q.x - p.x) < CW * p.s);
   return places.map((c, i) => {

@@ -35,6 +35,9 @@
 .menue .choix > i { right: -30px; top: 40px; width: 52px; height: 52px; border-radius: 26px; }
 .pose > .active, .bloc > .active, .etui > .active { opacity: 1; }
 /* Under 38 px wide, a "10" takes the whole width: its large suit is enough. */
+/* With larger text, a rank and its suit fill the width of a large card: the star goes under them, wherever the card is. */
+.texte-large #root .jeu .carte:not(.menue, .couvert) .coin { z-index: 1; }
+.texte-large #root .jeu .carte:not(.menue, .couvert) .coin .points { position: absolute; left: 0; top: calc(3px + 36px * var(--z, 1)); margin: 0; flex-direction: row; }
 /* With larger text, a ten grows in height and not in width, and the other ranks less in width: the suit stays inside the card. */
 #root .menue .coin b { scale: calc(1.3 - .3 * var(--z, 1)) 1; transform-origin: 0 50%; }
 #root .menue .coin b + * { margin-left: calc(18px - 18px * var(--z, 1)); }
