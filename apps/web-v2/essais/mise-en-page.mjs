@@ -295,11 +295,11 @@ async function size([w, h, k = 1]) {
         await look(`${p}-${lang}-main${card}-table`);
       }
     }
-    if (k !== 1) continue;
     // The longest names at the top: the same character on both sides, « Gourmand bis » beside the lamp.
     await page.evaluate(() => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ ...JSON.parse(localStorage.getItem('cassino40.v2.reglages')), players: 3, others: { gauche: 'casual', droite: 'casual' } })));
     await page.goto(`${base}?joueurs=3&graine=5&vitesse=20&style=${style}`);
     await page.evaluate(() => document.fonts.ready);
+    if (k !== 1) await page.evaluate(enlarge, k);
     await page.click('.principal');
     await mine();
     await page.waitForTimeout(80);

@@ -1,6 +1,6 @@
 // Gestures and flows in a real browser: drag by finger and by mouse, keyboard, double tap, saving and resuming,
 // language, sheets, reduced motion, speeding up. Build first: `npm run build -w @kassino/web-v2`.
-//   node apps/web-v2/essais/gestes.mjs [words of one step's name]
+//   node apps/web-v2/essais/gestes.mjs [words of one step's name]      in another look: STYLE=papier node ...
 import { createRequire } from 'node:module';
 import { legalMovesExhaustive, score } from '../../../packages/engine/src/index.ts';
 import { newGame, playOn } from '../src/jeu/partie.ts';
@@ -23,6 +23,7 @@ async function step(name, run, options = {}) {
   if (free > 0) free--;
   else await new Promise((go) => waiting.push(go));
   const context = await browser.newContext({ viewport: { width: 390, height: 664 }, locale: 'fr-FR', hasTouch: true, isMobile: true, ...options });
+  if (process.env.STYLE) await context.addInitScript((style) => localStorage.getItem('cassino40.v2.reglages') ?? localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ style })), process.env.STYLE);
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const errors = [];
@@ -706,7 +707,10 @@ await Promise.all([
     await h.page.waitForSelector('.voile', { state: 'detached' });
     h.is(await lines(), said, 'neither the keyboard nor the log clears them');
     await h.page.click('[data-hand]');
-    h.is(await h.page.locator('.trace').count(), 0, 'a card is chosen');
+    // Two builds of my partner's taken by two people: one print on the board does not say by whom. Those two lines stay.
+    const ours = (all) => all.filter((x) => /votre|ton |t’a/.test(x)).map((x) => x.match(/\S+ \S+$/)[0]);
+    h.is(ours(await lines()), ours(said), 'a card is chosen: only what my side lost');
+    h.is(await h.page.locator('.trace').count() < 3, true, 'the others go');
     await h.page.keyboard.press('Escape');
     h.is(await lines(), said, 'back when the choice is cancelled');
     await h.page.reload();
@@ -1083,7 +1087,8 @@ await Promise.all([
     await h.play();
     await h.page.waitForFunction(() => /arrive/.test(document.querySelector('.phrase').innerText));
     h.is(/\d/.test(await h.say()), false, 'a count read out at every step');
-    await h.page.waitForFunction(() => /À toi/.test(document.querySelector('.phrase').innerText), null, { timeout: 20000 });
+    // In a first game, the sentence tells the move, then what to do.
+    await h.page.waitForFunction(() => /À toi|Touche une carte/.test(document.querySelector('.phrase').innerText), null, { timeout: 20000 });
     h.is(await h.page.locator('[data-hand]').count(), 9, 'cards in hand');
   }),
   step('two people on one phone: nothing tells the other hand, the same name twice is refused, and a second tab is followed', async (h) => {
@@ -1385,7 +1390,9 @@ await Promise.all([
     h.is((await h.page.locator('.volee').innerText()).replace(/\s+/g, ' '), /5.*9.*6.*volés par Virgule/, 'cards lost, on the mat while composing');
   }),
   ...[2, 3, 4].map((players) => step(`the deal, ${players} players: never the foot of a big sign under a card of the row below`, async (h) => {
-    await h.open(`?graine=5&joueurs=${players}`);
+    // Slowly: a busy machine draws fewer frames.
+    h.page.setDefaultTimeout(20000);
+    await h.open(`?graine=5&joueurs=${players}&vitesse=0.4`);
     await h.page.waitForSelector('footer .principal');
     // Every frame, on the cards one sees: the copies that fly, then the hand itself once it is there.
     await h.page.evaluate(() => {
@@ -1448,7 +1455,11 @@ await Promise.all([
   step('the look kept on this device does not come at the start: another one is shown, the page says so, and the choice stays', async (h) => {
     const kept = () => h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.reglages')).style);
     const shown = () => h.page.evaluate(() => document.documentElement.dataset.style);
-    await h.page.addInitScript(() => localStorage.getItem('cassino40.v2.reglages') ?? localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ lang: 'fr', style: 'papier' })));
+    await h.page.addInitScript(() => {
+      if (sessionStorage.length) return;
+      sessionStorage.setItem('begun', '1');
+      localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ lang: 'fr', style: 'papier' }));
+    });
     await h.page.route('**/papier-*', (r) => r.abort());
     h.cut(/ERR_FAILED/);
     await h.open('');
