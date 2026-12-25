@@ -19,6 +19,8 @@
 .puce { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; vertical-align: baseline; background: var(--papier); color: var(--encre); }
 .puce.rouge { color: var(--rouge); }
 .puce svg { width: .72em; height: .72em; }
+/* On paper, its own colour, it keeps an edge. */
+.bulle .puce { box-shadow: 0 0 0 1px var(--papier-bord); }
 .colle { white-space: nowrap; }
 
 /* Possible: dashes. Chosen: a full line and a tick. Can take, or can be taken: the tab. */

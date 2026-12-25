@@ -46,6 +46,7 @@ export const PAGES = {
   'accueil à 4': { settings: { players: 4, others }, kept: played, act: (page) => page.click('.convive.gauche') },
   'accueil à deux ici': { settings: { here: true, people: ['Ana', 'Ana'], heads: ['sharp', ''] }, act: (page) => page.click('footer .principal') },
   'reprise à 2': { settings: { level: 'regular' }, kept: { ...played, ...((x) => ({ [key(x)]: x }))(started({ level: same, players: 2 }, 9)) } },
+  'reprise à 2, effacer ?': { settings: { level: 'master' }, kept: { ...played, ...((x) => ({ [key(x)]: x }))(started({ level: same, players: 2 }, 9)) }, act: (page) => page.click('footer .secondaire') },
   'reprise à 3': { settings: { players: 3, others }, kept: ((x) => ({ [key(x)]: x }))(started({ level: same, players: 3 }, 14)) },
   'reprise à 4': { settings: { players: 4, others }, kept: ((x) => ({ [key(x)]: x }))(started({ level: same, players: 4 }, 14)) },
   'reprise à deux ici': { settings: { here: true, people: ['Nomfundo Zul', 'Wilhelmina M'] }, kept: ((x) => ({ [key(x)]: x }))(started({ level: '', players: 2, people: PAIR }, 9)) },
@@ -84,6 +85,8 @@ export const PAGES = {
 
 /** Brings one of them up, as a phone or a computer that has kept what `kept` says. `before`: once the page is there, before anything opens. */
 export async function bring(page, base, x, settings, before) {
+  // From a file of the same site: the app of the page before would still write its own settings over these.
+  await page.goto(`${base}reseaux.json`);
   await page.evaluate(([kept, all]) => {
     localStorage.clear();
     for (const [name, value] of Object.entries(kept)) localStorage.setItem(name, JSON.stringify(value));
@@ -93,6 +96,7 @@ export async function bring(page, base, x, settings, before) {
   await page.goto(base + (x.url ?? ''));
   await page.waitForSelector(x.wait ?? '.accueil');
   await page.evaluate(() => document.fonts.ready);
+  if (settings.style) await page.waitForFunction((style) => document.documentElement.dataset.style === style, settings.style);
   await before?.();
   await x.act?.(page);
   if (x.sheet) await page.waitForSelector('.feuille');

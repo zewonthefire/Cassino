@@ -26,6 +26,13 @@ const contrast = (a: Rgba, b: Rgba) => {
   const [x, y] = [light(a), light(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 };
+/** How light it looks, 0 to 100 (CIE L*), to eyes that do not tell red from green (deuteranopia, Machado 2009). */
+const lightness = (c: Rgba) => {
+  const [r, g, b] = c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const seen = [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]].map(([x, y, z]) => Math.min(1, Math.max(0, x * r + y * g + z * b)));
+  const y = 0.2126 * seen[0] + 0.7152 * seen[1] + 0.0722 * seen[2];
+  return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+};
 
 /** The variables of a look on a table: those of the look, then what the table changes. */
 function colours(style: StyleNom, table: TableLook) {
@@ -70,6 +77,14 @@ describe.each(looks)('%s, table %s', (style, table) => {
 
   // The rim is a light band between two dark sides. Seen from the cloth or from the board, it shows the area even empty.
   at(3, 'the rim of the board', all('zone-bord-haut', 'zone-bord-bas'), [c('zone'), c('zone-sombre'), ...cloth]);
+  // Under the lamp, the board and the table have nearly the same hue: only how light they are sets them apart for a colour-blind person.
+  if (style === 'lampe')
+    it('the board is lighter than the table around it, colour-blind or not: 12 points of lightness, 8 at its edge', () => {
+      for (const g of cloth) {
+        expect(lightness(c('zone')) - lightness(g), `zone on ${g}`).toBeGreaterThanOrEqual(12);
+        expect(lightness(c('zone-sombre')) - lightness(g), `its edge on ${g}`).toBeGreaterThanOrEqual(8);
+      }
+    });
 
   at(4.5, 'a count or a value on the colour of each person', all('encre'), all(...people));
   at(3, 'the colour of each person: their case on the cloth, their build on the board', all(...people), [...zone, ...cloth]);

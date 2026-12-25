@@ -59,6 +59,11 @@ html.texte-agrandi .page:not(.large) { .scene > .bulle { padding-left: 8px; padd
 .principal, .secondaire { display: block; width: 100%; text-align: center; }
 .principal { position: relative; overflow: hidden; min-height: 56px; }
 .secondaire { min-height: 52px; }
+/* A question before something is erased: both sentences stand in the same place, one of them seen. */
+.sur { display: grid; align-items: center; }
+.sur > span { grid-area: 1 / 1; visibility: hidden; }
+.sur:not(.demande) > :first-child, .demande > :last-child { visibility: visible; }
+:root .page .demande { background: var(--papier); color: var(--encre); }
 .principal span { position: relative; }
 .principal small, .secondaire small { display: block; }
 /* A strong level on its way: a light band fills the button, at the pace of the download. */

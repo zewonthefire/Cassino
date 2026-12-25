@@ -9,7 +9,7 @@ import { linesOf, personaOf } from '../jeu/personnages.ts';
 import { useLoad } from '../jeu/reseau.ts';
 import { TEXTS, type Names, type Texts } from '../textes.ts';
 import { Icon, Medal, Rich, cleOf } from './dessins.tsx';
-import { MainButton, OtherButton, Scene, Segments, Switch, arrows, pageIn, useRoom, type Around } from './Page.tsx';
+import { MainButton, Scene, Segments, SureButton, Switch, arrows, pageIn, useRoom, type Around } from './Page.tsx';
 import { StylePicker, TablePicker } from './Tapis.tsx';
 
 /** The characters, one per level of the bots' package, three on a row; two, once a name does not hold any more. */
@@ -80,6 +80,7 @@ interface Props {
   setSettings: (s: Settings) => void;
   record: Record2;
   saved: Game | null;
+  speed: number;
   onPlay: () => void;
   onResume: () => void;
   onRules: () => void;
@@ -87,7 +88,7 @@ interface Props {
   back?: boolean;
 }
 
-export function Accueil({ back, settings, setSettings, record, saved, onPlay, onResume, onRules }: Props) {
+export function Accueil({ back, settings, setSettings, record, saved, speed, onPlay, onResume, onRules }: Props) {
   const root = useRef<HTMLElement>(null);
   const room = useRoom();
   useFit(root);
@@ -147,7 +148,8 @@ export function Accueil({ back, settings, setSettings, record, saved, onPlay, on
   const w = room.grand ? 540 : room.W - 24;
   const h = room.grand ? 360 : Math.min(320, Math.max(150, room.H * (players === 2 ? 0.235 : players === 3 ? 0.26 : 0.28)));
   const never = !Object.keys(record).length && !saved;
-  const start = () => (twins(settings) ? root.current!.querySelectorAll<HTMLInputElement>('.prenoms input')[1].focus() : onPlay());
+  const rename = () => root.current!.querySelectorAll<HTMLInputElement>('.prenoms input')[1].focus();
+  const start = () => (twins(settings) ? rename() : onPlay());
   const wait = waited && (load!.state === 'failed' ? t.notArrived(waited.name[lang]) : t.arriving(waited.name[lang], load!.pct));
   return (
     <main ref={root} {...pageIn(room, 'accueil')}>
@@ -225,7 +227,7 @@ export function Accueil({ back, settings, setSettings, record, saved, onPlay, on
       </div>
       <footer>
         {saved ? (
-          <OtherButton onClick={start} small={[t.replaces, wait].filter(Boolean).join(' · ')}>{here ? t.pair.newGame : t.newGameWith(players, [chosen.name[lang]])}</OtherButton>
+          <SureButton onSure={onPlay} hold={() => twins(settings) && (rename(), true)} small={[t.replaces, wait].filter(Boolean).join(' · ')} ask={t.eraseIt} again={t.eraseAgain} speed={speed}>{here ? t.pair.newGame : t.newGameWith(players, [chosen.name[lang]])}</SureButton>
         ) : (
           <MainButton onClick={start} small={wait} part={waited && load!.state === 'loading' ? load!.pct : undefined}>{t.play}</MainButton>
         )}

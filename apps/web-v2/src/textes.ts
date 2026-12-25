@@ -178,6 +178,9 @@ export interface Texts {
   newGame: string;
   /** On the button of a new game, while another one of the same mode waits. */
   replaces: string;
+  /** The first touch on « Nouvelle partie » while a game waits, then what a second one does. */
+  eraseIt: string;
+  eraseAgain: string;
   /** The names of the opponents, and the partner's. */
   newGameWith: (players: Players, names: string[]) => string;
   facing: (players: Players, names: string[], partner: string | null) => string;
@@ -463,6 +466,8 @@ const fr: Texts = {
   resumeOld: 'Reprendre au dernier coup enregistré',
   newGame: 'Nouvelle partie',
   replaces: 'Remplace la partie en cours',
+  eraseIt: 'Effacer la partie en cours ?',
+  eraseAgain: 'Touche encore pour confirmer.',
   newGameWith: (p, n) => (p === 2 ? `Nouvelle partie contre ${n[0]}` : p === 3 ? 'Nouvelle partie à trois' : 'Nouvelle partie en équipe'),
   facing: (p, n, x) => (p === 2 ? `Partie contre ${n[0]}` : p === 3 ? `Partie contre ${joinList(n, 'fr')}` : `Partie en équipe avec ${x}`),
   justDealt: 'Cartes distribuées, rien n’est encore joué.',
@@ -1017,6 +1022,8 @@ const en: Texts = {
   resumeOld: 'Resume from the last saved move',
   newGame: 'New game',
   replaces: 'Replaces the game in progress',
+  eraseIt: 'Erase the game in progress?',
+  eraseAgain: 'Tap again to confirm.',
   newGameWith: (p, n) => (p === 2 ? `New game against ${n[0]}` : p === 3 ? 'New game for three' : 'New game in teams'),
   facing: (p, n, x) => (p === 4 ? `Team game with ${x}` : `Game against ${joinList(n, 'en')}`),
   justDealt: 'Cards dealt, nothing played yet.',

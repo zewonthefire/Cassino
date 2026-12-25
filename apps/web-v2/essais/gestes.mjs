@@ -518,7 +518,7 @@ await Promise.all([
     await h.finger(build, { x: build.x + 20, y: build.y + 10 });
     h.is(await h.say(), /^(Oui : )?7 de cœur prend le 7 de Virgule/, 'build');
   }),
-  step('a game is kept from the deal, and a new one says that it replaces the one that waits', async (h) => {
+  step('a game is kept from the deal, and a new one asks before it replaces the one that waits', async (h) => {
     await h.open('?graine=123&vitesse=8');
     h.is(await h.page.locator('text=Remplace la partie').count(), 0, 'nothing to replace');
     await h.page.click('.principal');
@@ -530,7 +530,23 @@ await Promise.all([
     h.is(await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).id), kept.id, 'the same game');
     await h.home();
     h.is(await h.page.locator('.secondaire').innerText(), /Nouvelle partie[^]*Remplace la partie en cours/, 'the button');
-    await h.page.click('text=Nouvelle partie');
+    // A game waits: one touch asks, nothing moves under the finger, and only a second one, not a double tap, erases it.
+    const button = h.page.locator('.accueil footer button');
+    const still = async (when) => h.is(await h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).id), kept.id, `the game that waits, ${when}`);
+    const [box, spot] = [await button.boundingBox(), await h.middle('.accueil footer button')];
+    await h.page.evaluate(() => { const b = document.querySelector('.accueil footer button'); b.click(); b.click(); });
+    h.is(await button.innerText(), /^Effacer la partie en cours \?/, 'asks first');
+    h.is(await button.boundingBox(), box, 'the place of the button');
+    h.is(await h.page.locator('.accueil').count(), 1, 'still at home after a double tap');
+    await still('after a double tap');
+    // A touch anywhere else means no.
+    await h.page.tap('.accueil h1');
+    h.is(await button.innerText(), /^Nouvelle partie/, 'the question is withdrawn');
+    await h.page.touchscreen.tap(spot.x, spot.y);
+    h.is(await button.innerText(), /^Effacer/, 'asks again');
+    await still('while it asks');
+    await h.page.waitForTimeout(120);
+    await h.page.touchscreen.tap(spot.x, spot.y);
     await h.mine();
     h.is(await h.page.evaluate((id) => JSON.parse(localStorage.getItem('cassino40.v2.partie.2')).id !== id, kept.id), true, 'the new one');
     h.is(await h.page.evaluate(() => localStorage.getItem('cassino40.v2.bilan')), null, 'nothing counted');
@@ -1116,6 +1132,7 @@ await Promise.all([
     const seats = [];
     for (let i = 0; i < 4; i++) {
       await h.page.click(i ? '.accueil .secondaire' : '.accueil .principal');
+      if (i) await h.page.waitForTimeout(120), await h.page.click('.accueil .secondaire'); // the game that waits: a second touch erases it
       await h.mine();
       seats.push(await seat());
       await h.home();
