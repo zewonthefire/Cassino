@@ -207,12 +207,6 @@ export function givenOf(e: Entry, me: number): Loss[] {
   return mine ? [{ by, from: me, build: m.value, cards: [], ours: true }] : [];
 }
 
-/** What one player lost since the person's last turn, put together: one mark for the cards, one place for the builds. */
-export function lostBy(losses: readonly Loss[], from: number): { cards: number[]; builds: Loss[] } {
-  const own = losses.filter((l) => l.from === from);
-  return { cards: own.flatMap((l) => l.cards), builds: own.filter((l) => l.build !== undefined) };
-}
-
 /** The moves of the others since the person's last one, in this deal, oldest first. */
 export function roundOf(log: readonly Entry[], me: number, deal: number): Entry[] {
   const from = log.map((e) => e.seat === me).lastIndexOf(true) + 1;

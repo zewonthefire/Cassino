@@ -9,7 +9,7 @@ import { orderFits } from '../../../web/src/game/useGame.ts';
 import { agrandi, useFit } from '../jeu/ajuster.ts';
 import { placeOf, seatAt, tableOf, type Place, type Table as Seats } from '../jeu/convives.ts';
 import { attachDrag } from '../jeu/glisser.ts';
-import { PACES, addResult, modeOf, onOtherTab, recordKey, saveGame, type Settings } from '../jeu/memoire.ts';
+import { PACES, addResult, loadRecord, modeOf, onOtherTab, recordKey, saveGame, type Settings } from '../jeu/memoire.ts';
 import { begun, botSeed, givenOf, harm, justAfter, lossesOf, nextSlot, places, playOn, playedElsewhere, resultOf, rewind, roundOf, saidTo, showNext, sideOf, sinceMine, type Entry, type Game, type Loss, type Shown } from '../jeu/partie.ts';
 import { linesOf, repliesOf, type Mood, type ReplyKind } from '../jeu/personnages.ts';
 import { buttonFaces, composing, inShort } from '../jeu/phrase.ts';
@@ -119,6 +119,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     setSays(x);
     quiet.current = setTimeout(() => setSays((now) => (now === x ? null : now)), ms / speed);
   };
+  /** The very first game of this device: the sentence says what to do at every turn. */
+  const novice = useRef(!pass && !game.test && !Object.keys(loadRecord()).length);
   const answering = useRef<{ timer?: ReturnType<typeof setTimeout>; until: number }>({ until: 0 });
   /** The hand as it was when the person's last move began: its hole closes during the others' turn. */
   const [row, setRow] = useState<number[]>([]);
@@ -288,8 +290,9 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const pressed = useRef(false);
   const settle = useRef(() => {});
   settle.current = () => {
-    if (pressed.current) return;
-    stage.current!.glide(hand.current!, '[data-hand]', () => flushSync(() => setRow(truth.current.s.hands[me])), SLIDE);
+    // At two on one phone, the hand is gone with the turn.
+    if (pressed.current || !hand.current) return;
+    stage.current!.glide(hand.current, '[data-hand]', () => flushSync(() => setRow(truth.current.s.hands[me])), SLIDE);
   };
   /** The focus went with a screen, a card or a button that is no longer there: it goes to the hand. */
   const refocus = () => {
@@ -339,12 +342,12 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     setActing(me);
     setTouchedYet(false);
     setAside(() => note ?? tip ?? null);
+    // With several others the note has its place on the board, or takes the sentence's when there is none.
     setSay(
-      note ??
+      (!round && note) ||
         ((lang) => {
           const t = TEXTS[lang];
-          if (tip) return tip(lang).flatMap((a) => [`${a} ${t.yourTurn[0]}`, `${a} ${t.round([])}`]);
-          return told ? t.yourTurnAfter(told.before, told.move, namesIn(lang), lossesOf(told, me), idle) : idle ? t.nothingToTake : t.yourTurn;
+          return told ? t.yourTurnAfter(told.before, told.move, namesIn(lang), lossesOf(told, me), idle ? 'idle' : novice.current ? 'first' : undefined) : idle ? t.nothingToTake : t.yourTurn;
         }),
     );
     // A card chosen while waiting stays chosen if it can still be played.
@@ -599,7 +602,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     const holds = (f: (typeof faces)[number]) => (f.button.kind === 'play' ? f.button.move === advised : f.button.moves.includes(advised));
     faces.sort((a, b) => Number(holds(b)) - Number(holds(a)));
     // One answer in yellow: the hint's.
-    if (faces.some(holds)) for (const f of faces) f.strong = holds(f);
+    if (faces.some(holds)) for (const f of faces) f.strong = f.ready = holds(f);
   }
   // A button whose words just changed ignores presses for 300 ms: a double tap must not play another move.
   const signature = faces.map((f) => f.label + f.button.key + turn.card + turn.touched.join()).join('|');
@@ -639,7 +642,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     const pressed = root.current!.querySelector<HTMLElement>('.valider');
     if (pressed && !stage.current!.still) void stage.current!.run(pressed, [{ translate: '0 0' }, { translate: '0 3px', offset: 0.42 }, { translate: '0 0' }], 215, 'ease-out', 0, 'none', true);
     const before = truth.current;
-    const building = !!newBuild && f.button.move.type === 'build';
+    const building = !!newBuild && free && f.button.move.type === 'build';
     if (building || (tabSeen.current && !settings.tabTip)) setSettings({ ...settings, buildTip: settings.buildTip || building, tabTip: settings.tabTip || tabSeen.current });
     const after = playOn(before, f.button.move);
     // The keyboard's focus goes to the neighbour of the card that leaves.
@@ -775,7 +778,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const crowded = g.pleine(placesPour(screen.x.most));
   const theft = thefts.length && !crowded && thefts.every((l) => l.by === thefts[0].by) ? { by: thefts[0].by, cards: thefts.flatMap((l) => l.cards) } : null;
   const [theftEnd, setTheftEnd] = useState<number | null>(null);
-  const untold = marked.filter((l) => l.from === me && (crowded || (l.cards.length && (!theft || theftEnd === null)))).map((l) => l.by);
+  // Nothing lost is ever silent: what has no mark on the board stays written beside whoever took it.
+  const untold = marked.filter((l) => (l.from === me ? crowded || (l.cards.length && (!theft || theftEnd === null)) : l.cards.length || s.builds.some((b) => b.owner === l.from) || marked.filter((x) => x.from === l.from && x.build !== undefined).length > 1)).map((l) => l.by);
   const touching = mine && !resting;
   // At two, the same one may play twice in a row, at the change of deal: both moves are written.
   const others = screen.g.log.slice(screen.g.log.length - sinceMine(screen.g, me));
@@ -784,12 +788,12 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   // What there is to say besides stands on the board, at the place of the person's next build; else in the sentence.
   const tip = resting && round && aside ? aside(settings.lang) : null;
-  const free = !s.builds.some((b) => b.owner === me) && !losses.some((l) => l.from === me && l.build !== undefined);
+  const free = !s.builds.some((b) => b.owner === me) && !losses.some((l) => l.from === me && l.build !== undefined) && !theft;
   // What the yellow tabs mean, once: over the first cards of the first game, until the person plays.
   const tabNote = resting && help && !settings.tabTip && !tip && !losses.length && !s.builds.some((b) => b.owner === me || b.owner === partner) && [...(tabs?.values() ?? [])].some((x) => x.take) ? t.tabTip : null;
   if (tabNote) tabSeen.current = true;
   const note = newBuild && free ? t.buildNote(s, newBuild, !pass && whyOf(position!, newBuild).risk?.kind !== 'card') : tip && free ? tip.at(-1)! : tabNote;
-  const lines = coming ? [t.arriving(names.of(slow), load.pct)] : reply && mine ? reply.lines : composed ? composing(position!, turn, view!, t, names, { help }) : tip && !free ? tip : tip || (resting && traces.length) ? (position!.moves.every((m) => m.type === 'discard') ? t.nothingToTake : t.yourTurn) : say(settings.lang);
+  const lines = coming ? [t.arriving(names.of(slow), load.pct)] : reply && mine ? reply.lines : composed ? composing(position!, turn, view!, t, names, { help }) : tip && !free ? tip : say(settings.lang);
   // The buttons, the note on the board and the names of the tables in the menu: nothing else is measured while the cards fly.
   useFit(root, [faces.map((f) => f.label + f.strong).join('|'), note, g, style, t, panel, settings.table]);
   // Read aloud: with one opponent, the sentence. With several, nothing while they play, then the whole round at once.
@@ -920,7 +924,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
             <div className={`actions n${Math.max(1, faces.length)}`}>
               {faces.length > 1 ? (
                 faces.map((f, i) => (
-                  <button type="button" key={f.button.key} className={`btn option${i ? '' : ' premiere'}${i && inShort(f.drawn).long ? ' longue' : ''}`} style={{ transform: forme(spots[i]), width: spots[i].w, height: spots[i].h }} data-rove="valider" data-ajuste aria-label={f.label} onClick={() => void confirm(f)}>
+                  <button type="button" key={f.button.key} className={`btn option${i ? '' : ` premiere${f.ready ? '' : ' claire'}`}${i && inShort(f.drawn).long ? ' longue' : ''}`} style={{ transform: forme(spots[i]), width: spots[i].w, height: spots[i].h }} data-rove="valider" data-ajuste aria-label={f.label} onClick={() => void confirm(f)}>
                     <Pieces pieces={i ? inShort(f.drawn).pieces : f.drawn} seats={seats} t={t} />
                   </button>
                 ))
@@ -928,7 +932,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
                 <button type="button" className={`btn valider${faces.length ? '' : ' repos'}`} style={{ transform: forme(g.valider), width: g.valider.w, height: g.valider.h }} data-rove="valider" aria-label={faces[0]?.label ?? t.confirm} aria-disabled={!faces.length} onClick={() => faces[0] && void confirm(faces[0])}>
                   <span className="eteint" aria-hidden={!!faces.length}>{t.confirm}</span>
                   {/* The sentence says what will be played; the button says it too when the card could do something else. */}
-                  <span className={`allume${faces.length ? ' active' : ''}${faces[0] && !faces[0].strong ? ' mots' : ''}`} aria-hidden={!faces.length} data-ajuste>
+                  <span className={`allume${faces.length ? ' active' : ''}${faces[0] && !faces[0].strong ? ' mots' : ''}${faces[0] && !faces[0].ready ? ' claire' : ''}`} aria-hidden={!faces.length} data-ajuste>
                     {faces[0] && !faces[0].strong ? <span className="dit"><Pieces pieces={faces[0].drawn} seats={seats} t={t} /></span> : t.confirm}
                   </span>
                 </button>

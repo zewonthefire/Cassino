@@ -79,9 +79,11 @@ export function Table({ x, g, seats, t, stateOf, takeable, dim, onItem, onOpen, 
   // Your own row while you compose: your build or the print of the one you lost, what was stolen from you, then what you
   // are stealing, or the card to lay when the row above is full. Nothing else moves until you confirm.
   const own = s.builds.find((b) => b.owner === me);
-  const print = !own && !g.pleine(plan.n) && losses.some((l) => l.from === me);
+  const gone = !own && !g.pleine(plan.n) ? losses.filter((l) => l.from === me) : [];
+  // Taken by your partner for both of you: more words, and your row is free around it.
+  const print = gone.length ? { ...g.perdus.bloc, ...(gone[0].ours ? { x: g.c - g.L(94, 100, 125), w: g.L(188, 200, 250) } : {}) } : null;
   const row = own && plan.build('moi', own.cards.length);
-  const there: Occupe | null = row ? { ...row, tete: row.w > 150 ? 52 : 40 } : print ? { ...g.perdus.bloc, tete: g.perdus.bloc.w } : null;
+  const there: Occupe | null = row ? { ...row, tete: row.w > 150 ? 52 : 40 } : print ? { ...print, tete: print.w } : null;
   const onRow = (k: number) => g.tonRang(plan.n, k, there, theft && theftEnd !== null ? theftEnd + 8 : 0);
   const waiting = onRow(stolen.length);
   return (
@@ -96,12 +98,12 @@ export function Table({ x, g, seats, t, stateOf, takeable, dim, onItem, onOpen, 
             <BuildView key={b.owner} b={b} box={plan.build(place(b.owner), b.cards.length)} low={low} seats={seats} t={t} state={stateOf(key)} takeable={takeable(key)} label={t.says(t.buildName(b, nameOf(b.owner), players === 4 && b.owner !== me ? b.owner === seats.partner : undefined), `${b.cards.map((c) => cardLabel(c, t)).join(', ')}${said(key) ? `. ${said(key)}` : ''}`)} onItem={() => onItem(key)} onOpen={() => onOpen(b)} />
           );
         })}
-      {losses.map((l, i) =>
-        (l.from === me ? !print : s.builds.some((b) => b.owner === l.from)) ? null : (
-          <Empreinte key={`${l.from}/${l.build}/${i}`} g={g} box={l.from === me ? g.perdus.bloc : g.blocs[place(l.from)]} words={l.from === me ? t.taken(l, nameOf(l.by) ?? '') : [t.lost({ ...l, cards: [] }, nameOf(l.by) ?? '', true)[0]]} from={l.from} />
-        ),
-      )}
-      {theft && <Vol g={g} limit={row ? row.x - 9 : print ? g.perdus.bloc.x : g.zone.x + g.zone.w - 10} hidden={theftEnd === null} theft={theft} seats={seats} t={t} onRoom={onTheft} />}
+      {/* One print for each place, whatever was lost there. */}
+      {[me, seats.partner].map((from) => {
+        const lost = from === me ? gone : losses.filter((l) => l.from === from);
+        return !lost.length || s.builds.some((b) => b.owner === from) ? null : <Empreinte key={from} g={g} box={from === me ? print! : g.blocs[place(from!)]} words={t.taken(lost, nameOf(lost[0].by) ?? '', from === me)} from={from!} />;
+      })}
+      {theft && <Vol g={g} limit={row ? row.x - 9 : print ? print.x : g.zone.x + g.zone.w - 10} hidden={theftEnd === null} theft={theft} seats={seats} t={t} onRoom={onTheft} />}
       {note && (
         <p className="explique" data-ajuste style={size(g.grand || slots.length <= 5 ? { x: g.c - Math.min(150, g.zone.w / 2 - 14), y: g.blocs.moi.y, w: Math.min(300, g.zone.w - 28), h: g.blocs.moi.h } : mine)}>
           <span>
@@ -141,18 +143,22 @@ function Fantome({ g, card, p }: { g: Geometrie; card: number; p: { x: number; y
 }
 
 /** The print of a build that was taken, where it lay. */
-function Empreinte({ g, box, words: [what, how, ...lines], from }: { g: Geometrie; box: Box; words: string[]; from: number }) {
+function Empreinte({ g, box, words: [what, how, line], from }: { g: Geometrie; box: Box; words: [string, string, string]; from: number }) {
   const el = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const said = el.current!.firstElementChild as HTMLElement;
-    tenir(el.current!, g.L(14, 15, 18), g.petit, () => said.offsetWidth <= box.w - 6 && said.offsetHeight <= box.h);
+    tenir(el.current!, g.L(14, 15, 18), g.petit, () => said.offsetWidth <= box.w - 10 && said.offsetHeight <= box.h - 6);
+    // A long name on a narrow place: drawn narrower, never cut.
+    const over = said.offsetWidth - (box.w - 10);
+    said.style.transform = over > 0 ? `scaleX(${1 - over / said.offsetWidth})` : '';
   });
   return (
     <div className="empreinte perte" ref={el} style={size(box)} data-perte={from}>
       <span>
         <b>{what}</b>
         {how}
-        {lines.map((x) => [<br key={x} />, x])}
+        <br />
+        {line}
       </span>
     </div>
   );

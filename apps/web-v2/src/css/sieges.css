@@ -50,10 +50,11 @@
 
   /* Each one's move since your last turn, beside them: its rank, a few words, a card. The latest one is light. */
   .trace { position: absolute; z-index: 10; left: 0; top: 0; display: grid; font-weight: var(--gras); line-height: 1; white-space: nowrap; pointer-events: none; animation: ecrit var(--d-vite) var(--arrive); }
-  .trace > span { display: flex; align-items: center; gap: 4px; padding: 1px 6px 0 7px; }
+  .trace > span { display: flex; align-items: center; gap: 4px; padding: 1px 6px 0 7px; transform-origin: 0 50%; }
   .trace > i { position: absolute; z-index: 1; left: -8px; top: calc(50% - 10px); height: 20px; padding: 0 5px; font-style: normal; text-align: center; }
   .trace.serree > span { gap: 2px; padding-right: 3px; letter-spacing: -.2px; }
   .trace.serree > i { padding: 0 3px; letter-spacing: -.3px; }
+  .trace.courte .de-trop { display: none; }
   .mini { position: relative; display: block; width: 27px; height: 24px; flex: none; }
   .mini b { position: absolute; inset: 0; display: grid; place-items: center; }
 

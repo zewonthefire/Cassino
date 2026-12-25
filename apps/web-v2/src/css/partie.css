@@ -46,6 +46,8 @@
   .valider > .allume.active { opacity: 1; }
   .valider .dit { display: flex; align-items: center; justify-content: center; gap: calc(8px * var(--k, 1) * var(--k, 1)); }
   .actions .valider > .mots { font-size: calc(18px * var(--k, 1)); letter-spacing: -.35px; }
+  /* The card can still go with something on the table: paper, not yellow, until that is touched or the button pressed. */
+  #root & .claire { background: var(--papier); color: var(--encre); box-shadow: inset 0 0 0 1.5px var(--papier-bord), 0 4px 0 var(--papier-tranche); }
   .option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-align: center; }
   .option:not(.premiere) { padding: 0 2px; }
   /* On a low computer screen the whole game is drawn smaller, down to 0.8: words stay 14 px high and targets 48 px on the glass. */

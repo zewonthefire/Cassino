@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS, type Order } from '@kassino/bots';
 import { Rng, cardName, exactMoveKey, legalMovesExhaustive, mix, parseCards, score, teamOf, type State } from '@kassino/engine';
-import { givenOf, harm, newGame, nextSlot, justAfter, lossesOf, lostBy, nextSeat, openerOf, places, playOn, playedElsewhere, restore, rewind, resultOf, roundOf, saidTo, seatAfter, seated, showFirst, showNext, sinceMine, type Game, type Result, type Shown } from '../src/jeu/partie.ts';
+import { givenOf, harm, newGame, nextSlot, justAfter, lossesOf, nextSeat, openerOf, places, playOn, playedElsewhere, restore, rewind, resultOf, roundOf, saidTo, seatAfter, seated, showFirst, showNext, sinceMine, type Game, type Result, type Shown } from '../src/jeu/partie.ts';
 import { guestsAt, personGuest, placeOf, placesOf, sameNames, seatAt, tableOf, usualAt, type Place, type Players } from '../src/jeu/convives.ts';
 import { cleanName, recordKey } from '../src/jeu/memoire.ts';
 import { linesOf, repliesOf, type ReplyKind } from '../src/jeu/personnages.ts';
-import { POSITION_NAMES, flaws, loadPosition } from '../src/jeu/positions.ts';
+import { POSITION_NAMES, flaws, loadPosition, scripted } from '../src/jeu/positions.ts';
 import { factsFor } from '../src/jeu/regles.ts';
 import { EMPTY, cardsOf as wonBy, prepare, touchHand, touchItem, whyOf } from '../src/jeu/tour.ts';
 import { voices } from '../src/jeu/voix.ts';
@@ -272,7 +272,7 @@ describe('words', () => {
         const names = { me, of: (x: number) => ['Virgule', 'Nuage bis', 'Malice', 'Gourmand'][x] };
         const losses = lossesOf(e, me);
         for (const l of losses) if (l.build !== undefined || l.cards.length) expect(teamOf(e.before, l.from)).not.toBe(teamOf(e.before, e.seat));
-        for (const line of [...t.yourTurnAfter(e.before, e.move, names, losses, i % 2 > 0), ...t.advice(e.before, e.move, names, whyOf(prepare(e.before), e.move)), ...t.mine(e.before, e.move, { ...names, me: e.seat }), ...t.theirs(e.before, e.move, names), t.bubble(e.before, e.move, names)]) {
+        for (const line of [...t.yourTurnAfter(e.before, e.move, names, losses, ([undefined, 'idle', 'first'] as const)[i % 3]), ...t.advice(e.before, e.move, names, whyOf(prepare(e.before), e.move)), ...t.mine(e.before, e.move, { ...names, me: e.seat }), ...t.theirs(e.before, e.move, names), t.bubble(e.before, e.move, names)]) {
           expect(line).toMatch(/[.!]$/);
           expect(line, exactMoveKey(e.move)).not.toMatch(/undefined|NaN|\b0 (cartes?|cards?)\b| (build|construit|construis) 0/);
         }
@@ -335,7 +335,7 @@ describe('what the reviewers of cycle 4 found', () => {
         const t = TEXTS[lang];
         for (let me = 0; me < g.saved.players; me++) {
           const names = { me, of: (x: number) => NAMES[x] };
-          const said = me === seat ? t.mine(before, move, names) : [...t.theirs(before, move, names), ...t.yourTurnAfter(before, move, names, lossesOf(e, me), false).slice(0, 3)];
+          const said = me === seat ? t.mine(before, move, names) : [...t.theirs(before, move, names), ...t.yourTurnAfter(before, move, names, lossesOf(e, me)).slice(0, 3)];
           for (const line of said) for (const x of robbed) expect(line).toMatch(x === me ? /de ton tas|t’a volé|te vole|your pile|from you\b/ : new RegExp(NAMES[x]));
           for (const line of said) expect(line).not.toMatch(/ à (?:Virgule|Nuage bis|Malice|Gourmand) à (?:son|ton) |Tu vole /);
         }
@@ -358,13 +358,15 @@ describe('what the reviewers of cycle 4 found', () => {
     }
   });
 
-  it('what one player lost in a round is put together, build after build and card after card', () => {
-    const lost = lostBy([{ by: 1, from: 2, build: 4, raised: true, cards: [5] }, { by: 3, from: 2, build: 8, cards: [15] }, { by: 3, from: 0, cards: [7] }], 2);
-    expect(lost.cards).toEqual([5, 15]);
-    expect(lost.builds.map((x) => x.build)).toEqual([4, 8]);
-    expect(TEXTS.fr.lost({ by: 1, from: 0, build: 9, cards: [14] }, 'Malice', false)).toEqual(['Ton 9, pris par Malice', '5♥, volé par Malice']);
-    expect(TEXTS.fr.lost({ by: 2, from: 0, build: 10, cards: [], ours: true }, 'Gourmand', false)).toEqual(['Ton 10, pris par Gourmand pour vous deux']);
-    expect(TEXTS.en.lost({ by: 1, from: 2, build: 4, raised: true, cards: [] }, 'Malice', true)).toEqual(['Their 4, raised by Malice']);
+  it('what one player lost in a round is said in two short lines, build after build', () => {
+    // Two lines at most, the name on the second one.
+    expect(TEXTS.fr.taken([{ by: 1, from: 0, build: 9, cards: [14] }], 'Malice', true)).toEqual(['Ton 9', ', pris', 'par Malice']);
+    expect(TEXTS.fr.taken([{ by: 2, from: 0, build: 10, cards: [], ours: true }], 'Gourmand', true)).toEqual(['Ton 10', ', pris par Gourmand', 'pour vous deux']);
+    expect(TEXTS.en.taken([{ by: 1, from: 2, build: 4, raised: true, cards: [] }], 'Malice', false)).toEqual(['Their 4', ', raised', 'by Malice']);
+    // Two of them in a round: one print for both; whoever took each has it written beside them.
+    const two = [{ by: 1, from: 2, build: 4, raised: true, cards: [5] }, { by: 3, from: 2, build: 8, cards: [15] }];
+    expect(TEXTS.fr.taken(two, 'Malice', false)).toEqual(['Ses 4 et 8', '', 'perdus']);
+    expect(TEXTS.en.taken([two[0], { ...two[1], build: 4 }], 'Malice', false)).toEqual(['Their two 4s', '', 'are gone']);
   });
 
   it('two people: an emoji is one letter, and the same name twice is noticed', () => {
@@ -413,6 +415,52 @@ describe('following a game with several others (cycle 5)', () => {
       if (fr.some((x) => /\+\d/.test(x))) long++;
     }
     expect(long).toBeGreaterThan(0);
+  });
+
+  it('the few words beside whoever played tell everything your side lost, and count cards as the case does', () => {
+    let [both, partners, counted] = [0, 0, 0];
+    for (const g of [...games(100, 71, false, 4), ...games(40, 72, true, 4)]) {
+      const e = g.log.at(-1);
+      if (!e || e.seat === g.saved.seat) continue;
+      const me = g.saved.seat;
+      const lost = lossesOf(e, me);
+      const cards = lost.flatMap((l) => l.cards);
+      const build = lost.find((l) => l.build !== undefined);
+      const won = wonBy(e.before, e.move).length;
+      for (const lang of ['fr', 'en'] as const) {
+        const pieces = TEXTS[lang].trace(e.before, e.move, names(g));
+        const words = pieces.map((x) => (typeof x === 'string' ? x : 'spare' in x ? x.spare : '')).join(' ');
+        if (build) expect(pieces).toContainEqual({ build: build.build, seat: build.from });
+        // Each card by itself, or how many of them.
+        if (cards.length) expect(cards.every((c) => pieces.some((x) => typeof x === 'object' && 'card' in x && x.card === c)) || new RegExp(`\\b${cards.length}\\b`).test(words)).toBe(true);
+        if (build && cards.length) both++;
+        // Whose: the person's own, or their side's, never one for the other.
+        const mine = lost.some((l) => l.from === me && (l === build || !build));
+        if (build && build.from !== me) {
+          partners++;
+          expect(words).toMatch(lang === 'fr' ? /votre/ : /your team’s/);
+        } else if (mine && lost.length === 1) expect(words).not.toMatch(/votre|vous|team/);
+        if (!lost.length && e.move.type === 'capture' && /^(a pris|took) \d/.test(words)) {
+          counted++;
+          expect(words).toBe(lang === 'fr' ? `a pris ${won} cartes` : `took ${won} cards`);
+        }
+      }
+    }
+    expect(both).toBeGreaterThan(10);
+    expect(partners).toBeGreaterThan(10);
+    expect(counted).toBeGreaterThan(10);
+  });
+
+  it('your turn opens on what just happened, and the very first game still says to touch a card', () => {
+    const { s, answers } = loadPosition('reprise-montee')!;
+    const m = scripted(s, answers[0])!;
+    const who = { me: 0, of: () => 'Virgule' };
+    const said = (how?: 'idle' | 'first') => TEXTS.fr.yourTurnAfter(s, m, who, lossesOf({ before: s, move: m, seat: 1 }, 0), how);
+    expect(said()).toContain('Virgule a repris ton 7 avec 3♣. À toi.');
+    // No room for « À toi. »: it goes, what happened stays.
+    expect(said().at(-1)).toBe('Virgule a repris ton 7 avec 3♣.');
+    expect(said('first')[0]).toMatch(/À toi\. Touche une carte\.$/);
+    expect(said('first').at(-1)).toBe('À toi. Touche une carte.');
   });
 
   it('every wording of a big move is true: what was stolen, the step before, and how many cards', () => {

@@ -40,7 +40,7 @@ const at = (e: { x: number; y: number; s?: number }, more?: CSSProperties): CSSP
 
 export function Pieces({ pieces, seats, t }: { pieces: Piece[]; seats: Table; t: Texts }): ReactNode {
   return pieces.map((p, i) =>
-    typeof p === 'string' ? <span key={i}>{p}</span> : 'card' in p ? <Chip key={i} c={p.card} t={t} from={p.from === undefined ? undefined : cleDe(seats, p.from)} /> : <Mini key={i} cle={cleDe(seats, p.seat)} camp={campDe(seats, p.seat)} value={p.build} />,
+    typeof p === 'string' ? <span key={i}>{p}</span> : 'spare' in p ? <span key={i} className="de-trop">{p.spare}</span> : 'card' in p ? <Chip key={i} c={p.card} t={t} from={p.from === undefined ? undefined : cleDe(seats, p.from)} /> : <Mini key={i} cle={cleDe(seats, p.seat)} camp={campDe(seats, p.seat)} value={p.build} />,
   );
 }
 
@@ -170,7 +170,7 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
   const box = useRef<HTMLDivElement>(null);
   const style = useStyle();
   const written = JSON.stringify(pieces);
-  // Left and right, each has half of the screen: the letters shrink down to 14 px, then the line tightens.
+  // Left and right, each has half of the screen: the letters shrink down to 14 px, then the line tightens, then a word goes.
   useLayoutEffect(() => {
     const el = box.current!;
     const order = el.querySelector<HTMLElement>('i');
@@ -183,13 +183,19 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
       words.style.paddingLeft = order ? `${order.offsetWidth - (el.classList.contains('serree') ? 5 : 3)}px` : '';
       return el.offsetWidth + (order && p.large ? order.offsetWidth - 7 : 0);
     };
-    el.classList.remove('serree');
+    el.classList.remove('serree', 'courte');
+    words.style.transform = '';
     tenir(el, g.petit, g.petit, () => wide() <= room);
-    if (wide() > room) {
-      el.classList.add('serree');
-      wide();
+    for (const less of ['serree', 'courte']) if (wide() > room) el.classList.add(less);
+    // The longest words of all are drawn narrower, order apart, rather than over the other side.
+    const over = Math.max(0, wide() - room);
+    if (over) {
+      const pad = parseFloat(words.style.paddingLeft) || 0;
+      const k = 1 - over / (words.offsetWidth - pad);
+      words.style.transform = `scaleX(${k})`;
+      words.style.paddingLeft = `${pad / k}px`;
     }
-    const w = el.offsetWidth;
+    const w = el.offsetWidth - over;
     const x = p.x ?? (p.milieu !== undefined ? Math.min(p.milieu - (w - 8) / 2, p.max! - w) : Math.max(g.L(6, 10), p.droite! - w));
     el.style.transform = forme({ x, y: p.y });
     // eslint-disable-next-line react-hooks/exhaustive-deps

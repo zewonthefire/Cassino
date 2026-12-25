@@ -45,6 +45,4 @@
   .prise { position: absolute; z-index: 10; left: 0; top: 0; touch-action: none; }
   /* A note on the board: what building is, what a partner's build is for. Over your own empty place. */
   .explique { position: absolute; z-index: 5; display: grid; align-items: center; text-align: center; pointer-events: none; }
-  /* The card somebody shows before it falls. */
-  .montre { position: absolute; z-index: 11; left: 0; top: 0; }
 }
