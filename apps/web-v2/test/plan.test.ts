@@ -127,7 +127,7 @@ describe.each(cases)('%i x %i, %i players', (w, h, n) => {
       // Chosen in the upper row, a card shows whole; those that covered it go down under it, 48 px still in sight.
       for (const p of plan) if (p.couvert) for (const q of plan) if (q.rang === 'bas' && Math.abs(q.x - p.x) < CW * p.s) {
         const top = q.y + p.pousse!;
-        expect(px(top - (p.y - p.leve! + CH * p.s)), 'under the chosen card').toBeGreaterThanOrEqual(0);
+        expect(px(top - (p.y - p.leve + CH * p.s)), 'under the chosen card').toBeGreaterThanOrEqual(0);
         expect(px(g.H - top), 'left on the screen').toBeGreaterThanOrEqual(47.9);
       }
     }
@@ -136,14 +136,27 @@ describe.each(cases)('%i x %i, %i players', (w, h, n) => {
   it('buttons are 48 px at least and clear of the case, of the sentence and of each other', () => {
     const talk = { ...g.message, w: rond(f.grand), h: rond(f.grand) };
     const menu = { ...g.menu, w: rond(f.grand), h: rond(f.grand) };
-    for (const b of [g.valider, ...g.choix, talk, menu, g.indice]) expect(px(Math.min(b.w, b.h))).toBeGreaterThanOrEqual(43.9);
+    const answers = [1, 2, 3].flatMap(g.reponses);
+    for (const b of [...answers, talk, menu, g.indice]) expect(px(Math.min(b.w, b.h))).toBeGreaterThanOrEqual(43.9);
     expect(px(g.valider.h)).toBeGreaterThanOrEqual(f.z < 1 ? 43.9 : 48);
-    for (const b of [g.valider, ...g.choix, talk]) {
+    for (const b of [...answers, talk]) {
       expect(within(b, screen)).toBe(true);
       expect(meets(b, cases.moi), 'over your case').toBe(false);
       expect(meets(b, g.zone), 'over the board').toBe(false);
     }
-    expect(meets(g.choix[0], g.choix[1])).toBe(false);
+    // Up to three answers, 8 px apart, and the bubble stays beside them whatever their number.
+    for (const m of [1, 2, 3]) {
+      const row = [...g.reponses(m), talk];
+      expect(row.length).toBe(m + 1);
+      row.forEach((a, i) => row.slice(i + 1).forEach((b) => expect(Math.max(b.x - a.x - a.w, a.x - b.x - b.w), `${m} answers`).toBeGreaterThanOrEqual(i < m && b !== talk ? 7.9 : 5.9)));
+      // The first one lies in the place of Confirm.
+      expect(row[0].x).toBeGreaterThanOrEqual(g.valider.x - 0.01);
+    }
+    // 12 px between an answer and the cards, the chosen one risen: a slip of the finger plays nothing.
+    for (let k = 1; k <= (n === 3 ? 13 : 10); k++) for (const p of g.main(k)) {
+      const corner = (Math.sin((Math.abs(p.r) * Math.PI) / 180) * CW * p.s) / 2;
+      expect(px(p.y - corner - p.leve - (g.valider.y + g.valider.h)), `${k} cards`).toBeGreaterThanOrEqual(11.9);
+    }
     expect(meets(g.phrase, g.zone)).toBe(false);
     expect(meets(g.phrase, cases.moi, -1)).toBe(false);
   });

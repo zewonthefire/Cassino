@@ -429,7 +429,7 @@ describe('following a game with several others (cycle 5)', () => {
       const won = wonBy(e.before, e.move).length;
       for (const lang of ['fr', 'en'] as const) {
         const pieces = TEXTS[lang].trace(e.before, e.move, names(g));
-        const words = pieces.map((x) => (typeof x === 'string' ? x : 'spare' in x ? x.spare : '')).join(' ');
+        const words = pieces.map((x) => (typeof x === 'string' ? x : 'long' in x ? x.long : '')).join(' ');
         if (build) expect(pieces).toContainEqual({ build: build.build, seat: build.from });
         // Each card by itself, or how many of them.
         if (cards.length) expect(cards.every((c) => pieces.some((x) => typeof x === 'object' && 'card' in x && x.card === c)) || new RegExp(`\\b${cards.length}\\b`).test(words)).toBe(true);

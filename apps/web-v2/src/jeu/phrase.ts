@@ -67,6 +67,12 @@ export function inShort(drawn: readonly Piece[]): { pieces: Piece[]; long: boole
   return { pieces, long: pieces.some((x) => typeof x === 'string' && x.includes(' + ')) };
 }
 
+/** Three answers on a phone: the widest place, the last one, goes to the longest of the two that follow the first. */
+export function inPlaces(all: readonly (readonly Piece[])[]): number[] {
+  const long = (i: number) => inShort(all[i]).pieces.reduce((n, x) => n + (typeof x === 'string' ? x.length : 3), 0);
+  return all.map((_, i) => (all.length === 3 && i && long(1) > long(2) ? 3 - i : i));
+}
+
 /** For each thing the card can do, one card or build that a single touch is enough for: tried before it is named. */
 function nearest(p: Position, turn: Turn, pool: readonly Move[], t: Texts): Parameters<Texts['touchNext']>[2] {
   const { s } = p;

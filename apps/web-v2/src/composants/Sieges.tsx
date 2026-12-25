@@ -40,7 +40,7 @@ const at = (e: { x: number; y: number; s?: number }, more?: CSSProperties): CSSP
 
 export function Pieces({ pieces, seats, t }: { pieces: Piece[]; seats: Table; t: Texts }): ReactNode {
   return pieces.map((p, i) =>
-    typeof p === 'string' ? <span key={i}>{p}</span> : 'spare' in p ? <span key={i} className="de-trop">{p.spare}</span> : 'card' in p ? <Chip key={i} c={p.card} t={t} from={p.from === undefined ? undefined : cleDe(seats, p.from)} /> : <Mini key={i} cle={cleDe(seats, p.seat)} camp={campDe(seats, p.seat)} value={p.build} />,
+    typeof p === 'string' ? <span key={i}>{p}</span> : 'long' in p ? [<span key={i} className="long">{p.long}</span>, <span key={`${i}b`} className="bref">{p.short}</span>] : 'card' in p ? <Chip key={i} c={p.card} t={t} from={p.from === undefined ? undefined : cleDe(seats, p.from)} /> : <Mini key={i} cle={cleDe(seats, p.seat)} camp={campDe(seats, p.seat)} value={p.build} />,
   );
 }
 
@@ -170,11 +170,11 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
   const box = useRef<HTMLDivElement>(null);
   const style = useStyle();
   const written = JSON.stringify(pieces);
-  // Left and right, each has half of the screen: the letters shrink down to 14 px, then the line tightens, then a word goes.
+  // Left and right, each has half of the screen: the letters shrink down to 14 px, then the line tightens, then says it in fewer letters.
   useLayoutEffect(() => {
     const el = box.current!;
     const order = el.querySelector<HTMLElement>('i');
-    const words = el.querySelector<HTMLElement>('span')!;
+    const words = el.lastElementChild as HTMLElement;
     // Across: between the name on the left, when it is as high, and the case.
     const left = place === 'face' && !g.grand ? el.closest('.jeu')!.querySelector<HTMLElement>('[data-nom="gauche"]') : null;
     const start = left && p.max && p.y + 4 < left.offsetTop + left.offsetHeight ? left.offsetLeft + left.offsetWidth / 2 + (order ? 11 : 3) : 0;
@@ -187,22 +187,22 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
     words.style.transform = '';
     tenir(el, g.petit, g.petit, () => wide() <= room);
     for (const less of ['serree', 'courte']) if (wide() > room) el.classList.add(less);
-    // The longest words of all are drawn narrower, order apart, rather than over the other side.
+    // The longest words of all are drawn a little narrower, order apart, rather than over the other side.
     const over = Math.max(0, wide() - room);
+    const w = el.offsetWidth - over;
     if (over) {
       const pad = parseFloat(words.style.paddingLeft) || 0;
       const k = 1 - over / (words.offsetWidth - pad);
       words.style.transform = `scaleX(${k})`;
       words.style.paddingLeft = `${pad / k}px`;
     }
-    const w = el.offsetWidth - over;
     const x = p.x ?? (p.milieu !== undefined ? Math.min(p.milieu - (w - 8) / 2, p.max! - w) : Math.max(g.L(6, 10), p.droite! - w));
     el.style.transform = forme({ x, y: p.y });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g, place, line, rank, latest, written, t, style]);
   return (
     <div className={`trace de-${cleDe(seats, seat)}${latest ? ' derniere' : ''}`} data-trace={place} ref={box} style={{ height: g.L(24, 26, 31) }} aria-hidden="true">
-      {rank && <i>{rank}</i>}
+      {rank && <i>{rank.slice(0, 1)}<span className="long">{rank.slice(1)}</span></i>}
       <span><Pieces pieces={pieces} seats={seats} t={t} /></span>
     </div>
   );

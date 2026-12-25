@@ -129,22 +129,22 @@ function parts(s: State, m: Move, lang: Lang, how: Naming, names: Names = NOBODY
   };
 }
 
-/** A sentence in pieces: words, a card (and whose pile it came from), a build and its owner; `spare`: a word that goes when the line is too long. */
-export type Piece = string | { card: number; from?: number } | { build: number; seat: number } | { spare: string };
+/** A sentence in pieces: words, a card (and whose pile it came from), a build and its owner; words with a shorter form for a line that is too long. */
+export type Piece = string | { card: number; from?: number } | { build: number; seat: number } | { long: string; short: string };
 /** Words of a trace: whose build is the person's own, their side's, the player's own, or somebody else's. */
 type Whose = 'yours' | 'ours' | 'own' | 'other';
-const TOLD: Record<Lang, { took: Record<Whose, string>; over: Record<Whose, string>; grew: Record<Whose, string>; took2: string; many: (n: number) => string; more: string; robbed: (whom?: 'yours' | 'ours') => string; built: string; laid: string }> = {
+const TOLD: Record<Lang, { took: Record<Whose, string>; over: Record<Whose, string>; grew: Record<Whose, string>; took2: string; many: (n: number) => string; robbed: (whom?: 'yours' | 'ours') => string; built: string; laid: string; /** In as few letters as it takes. */ brief: (x: string) => string }> = {
   fr: {
     took: { yours: 'a pris ton', ours: 'a pris votre', own: 'a pris son', other: 'a pris le' },
     over: { yours: 'a repris ton', ours: 'a repris votre', own: 'a repris son', other: 'a repris le' },
     grew: { yours: 'a agrandi ton', ours: 'a agrandi votre', own: 'a agrandi son', other: 'a agrandi le' },
-    took2: 'a pris', many: (n) => `${n} cartes`, more: 'cartes', robbed: (x) => (x === 'yours' ? 't’a volé' : x ? 'vous a volé' : 'a volé'), built: 'a construit', laid: 'a posé',
+    took2: 'a pris', many: (n) => `${n} cartes`, robbed: (x) => (x === 'yours' ? 't’a volé' : x ? 'vous a volé' : 'a volé'), built: 'a construit', laid: 'a posé', brief: (x) => x.replace(/^a /, ''),
   },
   en: {
     took: { yours: 'took your', ours: 'took your team’s', own: 'took their', other: 'took the' },
     over: { yours: 'raised your', ours: 'raised your team’s', own: 'raised their', other: 'raised the' },
     grew: { yours: 'added to your', ours: 'added to your team’s', own: 'added to their', other: 'added to the' },
-    took2: 'took', many: (n) => `${n} cards`, more: 'cards', robbed: (x) => (x === 'yours' ? 'stole your' : x ? 'stole your team’s' : 'stole'), built: 'built', laid: 'laid',
+    took2: 'took', many: (n) => `${n} cards`, robbed: (x) => (x === 'yours' ? 'stole your' : x ? 'stole your team’s' : 'stole'), built: 'built', laid: 'laid', brief: (x) => x.replace('your team’s', 'our'),
   },
 };
 /**
@@ -154,7 +154,8 @@ const TOLD: Record<Lang, { took: Record<Whose, string>; over: Record<Whose, stri
 function piecesOf(s: State, m: Move, names: Names, w: (typeof TOLD)[Lang]): Piece[] {
   const by = s.toMove;
   const whose = (b: Build): Whose => (b.owner === names.me ? 'yours' : b.owner === by ? 'own' : together(s, b.owner, names.me) ? 'ours' : 'other');
-  const said = (words: Record<Whose, string>, b: Build): Piece[] => [words[whose(b)], { build: b.value, seat: b.owner }];
+  const both = (long: string, short = w.brief(long)): Piece => (short === long ? long : { long, short });
+  const said = (words: Record<Whose, string>, b: Build): Piece[] => [both(words[whose(b)]), { build: b.value, seat: b.owner }];
   const cards = (all: readonly number[], from?: number): Piece[] => (all.length > 2 ? [w.many(all.length)] : all.map((card) => (from === undefined ? { card } : { card, from })));
   const hit = s.builds.find((b) => b.value === (m.type === 'takeover' ? takeoverFrom(m) : m.type === 'discard' ? 0 : m.value));
   const robbed = thefts(s, m, names);
@@ -162,16 +163,16 @@ function piecesOf(s: State, m: Move, names: Names, w: (typeof TOLD)[Lang]): Piec
   const lost = together(s, by, names.me) ? [] : robbed.filter((x) => together(s, x.from, names.me)).flatMap(({ from, cards }) => cards.map((card) => ({ card, from })));
   const partners = lost.some((x) => x.from !== names.me);
   if (m.type !== 'build' && hit && hit.owner !== by && !together(s, by, names.me) && together(s, hit.owner, names.me))
-    return [...said(m.type === 'capture' ? w.took : w.over, hit), ...(lost.length > 1 ? [`+ ${lost.length}`, { spare: w.more }] : lost.length ? ['+', ...lost] : [])];
-  if (lost.length) return [w.robbed(partners ? 'ours' : 'yours'), ...(lost.length > 2 ? [w.many(lost.length)] : lost)];
+    return [...said(m.type === 'capture' ? w.took : w.over, hit), ...(lost.length > 1 ? [both(`+ ${w.many(lost.length)}`, `+${lost.length}`)] : lost.length ? ['+', ...lost] : [])];
+  if (lost.length) return [both(w.robbed(partners ? 'ours' : 'yours')), ...(lost.length > 2 ? [w.many(lost.length)] : lost)];
   if (m.type === 'takeover' && hit) return said(w.over, hit);
   if (m.type === 'capture' && hit) return said(w.took, hit);
-  if (robbed.length) return [w.robbed(), ...cards(robbed[0].cards, robbed[0].from)];
+  if (robbed.length) return [both(w.robbed()), ...cards(robbed[0].cards, robbed[0].from)];
   // Named, or counted with the card that takes them: the same count as on the case.
   const won = cardsOf(s, m);
-  if (m.type === 'capture') return [w.took2, ...(won.length > 3 ? [w.many(won.length)] : cards(won.filter((c) => c !== m.card)))];
-  if (m.type === 'build') return hit ? said(w.grew, hit) : [w.built, { build: m.value, seat: by }];
-  return [w.laid, { card: m.card }];
+  if (m.type === 'capture') return [both(w.took2), ...(won.length > 3 ? [w.many(won.length)] : cards(won.filter((c) => c !== m.card)))];
+  if (m.type === 'build') return hit ? said(w.grew, hit) : [both(w.built), { build: m.value, seat: by }];
+  return [both(w.laid), { card: m.card }];
 }
 
 // ---------------------------------------------------------------- the dictionaries

@@ -12,7 +12,7 @@ import { attachDrag } from '../jeu/glisser.ts';
 import { PACES, addResult, loadRecord, modeOf, onOtherTab, recordKey, saveGame, type Settings } from '../jeu/memoire.ts';
 import { begun, botSeed, givenOf, harm, justAfter, lossesOf, nextSlot, places, playOn, playedElsewhere, resultOf, rewind, roundOf, saidTo, showNext, sideOf, sinceMine, type Entry, type Game, type Loss, type Shown } from '../jeu/partie.ts';
 import { linesOf, repliesOf, type Mood, type ReplyKind } from '../jeu/personnages.ts';
-import { buttonFaces, composing, inShort } from '../jeu/phrase.ts';
+import { buttonFaces, composing, inPlaces, inShort } from '../jeu/phrase.ts';
 import { cadre, forme, geometrie, placesPour, type Cadre, type Geometrie } from '../jeu/plan.ts';
 import { scripted } from '../jeu/positions.ts';
 import { arrived, useLoad } from '../jeu/reseau.ts';
@@ -881,8 +881,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     }, 1400 / speed);
   };
 
-  /** The first button stands at the place of Confirm, the others over the person's name and bubble. */
-  const spots = [g.valider, ...(faces.length > 2 ? g.choix : [g.choix[1]])];
+  const spots = (wide ? faces.map((_, i) => i) : inPlaces(faces.map((f) => f.drawn))).map((i) => g.reponses(faces.length)[i]);
 
   let sheet: ReactNode = null;
   if (panel === 'menu')
@@ -913,7 +912,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
             </section>
             {bigCry && <strong className="cri" style={{ left: 0, width: g.W, top: g.zone.y, height: g.zone.h }} aria-hidden="true">{t.cries.haibo}</strong>}
 
-            <Dire g={g} hidden={faces.length > 1} onSay={talkNow} t={t} order={partner === null || s.done ? null : { to: seats.guests[partner]!, now: order, fits: (o) => orderFits(o, truth.current.s, me), say: tellPartner }} />
+            <Dire g={g} onSay={talkNow} t={t} order={partner === null || s.done ? null : { to: seats.guests[partner]!, now: order, fits: (o) => orderFits(o, truth.current.s, me), say: tellPartner }} />
 
             <section className={`main${waiting && acting !== me ? ' repos' : ''}`} ref={hand} style={{ left: 0, top: g.mainY, width: g.W, height: g.H - g.mainY }} aria-label={t.yourHand(s.hands[me].length)}>
               <div className="repere" style={{ left: 0, top: -g.mainY }}>

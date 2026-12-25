@@ -22,14 +22,14 @@ export interface Asking {
 /** The orders, as the drawings call them. */
 const CONSIGNES = { take: 'prends', leave: 'laisse', protect: 'protege' } as const;
 
-export function Dire({ g, hidden, onSay, order, t }: { g: Geometrie; /** Other buttons stand in its place. */ hidden: boolean; onSay: (q: Quick) => void; order: Asking | null; t: Texts }) {
+export function Dire({ g, onSay, order, t }: { g: Geometrie; onSay: (q: Quick) => void; order: Asking | null; t: Texts }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
   const { BULLE, bulleAvec } = useStyle();
   return (
     <>
-      <button type="button" className="rond parler" ref={button} style={{ transform: forme(g.message), visibility: hidden && !open ? 'hidden' : undefined }} aria-label={order?.now ? t.says(t.say, t.ordered[order.now]) : t.say} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="rond parler" ref={button} style={{ transform: forme(g.message) }} aria-label={order?.now ? t.says(t.say, t.ordered[order.now]) : t.say} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Dessin html={order?.now ? bulleAvec(CONSIGNES[order.now]) : BULLE} />
       </button>
       {/* Outside the game, which is drawn at its own size. */}
