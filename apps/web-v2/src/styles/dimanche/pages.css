@@ -79,7 +79,7 @@
   .fin td > span:not(.lu, .dessin, .rien) { margin-right: 5px; font: 400 19px/1 var(--police-titre); }
   .fin td .rien { font: 600 19px/1 var(--police); }
   .fin td .points { padding: 4px 5px; border-radius: 12px; }
-  .fin tbody .puce { box-shadow: 0 0 0 1px var(--papier-bord); }
+  .fiche .puce, .fin tbody .puce { box-shadow: 0 0 0 1px var(--papier-bord); }
   .fin .jeton .qui { padding: 0; background: none; color: var(--encre); }
   .fin .trois tbody th { padding-left: 9px; letter-spacing: -.025em; }
   .belle, .fin .bilan { font: 600 16px/24px var(--police); color: var(--sur); }

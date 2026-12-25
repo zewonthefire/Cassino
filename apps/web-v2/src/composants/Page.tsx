@@ -1,6 +1,6 @@
 // The pages around the game: home, end, the phone that changes hands. One column on a phone, two on a computer, where
 // the page is drawn at its own size then enlarged, like the game (jeu/plan.ts). And the small table they all show.
-import { useLayoutEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { Place } from '../jeu/convives.ts';
 import type { Mood } from '../jeu/personnages.ts';
 import { cadre } from '../jeu/plan.ts';
@@ -183,6 +183,47 @@ export const MainButton = ({ onClick, small, part, children }: { onClick: () => 
     </span>
   </button>
 );
+/** A touch that comes sooner than this after the question is a double tap, not an answer. */
+const DOUBLE = 500;
+/**
+ * The other way out, when it erases something: the first touch asks, the second one does it. Both sentences are always
+ * there, one over the other, so that nothing moves under the finger. Any touch elsewhere, Escape, or the focus leaving
+ * means no.
+ */
+export function SureButton({ onSure, hold, small, ask, again, speed, children }: { onSure: () => void; /** Something else has to be seen to first: true, and nothing is asked. */ hold?: () => boolean; small?: string | null; ask: string; again: string; speed: number; children: ReactNode }) {
+  const [asked, setAsked] = useState(0);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!asked) return;
+    const away = (e: Event) => !button.current!.contains(e.target as Node) && setAsked(0);
+    const escape = (e: { key: string }) => e.key === 'Escape' && setAsked(0);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [asked]);
+  const touch = () => {
+    if (!asked) return void (hold?.() || setAsked(performance.now()));
+    if (performance.now() - asked > DOUBLE / speed) onSure();
+  };
+  return (
+    <>
+      <button type="button" ref={button} className={`secondaire sur${asked ? ' demande' : ''}`} onClick={touch} onBlur={() => setAsked(0)}>
+        <span>
+          {children}
+          {small && <small>{small}</small>}
+        </span>
+        <span>
+          {ask}
+          <small>{again}</small>
+        </span>
+      </button>
+      <span className="lu" role="status">{asked ? `${ask} ${again}` : ''}</span>
+    </>
+  );
+}
 /** The other way out. */
 export const OtherButton = ({ onClick, small, children }: { onClick: () => void; small?: string | null; children: ReactNode }) => (
   <button type="button" className="secondaire" onClick={onClick}>

@@ -51,13 +51,3 @@ read `useStyle()`, the animations `styleCourant()`. The choice is kept in the se
 2. Add the name to `StyleNom` and `STYLES` in `contrat.ts`, its import in `charger.ts`, its picture in `vignettes.ts`, its name in `textes.ts` (`styles`).
 3. `npx vitest run apps/web-v2/test/styles.test.ts apps/web-v2/test/couleurs.test.ts`: every drawing, every variable, every contrast on the three tables.
 4. Build, then `node apps/web-v2/essais/pages.mjs - - <look>`, `node apps/web-v2/essais/contrastes.mjs <look>` and `node apps/web-v2/essais/mise-en-page.mjs`, and look at `?position=quatre-constructions&style=<look>` at 360x560, 390x844 and 1280x800.
-
-## Who changes what, during the December 2026 redesign
-
-| Files | Owner |
-| --- | --- |
-| `src/jeu/plan.ts`, `scene.ts`, `glisser.ts`; `Partie`, `Table`, `Haut`, `Sieges`, `Fond`, `Main`; `src/css/partie.css`, `sieges.css`, `table.css`, `main.css`; `contrat.ts`, `charger.ts`; `essais/gestes.mjs`, `mise-en-page.mjs` | Développeur table |
-| `Accueil`, `Fin`, `Panneaux`, `Duo`, `Dire`, `Phrase`, `Tapis`, `Page`, `dessins`; `src/css/base.css`, `cartes.css`, `phrase.css`, `pages.css`, `feuilles.css`; `vignettes.ts`; `src/styles/lampe/`; `essais/pages.mjs`, `ecrans.mjs`, `contrastes.mjs`, `agrandir.mjs` | Développeur habillage |
-| `src/styles/dimanche/`, `src/styles/papier/` | Développeur styles |
-
-`src/textes.ts` is shared: add your words next to their screen, in both languages. To change the contract, ask the Développeur table first.

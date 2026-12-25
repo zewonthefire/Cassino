@@ -140,7 +140,7 @@ export function App() {
       <Dessin html={style.visages()} />
       {screen.at === 'home' && (
         <div inert={rules}>
-          <Accueil back={screen.back} settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : play(levelAt, settings.players))} onResume={() => saved && !opening && sit(saved, false)} onRules={() => setRules(true)} />
+          <Accueil back={screen.back} settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} speed={speed} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : play(levelAt, settings.players))} onResume={() => saved && !opening && sit(saved, false)} onRules={() => setRules(true)} />
         </div>
       )}
       {screen.at !== 'home' && (!screens || screens === 'failed') && (
