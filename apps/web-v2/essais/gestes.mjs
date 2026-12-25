@@ -1021,6 +1021,15 @@ await Promise.all([
     h.is(await h.page.getAttribute('.etui.de-moi', 'aria-label'), /11 cartes, 9 de carreau, Dernière prise/, 'said by my own case');
     await h.page.waitForSelector('.plus:not(.sien)', { state: 'detached' });
   }),
+  step('Dimanche midi: points won or lost show in the colour of their side', async (h) => {
+    for (const [position, side] of [['quatre-constructions', 'moi'], ['quatre-joueurs', 'malice']]) {
+      await h.open(`?position=${position}&style=dimanche&vitesse=4`);
+      await h.play();
+      const gain = await h.page.waitForSelector(`.gain.de-${side}`);
+      const [got, want] = await gain.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).getPropertyValue('--c')]);
+      h.is(got, await h.page.evaluate((c) => ((document.body.style.color = c), getComputedStyle(document.body).color), want), `${side}: its colour`);
+    }
+  }),
   step('a big build: a touch in its middle chooses it, only its small label opens it', async (h) => {
     await h.open('?position=grandes-constructions');
     await h.mine();

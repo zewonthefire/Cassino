@@ -86,6 +86,15 @@ describe.each(looks)('%s, table %s', (style, table) => {
       }
     });
 
+  // In the paper theatre it is the other way round, a hollow in the table: darkest where it meets the table.
+  if (style === 'papier')
+    it('the board is darker than the table around it, colour-blind or not: 12 points of lightness at its edge, 8 inside', () => {
+      for (const g of cloth) {
+        expect(lightness(g) - lightness(c('zone-sombre')), `its edge on ${g}`).toBeGreaterThanOrEqual(12);
+        expect(lightness(g) - lightness(c('zone')), `zone on ${g}`).toBeGreaterThanOrEqual(8);
+      }
+    });
+
   at(4.5, 'a count or a value on the colour of each person', all('encre'), all(...people));
   at(3, 'the colour of each person: their case on the cloth, their build on the board', all(...people), [...zone, ...cloth]);
 

@@ -52,7 +52,7 @@ export function rangee(cartes: Carte[], z: { x0: number; x1: number; y0: number;
   const size = (c: Carte, seen: number) => Math.max(LEAST / p.haut, Math.min(p.usuel * s, seen / width(c)));
   const drawn = cartes.map((c, i) => {
     const over = i < n - 1 && steps[i] < cw - 3;
-    const seen = over ? steps[i] - 2.5 : cw - 4;
+    const seen = i < n - 1 ? Math.min(cw - 4, steps[i] - 2.5) : cw - 4;
     const f = size(c, seen);
     const k = Math.min(1, seen / (width(c) * f));
     return { c, over, seen, f, k, left: (over ? 1.5 : 2) + (seen - width(c) * f * k) / 2 };

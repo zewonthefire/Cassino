@@ -20,7 +20,7 @@ export const PAQUET = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.50
 export const medaille = (perso: Cle, cl: string, toi: string) => (perso === 'moi' ? `<span class="medaille toi ${cl}">${toi}</span>` : `<span class="medaille de-${perso} ${cl}"><svg viewBox="12 0 94 94" aria-hidden="true"><use href="#vis-${perso}"/></svg></span>`);
 
 /** Baloo 2, extra bold. */
-const CHIFFRES: Chiffres = { haut: 0.63, dessus: 0.15, large: { chiffre: 0.55, as: 0.6, dix: 0.93 }, usuel: 70 };
+export const CHIFFRES: Chiffres = { haut: 0.63, dessus: 0.15, large: { chiffre: 0.55, as: 0.6, dix: 0.93 }, usuel: 70 };
 
 /** A build: whose (medallion), its value, its cards, its stars at the corner. Locked, its VALUE is engraved on a riveted
     plate: it will not change any more. Nothing says "forbidden", since it can still be taken. */

@@ -96,7 +96,7 @@
     .fermee i:nth-child(2) { right: 2.5px; top: 2.5px; }
     .fermee i:nth-child(3) { left: 2.5px; bottom: 2.5px; }
     .fermee i:nth-child(4) { right: 2.5px; bottom: 2.5px; }
-    /* Several builds or many cards: a packet with their number. The cards one by one: css/table.css and petites.ts. */
+    /* Too many cards for the box: a packet with their number. The cards one by one: css/table.css and petites.ts. */
     .paquet { flex-direction: column; gap: 1px; border-radius: 4px; background: var(--grain), var(--papier); box-shadow: inset 0 0 0 1px var(--papier-bord), 2.5px -1px 0 #F6E6D3, 2.5px -1px 0 1px var(--papier-bord), 5px -2px 0 #F6E6D3, 5px -2px 0 1px var(--papier-bord); color: var(--encre); }
     .paquet svg { width: 14px; height: 14px; }
     .paquet b { font: 400 20px/1 var(--police-titre); letter-spacing: -.8px; padding-bottom: .06em; }

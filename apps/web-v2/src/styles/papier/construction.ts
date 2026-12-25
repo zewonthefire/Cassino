@@ -11,7 +11,7 @@ export const PAQUET = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.20
 export const medaille = (perso: Cle, cl: string, toi: string) => (perso === 'moi' ? `<span class="medaille toi ${cl}">${toi}</span>` : `<span class="medaille de-${perso} ${cl}">${portrait(perso)}</span>`);
 
 /** Caprasimo. */
-const CHIFFRES: Chiffres = { haut: 0.65, dessus: 0.2, large: { chiffre: 0.57, as: 0.79, dix: 1.06 }, usuel: 64 };
+export const CHIFFRES: Chiffres = { haut: 0.65, dessus: 0.2, large: { chiffre: 0.57, as: 0.79, dix: 1.06 }, usuel: 64 };
 
 /** A build: whose (medallion), its value, its cards, its stars at the corner. Locked, its VALUE is on a plate pinned at its
     four corners: it will not change any more. Nothing says "forbidden", since it can still be taken. */
