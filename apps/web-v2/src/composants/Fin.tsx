@@ -145,7 +145,7 @@ export function Fin({ g: ended, t, table, speed, record, onAgain, onHome }: Prop
   const left = last ? justAfter(last.before, last.move) : null;
   const swept = left?.loose.length && left.lastCapturer >= 0 ? t.sweep(face ? personAt(g.saved, left.lastCapturer).name[t.lang] : left.lastCapturer === me ? null : names.of(left.lastCapturer), left.loose.length)[0] : '';
   const result = useRef<string[]>([]);
-  const lately = duel ? [] : roundOf(g.log, me, g.s.deal).map((e) => `${names.of(e.seat)} ${t.did(e.before, e.move, names)[0]}`);
+  const lately = duel ? [] : roundOf(g.log, me).map((e) => `${names.of(e.seat)} ${t.did(e.before, e.move, names)[0]}`);
   result.current = [...lately, swept, `${verdict}.`, ...(players === 3 ? [t.rank(r, leaders)] : [])].filter(Boolean);
   // Each face says how it went, once everything is counted.
   const moodOf = (seat: number): Mood => (counting ? '' : r.first.length && r.first.some((x) => teamOf(g.s, x) === teamOf(g.s, seat)) ? (new Set(r.first.map((x) => teamOf(g.s, x))).size === 1 ? 'content' : '') : 'aie');

@@ -5,7 +5,7 @@ import { takeoverFrom, type Move } from '@kassino/engine';
 import { styleCourant } from '../styles/charger.ts';
 import { CH, CW, type Cle } from '../styles/contrat.ts';
 import type { Place } from './convives.ts';
-import { menue, type Geometrie, type Petite } from './plan.ts';
+import { dessus, menue, type Geometrie, type Petite } from './plan.ts';
 import { play as sound, type Cue } from './son.ts';
 
 const never = new Promise<never>(() => {});
@@ -25,6 +25,8 @@ export interface Copy {
   el: HTMLElement;
   now: Etat;
 }
+/** Which drawing of its face a card has at some place: the usual one, the small one, or the one on top of a pile. */
+const faceOf = (small: Petite | null | undefined) => (!small ? '' : small.cl.includes('tas') ? 'menue tas' : 'menue');
 
 /** Where something of the game stands: what `forme` wrote. */
 export function etatDe(el: HTMLElement): Etat {
@@ -120,18 +122,21 @@ export class Stage {
     if (o.small) el.style.setProperty('--rang', o.small.rang);
     el.setAttribute('aria-hidden', 'true');
     const { recto, verso } = styleCourant();
-    el.innerHTML = `<span class="pose"><span class="flip">${c && recto(c, undefined, undefined, o.small ? 'menue' : '')}${o.back ? verso() : ''}</span></span>`;
+    el.innerHTML = `<span class="pose"><span class="flip">${c && recto(c, undefined, undefined, faceOf(o.small))}${o.back ? verso() : ''}</span></span>`;
     el.style.transform = pose(now);
     (o.inside ? this.inside : this.layer).appendChild(el);
     return { el, now };
   }
-  /** On its way to a small place: the small drawing comes over the usual one. */
+  /** On its way to a place where it is drawn otherwise, small or on top of a pile: that drawing comes over the one it has. */
   shrink(c: Copy, name: string, small: Petite | null, delay = 0): void {
-    if (!small || c.el.classList.contains('menue') || c.el.querySelector('.fondu')) return;
-    c.el.style.setProperty('--rang', small.rang);
     const over = document.createElement('span');
+    const has = [...c.el.querySelectorAll('.flip > .recto, .fondu > .recto')].at(-1)!;
+    const [now, next] = [has.classList.contains('tas') ? 'menue tas' : has.classList.contains('menue') ? 'menue' : '', faceOf(small)];
+    // A small card is not drawn large again on its way to a larger place; from a pile it is, its star goes back to its corner.
+    if (now === next || (now === 'menue' && !next)) return;
     over.className = 'fondu';
-    over.innerHTML = styleCourant().recto(name, undefined, undefined, 'menue');
+    if (small) over.style.setProperty('--rang', small.rang);
+    over.innerHTML = styleCourant().recto(name, undefined, undefined, next);
     c.el.querySelector('.pose')!.appendChild(over);
     void this.run(over, [{ opacity: 0 }, { opacity: 1 }], 140, 'linear', delay);
   }
@@ -216,6 +221,8 @@ export interface MoveScene {
   g: Geometrie;
   move: Move;
   place: Place;
+  /** The card on top of their pile once a capture is in it. */
+  top: number | undefined;
   /** The person's own move: they already know it. */
   mine: boolean;
   /** Two or three others in a row; one opponent leaves more time to read. */
@@ -269,12 +276,20 @@ function fan(g: Geometrie, place: Place, i: number, n: number): Etat {
 const over = (g: Geometrie, place: Place, out = false): Etat => ({ ...g.tas[place], y: g.tas[place].y - (place === 'face' && !out ? 0 : g.etui.h * 0.4), s: g.sp, r: 0 });
 const within = (g: Geometrie, place: Place): Etat => ({ ...g.tas[place], s: g.sp, r: 0 });
 
+interface Held {
+  c: number;
+  copy: Copy;
+}
 /** One by one into the case: over everything as far as its edge, then behind its front. */
-async function putAway(stage: Stage, g: Geometrie, place: Place, all: Copy[]): Promise<void> {
+async function putAway(stage: Stage, g: Geometrie, place: Place, held: Held[], top: number | undefined, name: (card: number) => string): Promise<void> {
+  // The one that stays in sight goes in last, already drawn as it will be there.
+  const all = [...held.filter((x) => x.c !== top), ...held.filter((x) => x.c === top)];
   // Past four cards they follow closer: a big capture is not longer to watch.
   const gap = Math.min(T.awayGap, T.awayAll / Math.max(1, all.length - 1));
   await Promise.all(
-    all.map(async (c, i) => {
+    all.map(async ({ c: card, copy: c }, i) => {
+      c.el.style.zIndex = String(i + 1);
+      if (card === top) stage.shrink(c, name(card), dessus(g), i * gap);
       await stage.fly(c, over(g, place), T.away, { delay: i * gap });
       stage.inside.appendChild(c.el);
       await stage.fly(c, within(g, place), T.drop, { easing: PART });
@@ -282,10 +297,6 @@ async function putAway(stage: Stage, g: Geometrie, place: Place, all: Copy[]): P
   );
 }
 
-interface Held {
-  c: number;
-  copy: Copy;
-}
 export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
   const { root, g, move: m, place, mine } = o;
   const item = (k: string) => q(root, `[data-item="${k}"]`);
@@ -310,7 +321,7 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
       const { place: whose, cle } = o.from(c);
       if (i) await stage.wait(leaves(i));
       if (i < STEPS) sound('vol', false, i);
-      const copy = stage.card(o.name(c), within(g, whose), { ring: cle, inside: true });
+      const copy = stage.card(o.name(c), within(g, whose), { ring: cle, inside: true, small: dessus(g) });
       held.push({ c, copy });
       o.peel(c);
       await stage.fly(copy, over(g, whose, true), T.out);
@@ -380,7 +391,7 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
     }));
     await thefts;
     await stage.wait(mine ? T.readMine : o.round ? T.read : T.readDuel);
-    await putAway(stage, g, place, all.map((x) => x.copy));
+    await putAway(stage, g, place, all, o.top, o.name);
     return;
   }
   // 6. The cards of a build go where it will show them; then it is there.
@@ -411,16 +422,16 @@ export function tellAfter(stage: Stage, root: HTMLElement, move: Move, seat: num
 }
 
 /** The last capturer picks up what is left on the table. */
-export async function tellSweep(stage: Stage, root: HTMLElement, g: Geometrie, place: Place): Promise<void> {
-  const cards = [...root.querySelectorAll<HTMLElement>('.table [data-item^="L:"]')].map((e) => stage.copy(e));
+export async function tellSweep(stage: Stage, root: HTMLElement, g: Geometrie, place: Place, loose: readonly number[], name: (card: number) => string): Promise<void> {
+  const cards = loose.map((c) => ({ c, el: q(root, `.table [data-item="L:${c}"]`) })).filter((x): x is { c: number; el: HTMLElement } => !!x.el).map(({ c, el }) => ({ c, copy: stage.copy(el) }));
   if (!cards.length) return;
   // The sentence that says why is read first.
   await stage.wait(500);
   sound('balayage');
-  cards.forEach((x, i) => (x.el.style.zIndex = String(i + 1)));
-  await Promise.all(cards.map((x, i) => stage.fly(x, fan(g, place, i, cards.length), T.spread, { delay: Math.min(i, 6) * T.spreadGap })));
+  cards.forEach((x, i) => (x.copy.el.style.zIndex = String(i + 1)));
+  await Promise.all(cards.map((x, i) => stage.fly(x.copy, fan(g, place, i, cards.length), T.spread, { delay: Math.min(i, 6) * T.spreadGap })));
   await stage.wait(T.read);
-  await putAway(stage, g, place, cards);
+  await putAway(stage, g, place, cards, loose.at(-1), name);
 }
 
 export interface DealScene {

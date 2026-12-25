@@ -40,7 +40,7 @@ const at = (e: { x: number; y: number; s?: number }, more?: CSSProperties): CSSP
 
 export function Pieces({ pieces, seats, t }: { pieces: Piece[]; seats: Table; t: Texts }): ReactNode {
   return pieces.map((p, i) =>
-    typeof p === 'string' ? <span key={i}>{p}</span> : 'long' in p ? [<span key={i} className="long">{p.long}</span>, <span key={`${i}b`} className="bref">{p.short}</span>] : 'card' in p ? <Chip key={i} c={p.card} t={t} from={p.from === undefined ? undefined : cleDe(seats, p.from)} /> : <Mini key={i} cle={cleDe(seats, p.seat)} camp={campDe(seats, p.seat)} value={p.build} />,
+    typeof p === 'string' ? <span key={i}>{p}</span> : 'long' in p ? [<span key={i} className="long">{p.long}</span>, <span key={`${i}b`} className={p.least ? 'bref aussi' : 'bref'}>{p.short}</span>, p.least && <span key={`${i}c`} className="moindre">{p.least}</span>] : 'card' in p ? <Chip key={i} c={p.card} t={t} from={p.from === undefined ? undefined : cleDe(seats, p.from)} /> : <Mini key={i} cle={cleDe(seats, p.seat)} camp={campDe(seats, p.seat)} value={p.build} />,
   );
 }
 
@@ -183,12 +183,12 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
   const box = useRef<HTMLDivElement>(null);
   const style = useStyle();
   const written = JSON.stringify(pieces);
-  // Left and right, each has half of the screen: the letters shrink down to 14 px, then the line tightens, then says it in fewer letters.
+  // Left and right, each has half of the screen: the letters shrink down to 14 px, then the line tightens, then says it in fewer letters, and in one word before it is drawn too narrow.
   useLayoutEffect(() => mesurer(2, box.current!, function* () {
     const el = box.current!;
     const order = el.querySelector<HTMLElement>('i');
     const words = el.lastElementChild as HTMLElement;
-    el.classList.remove('serree', 'courte');
+    el.classList.remove('serree', 'courte', 'minime');
     words.style.transform = '';
     words.style.paddingLeft = order ? '0' : '';
     // Across: between the name on the left, when it is as high, and the case.
@@ -205,7 +205,7 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
     yield* tenir(el, g.petit, g.petit, () => read() <= 0);
     yield;
     let over = read();
-    for (const less of ['serree', 'courte']) if (over > 0) {
+    for (const less of ['serree', 'courte', 'minime']) if (over > (less === 'minime' ? (wide - pad) * 0.21 : 0)) {
       yield;
       el.classList.add(less);
       yield;
@@ -232,10 +232,10 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
 /** "+3" on a case, for as long as it takes to read it. The small cards of the case say what is counted: points have their star, on the scores. */
 function Plus({ g, ecart: { seat, text, of }, own, seats, place }: { g: Geometrie; ecart: Ecart; own: boolean; seats: Table; place: Place }) {
   const e = g.etuis[place];
-  // On the side where nothing is written: past the case of who sits across come the lamp and its word.
+  // On the side where nothing is written: past the case of who sits across come the lamp and its word. Never on the card, whose value is close to its edge.
   const left = place !== 'gauche';
   return (
-    <span className={`plus${own ? '' : ' sien'} de-${cleDe(seats, of)}`} style={{ top: e.y + 4, ...(left ? { right: g.W - e.x - 3 } : { left: e.x + g.etui.w - 3 }) }} aria-hidden="true">
+    <span className={`plus${own ? '' : ' sien'} de-${cleDe(seats, of)}`} style={{ top: e.y + 4, ...(left ? { right: g.W - e.x + 2 } : { left: e.x + g.etui.w + 1 }) }} aria-hidden="true">
       <Dessin html={useStyle().PAQUET} />
       {text}
     </span>

@@ -46,10 +46,11 @@
 #root .menue .coin .dix { scale: calc(1.4 - .4 * var(--z, 1)) 1; }
 #root .menue .coin .dix + * { margin-left: calc(28px - 28px * var(--z, 1)); }
 .menue.etroite .dix + svg { display: none; }
-/* The top card of a pile (jeu/plan.ts, `dessus`): the case hides its foot, so the star stands at the top, past the suit. With larger
-   text its rank grows less, whole above the case. */
-#root .recto.tas .coin { right: 3px; bottom: auto; }
-#root .recto.tas .coin b { font-size: calc(var(--rang) * (.6 + .4 / var(--z, 1))); }
+/* The top card of a pile (jeu/plan.ts, `dessus`): the case hides its foot, so the star stands at the top, past the suit. Its
+   figure is as large as the case allows: with larger text it stays so, and nothing else moves. */
+#root .recto.tas { --gros: calc(var(--rang) / var(--z, 1)); }
+#root .recto.tas .coin { --z: 1; right: 3px; bottom: auto; }
+#root .recto.tas .coin b { font-size: var(--gros); }
 #root .recto.tas .coin .points { position: absolute; left: auto; right: 0; top: calc(5px + var(--bas, 0px)); bottom: auto; flex-direction: column; gap: 0; margin: 0; padding: 2px; border-radius: 12px; }
 #root .recto.tas .coin .points svg { width: 16px; height: 16px; margin: 0; }
 #root .recto.tas .coin .points:has(svg + svg) { top: calc(-2px + var(--bas, 0px)); }

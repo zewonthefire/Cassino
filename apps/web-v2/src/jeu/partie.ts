@@ -207,10 +207,9 @@ export function givenOf(e: Entry, me: number): Loss[] {
   return mine ? [{ by, from: me, build: m.value, cards: [], ours: true }] : [];
 }
 
-/** The moves of the others since the person's last one, in this deal, oldest first. */
-export function roundOf(log: readonly Entry[], me: number, deal: number): Entry[] {
-  const from = log.map((e) => e.seat === me).lastIndexOf(true) + 1;
-  return log.slice(from).filter((e) => e.before.deal === deal);
+/** The moves of the others since the person’s last one, oldest first; at two they may lie on both sides of a new deal. */
+export function roundOf(log: readonly Entry[], me: number): Entry[] {
+  return log.slice(log.map((e) => e.seat === me).lastIndexOf(true) + 1);
 }
 
 const worth = (cards: readonly number[]) => cards.length + 3 * cards.reduce((n, c) => n + POINTS[c], 0);

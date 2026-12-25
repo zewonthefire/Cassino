@@ -92,8 +92,8 @@
   .calque .a-dos :is(.recto, .verso) { backface-visibility: hidden; }
   .calque .a-dos .verso { transform: rotateY(180deg); }
   .vol-copie { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; outline: none; }
-  /* A card on its way to a small place: its small drawing comes over the usual one. */
-  .fondu { position: absolute; inset: 0; opacity: 0; }
+  /* A card on its way to a small place or to a pile: the drawing it has there comes over the one it had, rank included. */
+  .fondu { position: absolute; z-index: 1; inset: 0; opacity: 0; }
   .vol-copie .languette, .vol-copie .cible, .vol-copie .choix, .vol-copie .nuit { display: none; }
   /* What a dragged card leaves in the hand. */
   .emportee > .pose { visibility: hidden; }

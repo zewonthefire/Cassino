@@ -59,6 +59,7 @@
   /* The top card of a pile (css/cartes.css): its star is on the same line. */
   .recto.tas .coin { left: 3px; }
   .recto.tas .coin:has(.points) svg { width: 22px; height: 22px; }
+  .recto.tas .coin:has(.points) b:not(.dix) { transform: scaleX(.94); transform-origin: 0 50%; margin-right: -.05em; }
   .recto.tas .coin:has(.points) .dix { transform: scaleX(.8); margin-right: calc(-1px - .16em); }
   .recto.tas .coin:has(.points) .dix ~ svg { width: 20px; height: 20px; margin-left: 0; }
   .puce { padding: 0 4px 0 5px; border-radius: 5px; font-family: var(--police-titre); font-weight: 400; line-height: 1.16; }
@@ -85,7 +86,7 @@
   .menue > .pose > .cible, .menue > .pose > .choix { inset: -10px; border-radius: 20px; border-width: 8.5px; }
   .menue .cible::before { inset: -7.5px; border-width: 6px; border-radius: 18px; }
   .menue > .pose > .choix { box-shadow: 0 0 0 2.5px var(--encre); }
-  .menue .choix > i { right: -26px; top: -28px; width: 50px; height: 50px; border-radius: 25px; border-width: 4.5px; }
+  .menue .choix > i { right: -26px; top: 40px; width: 50px; height: 50px; border-radius: 25px; border-width: 4.5px; }
   .main .menue .choix > i { left: auto; top: 42px; } /* in the hand, at the foot of what shows of the card: on the left it would hide the star, at the top an answer would hide it */
   .main .sortie.menue > .pose > .choix { bottom: -6px; } /* its frame stops above the rank of the card pushed down */
   .languette { border-radius: 8px; background: var(--action); box-shadow: inset 0 0 0 1.5px var(--encre); }

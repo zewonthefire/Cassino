@@ -3,7 +3,7 @@
 //   node apps/web-v2/essais/gestes.mjs [words of one step's name]      in another look: STYLE=papier node ...
 import { createRequire } from 'node:module';
 import { legalMovesExhaustive, score } from '../../../packages/engine/src/index.ts';
-import { newGame, playOn } from '../src/jeu/partie.ts';
+import { harm, lossesOf, newGame, playOn, restore, roundOf } from '../src/jeu/partie.ts';
 import { serve } from './serveur.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -297,20 +297,6 @@ await Promise.all([
     await h.mine();
     h.is(await h.page.getAttribute(hand('8♣'), 'aria-pressed'), 'true', 'chosen');
   }),
-  step('touching the table speeds the computer\u2019s move up', async (h) => {
-    const time = async (tap) => {
-      await h.open('?position=reprise-subie');
-      const t = Date.now();
-      if (tap) await h.page.tap('.table', { position: { x: 20, y: 20 } });
-      await h.mine();
-      return Date.now() - t;
-    };
-    const slow = await time(false);
-    // The shortest of a few tries: a busy machine only ever makes one longer.
-    let fast = Infinity;
-    for (let i = 0; i < 4 && fast > slow * 0.55; i++) fast = Math.min(fast, await time(true));
-    if (fast > slow * 0.55) throw new Error(`${fast} ms instead of ${slow} ms`);
-  }),
   step('reduced motion plays the same move', async (h) => {
     await h.open('?position=reprise-subie');
     await h.mine();
@@ -568,6 +554,17 @@ await Promise.all([
     // A touch anywhere else means no.
     await h.page.tap('.accueil h1');
     h.is(await button.innerText(), /^Nouvelle partie/, 'the question is withdrawn');
+    // A key held down is one touch, however long: it asks, and never answers.
+    await button.focus();
+    for (let i = 0; i < 25; i++) {
+      await h.page.keyboard.down('Enter');
+      await h.page.waitForTimeout(30);
+    }
+    await h.page.keyboard.up('Enter');
+    h.is(await button.innerText(), /^Effacer/, 'Enter held down asks');
+    await still('after Enter held down');
+    await h.page.keyboard.press('Escape');
+    h.is(await button.innerText(), /^Nouvelle partie/, 'Escape means no');
     await h.page.touchscreen.tap(spot.x, spot.y);
     h.is(await button.innerText(), /^Effacer/, 'asks again');
     await still('while it asks');
@@ -698,7 +695,7 @@ await Promise.all([
     h.is(said.length, 3, 'a line for each of the others');
     await h.still();
     h.is(await places(), before, 'nothing moved');
-    h.is(await h.page.locator('.phrase > p').innerText(), /^À toi\. Touche une carte\./, 'the sentence says whose turn it is');
+    h.is(await h.page.locator('.phrase > p').innerText(), /^(Avec .*)?(Virgule|Malice|Gourmand|Nuage) /, 'the sentence says what the others did');
     await h.page.keyboard.press('Tab');
     await h.page.keyboard.press('ArrowRight');
     await h.menu('Journal');
@@ -717,41 +714,6 @@ await Promise.all([
     await h.page.click('text=Reprendre');
     await h.mine();
     h.is(await lines(), said, 'after a reload');
-  }),
-  step('four players: every move is the last one written for 1.3 s at least, longer when the game is slow', async (h) => {
-    // Three slow moves take more than eight seconds.
-    h.page.setDefaultTimeout(15000);
-    await h.open('?graine=10&joueurs=4');
-    await h.page.click('.principal');
-    await h.mine();
-    const gaps = async () => {
-      await h.page.evaluate(() => {
-        window.at = [];
-        // The sentence tells a move as its card leaves; the line beside whoever played it stays until my next touch.
-        const told = () => document.querySelector('.phrase > p').textContent;
-        window.last = told();
-        const look = () => {
-          if (told() !== window.last) window.at.push(performance.now());
-          window.last = told();
-          requestAnimationFrame(look);
-        };
-        look();
-      });
-      await h.play();
-      await h.page.waitForTimeout(600);
-      await h.mine();
-      // The three others, then « your turn ».
-      const at = await h.page.evaluate(() => window.at.splice(0).slice(-4, -1));
-      return Math.min(...at.slice(1).map((x, i) => x - at[i]));
-    };
-    const usual = await gaps();
-    h.is(usual >= 1280, true, `${Math.round(usual)} ms`);
-    await h.page.click('.menu');
-    await h.page.click('text=Lente');
-    await h.page.keyboard.press('Escape');
-    await h.page.waitForSelector('.voile', { state: 'detached' });
-    const slow = await gaps();
-    h.is(slow >= 2100, true, `slow: ${Math.round(slow)} ms`);
   }),
   step('four players: an order to the partner is understood, heard by all, kept, and taken back', async (h) => {
     await h.open('?graine=10&joueurs=4');
@@ -808,28 +770,6 @@ await Promise.all([
     h.is(await h.say(), said, 'sentence');
     h.is(await h.page.locator('.dedans').count(), 0, 'cards in the turn');
     h.is(await h.page.evaluate(() => document.activeElement.className), 'rond parler', 'focus');
-  }),
-  step('talking during the computer\u2019s move does not slow it down', async (h) => {
-    const time = async (talk) => {
-      await h.open('?position=reprise-subie');
-      const t = Date.now();
-      if (talk) {
-        await h.page.tap('.parler');
-        await h.page.tap('text=Allez, on joue !');
-        h.is(await h.page.locator('.bulle.mienne').count(), 1, 'own words');
-      }
-      await h.mine();
-      return Date.now() - t;
-    };
-    // The shortest of a few tries on each side: a busy machine only ever makes one longer.
-    let quiet = Infinity;
-    let talking = Infinity;
-    for (let i = 0; i < 4 && !(talking <= quiet + 400 && i); i++) {
-      quiet = Math.min(quiet, await time(false));
-      talking = Math.min(talking, await time(true));
-    }
-    if (talking > quiet + 400) throw new Error(`${talking} ms instead of ${quiet} ms`);
-    h.is(await h.say(), /a pris ton 9/, 'sentence');
   }),
   step('Confirm pressed right after a card counts', async (h) => {
     await h.open('?position=derniere-carte');
@@ -982,6 +922,100 @@ await Promise.all([
     await h.open('?position=repos');
     h.is(await h.page.locator('.tourne').isVisible(), true, 'turn the phone');
   }, { viewport: { width: 740, height: 360 } }),
+  step('the very first game: the sentence always says what the others just did, before « touch a card »', async (h) => {
+    let [told, taken] = [0, 0];
+    const who = ['Virgule', 'Digit', 'Malice', 'Mischief', 'Gourmand', 'Munch', 'Nuage', 'Cloudy'];
+    for (const lang of ['fr', 'en']) for (const [width, height] of [[360, 560], [390, 640]]) for (const players of [2, 4]) {
+      await h.page.setViewportSize({ width, height });
+      await h.open('');
+      await h.page.evaluate((l) => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ ...JSON.parse(localStorage.getItem('cassino40.v2.reglages') ?? '{}'), lang: l })), lang);
+      await h.open(`?graine=${players === 2 ? 4 : 10}&joueurs=${players}&vitesse=20`);
+      await h.page.click('.principal');
+      for (let turn = 0; turn < (players === 2 ? 9 : 5); turn++) {
+        await h.mine();
+        const saved = await h.page.evaluate((n) => JSON.parse(localStorage.getItem(`cassino40.v2.partie.${n}`)), players);
+        const others = roundOf(restore(saved).log, saved.seat);
+        const said = await h.page.locator('.phrase > p').innerText();
+        const when = `${lang}, ${width}x${height}, ${players} players, turn ${turn + 1}`;
+        if (others.length) {
+          told++;
+          if (!who.some((x) => said.includes(x))) h.is(said, 'what the others did', when);
+          // With several others the sentence has room for one move: the one that cost the most, else the last.
+          const most = others.reduce((a, x) => (a && harm(a, saved.seat) > harm(x, saved.seat) ? a : x), undefined);
+          if (most.move.type === 'capture' || harm(most, saved.seat) > 0) {
+            taken++;
+            h.is(said, /(pris|repris|volé|gagné|took|stole|won) /, `${when}: something was taken`);
+          }
+          // The others stay written beside whoever played them.
+          if (players > 2) h.is(await h.page.locator('.trace').count(), others.length, `${when}: the moves written`);
+        }
+        await h.play();
+      }
+      await h.page.evaluate((n) => localStorage.removeItem(`cassino40.v2.partie.${n}`), players);
+    }
+    h.is(told > 40 && taken > 20, true, `enough turns seen: ${told}, ${taken} with something taken`);
+  }),
+  step('a new deal: what was taken from me by the last card of the one before is still told, and stays marked', async (h) => {
+    // The other one plays the last card of the first deal, stealing with it, then opens the second.
+    let g;
+    for (let seed = 1; !g; seed++) {
+      let x = newGame({ level: 'rookie', seed, seat: 0 });
+      while (!x.s.done && !(x.s.deal === 2 && x.s.toMove === 0)) {
+        const moves = legalMovesExhaustive(x.s);
+        x = playOn(x, moves[(seed * 7 + x.log.length) % moves.length]);
+      }
+      const [a, b] = x.log.slice(-2);
+      if (a.seat === 1 && b.seat === 1 && lossesOf(a, 0).some((l) => l.cards.length) && !lossesOf(b, 0).length) g = x;
+    }
+    await h.page.addInitScript((x) => localStorage.setItem(...x), ['cassino40.v2.partie.2', JSON.stringify(g.saved)]);
+    await h.open('?vitesse=20');
+    await h.page.click('text=Reprendre');
+    await h.mine();
+    h.is(await h.say(), /volé/, 'the sentence');
+    await h.page.click('[data-hand]');
+    await h.page.waitForTimeout(200);
+    h.is(await h.page.$$eval('.volee, .trace', (x) => x.some((e) => getComputedStyle(e).visibility === 'visible')), true, 'its mark, once a card is chosen');
+  }),
+  step('several answers at once: a finger on its way to Confirm plays none of them', async (h) => {
+    await h.open('?position=trois-coups');
+    await h.mine();
+    await h.page.waitForTimeout(700);
+    for (const wait of [0, 30, 120, 280, 350]) for (const which of [0, 1]) {
+      // Within the page, so that a busy machine does not come between the two touches.
+      const count = await h.page.evaluate(async ([card, wait, which]) => {
+        const later = (ms) => new Promise((go) => setTimeout(go, ms));
+        document.querySelector(card).click();
+        await later(100);
+        document.querySelector(card).click();
+        await later(wait + 34);
+        const answers = document.querySelectorAll('.option');
+        answers[which].click();
+        await later(700);
+        return [answers.length, document.querySelectorAll('.option').length];
+      }, [loose('4♦'), wait, which]);
+      h.is(count, [3, 3], `answer ${which + 1} touched ${wait} ms after it came`);
+    }
+    await h.page.locator('.option').first().click();
+    await h.page.waitForSelector(hand('4♠'), { state: 'detached' });
+    // Two answers: the same, for the 300 ms any button waits before it counts.
+    await h.open('?position=deux-coups');
+    await h.mine();
+    await h.page.waitForTimeout(700);
+    for (const which of [0, 1]) {
+      const count = await h.page.evaluate(async ([card, which]) => {
+        const later = (ms) => new Promise((go) => setTimeout(go, ms));
+        document.querySelector(card).click();
+        await later(100);
+        document.querySelector(card).click();
+        await later(120);
+        const answers = document.querySelectorAll('.option');
+        answers[which].click();
+        await later(700);
+        return [answers.length, document.querySelectorAll('.option').length];
+      }, [hand('10♣'), which]);
+      h.is(count, [2, 2], `one of two, answer ${which + 1} touched too early`);
+    }
+  }),
   step('three answers: Tab goes through each one', async (h) => {
     await h.open('?position=trois-coups');
     await h.mine();
@@ -1513,6 +1547,78 @@ await Promise.all([
     h.is(await h.page.evaluate(() => document.activeElement.tagName), 'H1', 'focus on the title');
   }),
 ]);
+// Those that measure or compare durations: one by one, once the machine has nothing else to do.
+await step('touching the table speeds the computer\u2019s move up', async (h) => {
+  const time = async (tap) => {
+    await h.open('?position=reprise-subie');
+    const t = Date.now();
+    if (tap) await h.page.tap('.table', { position: { x: 20, y: 20 } });
+    await h.mine();
+    return Date.now() - t;
+  };
+  const slow = await time(false);
+  // The shortest of a few tries: a busy machine only ever makes one longer.
+  let fast = Infinity;
+  for (let i = 0; i < 4 && fast > slow * 0.55; i++) fast = Math.min(fast, await time(true));
+  if (fast > slow * 0.55) throw new Error(`${fast} ms instead of ${slow} ms`);
+});
+await step('four players: every move is the last one written for 1.3 s at least, longer when the game is slow', async (h) => {
+  // Three slow moves take more than eight seconds.
+  h.page.setDefaultTimeout(15000);
+  await h.open('?graine=10&joueurs=4');
+  await h.page.click('.principal');
+  await h.mine();
+  const gaps = async () => {
+    await h.page.evaluate(() => {
+      window.at = [];
+      // The sentence tells a move as its card leaves; the line beside whoever played it stays until my next touch.
+      const told = () => document.querySelector('.phrase > p').textContent;
+      window.last = told();
+      const look = () => {
+        if (told() !== window.last) window.at.push(performance.now());
+        window.last = told();
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await h.play();
+    await h.page.waitForTimeout(600);
+    await h.mine();
+    // The three others, then « your turn ».
+    const at = await h.page.evaluate(() => window.at.splice(0).slice(-4, -1));
+    return Math.min(...at.slice(1).map((x, i) => x - at[i]));
+  };
+  const usual = await gaps();
+  h.is(usual >= 1280, true, `${Math.round(usual)} ms`);
+  await h.page.click('.menu');
+  await h.page.click('text=Lente');
+  await h.page.keyboard.press('Escape');
+  await h.page.waitForSelector('.voile', { state: 'detached' });
+  const slow = await gaps();
+  h.is(slow >= 2100, true, `slow: ${Math.round(slow)} ms`);
+});
+await step('talking during the computer\u2019s move does not slow it down', async (h) => {
+  const time = async (talk) => {
+    await h.open('?position=reprise-subie');
+    const t = Date.now();
+    if (talk) {
+      await h.page.tap('.parler');
+      await h.page.tap('text=Allez, on joue !');
+      h.is(await h.page.locator('.bulle.mienne').count(), 1, 'own words');
+    }
+    await h.mine();
+    return Date.now() - t;
+  };
+  // The shortest of a few tries on each side: a busy machine only ever makes one longer.
+  let quiet = Infinity;
+  let talking = Infinity;
+  for (let i = 0; i < 4 && !(talking <= quiet + 400 && i); i++) {
+    quiet = Math.min(quiet, await time(false));
+    talking = Math.min(talking, await time(true));
+  }
+  if (talking > quiet + 400) throw new Error(`${talking} ms instead of ${quiet} ms`);
+  h.is(await h.say(), /a pris ton 9/, 'sentence');
+});
 await browser.close();
 close();
 process.exit(failed ? 1 : 0);

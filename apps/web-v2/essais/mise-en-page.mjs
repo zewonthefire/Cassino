@@ -1,8 +1,9 @@
-// Layout check of the game in a real browser: twelve window sizes, a phone's page enlarged by 130 %, a large window, then text alone enlarged by 130 %, on phones and on a computer. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`. The pages around the game have pages.mjs.
+// Layout check of the game in a real browser: thirteen window sizes, a phone's page enlarged by 130 %, a large window, then text alone enlarged by 130 %, on phones and on a computer. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`. The pages around the game have pages.mjs.
 //   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots, or -] [sizes, as 360x560,1280x800, or -] [look, as papier] [positions, as vol,repos]
 // Fails when something overflows or covers something else, when the board, the hand or Confirm moves between two states,
 // when a finger finds less than 48 px, when a sentence, a button or a label is cut or under 14 px, or when a button of
-// any move of thirty-six whole games does not hold in its frame, in either language.
+// any move of thirty-six whole games does not hold in its frame, in either language. The top card of each pile, which can be
+// stolen, keeps a figure 16 px high, whole above the case, with nothing over it or against it.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -12,7 +13,7 @@ import { rowsOfButtons } from './boutons.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const SIZES = [[360, 560], [360, 640], [360, 800], [390, 610], [390, 640], [390, 664], [390, 844], [412, 915], [768, 1024], [1024, 640], [1280, 610], [1280, 800], [1366, 650]];
-const POSITIONS = process.argv[5]?.split(',') ?? ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'trois-pagat', 'quatre-joueurs', 'quatre-constructions', 'table-pleine', 'cinquieme-carte', 'sixieme-carte', 'perte-double', 'pertes-et-points', 'coups-longs', 'partenaire-perd-deux', 'vols-en-chaine', 'vols-subis', 'vols-a-trois', 'main-13', 'passage'];
+const POSITIONS = process.argv[5]?.split(',') ?? ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'trois-pagat', 'quatre-joueurs', 'quatre-constructions', 'table-pleine', 'cinquieme-carte', 'sixieme-carte', 'perte-double', 'pertes-et-points', 'coups-longs', 'vol-aux-deux', 'partenaire-perd-deux', 'vols-en-chaine', 'vols-a-cote', 'vols-subis', 'vols-a-trois', 'main-13', 'passage'];
 const shots = process.argv[2] === '-' ? undefined : process.argv[2];
 const style = process.argv[4] ?? 'lampe';
 if (shots) mkdirSync(shots, { recursive: true });
@@ -163,6 +164,8 @@ function measure(least) {
       if (x.bottom > edge + 0.5 || x.top < box(e).top) fault(`${what} cut by the case, by ${(x.bottom - edge).toFixed(1)}: ${name}`);
       if (stars && meet(x, box(stars), 0.5)) fault(`star over the ${what}: ${name}`);
     }
+    // "+3" beside a case: with its two pixels of air, else it reads as a part of the card.
+    for (const plus of all('.plus')) for (const [what, x] of [['figure', seen], ['suit', sign], ['star', stars && box(stars)]]) if (x && meet(box(plus), x, -2)) fault(`« ${plus.textContent} » less than 2 px from the ${what}: ${name}`);
     if (stars && (box(stars).bottom > edge + 0.5 || box(stars).right > box(e).right + 0.5 || box(stars).top < box(e).top - 0.5)) fault(`star cut: ${name}`);
   }
 
@@ -181,6 +184,28 @@ function measure(least) {
   for (const e of all('[data-hand][aria-pressed="true"] .choix > i')) {
     const over = all('.valider, .option, .etui').find((o) => meet(box(e), box(o), 2));
     if (over) fault(`${id(e.closest('[data-hand]'))}: its tick is under ${id(over)}`);
+  }
+
+  // The cards being stolen wait side by side, beside your build when there is one: each shows its figure and its suit.
+  const waiting = all('.prise').sort((a, b) => box(a).left - box(b).left);
+  for (const [i, e] of waiting.slice(0, -1).entries()) {
+    const seen = Math.max(...[...e.querySelectorAll('.coin > b, .coin > svg path, .coin > .dessin path')].map((x) => box(x).right));
+    if (seen > box(waiting[i + 1]).left + 0.5) fault(`${id(e)}: the next one covers its rank or its suit, by ${(seen - box(waiting[i + 1]).left).toFixed(1)}`);
+  }
+  // The moves written beside whoever played them: shorter words before narrower letters.
+  for (const e of all('.trace > span')) {
+    const k = new DOMMatrix(getComputedStyle(e).transform).a;
+    if (k < 0.785) fault(`letters at ${Math.round(k * 100)} % of their width: ${id(e.parentElement)}`);
+  }
+  // On the table, no tick bites on what is written there: what was lost, what was stolen, the note.
+  for (const e of all('.table .choix > i')) {
+    const b = box(e);
+    const [x, y, r] = [(b.left + b.right) / 2, (b.top + b.bottom) / 2, b.width / 2];
+    for (const words of all('.empreinte > span, .volee > span, .explique > span')) {
+      const l = letters(words);
+      const away = Math.hypot(Math.max(l.left - x, 0, x - l.right), Math.max(l.top - y, 0, y - l.bottom));
+      if (away < r) fault(`the tick of ${id(e.closest('[data-item]'))} bites by ${(r - away).toFixed(1)} on ${id(words)}`);
+    }
   }
 
   // What a finger finds: from the middle of each target, how far it goes on being the one touched.

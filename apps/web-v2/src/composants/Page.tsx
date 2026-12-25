@@ -210,7 +210,8 @@ export function SureButton({ onSure, hold, small, ask, again, speed, children }:
   };
   return (
     <>
-      <button type="button" ref={button} className={`secondaire sur${asked ? ' demande' : ''}`} onClick={touch} onBlur={() => setAsked(0)}>
+      {/* A key held down is one touch, not a second one. */}
+      <button type="button" ref={button} className={`secondaire sur${asked ? ' demande' : ''}`} onClick={touch} onKeyDown={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()} onBlur={() => setAsked(0)}>
         <span>
           {children}
           {small && <small>{small}</small>}

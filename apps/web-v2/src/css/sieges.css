@@ -58,8 +58,9 @@
   .trace > i { position: absolute; z-index: 1; left: -8px; top: calc(50% - 10px); height: 20px; padding: 0 5px; font-style: normal; text-align: center; }
   .trace.serree > span { gap: 2px; padding-right: 3px; letter-spacing: -.2px; }
   .trace.serree > i { padding: 0 3px; letter-spacing: -.3px; }
-  .trace .bref, .trace.courte .long { display: none; }
-  .trace.courte .bref { display: inline; }
+  .trace :is(.bref, .moindre), .trace.courte .long { display: none; }
+  .trace.courte .bref, .trace.minime .moindre { display: inline; }
+  .trace.minime .aussi { display: none; }
   .trace.courte > i { padding: 0 5px; }
   .mini { position: relative; display: block; width: 27px; height: 24px; flex: none; }
   .mini b { position: absolute; inset: 0; display: grid; place-items: center; }

@@ -189,6 +189,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       g: plan,
       move,
       place: mover,
+      top: mid.piles[entry.seat].at(-1),
       mine: isMine,
       round,
       fist: fistOf(plan, mover, look, cleDe(seats, entry.seat)),
@@ -203,7 +204,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       inBuild: (card) => settling?.(card) ?? slot,
       open: (value) => {
         const b = entry.before.builds.find((x) => x.value === value);
-        const at = b && cardsIn(plan, before.shown, b, look, place(b.owner));
+        const at = b && cardsIn(plan, before.shown, b, look, place(b.owner), isMine ? move.preSteals.length + move.steals.length : 0);
         return b ? b.cards.map((card) => ({ card, at: at!(card) })) : [];
       },
       onPlay: () => {
@@ -241,7 +242,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
         const sweep: Line = (lang) => TEXTS[lang].sweep(who === me ? null : namesIn(lang).of(who), left);
         setSay(sweep);
         setAside(() => sweep);
-        await tellSweep(st, root.current!, plan, place(who));
+        await tellSweep(st, root.current!, plan, place(who), mid.loose, nomDe);
         flushSync(() => {
           setScreen({ g: after, x: after.shown });
           setGains({ ecarts: [{ seat: who, text: `+${left}`, of: who, id: 'reste' }], points: pointsOf([{ seat: who, n: pointsIn(mid.loose) }], seats, 'reste'), own: true });
@@ -323,7 +324,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     stage.current!.calm();
     const p = prepare(g.s);
     // The round: what cost the most is said, else the last move. The journal and the voice tell everything.
-    const others = roundOf(g.log, me, g.s.deal);
+    const others = roundOf(g.log, me);
     const told = others.reduce<(typeof others)[number] | undefined>((a, e) => (a && harm(a, me) > harm(e, me) ? a : e), undefined);
     const idle = p.moves.every((m) => m.type === 'discard');
     const { settings: x } = now.current;
@@ -615,7 +616,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
     }
   }, [signature]);
 
-  // Pressed too early, a button whose words are still the same at the end of the 300 ms counts all the same.
+  // Pressed too early, a button whose words are still the same at the end of the 300 ms counts all the same. Not among
+  // several answers: the finger was on its way to Confirm, and each of them plays.
   const early = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef<(key: string, words: string) => void>(() => {});
   latest.current = (key, words) => {
@@ -628,10 +630,12 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
   const confirm = async (f: (typeof faces)[number]) => {
     if (!mine) return;
-    const left = 300 / speed - (performance.now() - changedAt.current);
+    const several = faces.length > 1;
+    // Among three, two share the place of Confirm: more time to see which is which.
+    const left = (faces.length > 2 ? 500 : 300) / speed - (performance.now() - changedAt.current);
     if (left > 0) {
       clearTimeout(early.current);
-      if (!asked.current) early.current = setTimeout(() => latest.current(f.button.key, f.label), left + 1);
+      if (!asked.current && !several) early.current = setTimeout(() => latest.current(f.button.key, f.label), left + 1);
       return;
     }
     if (f.button.kind === 'ask') {
@@ -768,7 +772,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const last = screen.g.log[screen.g.log.length - 1];
   const resting = mine && !reply && !composed;
   /** The moves of the others since the person's last one: written as they come, and there until the first touch. */
-  const since = roundOf(screen.g.log, me, s.deal);
+  const since = roundOf(screen.g.log, me);
   // Everything taken from the person's side since their last turn: marked in its place from the first touch until they confirm.
   const losses: Loss[] = mine ? since.flatMap((e) => [...lossesOf(e, me), ...givenOf(e, me)]) : [];
   const marked = resting ? [] : losses;
@@ -781,9 +785,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   // Nothing lost is ever silent: what has no mark on the board stays written beside whoever took it.
   const untold = marked.filter((l) => (l.from === me ? crowded || (l.cards.length && (!theft || theftEnd === null)) : l.cards.length || s.builds.some((b) => b.owner === l.from) || marked.filter((x) => x.from === l.from && x.build !== undefined).length > 1)).map((l) => l.by);
   const touching = mine && !resting;
-  // At two, the same one may play twice in a row, at the change of deal: both moves are written.
-  const others = screen.g.log.slice(screen.g.log.length - sinceMine(screen.g, me));
-  const written: Entry[] = frozen || screen.g.s.done ? [] : touching ? since.filter((e) => untold.includes(e.seat)) : phase === 'moving' || resting ? others : [];
+  const written: Entry[] = frozen || screen.g.s.done ? [] : touching ? since.filter((e) => untold.includes(e.seat)) : phase === 'moving' || resting ? since : [];
   const traces: Trace[] = written.map((e) => ({ seat: e.seat, pieces: t.trace(e.before, e.move, names) }));
 
   // What there is to say besides stands on the board, at the place of the person's next build; else in the sentence.

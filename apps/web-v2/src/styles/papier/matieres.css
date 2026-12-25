@@ -47,7 +47,8 @@
   .couvert .recto.menue .coin .points svg { width: 24px; height: 24px; margin: 0; }
   .recto.menue .coin:has(.points) ~ .grande { left: auto; right: 4px; top: 58px; width: 47px; height: 50px; margin: 0; }
   /* The top card of a pile (css/cartes.css): its star is on the same line. */
-  .recto.tas .coin { --bas: 4px; left: 4px; top: 1px; gap: 0; }
+  .recto.tas .coin { --bas: 4px; left: 4px; top: 1px; gap: 0; line-height: normal; }
+  .recto.tas .coin b { line-height: .92; }
   .recto.tas .coin .dix { margin-left: -1px; }
   .recto.tas .coin:has(.points) > svg { width: 24px; height: 24px; margin-top: 5px; }
   .recto.tas .coin:has(.points) .dix { transform: scaleX(.82); margin-right: calc(var(--rang, 54px) * -.12); }

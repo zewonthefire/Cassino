@@ -101,6 +101,8 @@ export interface Geometrie {
   tonRang: (n: number, k: number, ici?: Occupe | null, depuis?: number) => (Pose & { r: number })[];
   /** Your own build, which makes room when `n` loose cards need your row. */
   rangMoi: (n: number) => Box;
+  /** Its frame when `k` stolen cards wait beside it: from two on its own cards tighten, so that each stolen one shows its figure and its suit. */
+  aCote: (bloc: Box, n: number, k: number) => Box;
   main: (n: number) => PoseMain[];
   valider: Box;
   /** Where up to three possible moves stand: the first one is under the finger that would confirm, and the bubble always keeps its place. */
@@ -219,6 +221,12 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
     const x2 = serre ? b.x + b.w - (ici ? L(11, 14, 14) : 3) : z.x + z.w - pad, x1 = ici ? borne(x2 - w - L(17, 20, 30) * (k - 1), ici.x + ici.tete, ici.x + ici.w + L(12, 16, 16)) : serre ? b.x + 3 : Math.max(z.x + pad + 4, depuis);
     const pas = Math.min(w + (serre ? 6 : 12), (x2 - x1 - w) / Math.max(1, k - 1)), tout = (k - 1) * pas + w, x = ici ? x1 : borne(c - tout / 2, x1, x2 - tout);
     return Array.from({ length: k }, (_, i) => ({ x: x + i * pas, y, s, r: 0 }));
+  };
+  g.aCote = (bloc, n, k) => {
+    if (k < 2 || g.pleine(n)) return bloc;
+    const fin = z.x + z.w - pad - (k * CW * g.prises.moi.s + 2 * (k - 1) + L(12, 16, 16)), w = borne(fin - bloc.x, Math.min(bloc.w, 150), bloc.w);
+    // Under 150 px wide a build no longer shows its cards: it moves aside instead, as far as the edge of the board.
+    return { ...bloc, w, x: Math.min(bloc.x, Math.max(z.x + pad, fin - w)) };
   };
   // The hand: a gentle fan up to seven cards; past that, on a phone, two straight rows. Cards are always whole, 84 by 118.
   // In two rows, the lower one covers the foot of the upper one (`couvert`) when both do not fit: 45 px of it stay in sight at least.

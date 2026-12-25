@@ -29,8 +29,9 @@ export function rangees(g: Geometrie, x: Shown): Rangees {
 }
 
 /** Where the drawing of a build puts its cards, in the game; past those it shows, on its packet. */
-export function cardsIn(g: Geometrie, x: Shown, b: Build, style: Style, place: Place): (card: number) => Etat {
-  const box = rangees(g, x).build(place, b.cards.length);
+export function cardsIn(g: Geometrie, x: Shown, b: Build, style: Style, place: Place, /** Your stolen cards beside it. */ waiting = 0): (card: number) => Etat {
+  const rows = rangees(g, x);
+  const box = g.aCote(rows.build(place, b.cards.length), rows.n, place === 'moi' ? waiting : 0);
   const { places } = style.construction({ perso: 'moi', camp: 'nous', valeur: b.value, cartes: b.cards.map(nomDe), bloquee: b.sets > 1 }, box, false, '');
   return (card) => {
     const at = places.find((p) => p.c === nomDe(card));
@@ -82,7 +83,7 @@ export function Table({ x, g, seats, t, stateOf, takeable, dim, onItem, onOpen, 
   const gone = !own && !g.pleine(plan.n) ? losses.filter((l) => l.from === me) : [];
   // Taken by your partner for both of you: more words, and your row is free around it.
   const print = gone.length ? { ...g.perdus.bloc, ...(gone[0].ours ? { x: g.c - g.L(94, 100, 125), w: g.L(188, 200, 250) } : {}) } : null;
-  const row = own && plan.build('moi', own.cards.length);
+  const row = own && g.aCote(plan.build('moi', own.cards.length), plan.n, stolen.length);
   const there: Occupe | null = row ? { ...row, tete: row.w > 150 ? 52 : 40 } : print ? { ...print, tete: print.w } : null;
   const onRow = (k: number) => g.tonRang(plan.n, k, there, theft && theftEnd !== null ? theftEnd + 8 : 0);
   const waiting = onRow(stolen.length);
@@ -95,7 +96,7 @@ export function Table({ x, g, seats, t, stateOf, takeable, dim, onItem, onOpen, 
         .map((b) => {
           const key = `B:${b.value}`;
           return (
-            <BuildView key={b.owner} b={b} box={plan.build(place(b.owner), b.cards.length)} low={low} seats={seats} t={t} state={stateOf(key)} takeable={takeable(key)} label={t.says(t.buildName(b, nameOf(b.owner), players === 4 && b.owner !== me ? b.owner === seats.partner : undefined), `${b.cards.map((c) => cardLabel(c, t)).join(', ')}${said(key) ? `. ${said(key)}` : ''}`)} onItem={() => onItem(key)} onOpen={() => onOpen(b)} />
+            <BuildView key={b.owner} b={b} box={b.owner === me ? row! : plan.build(place(b.owner), b.cards.length)} low={low} seats={seats} t={t} state={stateOf(key)} takeable={takeable(key)} label={t.says(t.buildName(b, nameOf(b.owner), players === 4 && b.owner !== me ? b.owner === seats.partner : undefined), `${b.cards.map((c) => cardLabel(c, t)).join(', ')}${said(key) ? `. ${said(key)}` : ''}`)} onItem={() => onItem(key)} onOpen={() => onOpen(b)} />
           );
         })}
       {/* One print for each place, whatever was lost there. */}

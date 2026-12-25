@@ -10,7 +10,7 @@ npm install                              # once, at the root
 npm run dev -w @kassino/web-v2           # while working
 npm run build -w @kassino/web-v2         # writes apps/web-v2/dist, which works from any folder
 npx vitest run apps/web-v2               # tests
-node apps/web-v2/essais/mise-en-page.mjs # layout at twelve window sizes, and four with text at 130 % (build first): `- 360x560 papier vol,repos` for less
+node apps/web-v2/essais/mise-en-page.mjs # layout at thirteen window sizes, and four with text at 130 % (build first): `- 360x560 papier vol,repos` for less
 node apps/web-v2/essais/gestes.mjs       # drag, keyboard, resume, sheets, in a real browser (build first); STYLE=papier in front for another look
 node apps/web-v2/essais/pages.mjs        # the pages and sheets around the game, ten sizes, both languages: `- 360x560 papier` for less
 node apps/web-v2/essais/contrastes.mjs   # every word of those pages against the picture under it, three looks, three tables

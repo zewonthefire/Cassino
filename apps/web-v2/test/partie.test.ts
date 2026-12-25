@@ -144,6 +144,23 @@ describe('around the table', () => {
     expect(['  Léa  Marie-Louise', 'A♠ <b>', 7].map(cleanName)).toEqual(['Léa Marie-Lo', 'A b', '']);
   });
 
+  it('a sentence counts the cards won as the case does: the one played too', () => {
+    let seen = 0;
+    for (const g of [...games(60, 31), ...games(20, 32, true), ...games(20, 33, false, 4)]) {
+      const e = g.log.at(-1);
+      if (e?.move.type !== 'capture') continue;
+      const names = { me: (e.seat + 1) % g.saved.players, of: () => 'Virgule' };
+      for (const lang of ['fr', 'en'] as const) for (const x of [...TEXTS[lang].theirs(e.before, e.move, names), ...TEXTS[lang].did(e.before, e.move, names)]) {
+        const all = /(?:gagne|gagné|wins|won) (\d+)/.exec(x);
+        if (all) expect(Number(all[1]), x).toBe(justAfter(e.before, e.move).piles[e.seat].length - e.before.piles[e.seat].length);
+        // Counted without it, the number would not be the one that shows on the case.
+        if (!e.move.preValue) expect(x).not.toMatch(/(prend|pris|takes|took) \d+ (cartes?|cards?) (avec|with)/);
+        if (all) seen++;
+      }
+    }
+    expect(seen).toBeGreaterThan(10);
+  });
+
   it('two players: the other one opens the second deal, then the next game', () => {
     let g = newGame({ level: 'regular', seed: 5, seat: 0 });
     while (g.s.deal === 1) g = playOn(g, legalMovesExhaustive(g.s)[0]);
@@ -152,6 +169,7 @@ describe('around the table', () => {
     g = playOn(g, legalMovesExhaustive(g.s)[0]);
     // Two moves in a row: both are told again to whoever was waiting.
     expect([sinceMine(g, 0), sinceMine(g, 1)]).toEqual([2, 0]);
+    expect(roundOf(g.log, 0)).toEqual(g.log.slice(-2));
     expect(rewind(g, 2).s).toEqual(g.log[19].before);
     expect(restore(JSON.parse(JSON.stringify(g.saved))).s).toEqual(g.s);
     expect(seatAfter(openerOf(g.saved))).toBe(1);
@@ -198,7 +216,7 @@ describe('around the table', () => {
           continue;
         }
         if (g.s.toMove !== me) continue;
-        const since = roundOf(g.log, me, g.s.deal);
+        const since = roundOf(g.log, me);
         expect(since.length).toBeLessThan(players);
         const lost = since.flatMap((e) => lossesOf(e, me));
         const mark = g.log.map((e) => e.seat === me).lastIndexOf(true);
@@ -274,7 +292,7 @@ describe('words', () => {
         for (const l of losses) if (l.build !== undefined || l.cards.length) expect(teamOf(e.before, l.from)).not.toBe(teamOf(e.before, e.seat));
         for (const line of [...t.yourTurnAfter(e.before, e.move, names, losses, ([undefined, 'idle', 'first'] as const)[i % 3]), ...t.advice(e.before, e.move, names, whyOf(prepare(e.before), e.move)), ...t.mine(e.before, e.move, { ...names, me: e.seat }), ...t.theirs(e.before, e.move, names), t.bubble(e.before, e.move, names)]) {
           expect(line).toMatch(/[.!]$/);
-          expect(line, exactMoveKey(e.move)).not.toMatch(/undefined|NaN|\b0 (cartes?|cards?)\b| (build|construit|construis) 0/);
+          expect(line, exactMoveKey(e.move)).not.toMatch(/undefined|NaN|\b0 (cartes?|cards?)\b|\b1 (cartes|cards)\b| (build|construit|construis) 0/);
         }
       }
     }
@@ -409,8 +427,8 @@ describe('following a game with several others (cycle 5)', () => {
       if (!e || e.seat === g.saved.seat) continue;
       const fr = TEXTS.fr.did(e.before, e.move, names(g));
       const en = TEXTS.en.did(e.before, e.move, names(g));
-      for (const x of fr) expect(x).toMatch(/^a (posé|pris|construit|ajouté|agrandi|repris) .*\.$/);
-      for (const x of en) expect(x).toMatch(/^(laid|took|built|added|grew) .*\.$/);
+      for (const x of fr) expect(x).toMatch(/^a (posé|pris|gagné|construit|ajouté|agrandi|repris) .*\.$/);
+      for (const x of en) expect(x).toMatch(/^(laid|took|won|built|added|grew) .*\.$/);
       expect([...fr, ...en].join()).not.toMatch(/c’est son|C’est son|rejoint|now/);
       if (fr.some((x) => /\+\d/.test(x))) long++;
     }
@@ -460,7 +478,10 @@ describe('following a game with several others (cycle 5)', () => {
     // No room for « À toi. »: it goes, what happened stays.
     expect(said().at(-1)).toBe('Virgule a repris ton 7 avec 3♣.');
     expect(said('first')[0]).toMatch(/À toi\. Touche une carte\.$/);
-    expect(said('first').at(-1)).toBe('À toi. Touche une carte.');
+    // Then « Touche une carte » goes, and never what happened: not even in the very first game.
+    expect(said('first')).toContain('Virgule a repris ton 7 avec 3♣. À toi.');
+    expect(said('first').at(-1)).toBe('Virgule a repris ton 7 avec 3♣.');
+    for (const how of [undefined, 'idle', 'first'] as const) for (const x of said(how)) expect(x).toMatch(/^Virgule /);
   });
 
   it('every wording of a big move is true: what was stolen, the step before, and how many cards', () => {
@@ -508,10 +529,10 @@ describe('following a game with several others (cycle 5)', () => {
               for (const c of listed) expect(all).toContain(c);
               expect(listed.length + Number(more[2])).toBe(all.length);
             }
-            const among = /(?:pris|took) (\d+) (?:cartes?|cards?) (?:avec|with) [^,]*, (dont|including|\d+ stolen)/.exec(x);
+            const among = /(?:gagné|won) (\d+) (?:cartes?|cards?) (?:avec|with) [^,]*, (dont|including|\d+ stolen)/.exec(x);
             if (among) {
               seen.among++;
-              expect(Number(among[1])).toBe(wonBy(before, m).length - 1);
+              expect(Number(among[1])).toBe(wonBy(before, m).length);
             }
           }
         }

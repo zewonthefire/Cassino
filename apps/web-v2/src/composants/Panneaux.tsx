@@ -304,11 +304,11 @@ function Picture({ of, t }: { of: string; t: Texts }) {
           );
         }
         if (x.endsWith('*')) {
-          const box = { w: 50, h: 58, devant: 34 };
+          const box = { w: 55, h: 61, devant: 34 }; // as on the lowest phone (jeu/plan.ts)
           return (
             <span key={i} className="etui-image de-virgule" style={{ width: box.w, height: box.h }}>
               <Dessin html={etuiDos(box, 'eux')} />
-              <Dessin className="carte" style={{ transform: 'translate(4px, 3px) scale(.5)' }} html={recto(nomDe(card(x.slice(0, -1))))} />
+              <Dessin className="carte menue tas" style={{ transform: 'translate(4px, 3px) scale(.56)', clipPath: 'inset(-22px -22px 22px)', '--rang': '47px' } as CSSProperties} html={recto(nomDe(card(x.slice(0, -1))), undefined, undefined, 'menue tas')} />
               <Dessin html={etuiDevant(box, 'eux')} />
             </span>
           );
