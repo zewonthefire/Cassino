@@ -27,11 +27,14 @@ async function step(name, run, options = {}) {
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  /** What a step cuts on purpose, the browser tells as an error. */
+  let cut = null;
+  page.on('console', (m) => m.type() === 'error' && !cut?.test(m.text()) && errors.push(m.text()));
   page.on('request', (r) => !r.url().startsWith(base) && !/^(blob|data):/.test(r.url()) && errors.push(`outside request ${r.url()}`));
   const h = {
     page,
     context,
+    cut: (told) => (cut = told),
     open: async (query) => {
       await page.goto(base + query);
       await page.evaluate(() => document.fonts.ready);
@@ -1043,6 +1046,15 @@ await Promise.all([
     h.is(await h.page.getAttribute('.etui.de-moi', 'aria-label'), /11 cartes, 9 de carreau, Dernière prise/, 'said by my own case');
     await h.page.waitForSelector('.plus:not(.sien)', { state: 'detached' });
   }),
+  step('Dimanche midi: points won or lost show in the colour of their side', async (h) => {
+    for (const [position, side] of [['quatre-constructions', 'moi'], ['quatre-joueurs', 'malice']]) {
+      await h.open(`?position=${position}&style=dimanche&vitesse=4`);
+      await h.play();
+      const gain = await h.page.waitForSelector(`.gain.de-${side}`);
+      const [got, want] = await gain.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).getPropertyValue('--c')]);
+      h.is(got, await h.page.evaluate((c) => ((document.body.style.color = c), getComputedStyle(document.body).color), want), `${side}: its colour`);
+    }
+  }),
   step('a big build: a touch in its middle chooses it, only its small label opens it', async (h) => {
     await h.open('?position=grandes-constructions');
     await h.mine();
@@ -1432,6 +1444,56 @@ await Promise.all([
       }
     });
     await h.page.waitForTimeout(200);
+  }),
+  step('the look kept on this device does not come at the start: another one is shown, the page says so, and the choice stays', async (h) => {
+    const kept = () => h.page.evaluate(() => JSON.parse(localStorage.getItem('cassino40.v2.reglages')).style);
+    const shown = () => h.page.evaluate(() => document.documentElement.dataset.style);
+    await h.page.addInitScript(() => localStorage.getItem('cassino40.v2.reglages') ?? localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ lang: 'fr', style: 'papier' })));
+    await h.page.route('**/papier-*', (r) => r.abort());
+    h.cut(/ERR_FAILED/);
+    await h.open('');
+    await h.page.waitForSelector('.accueil');
+    h.is(await shown(), 'lampe', 'the look on screen');
+    h.is(await h.page.locator('.avis').innerText(), /Théâtre de papier.+pas arrivé/, 'told');
+    h.is(await h.page.locator('.styles [aria-checked="true"]').getAttribute('data-choix'), 'lampe', 'the look in use is the one ticked');
+    // Another setting changes: the look kept is not lost with it.
+    await h.page.click('.langue');
+    await h.page.waitForFunction(() => document.documentElement.lang === 'en');
+    h.is(await kept(), 'papier', 'kept');
+    // Asked for again while it still does not come, then once it does.
+    await h.page.click('[data-choix="papier"]');
+    await h.page.waitForFunction(() => /did not arrive/.test(document.querySelector('.avis').textContent));
+    h.is([await shown(), await kept()], ['lampe', 'papier'], 'asked for again');
+    await h.page.unroute('**/papier-*');
+    await h.page.reload();
+    await h.page.waitForSelector('.accueil');
+    h.is([await shown(), await kept(), await h.page.locator('.avis').innerText()], ['papier', 'papier', ''], 'once it comes');
+  }),
+  step('another look in the middle of a move: the move stays; when it does not come, neither the look nor the setting changes', async (h) => {
+    const at = () => h.page.evaluate(() => [document.documentElement.dataset.style, JSON.parse(localStorage.getItem('cassino40.v2.reglages')).style, document.querySelector('.styles [aria-checked="true"]').dataset.choix]);
+    const move = () => h.page.evaluate(() => [document.querySelector('.main .dedans').dataset.hand, ...[...document.querySelectorAll('.table .dedans')].map((e) => e.dataset.item)]);
+    h.cut(/ERR_FAILED/);
+    await h.open('?position=vol&style=lampe');
+    await h.mine();
+    await h.page.click('[data-hand]:has(.languette.active)');
+    await h.page.waitForSelector('.main .dedans');
+    const before = await move();
+    await h.page.click('.menu');
+    await h.page.click('[data-choix="dimanche"]');
+    await h.page.waitForFunction(() => document.documentElement.dataset.style === 'dimanche');
+    h.is(await at(), ['dimanche', 'dimanche', 'dimanche'], 'changed');
+    h.is(await move(), before, 'the move being prepared');
+    await h.page.route('**/papier-*', (r) => r.abort());
+    await h.page.click('[data-choix="papier"]');
+    await h.page.waitForFunction(() => /pas arrivé/.test(document.querySelector('.avis').textContent));
+    h.is(await at(), ['dimanche', 'dimanche', 'dimanche'], 'it did not come');
+    // Two looks asked for one after the other: the last one wins.
+    await h.page.unroute('**/papier-*');
+    await h.page.evaluate(() => ['papier', 'lampe'].forEach((x) => document.querySelector(`[data-choix="${x}"]`).click()));
+    await h.page.waitForFunction(() => document.documentElement.dataset.style === 'lampe');
+    await h.page.waitForTimeout(400);
+    h.is(await at(), ['lampe', 'lampe', 'lampe'], 'the last one asked for');
+    h.is(await move(), before, 'the move, still');
   }),
   step('four players: closed by the last cards, the result tells the last moves', async (h) => {
     await openWith(h, ended({ level: 'regular', preset: 'khasino', players: 4, seat: 0 }));

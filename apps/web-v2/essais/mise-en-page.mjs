@@ -134,6 +134,30 @@ function measure(least) {
     }
   }
 
+  // The cards of a build: each figure is 14 px high at least, and whole: not under the next card, the stars at the corner, or whose build it is.
+  for (const e of all('.bloc .petite .coin b')) {
+    const r = document.createRange();
+    r.selectNodeContents(e);
+    const b = r.getBoundingClientRect();
+    const f = getComputedStyle(e);
+    pen.font = `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`;
+    const m = pen.measureText(e.textContent);
+    const k = b.height / (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent);
+    const seen = { left: b.left, right: b.right, top: b.top + (m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) * k, bottom: b.top + (m.fontBoundingBoxAscent + m.actualBoundingBoxDescent) * k };
+    const card = e.closest('.petite');
+    const name = `${card.querySelector('.coin').textContent.trim()} in ${id(e.closest('.bloc'))}`;
+    if (seen.bottom - seen.top < Math.min(13.9, 13.9 * z)) fault(`${(seen.bottom - seen.top).toFixed(1)} px figure: ${name}`);
+    for (const over of e.closest('.bloc').querySelectorAll('.petite, .au-coin, .medaille')) {
+      const after = over.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_PRECEDING;
+      if (over !== card && after && meet(seen, box(over), 1.5)) fault(`cut figure: ${name}, under ${over.className}`);
+    }
+  }
+  // The tick of a chosen card is in sight, whole: not under Confirm, an answer or a case.
+  for (const e of all('[data-hand][aria-pressed="true"] .choix > i')) {
+    const over = all('.valider, .option, .etui').find((o) => meet(box(e), box(o), 2));
+    if (over) fault(`${id(e.closest('[data-hand]'))}: its tick is under ${id(over)}`);
+  }
+
   // What a finger finds: from the middle of each target, how far it goes on being the one touched.
   const reach = (e, need) => {
     const b = box(e);
@@ -271,6 +295,15 @@ async function size([w, h, k = 1]) {
         await look(`${p}-${lang}-main${card}-table`);
       }
     }
+    if (k !== 1) continue;
+    // The longest names at the top: the same character on both sides, « Gourmand bis » beside the lamp.
+    await page.evaluate(() => localStorage.setItem('cassino40.v2.reglages', JSON.stringify({ ...JSON.parse(localStorage.getItem('cassino40.v2.reglages')), players: 3, others: { gauche: 'casual', droite: 'casual' } })));
+    await page.goto(`${base}?joueurs=3&graine=5&vitesse=20&style=${style}`);
+    await page.evaluate(() => document.fonts.ready);
+    await page.click('.principal');
+    await mine();
+    await page.waitForTimeout(80);
+    await look(`deux-gourmands-${lang}`);
   }
   // Every row of buttons the moves of whole games can ask for, in the real frames, with the real way of shrinking to fit.
   if (k === 1) {

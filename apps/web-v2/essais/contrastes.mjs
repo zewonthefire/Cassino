@@ -1,7 +1,7 @@
 // What is written on the pages and the sheets, against what is really drawn under it: every word is measured on the
 // picture itself, its letters taken away. On a phone and on a computer, on the three tables, in one look or in all three.
 //   node apps/web-v2/essais/contrastes.mjs [one look, or -] [words of a page's name]
-// Fails under 4.5:1. The colours of the game itself are measured in test/couleurs.test.ts. Build first: `npm run build -w @kassino/web-v2`.
+// Fails under 4.5:1, and under 3:1 for the star of a point. The colours of the game itself are measured in test/couleurs.test.ts. Build first: `npm run build -w @kassino/web-v2`.
 import { createRequire } from 'node:module';
 import { PAGES, bring } from './ecrans.mjs';
 import { serve } from './serveur.mjs';
@@ -39,6 +39,12 @@ function lines() {
       out.push({ x: r.left, y: r.top + r.height * 0.26, w: r.width, h: r.height * 0.48, colour: getComputedStyle(e).color, say: `« ${n.data.trim().slice(0, 40)} » ${e.className || e.tagName}` });
     }
   }
+  // The star that stands for a point, alone beside its number.
+  for (const d of root.querySelectorAll('.etoile svg')) {
+    const r = d.getBoundingClientRect();
+    if (d.closest('.bloc') || !d.checkVisibility() || r.top < 0 || r.bottom > innerHeight || !d.parentElement.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) continue;
+    out.push({ x: r.left + r.width * 0.2, y: r.top + r.height * 0.3, w: r.width * 0.6 + 3, h: r.height * 0.4, colour: getComputedStyle(d.querySelector('path') ?? d).fill, least: 3, say: `the star of « ${(d.closest('li, p') ?? d.parentElement).textContent.trim().slice(0, 40)} »` });
+  }
   // The small signs of the cards stand among the words, not under them.
   for (const d of root.querySelectorAll('svg')) d.toggleAttribute('data-signe', d.getBoundingClientRect().width < 26);
   return out;
@@ -72,7 +78,7 @@ async function worst([picture, all]) {
     }
     seen.sort((m, n) => m - n);
     // One pixel in fifty may be the edge of the box the words stand in.
-    return { say: x.say, at: seen[Math.floor(seen.length * 0.02)] };
+    return { say: x.say, limit: x.least, at: seen[Math.floor(seen.length * 0.02)] };
   });
 }
 
@@ -104,11 +110,11 @@ async function look(style, [w, h]) {
         const mask = await page.addStyleTag({ content: '*, *::before, *::after, ::placeholder { color: transparent !important; transition: none !important } [data-signe] { visibility: hidden }' });
         const picture = (await page.screenshot()).toString('base64');
         await mask.evaluate((e) => e.remove());
-        for (const { say, at } of await page.evaluate(worst, [picture, all])) {
+        for (const { say, at, limit = LEAST } of await page.evaluate(worst, [picture, all])) {
           count++;
-          least = Math.min(least, at);
+          if (limit === LEAST) least = Math.min(least, at);
           const key = `${style}, ${table}, ${w}x${h}: ${say}`;
-          if (at < LEAST && !(faults.get(key)?.at <= at)) faults.set(key, { at, title });
+          if (at < limit && !(faults.get(key)?.at <= at)) faults.set(key, { at, title });
         }
       }
     }

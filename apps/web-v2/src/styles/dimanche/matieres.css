@@ -80,7 +80,7 @@
   .menue .cible::before { inset: -7.5px; border-width: 6px; border-radius: 18px; }
   .menue > .pose > .choix { box-shadow: 0 0 0 2.5px var(--encre); }
   .menue .choix > i { right: -26px; top: -28px; width: 50px; height: 50px; border-radius: 25px; border-width: 4.5px; }
-  .main .menue .choix > i { left: auto; } /* in the hand too: on the left it would hide the star or the rank */
+  .main .menue .choix > i { left: auto; top: 42px; } /* in the hand, at the foot of what shows of the card: on the left it would hide the star, at the top an answer would hide it */
   .main .sortie.menue > .pose > .choix { bottom: -6px; } /* its frame stops above the rank of the card pushed down */
   .languette { border-radius: 8px; background: var(--action); box-shadow: inset 0 0 0 1.5px var(--encre); }
   .bloc .languette { border-radius: 6px; }
@@ -105,15 +105,8 @@
     .fermee i:nth-child(2) { right: 1.5px; top: 1.5px; }
     .fermee i:nth-child(3) { left: 1.5px; bottom: 1.5px; }
     .fermee i:nth-child(4) { right: 1.5px; bottom: 1.5px; }
-    /* A card of a build: whole, its rank in the middle, its suit under it. Covered by the next one, both go to the left. */
-    .petite .coin { left: 0; right: 0; top: 0; bottom: 4px; justify-content: center; gap: 8px; }
-    .petite .coin b { display: flex; align-items: flex-end; height: 50px; font-size: var(--rang); line-height: .76; letter-spacing: -2px; }
-    .petite .coin .dix { margin: 0; padding-right: 5px; letter-spacing: -5px; }
-    .petite .coin svg { width: 40px; height: 40px; }
-    .petite .vaut { background: linear-gradient(var(--points-bande) 62px, transparent 62px), linear-gradient(115deg, var(--papier-haut) 30%, var(--papier-bas)); }
-    .petite.couverte .coin { left: 4px; right: auto; align-items: flex-start; }
-    .petite.couverte .coin .dix { margin-right: -8px; transform: scaleX(.8); transform-origin: 0 0; }
-    .petite.couverte .coin svg { width: 30px; height: 30px; margin: 2px 0 8px 3px; }
+    /* A card of a build that is worth a point: the light band stops under its figure (petites.ts). */
+    .petite .vaut { background: linear-gradient(var(--points-bande) var(--bande), transparent var(--bande)), linear-gradient(115deg, var(--papier-haut) 30%, var(--papier-bas)); }
     .paquet { border-radius: 5px; background: var(--papier); box-shadow: inset 0 0 0 1px var(--papier-bord), 2px 1px 0 var(--papier), 2.5px 1.5px 0 .5px var(--papier-bord), 5px 2.5px 0 var(--papier-bas), 5.5px 3px 0 .5px var(--papier-bord); color: var(--encre); }
     .paquet svg { width: 14px; height: 14px; }
     .paquet b { font: 400 20px/1 var(--police-titre); }
@@ -201,7 +194,7 @@
     .lampe.vive .ampoule { fill: var(--action); }
     .lampe.coupee svg { opacity: .5; }
     .nom-lampe { padding: 0 4px; letter-spacing: -.02em; border-radius: 5px; background: var(--etiquette); color: var(--sur-etiquette); box-shadow: 1px 2px 4px rgba(40, 50, 50, .25); font: var(--gras) var(--petit)/1.25 var(--police); }
-    .gain { padding: 0 10px; border-radius: 16px; background: var(--points-fond); color: var(--points); font: 400 20px/29px var(--police-titre); box-shadow: 0 0 0 2px var(--points), var(--ombre-levee); }
+    .gain { padding: 0 10px; border-radius: 16px; background: var(--c); color: var(--encre); font: 400 20px/29px var(--police-titre); box-shadow: 0 0 0 2.5px var(--cb), var(--ombre-levee); } /* the colour of the side that scores */
     .gain svg { width: 17px; height: 17px; }
     .gain.court { padding: 0 6px; font-size: 16px; line-height: 22px; }
     .fantome::before { inset: 0; border-radius: 11px; opacity: .85; box-shadow: 0 0 0 3px var(--papier); }
