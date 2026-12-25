@@ -188,18 +188,18 @@ const T = {
   play: 280, turn: 180, turnAt: 75, mine: 300,
   /** It has fallen; what it hits answers; a build opens into its cards. */
   land: 20, beat: 100, open: 90,
-  /** A card out of a case, then on its way to the capture; from one theft to the next. */
-  out: 150, steal: 390, theft: 240,
+  /** A card out of a case, then on its way to the capture; from one theft to the next, closer from the third on. The rest of the move starts while the last one is still on its way. */
+  out: 150, steal: 390, theft: 240, theftNext: 150, follow: 260,
   /** Everything opens on the side of whoever takes, one card after the other, and stays to be read. */
   spread: 190, spreadGap: 30, read: 180, readMine: 200, readDuel: 420,
-  /** One card to its case, from one to the next, then in it. */
-  away: 160, awayGap: 45, drop: 100,
+  /** One card to its case, from one to the next, all of them at most, then in it. */
+  away: 160, awayGap: 45, awayAll: 180, drop: 100,
   /** Cards that join a build; those of a build taken over; then it is born. */
   join: 240, joinGap: 30, raise: 280, raiseGap: 50, born: 150,
   /** A case takes the shock. */
   shock: 170,
-  /** Before the next player: the trace appears, the numbers change. */
-  after: 380,
+  /** Before the next player: the trace appears, the numbers change. A move that was long to tell has been read already. */
+  after: 380, afterLong: 160,
 } as const;
 /** What slides on the board and in the hand once a card is played: it presses nobody, at any pace. */
 export const SLIDE = 300;
@@ -207,7 +207,7 @@ export const SLIDE = 300;
 /** With several others: how long a move is the last one told, at least, before the next one is. */
 export const READ = 1300;
 /** What is left to wait before the next player starts, `since` milliseconds of play after the last sentence came up. */
-export const restOf = (since: number): number => Math.max(T.after, READ - T.light - since);
+export const restOf = (since: number): number => Math.max(since < READ ? T.after : T.afterLong, READ - T.light - since);
 /** From the end of a move to the next player's card. One opponent takes the time to think. */
 export const pauseOf = (round: boolean): number => (round ? T.light : 450);
 
@@ -252,8 +252,10 @@ export function cueOf(m: Move): Cue {
   return m.type === 'capture' ? 'prise' : m.type === 'build' ? 'construction' : 'pose';
 }
 
-/** Stolen cards told one after the other. */
+/** Stolen cards told one after the other; past five, together. */
 const STEPS = 5;
+/** When the `i`th one leaves, after the first. */
+const leaves = (i: number): number => (i ? T.theft + (Math.min(i, STEPS) - 1) * T.theftNext : 0);
 
 /** A fan on the side of whoever takes: `i` of `n`. */
 function fan(g: Geometrie, place: Place, i: number, n: number): Etat {
@@ -269,8 +271,8 @@ const within = (g: Geometrie, place: Place): Etat => ({ ...g.tas[place], s: g.sp
 
 /** One by one into the case: over everything as far as its edge, then behind its front. */
 async function putAway(stage: Stage, g: Geometrie, place: Place, all: Copy[]): Promise<void> {
-  // Past six cards they follow closer: a big capture is not longer to watch.
-  const gap = Math.min(T.awayGap, (T.awayGap * 6) / all.length);
+  // Past four cards they follow closer: a big capture is not longer to watch.
+  const gap = Math.min(T.awayGap, T.awayAll / Math.max(1, all.length - 1));
   await Promise.all(
     all.map(async (c, i) => {
       await stage.fly(c, over(g, place), T.away, { delay: i * gap });
@@ -300,29 +302,28 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
   const big = menue(g, g.prises[place].s);
 
   /** Cards out of the cases: each one up behind its front, then free, to its place in the move. Yours are already out, waiting on your row. */
-  const steal = async (cards: readonly number[]): Promise<Held[]> => {
+  const steal = async (cards: readonly number[], held: Held[]): Promise<void> => {
     if (cards.length && !mine) o.onTheft();
-    const all = cards.map(async (c, i): Promise<Held> => {
+    await Promise.all(cards.map(async (c, i) => {
       const waiting = mine && item(`P:${c}`);
-      if (waiting) return { c, copy: stage.copy(waiting) };
+      if (waiting) return void held.push({ c, copy: stage.copy(waiting) });
       const { place: whose, cle } = o.from(c);
-      // Past five, together.
-      if (i) await stage.wait(Math.min(i, STEPS) * T.theft);
+      if (i) await stage.wait(leaves(i));
       if (i < STEPS) sound('vol', false, i);
       const copy = stage.card(o.name(c), within(g, whose), { ring: cle, inside: true });
+      held.push({ c, copy });
       o.peel(c);
       await stage.fly(copy, over(g, whose, true), T.out);
       stage.layer.appendChild(copy.el);
       copy.el.style.zIndex = String(order.indexOf(c) + 1);
       stage.shrink(copy, o.name(c), menue(g, goal(c).s), 100);
       await stage.fly(copy, goal(c), T.steal);
-      return { c, copy };
-    });
-    return Promise.all(all);
+    }));
   };
 
   // 1. The set that goes into a build before the card is played.
-  const early = m.preValue ? [...lift(m.pre), ...(await steal(m.preSteals))] : [];
+  const early = m.preValue ? lift(m.pre) : [];
+  if (m.preValue) await steal(m.preSteals, early);
   if (early.length && apart) await Promise.all(early.map((x, i) => stage.fly(x.copy, o.inBuild(x.c), T.join, { delay: i * T.joinGap })));
 
   // 2. The card: from the person's hand, or from the fist of whoever plays, turning over on its way.
@@ -355,7 +356,10 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
     await stage.wait(T.beat);
   }
   // 4. Stolen cards come out one at a time, each with its own sound: a long theft is seen and heard for what it is.
-  const stolen = await steal(m.steals);
+  const stolen: Held[] = [];
+  const thefts = steal(m.steals, stolen);
+  if (mine) await thefts;
+  else if (m.steals.length) await stage.wait(leaves(m.steals.length - 1) + T.follow);
 
   // 5. A build opens into its cards, at the same places; its coaster fades under them.
   const opened = inside.map(({ card: c, at }) => ({ c, copy: stage.card(o.name(c), at, { small: menue(g, at.s) }) }));
@@ -374,6 +378,7 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
       stage.shrink(x.copy, o.name(x.c), big);
       return stage.fly(x.copy, goal(x.c), T.spread, { delay: 30 + i * gap });
     }));
+    await thefts;
     await stage.wait(mine ? T.readMine : o.round ? T.read : T.readDuel);
     await putAway(stage, g, place, all.map((x) => x.copy));
     return;
@@ -385,6 +390,7 @@ export async function tellMove(stage: Stage, o: MoveScene): Promise<void> {
     stage.shrink(x.copy, o.name(x.c), menue(g, goal(x.c).s));
     return stage.fly(x.copy, goal(x.c), raised ? T.raise : T.join, { delay: Math.min(i, 6) * (raised ? T.raiseGap : T.joinGap) });
   }));
+  await thefts;
   await stage.wait(40);
 }
 
