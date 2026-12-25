@@ -355,6 +355,28 @@ await Promise.all([
       h.is(await h.page.locator('.main .points, .libre .points').count() > 0 || query.includes('graine'), true, 'scoring cards in sight without help');
     }
   }),
+  ...[[360, 560], [1366, 650]].map(([width, height]) => step(`a refusal says why, then what to do, in 14 px at least: ${width}x${height}`, async (h) => {
+    const said = async () => {
+      await h.page.waitForSelector('.phrase .refus');
+      return h.page.evaluate(() => {
+        const p = document.querySelector('.phrase .refus');
+        const z = document.querySelector('.jeu').getBoundingClientRect().width / document.querySelector('.jeu').offsetWidth;
+        return { text: p.textContent, size: parseFloat(getComputedStyle(p).fontSize) * z, over: p.scrollWidth - p.clientWidth };
+      });
+    };
+    const read = async (words, when) => {
+      const { text, size, over } = await said();
+      h.is(text, words, when);
+      h.is(size >= 13.95 && over <= 0, true, `letters of ${size.toFixed(1)} px, ${over} px too wide, ${when}`);
+    };
+    await h.open('?position=refus');
+    await read(/trop haut\. Ton 8 prend/, 'too high');
+    await h.open('?position=quatre-constructions');
+    await h.mine();
+    // The locked build of 8, that no card of the hand takes: the longest reason of all.
+    await h.page.evaluate(() => document.querySelector('.construction[data-item="B:8"] button').click());
+    await read(/^Bloquée\s: .+ Aucune carte de ta main/, 'on a locked build');
+  }, { viewport: { width, height } })),
   step('dragging a refused card prepares nothing, and the refusal stays', async (h) => {
     await h.open('?position=repos');
     await h.mine();
