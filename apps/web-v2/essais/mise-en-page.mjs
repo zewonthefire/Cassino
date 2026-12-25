@@ -1,5 +1,5 @@
-// Layout check of the game in a real browser: ten window sizes, a phone's page enlarged by 130 %, a large window, then text alone enlarged by 130 %. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`. The pages around the game have pages.mjs.
-//   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots, or -] [sizes, as 360x560,1280x800, or -] [look, as papier]
+// Layout check of the game in a real browser: twelve window sizes, a phone's page enlarged by 130 %, a large window, then text alone enlarged by 130 %, on phones and on a computer. It serves dist/ itself: first run `npm run build -w @kassino/web-v2`. The pages around the game have pages.mjs.
+//   node apps/web-v2/essais/mise-en-page.mjs [folder for screenshots, or -] [sizes, as 360x560,1280x800, or -] [look, as papier] [positions, as vol,repos]
 // Fails when something overflows or covers something else, when the board, the hand or Confirm moves between two states,
 // when a finger finds less than 48 px, when a sentence, a button or a label is cut or under 14 px, or when a button of
 // any move of thirty-six whole games does not hold in its frame, in either language.
@@ -7,12 +7,12 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { serve } from './serveur.mjs';
-import { inShort } from '../src/jeu/phrase.ts';
+import { inPlaces, inShort } from '../src/jeu/phrase.ts';
 import { rowsOfButtons } from './boutons.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const SIZES = [[360, 560], [360, 640], [390, 610], [390, 664], [390, 844], [412, 915], [768, 1024], [1024, 640], [1280, 610], [1280, 800]];
-const POSITIONS = ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'trois-pagat', 'quatre-joueurs', 'quatre-constructions', 'table-pleine', 'cinquieme-carte', 'sixieme-carte', 'perte-double', 'pertes-et-points', 'vols-en-chaine', 'vols-subis', 'vols-a-trois', 'main-13', 'passage'];
+const SIZES = [[360, 560], [360, 640], [360, 800], [390, 610], [390, 664], [390, 844], [412, 915], [768, 1024], [1024, 640], [1280, 610], [1280, 800], [1366, 650]];
+const POSITIONS = process.argv[5]?.split(',') ?? ['repos', 'vol', 'refus', 'deux-coups', 'trois-coups', 'reprise-subie', 'grandes-constructions', 'derniere-carte', 'reprise-montee', 'trois-joueurs', 'trois-pagat', 'quatre-joueurs', 'quatre-constructions', 'table-pleine', 'cinquieme-carte', 'sixieme-carte', 'perte-double', 'pertes-et-points', 'coups-longs', 'partenaire-perd-deux', 'vols-en-chaine', 'vols-subis', 'vols-a-trois', 'main-13', 'passage'];
 const shots = process.argv[2] === '-' ? undefined : process.argv[2];
 const style = process.argv[4] ?? 'lampe';
 if (shots) mkdirSync(shots, { recursive: true });
@@ -62,11 +62,13 @@ function measure(least) {
   if (!jeu) return out;
   const z = box(jeu).width / jeu.offsetWidth;
 
-  // Nothing that stands moves between two states: the board, the hand, the sentence, the yellow button.
+  // Nothing that stands moves between two states: the board, the hand, the sentence, the yellow button, the bubble.
   for (const [name, sel] of [['table', '.table'], ['main', 'section.main'], ['phrase', '.phrase'], ['valider', '.valider, .option.premiere'], ['menu', '.rond'], ['parler', '.parler']]) {
     const e = document.querySelector(sel);
     if (e) out.zones[name] = ['left', 'top', 'width', 'height'].map((k) => Math.round(box(e)[k] * 10) / 10);
   }
+
+  out.answers = document.querySelectorAll('.option').length;
 
   // Under 360 px wide the page itself is enlarged (300 px is 390 at 130 %): 37 of its pixels are 48 on the glass.
   const finger = W < 360 ? 36 : 47;
@@ -175,8 +177,24 @@ function measure(least) {
     const at = document.elementFromPoint(b.right - 0.2 * Math.min(b.width, b.height), (b.top + b.height / 2));
     if (at && !card.contains(at)) fault(`${id(card)}: its star is under the next card`);
   }
+  // What is printed on a card stays on it, the text enlarged too. The card may lean: the middle of a thing stays its middle.
+  for (const e of all('.jeu .carte .recto:not(.nuit) .coin > *')) {
+    const card = e.closest('.recto');
+    const own = parseFloat(getComputedStyle(e).width) || e.getBoundingClientRect().width / (box(card).width / 84);
+    const [a, b] = [box(e), box(card)];
+    const lean = new DOMMatrix(getComputedStyle(e.closest('.carte')).transform);
+    const size = Math.hypot(lean.a, lean.b) * z;
+    const turn = Math.atan2(lean.b, lean.a);
+    const [dx, dy] = [(a.left + a.right - b.left - b.right) / 2, (a.top + a.bottom - b.top - b.bottom) / 2];
+    const x = (dx * Math.cos(turn) + dy * Math.sin(turn)) / size + 42;
+    if (x + own / 2 > 85 && !e.matches('.dix')) fault(`${id(e.closest('.carte'))}: ${e.getAttribute('class') ?? 'its suit'} is cut by the edge of the card, by ${(x + own / 2 - 84).toFixed(1)}`);
+  }
+  // A slip of the finger between an answer and the cards plays nothing.
+  const low = Math.max(...all('.valider, .option').map((e) => box(e).bottom));
+  const high = Math.min(...all('[data-hand]').map((e) => box(e).top));
+  if (high - low < 11.8 * Math.min(1, z)) fault(`${(high - low).toFixed(1)} px between the answers and the hand`);
   for (const e of all('.objet')) if (getComputedStyle(e).pointerEvents !== 'none') fault('the glass or the ashtray can be touched');
-  if (!document.querySelector('.parler') && !document.querySelector('.option')) fault('no button to talk');
+  if (!document.querySelector('.parler') && !document.querySelector('.passage')) fault('no button to talk');
   const answers = all('.option').map(box);
   for (const [i, a] of answers.entries()) for (const b of answers.slice(i + 1)) if (Math.max(b.left - a.right, a.left - b.right) < 7.9 * Math.min(1, z)) fault(`${(Math.max(b.left - a.right, a.left - b.right)).toFixed(1)} px between two answers`);
   return out;
@@ -211,12 +229,16 @@ async function size([w, h, k = 1]) {
   /** One set of places for each number of players. */
   const known = {};
   const look = async (name) => {
-    const { zones: z, faults } = await page.evaluate(measure, w < 360 ? 10.7 : 13.95);
+    const { zones: z, faults, answers } = await page.evaluate(measure, w < 360 ? 10.7 : 13.95);
     check(!faults.length, where(name), ...faults);
     if (z.table) {
       const zones = (known[z.mode] ??= z);
-      // The bubble gives its place to the answers.
-      z.parler ??= zones.parler;
+      // Three answers on a phone: the first one lies in the place of Confirm, the second one beside it.
+      if (answers === 3 && w < 1024) {
+        const [a, b] = [z.valider, zones.valider];
+        check(a[1] === b[1] && a[3] === b[3] && a[0] >= b[0] - 0.2 && a[0] + a[2] / 2 < b[0] + b[2], where(name), `the first answer ${a} is not in the place of Confirm ${b}`);
+        z.valider = b;
+      }
       check(JSON.stringify(z) === JSON.stringify(zones), where(name), `moved: ${JSON.stringify(z)} instead of ${JSON.stringify(zones)}`);
     }
     if (shots) await page.screenshot({ path: join(shots, `${w}x${h}${k === 1 ? '' : '-grand'}-${name}.jpg`), type: 'jpeg', quality: 80 });
@@ -260,19 +282,26 @@ async function size([w, h, k = 1]) {
         const z = document.querySelector('.jeu').getBoundingClientRect().width / document.querySelector('.jeu').offsetWidth;
         const out = [];
         const range = document.createRange();
-        /** Each line of words, and each chip: a block of words is as wide as its frame, its letters are not. */
+        const pen = document.createElement('canvas').getContext('2d');
+        /** Each line of words, and each chip: a block of words is as wide as its frame, its letters are not. Nor are they as tall as their line: a typeface keeps space above and below. */
         const parts = (e) => [...e.childNodes].flatMap((x) => {
           if (x.nodeType !== 3) return x.matches('.puce, .mini') ? [x.getBoundingClientRect()] : parts(x);
+          const f = getComputedStyle(e);
+          pen.font = `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`;
+          const m = pen.measureText(x.textContent);
           range.selectNodeContents(x);
-          return [...range.getClientRects()];
+          return [...range.getClientRects()].map((q) => ({ left: q.left, right: q.right, top: q.top + (m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) * z, bottom: q.bottom - (m.fontBoundingBoxDescent - m.actualBoundingBoxDescent) * z }));
         });
         const chip = '<span class="puce noire">10<svg viewBox="0 0 40 40"></svg></span>';
         const thing = (x) => (typeof x === 'string' ? `<span>${x}</span>` : 'card' in x ? chip : `<span class="mini"><b>${x.build}</b></span>`);
-        const frames = [...document.querySelectorAll('.option, .allume')];
+        // The second and the third answer are drawn where there is room for them: in the order of the places.
+        const side = document.querySelector('.jeu.grand') ? 1 : -1;
+        const frames = [...document.querySelectorAll('.option, .allume')].sort((a, b) => (a.matches('.premiere') ? -1 : b.matches('.premiere') ? 1 : side * (a.getBoundingClientRect().left - b.getBoundingClientRect().left)));
         for (const row of rows) {
           frames.forEach((b, i) => {
             const words = row[i].pieces.map(thing).join('');
             b.classList.toggle('longue', !!i && row[i].long);
+            b.classList.toggle('mince', !!i && row[i].long && b.offsetWidth < 72);
             if (b.matches('.allume')) b.classList.add('mots');
             b.innerHTML = b.matches('.allume') ? `<span class="dit">${words}</span>` : words;
           });
@@ -283,17 +312,17 @@ async function size([w, h, k = 1]) {
             const s = { left: Math.min(...all.map((x) => x.left)), right: Math.max(...all.map((x) => x.right)), top: Math.min(...all.map((x) => x.top)), bottom: Math.max(...all.map((x) => x.bottom)) };
             const f = b.getBoundingClientRect();
             const px = Math.min(...[inner, ...inner.children].map((x) => parseFloat(getComputedStyle(x).fontSize))) * z;
-            if (px < (innerWidth < 360 ? 10.7 : 13.95) || s.left < f.left + 1 || s.right > f.right - 1 || s.top < f.top - 1 || s.bottom > f.bottom + 1) out.push(`« ${inner.textContent} » ${Math.round(s.right - s.left)}x${Math.round(s.bottom - s.top)} in ${Math.round(f.width)}x${Math.round(f.height)} at ${px.toFixed(1)} px`);
+            if (px < (innerWidth < 360 ? 10.7 : 13.95) || s.left < f.left + 1 || s.right > f.right - 1 || s.top < f.top + 1 || s.bottom > f.bottom - 1) out.push(`« ${inner.textContent} » ${Math.round(s.right - s.left)}x${Math.round(s.bottom - s.top)} in ${Math.round(f.width)}x${Math.round(f.height)} at ${px.toFixed(1)} px (${[s.left - f.left, f.right - s.right, s.top - f.top, f.bottom - s.bottom].map((v) => v.toFixed(1)).join(" ")})`);
           }
         }
         return [...new Set(out)];
-      }, buttons.filter((x) => x.length === count).map((row) => row.map((pieces, i) => (i ? inShort(pieces) : { pieces, long: false }))));
+      }, buttons.filter((x) => x.length === count).map((row) => (w < 1024 ? inPlaces(row).map((_, place, spots) => row[spots.indexOf(place)]) : row)).map((row) => row.map((pieces, i) => (i ? inShort(pieces) : { pieces, long: false }))));
       check(!cut.length, where(`${count} buttons`), ...cut);
     }
   }
   await context.close();
 }
-const all = [...SIZES, [300, 511], [1440, 900], [360, 560, 1.3], [360, 640, 1.3], [390, 664, 1.3]].filter((x) => !process.argv[3] || process.argv[3] === '-' || process.argv[3].split(',').includes(x.join('x')));
+const all = [...SIZES, [300, 511], [1440, 900], [360, 560, 1.3], [360, 640, 1.3], [390, 664, 1.3], [1280, 800, 1.3]].filter((x) => !process.argv[3] || process.argv[3] === '-' || process.argv[3].split(',').includes(x.join('x')));
 // Four at once, each taking the next size as soon as it is free.
 await Promise.all([0, 1, 2, 3].map(async () => {
   for (let x; (x = all.shift()); ) await size(x);

@@ -68,7 +68,7 @@ function home(): Screen {
 }
 
 export function App() {
-  const [settings, setSettings] = useState(() => ({ ...loadSettings(), ...(query.has('table') && { table: knownTable(query.get('table')) }), style: styleCourant().nom, ...(playersAsked && { players: playersAsked, here: false }) }));
+  const [settings, setSettings] = useState(() => ({ ...loadSettings(), ...(query.has('table') && { table: knownTable(query.get('table')) }), style: styleVoulu(), ...(playersAsked && { players: playersAsked, here: false }) }));
   const [screen, setScreen] = useState<Screen>(() => firstScreen(settings));
   /** The table is drawn in several steps while the home screen still answers. A second touch meanwhile opens nothing else. */
   const [opening, openGame] = useTransition();
@@ -89,18 +89,26 @@ export function App() {
   }, [settings.table, style]);
 
   // Another look is downloaded, then everything changes at once: the game and the move being prepared stay as they are.
-  // When it does not come, the look in use stays, and the page says so.
-  const [missing, setMissing] = useState<StyleNom | null>(null);
-  useEffect(() => {
-    const wanted = settings.style;
-    // Back to the look in use, after one that did not come: the message stays.
-    const inUse = wanted === styleCourant().nom;
+  // When it does not come, the look in use stays, and the page says so. At the start too: the one kept on this device
+  // stays the person's choice, for next time, while another is on screen.
+  const [missing, setMissing] = useState<StyleNom | null>(() => (settings.style === styleCourant().nom ? null : settings.style));
+  const [asked, setAsked] = useState<StyleNom | null>(null);
+  const pickStyle = (wanted: StyleNom) => {
+    setAsked(wanted);
     void chargerStyle(wanted).then((there) => {
-      if (there) return inUse ? undefined : setMissing(null);
-      setMissing(wanted);
-      setSettings((x) => (x.style === wanted ? { ...x, style: styleCourant().nom } : x));
+      setAsked((x) => (x === wanted ? null : x));
+      if (styleCourant().nom === wanted) {
+        setSettings((x) => ({ ...x, style: wanted }));
+        setMissing(null);
+      } else if (!there) setMissing(wanted);
     });
-  }, [settings.style]);
+  };
+  // What the screens show and change: the look on the page, or the one on its way, and never the kept one instead.
+  const shown = useMemo(() => ({ ...settings, style: asked ?? style.nom }), [settings, asked, style]);
+  const change = (next: Settings) => {
+    if (next.style !== shown.style) pickStyle(next.style);
+    setSettings((x) => ({ ...next, style: x.style }));
+  };
   useEffect(() => {
     if (!missing) return;
     const gone = setTimeout(() => setMissing(null), 6000);
@@ -140,7 +148,7 @@ export function App() {
       <Dessin html={style.visages()} />
       {screen.at === 'home' && (
         <div inert={rules}>
-          <Accueil back={screen.back} settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} speed={speed} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : play(levelAt, settings.players))} onResume={() => saved && !opening && sit(saved, false)} onRules={() => setRules(true)} />
+          <Accueil back={screen.back} settings={shown} setSettings={change} record={loadRecord()} saved={saved} speed={speed} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : play(levelAt, settings.players))} onResume={() => saved && !opening && sit(saved, false)} onRules={() => setRules(true)} />
         </div>
       )}
       {screen.at !== 'home' && (!screens || screens === 'failed') && (
@@ -152,10 +160,10 @@ export function App() {
         </div>
       )}
       {ready && screen.at === 'game' && screen.game.saved.people && (
-        <ready.Duo key={screen.key} game={screen.game} fresh={screen.fresh} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={showEnd} />
+        <ready.Duo key={screen.key} game={screen.game} fresh={screen.fresh} speed={speed} settings={shown} setSettings={change} onHome={goHome} onEnd={showEnd} />
       )}
       {ready && screen.at === 'game' && !screen.game.saved.people && (
-        <ready.Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answers={screen.answers} speed={speed} settings={settings} setSettings={setSettings} onHome={goHome} onEnd={showEnd} />
+        <ready.Partie key={screen.key} game={screen.game} fresh={screen.fresh} touches={screen.touches} answers={screen.answers} speed={speed} settings={shown} setSettings={change} onHome={goHome} onEnd={showEnd} />
       )}
       {ready && screen.at === 'end' && (
         <ready.Fin

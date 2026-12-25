@@ -61,10 +61,10 @@ export function buttonFaces(p: Position, turn: Turn, view: View, t: Texts, told 
   return faces;
 }
 
-/** The same words in the small frame of a second or third answer: a move in two steps is said shorter, and written tighter (`long`). */
+/** The same words in the small frame of a second or third answer: a move in two steps is said shorter, one step under the other, and written tighter (`long`). */
 export function inShort(drawn: readonly Piece[]): { pieces: Piece[]; long: boolean } {
-  const pieces = drawn.map((x) => (typeof x === 'string' ? x.replace(/, (puis|then) /, ' + ') : x));
-  return { pieces, long: pieces.some((x) => typeof x === 'string' && x.includes(' + ')) };
+  const pieces = drawn.map((x) => (typeof x === 'string' ? x.replace(/, (puis|then) /, '\n+ ') : x));
+  return { pieces, long: pieces.some((x) => typeof x === 'string' && x.includes('\n')) };
 }
 
 /** Three answers on a phone: the widest place, the last one, goes to the longest of the two that follow the first. */

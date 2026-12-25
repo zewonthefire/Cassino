@@ -923,7 +923,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
             <div className={`actions n${Math.max(1, faces.length)}`}>
               {faces.length > 1 ? (
                 faces.map((f, i) => (
-                  <button type="button" key={f.button.key} className={`btn option${i ? '' : ` premiere${f.ready ? '' : ' claire'}`}${i && inShort(f.drawn).long ? ' longue' : ''}`} style={{ transform: forme(spots[i]), width: spots[i].w, height: spots[i].h }} data-rove="valider" data-ajuste aria-label={f.label} onClick={() => void confirm(f)}>
+                  <button type="button" key={f.button.key} className={`btn option${i ? '' : ` premiere${f.ready ? '' : ' claire'}`}${i && inShort(f.drawn).long ? ` longue${spots[i].w < 72 ? ' mince' : ''}` : ''}`} style={{ transform: forme(spots[i]), width: spots[i].w, height: spots[i].h }} data-rove="valider" data-ajuste aria-label={f.label} onClick={() => void confirm(f)}>
                     <Pieces pieces={i ? inShort(f.drawn).pieces : f.drawn} seats={seats} t={t} />
                   </button>
                 ))

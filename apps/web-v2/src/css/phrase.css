@@ -2,6 +2,8 @@
 .jeu {
   .phrase { position: absolute; z-index: 10; text-align: center; pointer-events: none; }
   .phrase p { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: calc(var(--corps) * var(--k, 1)); line-height: 26px; animation: paraitre 100ms linear; }
+  /* In proportion to the letters: the sentence is measured once, then written smaller until it fits. */
+  #root & .phrase .puce { padding-inline: .3em .25em; }
   .phrase .croix { display: inline-grid; place-items: center; width: 1.2em; height: 1.2em; margin-right: .35em; border-radius: .6em; background: var(--papier); color: var(--rouge); vertical-align: middle; }
   .phrase .croix svg { width: .74em; height: .74em; stroke-width: 3.6; }
   /* Too long whatever its wording: two lines, in the same place. */

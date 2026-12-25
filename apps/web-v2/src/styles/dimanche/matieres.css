@@ -37,7 +37,7 @@
   .coin .points svg { width: 13.5px; height: 13.5px; margin: 0; }
   /* In the hand the next card covers the right edge: the star is always under the rank, in sight. */
   .main .coin { z-index: 1; }
-  .main .coin .points { position: absolute; left: 0; top: 40px; margin: 0; flex-direction: row; }
+  .main .coin .points { position: absolute; left: 0; top: calc(4px + 36px * var(--z, 1)); margin: 0; flex-direction: row; }
   .main .grande.fete { top: 46px; margin-left: -29px; }
   .main .grande.basse.fete { top: 39px; margin-left: -19px; }
   /* The small card of the board (class `menue`, `--rang`: the size of its figure, 16 px high on the screen): the same shape,

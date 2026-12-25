@@ -65,12 +65,17 @@
   &.grand :is(.rond, .valider, .option, .bloc .detail)::after { content: ''; position: absolute; inset: -2px; }
   &.grand .bloc .detail::after { inset: -6px; }
   /* Two steps in one button: four lines, whatever the look. */
-  #root & .option.longue { gap: 0; padding: 0 1px; line-height: 1; letter-spacing: -.55px; word-spacing: -2.5px; }
+  #root & .option.longue { white-space: pre-line; gap: 0; padding: 0 1px; line-height: .95; letter-spacing: -.55px; }
   #root &:not(.grand) .option.longue .mini { height: 18px; margin: 0; transform: none; }
   #root &:not(.grand) .option.longue .mini svg { width: 20px; height: 18px; margin: 0 auto; }
   #root &:not(.grand) .option.longue .mini b { font-size: calc(15px / var(--z)); padding: 0; }
   #root & .option.longue .mini { margin: 0; transform: none; }
-  #root & .option.longue .puce { font-size: 1.05em; padding: 1px 5px 0; line-height: 1; }
+  #root &.grand .option.longue .mini { height: 20px; }
+  #root &.grand .option.longue .mini svg { width: 23px; height: 20px; margin: 0 auto; }
+  /* The same height of letters, narrower; more so beside the first answer, 64 px wide on the narrowest phones. */
+  #root & .option.longue > span:first-child { white-space: pre; transform: scaleX(.93); }
+  #root & .option.longue.mince > span:first-child { transform: scaleX(.76); }
+  #root & .option.longue .puce { font-size: 1.05em; padding: 1px 5px 0; line-height: .98; margin-top: 1px; }
   .actions .option.premiere { flex-direction: row; gap: calc(8px * var(--k, 1)); padding: 0 6px; border-radius: var(--rayon-bouton); }
 
   /* The big cry, over the board. */

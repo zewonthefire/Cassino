@@ -232,7 +232,7 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
     }
     // Seven cards on a phone: the fan goes almost to the edges and its cards tighten; each one shows 48 px.
     const plein = !grand && par === 7, place = plein ? W - 10 : dispo, w = Math.min(grand ? 100 : trois ? L(70, 94) : seul ? L(69, 86) : L(68, 81), plein ? place - 6 * 48.5 : 1e3), s = w / CW, pas = Math.min(w + 3, (place - w) / Math.max(1, par - 1)), arc = (n > 7 ? 1.8 : 1) * L(3.5, 5, 3);
-    return Array.from({ length: n }, (_, i) => { const u = par > 1 ? (i - (par - 1) / 2) / ((par - 1) / 2) : 0; return { x: c - w / 2 + (i - (par - 1) / 2) * pas, y: g.mainY + (trois ? L(6, 20, 9) : L(6, 11, 9)) + u * u * arc * 1.6, r: u * arc, s, leve: L(6, 12), serre: pas < (menue(g, s) ? 100 : 81) * s && i < par - 1 }; });
+    return Array.from({ length: n }, (_, i) => { const u = par > 1 ? (i - (par - 1) / 2) / ((par - 1) / 2) : 0; return { x: c - w / 2 + (i - (par - 1) / 2) * pas, y: g.mainY + (trois ? L(6, 20, 9) : L(5, 11, 9)) + u * u * arc * 1.6, r: u * arc, s, leve: L(5, 12), serre: pas < (menue(g, s) ? 100 : 81) * s && i < par - 1 }; });
   };
   // Confirm and the other answers keep 12 px from the cards, the chosen one risen: a finger that misses a card plays nothing.
   const pied = g.mainY - L(13, 14, 19), hv = L(48, 52, 56), yv = pied - hv, vx = c + ew / 2 + L(12, 14, 20);
