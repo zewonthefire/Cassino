@@ -141,7 +141,6 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   const frame = useCadre(root);
   const wide = frame.grand;
   const g = useMemo(() => geometrie(frame.W, frame.H, players, frame.grand, frame.z), [frame, players]);
-  useFit(root);
   const now = useRef({ t, screen, g, style, turn, phase, settings, names, speed });
   now.current = { t, screen, g, style, turn, phase, settings, names, speed };
 
@@ -659,6 +658,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
       setTurn(EMPTY);
       setAside(null);
     });
+    // The button answers in this frame; the cards leave in the next one.
+    await stage.current!.wait(1);
     await tell(before, after);
     if (after.s.done) onEnd(after);
     // The last card of the first deal, then the first one of the second: the turn stays here.
@@ -789,6 +790,8 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
   if (tabNote) tabSeen.current = true;
   const note = newBuild && free ? t.buildNote(s, newBuild, !pass && whyOf(position!, newBuild).risk?.kind !== 'card') : tip && free ? tip.at(-1)! : tabNote;
   const lines = coming ? [t.arriving(names.of(slow), load.pct)] : reply && mine ? reply.lines : composed ? composing(position!, turn, view!, t, names, { help }) : tip && !free ? tip : tip || (resting && traces.length) ? (position!.moves.every((m) => m.type === 'discard') ? t.nothingToTake : t.yourTurn) : say(settings.lang);
+  // The buttons, the note on the board and the names of the tables in the menu: nothing else is measured while the cards fly.
+  useFit(root, [faces.map((f) => f.label + f.strong).join('|'), note, g, style, t, panel, settings.table]);
   // Read aloud: with one opponent, the sentence. With several, nothing while they play, then the whole round at once.
   const roundSaid = () => t.round([...(aside ? [aside(settings.lang)[0]] : []), ...since.map((e) => `${names.of(e.seat)} ${t.did(e.before, e.move, names)[0]}`)]);
   const heard = coming ? t.arriving(names.of(slow), null) : !round || (mine && !resting) || frozen ? [resting ? say(settings.lang)[0] : lines[0], ...(newBuild && note ? [note] : [])].join(' ') : resting ? roundSaid() : phase === 'moving' && aside ? aside(settings.lang)[0] : '';
@@ -897,7 +900,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
             {/* Before the table in the document: what just happened is read before the cards. */}
             <Phrase g={g} lines={lines} t={t} refused={refused} />
-            <Sieges g={g} seats={seats} t={t} acting={s.done ? null : acting} mood={moodOf} pile={pileOf} lastCapturer={s.lastCapturer} stateOf={stateOf} takeable={takeable} traces={shownTraces} ecarts={gains.ecarts} own={!!gains.own} stay={touching} busy={faces.length > 1} onItem={onItem} onOpen={openSeat} />
+            <Sieges g={g} seats={seats} t={t} help={help} acting={s.done ? null : acting} mood={moodOf} pile={pileOf} lastCapturer={s.lastCapturer} stateOf={stateOf} traces={shownTraces} ecarts={gains.ecarts} own={!!gains.own} stay={touching} busy={faces.length > 1} onItem={onItem} onOpen={openSeat} />
 
             <section className="table" style={{ left: g.zone.x, top: g.zone.y, width: g.zone.w, height: g.zone.h }} aria-label={round ? t.tableRound : t.table} onClick={() => phase === 'moving' && stage.current?.hurry()}>
               <div className="repere" style={{ left: -g.zone.x, top: -g.zone.y }}>

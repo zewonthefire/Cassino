@@ -83,7 +83,7 @@
   .main .menue .choix > i { left: auto; } /* in the hand too: on the left it would hide the star or the rank */
   .main .sortie.menue > .pose > .choix { bottom: -6px; } /* its frame stops above the rank of the card pushed down */
   .languette { border-radius: 8px; background: var(--action); box-shadow: inset 0 0 0 1.5px var(--encre); }
-  .bloc .languette, .etui .languette { border-radius: 6px; }
+  .bloc .languette { border-radius: 6px; }
   .menue .languette { left: 17px; top: -14px; width: 50px; height: 32px; border-radius: 11px; box-shadow: inset 0 0 0 2.5px var(--encre); }
   .devant.menue .languette { left: 26px; top: -10px; width: 42px; } /* to the right of the star above */
   .visee > .pose > .cible, .visee > .cible { opacity: 1; border-color: var(--action); box-shadow: 0 0 0 1.8px var(--encre); }

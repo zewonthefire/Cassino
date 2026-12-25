@@ -92,6 +92,11 @@ export class Stage {
     return this.run(this.layer, [{ visibility: 'visible' }, { visibility: 'visible' }], ms, 'linear', 0, 'none');
   }
 
+  /** Until clear(). */
+  hide(el: HTMLElement) {
+    el.style.visibility = 'hidden';
+    this.hidden.push(el);
+  }
   /** A copy of something in the game, ready to fly; the original is hidden until clear(). */
   copy(el: HTMLElement, hide = true): Copy {
     const c = el.cloneNode(true) as HTMLElement;
@@ -100,12 +105,10 @@ export class Stage {
     for (const x of c.querySelectorAll<HTMLElement>('.pose')) x.style.transform = '';
     c.setAttribute('aria-hidden', 'true');
     c.tabIndex = -1;
+    c.style.visibility = '';
     c.classList.add('vol-copie');
     this.layer.appendChild(c);
-    if (hide) {
-      el.style.visibility = 'hidden';
-      this.hidden.push(el);
-    }
+    if (hide) this.hide(el);
     const now = etatDe(el);
     c.style.transform = pose(now);
     return { el: c, now };
@@ -429,6 +432,9 @@ export async function tellDeal(stage: Stage, { root, g, fists, again }: DealScen
   const hand = [...root.querySelectorAll<HTMLElement>('[data-hand]')];
   if (!hand.length) return;
   if (stage.still) return void (await Promise.all(hand.map((el, i) => stage.run(el, [{ opacity: 0 }, { opacity: 1 }], 260, 'linear', i * 45, 'backwards'))));
+  // The table appears first, with an empty hand; the deal is prepared just after.
+  for (const el of hand) stage.hide(el);
+  await stage.wait(1);
   const pack: Etat = { x: g.c - (CW * 0.69) / 2, y: (again ? g.prises.moi.y : g.zone.y + g.zone.h / 2) - (CH * 0.69) / 2, s: 0.69, r: 0 };
   const back = (at: Etat) => {
     const c = stage.card('A♠', at, { back: true });

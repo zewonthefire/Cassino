@@ -76,11 +76,11 @@ export function watchTextSize(): void {
   window.addEventListener('resize', read);
 }
 
-/** After every change on the page, and once the typeface is there. */
-export function useFit(root: RefObject<HTMLElement | null>): void {
+/** After every change on the page, or of `what` when it names all that these labels depend on, and once the typeface is there. */
+export function useFit(root: RefObject<HTMLElement | null>, what?: readonly unknown[]): void {
   useLayoutEffect(() => {
     if (root.current) fitLabels(root.current);
-  });
+  }, what);
   useEffect(() => {
     const again = () => root.current && fitLabels(root.current);
     document.fonts.addEventListener('loadingdone', again);

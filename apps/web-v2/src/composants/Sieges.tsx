@@ -73,7 +73,8 @@ const Buste = memo(function Buste({ g, seat, guest, mood, dim, on, label, onOpen
 });
 
 /** A name, and the same one lit when it is their turn. It never leaves the screen, whatever its length. */
-function Nom({ g, place, name, lit, on }: { g: Geometrie; place: Place; name: string; /** Lit: what it says then. */ lit: string; on: boolean }) {
+function Nom({ g, place, name, lit, on, help }: { g: Geometrie; place: Place; name: string; /** Lit: what it says then. */ lit: string; on: boolean; /** The lamp has its word beside it. */ help: boolean }) {
+  const style = useStyle();
   const p = g.noms[place];
   const box = useRef<HTMLDivElement>(null);
   const right = 'droite' in p ? p.droite : null;
@@ -96,7 +97,7 @@ function Nom({ g, place, name, lit, on }: { g: Geometrie; place: Place; name: st
     const lamp = place === 'face' && !g.grand ? el.closest('.jeu')!.querySelector<HTMLElement>('.nom-lampe') : null;
     const beside = lamp && y + wide.offsetHeight > Number(lamp.dataset.haut) && y < Number(lamp.dataset.haut) + lamp.offsetHeight;
     el.style.left = `${Math.max(half, Math.min((p as { x: number }).x, (beside ? Number(lamp.dataset.bord) - 2 : g.W) - half))}px`;
-  });
+  }, [g, place, right, name, lit, help, style]);
   return (
     <div data-nom={place} className={`nom${right === null ? '' : ' cale'}${on ? ' vif' : ''}`} ref={box} style={right === null ? undefined : { right: g.W - right }} aria-hidden="true">
       <span>{name}</span>
@@ -113,15 +114,13 @@ export interface EtuiProps {
   camp: Camp;
   view: PileView;
   state: ItemState;
-  /** With help: its top card can be taken now. */
-  takeable: boolean;
   label: string;
   /** Somebody else's: it can be stolen from. The person's own opens their sheet, as a face does. */
   onItem?: (key: string) => void;
   onOpen?: (seat: number) => void;
 }
 /** The case of what somebody won: its back, the pile half slipped in, its front with the count. */
-export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top, count }, state, takeable, label, onItem, onOpen }: EtuiProps) {
+export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top, count }, state, label, onItem, onOpen }: EtuiProps) {
   const { etuiDos, etuiDevant, recto, PAQUET } = useStyle();
   const e = g.etuis[place];
   const size = { width: g.etui.w, height: g.etui.h };
@@ -147,7 +146,7 @@ export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top,
       </div>
       {onItem && top !== undefined ? (
         <button type="button" className={`etui dessus de-${cle}${state === 'possible' ? ' possible' : ''}`} style={at(e, size)} data-etui={seat} data-item={`P:${top}`} data-rove="tas" aria-label={label} onClick={() => onItem(`P:${top}`)}>
-          <span className={`languette${takeable ? ' active' : ''}`} />
+          {/* No yellow tab on a card to steal: it is offered once a card of the hand is chosen. */}
           {front}
           <Marques possible={state === 'possible'} chosen={state === 'done'} />
         </button>
@@ -168,6 +167,8 @@ export const Etui = memo(function Etui({ g, place, seat, cle, camp, view: { top,
 function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: Geometrie; place: Exclude<Place, 'moi'>; /** The same one played twice: the first line or the second, beside their face. */ line?: number; rank: string; latest: boolean; pieces: Piece[]; seats: Table; seat: number; t: Texts }) {
   const p: PlaceTrace = line === undefined ? g.traces[place] : { ...g.tracesDeux[line], large: g.tracesDeux[line].droite - 2 };
   const box = useRef<HTMLDivElement>(null);
+  const style = useStyle();
+  const written = JSON.stringify(pieces);
   // Left and right, each has half of the screen: the letters shrink down to 14 px, then the line tightens.
   useLayoutEffect(() => {
     const el = box.current!;
@@ -190,7 +191,8 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
     const w = el.offsetWidth;
     const x = p.x ?? (p.milieu !== undefined ? Math.min(p.milieu - (w - 8) / 2, p.max! - w) : Math.max(g.L(6, 10), p.droite! - w));
     el.style.transform = forme({ x, y: p.y });
-  });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g, place, line, rank, latest, written, t, style]);
   return (
     <div className={`trace de-${cleDe(seats, seat)}${latest ? ' derniere' : ''}`} data-trace={place} ref={box} style={{ height: g.L(24, 26, 31) }} aria-hidden="true">
       {rank && <i>{rank}</i>}
@@ -253,13 +255,13 @@ export interface SiegesProps {
   g: Geometrie;
   seats: Table;
   t: Texts;
+  help: boolean;
   /** Whose move it is, or nobody's: the light, the name, and the others in the half-light. */
   acting: number | null;
   mood: (seat: number) => Mood;
   pile: (seat: number) => PileView;
   lastCapturer: number;
   stateOf: (key: string) => ItemState;
-  takeable: (key: string) => boolean;
   /** The moves since the person's last one, in the order they were played. */
   traces: Trace[];
   /** The person is composing: only what took something from them, and has no room on their row, is still told. */
@@ -274,7 +276,7 @@ export interface SiegesProps {
   onOpen: (seat: number) => void;
 }
 
-export function Sieges({ g, seats, t, acting, mood, pile, lastCapturer, stateOf, takeable, traces, stay, ecarts, own, busy, onItem, onOpen }: SiegesProps) {
+export function Sieges({ g, seats, t, help, acting, mood, pile, lastCapturer, stateOf, traces, stay, ecarts, own, busy, onItem, onOpen }: SiegesProps) {
   const { me, players, guests } = seats;
   const place = (seat: number) => placeOf(seat, me, players);
   const twice = traces.length > 1 && traces.every((x) => x.seat === traces[0].seat);
@@ -289,8 +291,8 @@ export function Sieges({ g, seats, t, acting, mood, pile, lastCapturer, stateOf,
         return (
           <section key={seat} className={guest ? 'assis' : 'toi'} aria-label={name}>
             {guest && <Buste g={g} seat={seat} guest={guest} mood={mood(seat)} dim={acting === null || acting === seat ? 0 : acting === me ? 0.5 : 1} on={acting === seat} label={t.about(name)} onOpen={onOpen} />}
-            {!(busy && !guest) && <Nom g={g} place={place(seat)} name={name} lit={guest ? name : t.yourTurnShort} on={acting === seat} />}
-            <Etui g={g} place={place(seat)} seat={seat} cle={cleDe(seats, seat)} camp={campDe(seats, seat)} view={view} state={state} takeable={takeable(key)} label={guest ? t.says(t.theirPile(name), what) : `${t.says(t.yourPile, what)}. ${t.about(null)}`} onItem={guest ? onItem : undefined} onOpen={guest ? undefined : onOpen} />
+            {!(busy && !guest) && <Nom g={g} place={place(seat)} name={name} lit={guest ? name : t.yourTurnShort} on={acting === seat} help={help} />}
+            <Etui g={g} place={place(seat)} seat={seat} cle={cleDe(seats, seat)} camp={campDe(seats, seat)} view={view} state={state} label={guest ? t.says(t.theirPile(name), what) : `${t.says(t.yourPile, what)}. ${t.about(null)}`} onItem={guest ? onItem : undefined} onOpen={guest ? undefined : onOpen} />
           </section>
         );
       })}

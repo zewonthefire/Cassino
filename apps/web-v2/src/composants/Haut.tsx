@@ -57,8 +57,11 @@ export interface HautProps {
 }
 
 export function Haut({ g, t, help, mine, hinted, lean, scores, points, own, onMenu, onHint }: HautProps) {
-  const { LAMPE, jeton, etoiles } = useStyle();
+  const style = useStyle();
+  const { LAMPE, jeton, etoiles } = style;
+  const names = scores.map((x) => x.name).join('/');
   const row = useRef<HTMLDivElement>(null);
+  const at = useRef<number[]>([]);
   const label = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = label.current;
@@ -73,27 +76,30 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, own, onMe
     const top = y - g.L(4, 2) - 32 * (agrandi() - 1);
     Object.assign(el.dataset, { bord: `${x}`, haut: `${top}` });
     el.style.transform = forme({ x, y: top });
-  });
+  }, [g, t, help, style]);
   // A long name moves the next token away: two names never cover each other. They share a size: the one that lets the last
   // of them stop before the head across, or before the word under the lamp.
   useLayoutEffect(() => {
     const all = [...row.current!.querySelectorAll<HTMLElement>('.jeton')];
-    const names = all.map((el) => el.querySelector<HTMLElement>('.qui')!);
+    const words = all.map((el) => el.querySelector<HTMLElement>('.qui')!);
     const end = Math.min(g.scores.max, g.grand || !label.current ? g.W : Number(label.current.dataset.bord) - 2);
-    const at: number[] = [];
+    const x: number[] = (at.current = []);
     const spread = () => {
-      names.forEach((name, i) => (at[i] = i ? at[i - 1] + Math.max(g.scores.pas, (names[i - 1].offsetWidth + name.offsetWidth) / 2 + 3) : g.scores.x));
-      return at[at.length - 1] + 24 + names[names.length - 1].offsetWidth / 2 <= end;
+      words.forEach((name, i) => (x[i] = i ? x[i - 1] + Math.max(g.scores.pas, (words[i - 1].offsetWidth + name.offsetWidth) / 2 + 3) : g.scores.x));
+      return x[x.length - 1] + 24 + words[words.length - 1].offsetWidth / 2 <= end;
     };
     tenir(row.current!, g.n === 2 ? g.L(14, 14, 18) : g.L(15, 15, 18), g.petit, spread);
     spread();
-    all.forEach((el, i) => {
-      const x = at[i];
+  }, [g, t, help, style, names]);
+  // Points gained replace a token by a new one, that beats: same place.
+  useLayoutEffect(() => {
+    row.current!.querySelectorAll<HTMLElement>('.jeton').forEach((el, i) => {
+      const x = at.current[i];
       el.style.transform = forme({ x, y: g.scores.y });
       const gain = row.current!.querySelector<HTMLElement>(`[data-gain="${el.dataset.jeton}"]`);
       if (gain) Object.assign(gain.style, g.scores.court ? { left: `${x + 28}px`, top: `${g.scores.y - 1}px` } : { left: `${x - 2}px`, top: `${g.scores.y + g.scores.gain}px` });
     });
-  });
+  }, [g, t, help, style, names, points]);
   return (
     <header>
       <button type="button" className="rond menu" style={{ transform: forme(g.menu) }} onClick={onMenu} aria-label={t.menu}>

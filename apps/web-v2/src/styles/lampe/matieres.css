@@ -51,7 +51,7 @@
   .etui > .cible, .etui > .choix { border-width: 4px; border-radius: 14px; }
   .bloc .choix > i, .etui .choix > i { border-width: 2px; }
   .languette { border-radius: 9px; background: var(--action); box-shadow: inset 0 0 0 1.5px var(--encre); }
-  .bloc .languette, .etui .languette { border-radius: 7px; }
+  .bloc .languette { border-radius: 7px; }
   .menue .languette { border-radius: 13px; }
   .menue > .pose > :is(.cible, .choix) { border-width: 8px; }
   .menue .choix > i { border-width: 5px; }
@@ -130,6 +130,8 @@
     .points-bulle { fill: var(--encre); }
     .trait-bulle { fill: none; stroke: var(--encre); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
     .lampe::before { background: radial-gradient(closest-side, rgba(255, 206, 120, .5), rgba(255, 190, 100, 0)); }
+    .lampe.vive::before { left: -42%; right: -80%; height: 200%; background: radial-gradient(closest-side, rgba(255, 214, 140, .8), rgba(255, 190, 100, 0)); }
+    .lampe.coupee svg { opacity: .55; }
     .nom-lampe { padding: 0 6px; border-radius: 8px; background: var(--etiquette); color: var(--sur-etiquette); font: var(--gras) var(--petit)/1.2 var(--police); }
     .bulle { padding: 5px 12px 6px; border-radius: 15px; background: var(--papier); color: var(--encre); font: var(--gras) 16px/20px var(--police); box-shadow: var(--ombre-levee); }
     .bulle.gauche::after { left: -12px; top: 9px; border-right-color: var(--papier); }

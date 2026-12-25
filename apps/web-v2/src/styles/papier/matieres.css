@@ -70,7 +70,6 @@
   .etui > .cible, .etui > .choix { border-radius: 12px; border-width: 4px; }
   .bloc .choix > i, .etui .choix > i { border-width: 2px; }
   .languette { border-radius: 5px; background: var(--action); box-shadow: inset 0 0 0 1.5px var(--encre); }
-  .etui .languette { border-radius: 4px; }
   .menue .languette { border-radius: 7px; box-shadow: inset 0 0 0 3px var(--encre); }
   .devant.menue .languette { left: 26px; top: -10px; width: 42px; } /* to the right of the star above */
   .visee > .pose > .cible, .visee > .cible { opacity: 1; border-style: solid; }

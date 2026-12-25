@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useTransition } from 'react';
 import type { Move } from '@kassino/engine';
 import { Accueil } from './composants/Accueil.tsx';
 import { Dessin, Icon } from './composants/dessins.tsx';
@@ -70,6 +70,8 @@ function home(): Screen {
 export function App() {
   const [settings, setSettings] = useState(() => ({ ...loadSettings(), ...(query.has('table') && { table: knownTable(query.get('table')) }), style: styleCourant().nom, ...(playersAsked && { players: playersAsked, here: false }) }));
   const [screen, setScreen] = useState<Screen>(() => firstScreen(settings));
+  /** The table is drawn in several steps while the home screen still answers. A second touch meanwhile opens nothing else. */
+  const [opening, openGame] = useTransition();
   const [rules, setRules] = useState(false);
   const screens = useScreens();
   const style = useStyle();
@@ -112,11 +114,13 @@ export function App() {
   // Another tab played on: the home screen shows the game as it is now.
   useEffect(() => onOtherTab(null, () => setScreen((x) => (x.at === 'home' ? home() : x))), []);
   const levelAt = (p: Place) => levelOf(settings, p);
+  const sit = (game: Game, fresh: boolean) => openGame(() => setScreen({ at: 'game', key: Date.now(), game, fresh }));
   // Kept from the deal: whoever closes before their first move finds the same hand again.
   const deal = (game: Game) => {
+    if (opening) return;
     saveGame(game.saved);
     if (game.saved.players === 2) saveOpener(modeOf(game.saved), openerOf(game.saved));
-    setScreen({ at: 'game', key: Date.now(), game, fresh: true });
+    sit(game, true);
   };
   const play = (level: string | ((p: Place) => string), players: Players, seat?: number) => deal(newGame({ level, players, preset: settings.preset, seed, seat: players === 2 ? seatAfter(loadOpener('2')) : seat }));
   // A network takes seconds to load on a slow line: it starts as soon as the character sits down.
@@ -136,7 +140,7 @@ export function App() {
       <Dessin html={style.visages()} />
       {screen.at === 'home' && (
         <div inert={rules}>
-          <Accueil back={screen.back} settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : play(levelAt, settings.players))} onResume={() => saved && setScreen({ at: 'game', key: Date.now(), game: saved, fresh: false })} onRules={() => setRules(true)} />
+          <Accueil back={screen.back} settings={settings} setSettings={setSettings} record={loadRecord()} saved={saved} onPlay={() => (settings.here ? playHere(settings.people.map((name, i) => ({ n: (i + 1) as 1 | 2, name: name.trim(), ...(settings.heads[i] && { head: settings.heads[i] }) }))) : play(levelAt, settings.players))} onResume={() => saved && !opening && sit(saved, false)} onRules={() => setRules(true)} />
         </div>
       )}
       {screen.at !== 'home' && (!screens || screens === 'failed') && (
