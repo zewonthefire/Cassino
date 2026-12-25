@@ -6,10 +6,10 @@
   /* The room and the table */
   --piece: #2B1624; /* behind everything */
   --piece-haut: #4A2B40; --piece-milieu: #38202F; /* the wall, from top to bottom */
-  --table: #6B2439; --table-bas: #4B1627; /* the cloth; darker under the sentence and the hand */
+  --table: #5C1E31; --table-bas: #43131F; /* the cloth; darker under the sentence and the hand */
   --table-tranche: #4B1B2B; --table-motif: #FFD9C2; --table-lisere: #F2B8A0;
   /* The play area: always there, even empty */
-  --zone-clair: #80503A; --zone: #693E2D; --zone-sombre: #553024; /* its ground, from the middle to the edges */
+  --zone-clair: #91604A; --zone: #7D4E3A; --zone-sombre: #6C4231; /* its ground, from the middle to the edges; lighter than the table for every eye */
   --zone-bord-haut: #F3CFA6; --zone-bord-bas: #DDA978; --zone-bord-tranche: #9A6A45; /* its rim: 3:1 at least on both sides */
   --zone-trait: #2B0F1C;
   /* The card */
@@ -45,13 +45,13 @@
 /* The two other tables: these variables change, and the material in table.ts; places and cards stay the same. */
 [data-style='lampe'][data-table='vert'], [data-style='lampe'] [data-table='vert'] { /* mahogany, felt, brass */
   --piece: #17211F; --piece-haut: #2C403C; --piece-milieu: #202F2C; --penombre: rgba(24, 42, 38, .5); --penombre-bord: rgba(24, 42, 38, 0);
-  --table: #5C2C1D; --table-bas: #3E1B11; --table-tranche: #2E130B; --table-motif: #FFC79A; --table-lisere: #E8BE74;
-  --zone-clair: #2C7354; --zone: #1F5B42; --zone-sombre: #174734; --zone-bord-haut: #F0D08E; --zone-bord-bas: #CFA257; --zone-bord-tranche: #8A6530; --zone-trait: #0B2419;
+  --table: #4F2518; --table-bas: #381810; --table-tranche: #2E130B; --table-motif: #FFC79A; --table-lisere: #E8BE74;
+  --zone-clair: #2E7758; --zone: #23634A; --zone-sombre: #1D573F; --zone-bord-haut: #F0D08E; --zone-bord-bas: #CFA257; --zone-bord-tranche: #8A6530; --zone-trait: #0B2419;
   --eteint: #33160E; --eteint-texte: #EFD3BE; --points-fond: #2B2019; --doux: #EFD3BE; --sur-piece-doux: #EFD3BE;
 }
 [data-style='lampe'][data-table='ancienne'], [data-style='lampe'] [data-table='ancienne'] { /* old planks, blue canvas, a glass and an ashtray */
   --piece: #1F1510; --piece-haut: #46332A; --piece-milieu: #33241C; --penombre: rgba(45, 31, 24, .5); --penombre-bord: rgba(45, 31, 24, 0);
-  --table: #75502F; --table-bas: #42291A; --table-tranche: #342012; --table-motif: #FFDDB0; --table-lisere: #F0CFA0;
-  --zone-clair: #3F6470; --zone: #2F4E5A; --zone-sombre: #243F4A; --zone-bord-haut: #EFDDBD; --zone-bord-bas: #CDB490; --zone-bord-tranche: #87704F; --zone-trait: #0F2028;
+  --table: #54361E; --table-bas: #372215; --table-tranche: #342012; --table-motif: #FFDDB0; --table-lisere: #F0CFA0;
+  --zone-clair: #4B7381; --zone: #3F6471; --zone-sombre: #385B69; --zone-bord-haut: #EFDDBD; --zone-bord-bas: #CDB490; --zone-bord-tranche: #87704F; --zone-trait: #0F2028;
   --eteint: #342013; --eteint-texte: #EED8C2; --points-fond: #33241C; --doux: #EED8C2; --sur-piece-doux: #EED8C2;
 }

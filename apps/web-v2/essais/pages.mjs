@@ -70,6 +70,15 @@ function measure() {
     if (b.width < 47.9 || b.height < 47.9) out.push(`${Math.round(b.width)}x${Math.round(b.height)} to touch: ${words(e)}`);
     if (b.left < -0.5 || b.right > W + 0.5) out.push(`out of the window: ${words(e)}`);
   }
+  // A small card in a sentence shows its edges: another ground than the one it lies on, or a line around it.
+  for (const e of root.querySelectorAll('.puce')) {
+    if (!e.checkVisibility({ visibilityProperty: true })) continue;
+    const ground = (x) => getComputedStyle(x).backgroundColor.match(/[\d.]+/g).map(Number);
+    let under = e.parentElement;
+    while (under !== root && ground(under)[3] === 0) under = under.parentElement;
+    const [a, b] = [ground(e), ground(under)];
+    if (getComputedStyle(e).boxShadow === 'none' && b[3] !== 0 && [0, 1, 2].every((i) => Math.abs(a[i] - b[i]) < 12)) out.push(`no edge around ${words(e)} in ${under.className || under.tagName}`);
+  }
   // Somebody speaks beside their face, not over one.
   for (const e of root.querySelectorAll('.scene .bulle'))
     for (const f of root.querySelectorAll('.scene .corps')) {
