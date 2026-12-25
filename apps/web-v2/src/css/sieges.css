@@ -6,7 +6,9 @@
   .corps { position: absolute; inset: 0; }
   .miroir { transform: scaleX(-1); }
   .siege .ombre { position: absolute; left: -4%; right: -4%; bottom: -27%; height: 52%; }
-  .siege .calme, .siege .humeur { transition: opacity var(--d-vite) linear; }
+  /* One face comes over the other, which leaves once it is hidden: nobody turns to glass between the two. */
+  .siege .humeur { transition: opacity var(--d-vite) linear; }
+  .siege.emu .calme { transition: opacity 0s linear var(--d-vite); }
   .siege .humeur, .paupiere { opacity: 0; }
   .siege .calme, .siege .humeur { position: absolute; inset: 0; }
   .siege.emu .calme { opacity: 0; }
@@ -45,7 +47,7 @@
   .etui > .cible, .etui > .choix { inset: -3px -5px -7px; }
   .etui .choix > i { right: -10px; top: -10px; width: 26px; height: 26px; }
   /* « +3 », « −1 »: jumps on the case, then goes; the trace takes over. */
-  .plus { position: absolute; z-index: 11; white-space: nowrap; pointer-events: none; animation: saute 1.26s both; }
+  .plus { position: absolute; z-index: 11; display: flex; align-items: center; gap: 4px; white-space: nowrap; pointer-events: none; animation: saute 1.26s both; }
   .plus.sien { animation-duration: calc(720ms * var(--rythme)); }
 
   /* Each one's move since your last turn, beside them: its rank, a few words, a card. The latest one is light. */
@@ -73,6 +75,7 @@
   .jeton .points svg { width: 12px; height: 12px; }
   .jeton .qui { display: block; width: max-content; margin: 1px 0 0 50%; transform: translateX(-50%); }
   .gain { position: absolute; z-index: 11; left: 0; top: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap; pointer-events: none; animation: saute 1.5s both; }
+  .gain.court { gap: 1px; }
   .gain.sien { animation-duration: calc(900ms * var(--rythme)); }
   .jeton.bat { animation: bat 100ms 90ms linear; }
 

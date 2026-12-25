@@ -226,6 +226,9 @@ export function sideOf(s: State, seat: number, alone = false): { cards: number; 
   return { cards: pile.length, spades: pile.reduce((n, c) => n + SPADE[c], 0), scoring, points: scoring.reduce((n, c) => n + POINTS[c], 0) };
 }
 
+/** Three players: nothing for the most cards nor the most spades, seven points to share. Pagat counts them. */
+export const cardsOnly = (s: State): boolean => s.hands.length === 3 && !s.rules.threeWayMajorities;
+
 /** The seats that play against the person. */
 export const rivals = (g: Game): number[] => opponentsOf(g.s, g.saved.seat);
 /** A person made at least one move: before that there is nothing to come back to. */

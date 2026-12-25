@@ -1,7 +1,7 @@
 // The six players from the waist up, cut out of overlapping sheets, with the cream paper left around them. Drawn for
 // Cassino 40. Everybody faces us and nobody is ever mirrored: the light always comes from the top left.
 // Drawn in a 100 x 124 frame, head near y = 50; `perso` places it in the common 120 x 112.
-import type { Cle, Humeur } from '../contrat.ts';
+import { eventail, type Cle, type Humeur } from '../contrat.ts';
 import { melange } from './feuille.ts';
 
 const PAPIER = '#FFF6E8', TRAIT = '#4A1F38';
@@ -41,9 +41,9 @@ const PERSOS: Record<string, readonly [string, string]> = {
 const PEAUX: Record<string, string> = { bis: '#E3E2EA', ter: '#F79A84', 'malice-ter': '#9CD0E2' };
 const peauDe = (cle: Cle) => PEAUX[cle] ?? PEAUX[cle.split('-')[1]] ?? PERSOS[cle.split('-')[0]][0];
 /** A fan of cards in hand, seen from the back. */
-function eventail(cx: number, cy: number) {
+function cartes(n: number, cx: number, cy: number) {
   let g = '';
-  for (let i = 0; i < 5; i++) g += `<g transform="rotate(${(i - 2) * 15} ${cx} ${cy + 26})"><rect x="${cx - 9.5}" y="${cy - 15}" width="19" height="29" rx="3" fill="#A07A70" transform="translate(.5 .9)"/><rect x="${cx - 9.5}" y="${cy - 15}" width="19" height="29" rx="3" fill="${PAPIER}"/><rect x="${cx - 7.6}" y="${cy - 13}" width="15.2" height="25" rx="1.8" fill="#5C3A6B"/><path d="M${cx} ${cy - 11}l4 10-4 10-4-10z" fill="#8D7098"/></g>`;
+  for (const a of eventail(n, 15)) g += `<g transform="rotate(${a} ${cx} ${cy + 26})"><rect x="${cx - 9.5}" y="${cy - 15}" width="19" height="29" rx="3" fill="#A07A70" transform="translate(.5 .9)"/><rect x="${cx - 9.5}" y="${cy - 15}" width="19" height="29" rx="3" fill="${PAPIER}"/><rect x="${cx - 7.6}" y="${cy - 13}" width="15.2" height="25" rx="1.8" fill="#5C3A6B"/><path d="M${cx} ${cy - 11}l4 10-4 10-4-10z" fill="#8D7098"/></g>`;
   return g;
 }
 /** Virgule's head is narrow: a little larger, around the chin. */
@@ -180,9 +180,9 @@ export const portrait = (cle: Cle) => `<svg viewBox="8 8 84 84" style="${tons(pe
 const buste120 = (cl: string, cle: Cle, d: string) => `<svg class="${cl}" viewBox="${cadre(cle)[0]} ${cadre(cle)[1]} 120 112" style="${tons(peauDe(cle))}" aria-hidden="true">${d}</svg>`;
 const mains = (cle: Cle) => `<use href="#p-mains-${cle.split('-')[0]}" transform="translate(0 ${-cadre(cle)[2]})"/>`;
 /** Their hands and their cards, apart: the fan only comes with the deal. */
-export function poing(cle: Cle) {
+export function poing(cle: Cle, n = 5) {
   const c = connu(cle);
-  return buste120('poing', c, `<g transform="translate(0 ${-cadre(c)[2]})">${eventail(50, 101)}</g>${mains(c)}`);
+  return buste120('poing', c, `<g transform="translate(0 ${-cadre(c)[2]})">${cartes(n, 50, 101)}</g>${mains(c)}`);
 }
 /** A mood only draws the features again. */
 export function perso(cle: Cle, humeur: Humeur) {

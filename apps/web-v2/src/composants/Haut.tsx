@@ -18,7 +18,7 @@ export interface Score {
   /** The seats it counts for. */
   seats: number[];
 }
-/** Points that just changed side: "+2" on one token, "−1" on another. */
+/** Points that just changed side: "★ +2" on one token, "★ −1" on another. */
 export interface Points {
   key: string;
   n: number;
@@ -68,7 +68,7 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, own, onMe
       const x = at.current[i];
       el.style.transform = forme({ x, y: g.scores.y });
       const gain = row.current!.querySelector<HTMLElement>(`[data-gain="${el.dataset.jeton}"]`);
-      if (gain) Object.assign(gain.style, g.scores.court ? { left: `${x + 28}px`, top: `${g.scores.y - 1}px` } : { left: `${x - 2}px`, top: `${g.scores.y + g.scores.gain}px` });
+      if (gain) Object.assign(gain.style, g.scores.court ? { left: `${x + 32}px`, top: `${g.scores.y - 1}px` } : { left: `${x - 2}px`, top: `${g.scores.y + g.scores.gain}px` });
     });
   useLayoutEffect(() => {
     const el = label.current;
@@ -127,9 +127,9 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, own, onMe
         ))}
         {points.map((x) => (
           <span key={x.id + x.key} className={`gain${own ? '' : ' sien'}${g.scores.court ? ' court' : ''}`} data-gain={x.key} aria-hidden="true">
+            <Dessin html={etoiles(1)} />
             {x.n > 0 ? '+' : '−'}
             {Math.abs(x.n)}
-            {!g.scores.court && <Dessin html={etoiles(1)} />}
           </span>
         ))}
       </div>

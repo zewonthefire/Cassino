@@ -903,7 +903,7 @@ export function Partie({ game, fresh, speed, settings, setSettings, touches, ans
 
             {/* Before the table in the document: what just happened is read before the cards. */}
             <Phrase g={g} lines={lines} t={t} refused={refused} />
-            <Sieges g={g} seats={seats} t={t} help={help} acting={s.done ? null : acting} mood={moodOf} pile={pileOf} lastCapturer={s.lastCapturer} stateOf={stateOf} traces={shownTraces} ecarts={gains.ecarts} own={!!gains.own} stay={touching} busy={faces.length > 1} onItem={onItem} onOpen={openSeat} />
+            <Sieges g={g} seats={seats} t={t} help={help} acting={s.done ? null : acting} mood={moodOf} pile={pileOf} inHand={(seat) => s.hands[seat].length} lastCapturer={s.lastCapturer} stateOf={stateOf} traces={shownTraces} ecarts={gains.ecarts} own={!!gains.own} stay={touching} busy={faces.length > 1} onItem={onItem} onOpen={openSeat} />
 
             <section className="table" style={{ left: g.zone.x, top: g.zone.y, width: g.zone.w, height: g.zone.h }} aria-label={round ? t.tableRound : t.table} onClick={() => phase === 'moving' && stage.current?.hurry()}>
               <div className="repere" style={{ left: -g.zone.x, top: -g.zone.y }}>

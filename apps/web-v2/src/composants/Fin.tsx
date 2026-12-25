@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFit } from '../jeu/ajuster.ts';
 import { personAt, placeOf, seatAt, tableOf } from '../jeu/convives.ts';
 import { forgetGame, modeOf, recordKey, type Record2 } from '../jeu/memoire.ts';
-import { justAfter, resultOf, rivals, roundOf, type Game } from '../jeu/partie.ts';
+import { cardsOnly, justAfter, resultOf, rivals, roundOf, type Game } from '../jeu/partie.ts';
 import { linesOf, personaOf, type Mood } from '../jeu/personnages.ts';
 import { useLayer } from '../jeu/retour.ts';
 import { play } from '../jeu/son.ts';
@@ -183,7 +183,7 @@ export function Fin({ g: ended, t, table, speed, record, onAgain, onHome }: Prop
             <thead>
               <tr>
                 {tokens.flatMap((x, i) => [
-                  ...((players === 3 ? i === 0 : i === 1) ? [<td key="label" />] : []),
+                  ...((players === 3 ? i === 0 : i === 1) ? [<td key="label" className="en-jeu">{players === 3 && cardsOnly(g.s) && t.outOf}</td>] : []),
                   <th scope="col" key={x.key}>
                     <span className={`jeton de-${x.cle}`}>
                       <Dessin html={jeton(x.camp)} />

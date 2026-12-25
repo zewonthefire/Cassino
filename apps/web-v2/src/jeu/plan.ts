@@ -175,7 +175,7 @@ export function geometrie(W: number, H: number, n = 4, grand = false, loupe = 1)
   const nx = grand ? gx0 + B / 2 : L(26, 42);
   g.noms = { gauche: { x: nx, y: coteY - L(17, 19, 22) }, droite: { x: grand ? W - nx : W - L(38, 43), y: coteY - L(17, 18, 22) }, face: { x: g.etuis.face.x + ew / 2, y: g.etuis.face.y - L(17, 18, 21) }, moi: { droite: g.etuis.moi.x - L(5, 5, 9), y: moiY + eh - L(25, 28, 28) } };
   // The trace of the last move: against each one's case, and in front of whoever sits across, like a sign.
-  g.traces = { gauche: { x: ex - L(21, 27), large: c - ex + L(21, 27), y: basCote - L(24, 31) }, droite: { droite: W - ex + L(21, 27), large: c - ex + L(21, 27) - 11, y: basCote - L(24, 31) }, face: { milieu: cf, max: g.etuis.face.x - 3, y: hautV + Bh - L(24, 7, 14) } };
+  g.traces = { gauche: { x: ex - L(21, 27), large: c - ex + L(21, 27) - 2, y: basCote - L(24, 31) }, droite: { droite: W - ex + L(21, 27), large: c - ex + L(21, 27) - 12, y: basCote - L(24, 31) }, face: { milieu: cf, max: g.etuis.face.x - 3, y: hautV + Bh - L(24, 7, 14) } };
   // Two players, a new deal: the same one plays twice in a row. The two moves are written one under the other beside them, never on their face.
   g.tracesDeux = [0, 1].map((i) => ({ droite: cf - B / 2 + L(16, 20, -10), y: hautV + L(58, 84, 60) + i * L(26, 30, 38) }));
   if (grand) { g.traces.gauche = { milieu: (gx0 + zx - 14) / 2, max: zx - 14, y: coteY + Bh + 14 }; g.traces.droite = { milieu: W - (gx0 + zx - 14) / 2, max: W - gx0, y: coteY + Bh + 14 }; }

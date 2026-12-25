@@ -54,8 +54,8 @@ export interface Style {
 
   // bustes.ts, in a 120 x 112 frame
   perso(cle: Cle, humeur: Humeur): string;
-  /** The hand and its cards, apart from the bust. */
-  poing(cle: Cle): string;
+  /** The hand and its cards, apart from the bust: `n` cards seen from the back, five at most, or the hand alone. */
+  poing(cle: Cle, n?: number): string;
   /** Where they look, so that everybody faces the table, and where their hand is. */
   buste(cle: Cle): { regard: 'face' | 'gauche' | 'droite'; poing: readonly [number, number, ...unknown[]] };
   /** Every face once, hidden, under the ids `vis-…`: medallions reuse them. */
@@ -98,4 +98,6 @@ export interface Style {
 
 export const lire = (c: Carte) => ({ v: c.slice(0, -1), e: c.slice(-1) as Enseigne });
 export const pointsDe = (c: Carte) => (c === '10♦' ? 2 : c[0] === 'A' || c === '2♠' ? 1 : 0);
+/** How much each card of a fan of `n` leans, `pas` degrees from one to the next. */
+export const eventail = (n: number, pas: number): number[] => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * pas);
 export const classe = (c: Carte) => ('♥♦'.includes(lire(c).e) ? 'rouge' : 'noire');

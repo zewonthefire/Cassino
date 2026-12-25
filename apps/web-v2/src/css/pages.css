@@ -101,6 +101,7 @@ html.texte-agrandi .page:not(.large) { .scene > .bulle { padding-left: 8px; padd
 /* Three columns: the names shrink together, down to 14 px, then take two lines. */
 .fin .trois { table-layout: fixed; width: calc(100% + 8px); margin: 0 -4px; }
 .fin .trois thead td { width: 39.5%; }
+:root .fin .trois .en-jeu { padding: 0 0 6px 2px; text-align: left; vertical-align: bottom; font-size: calc(var(--moyen) * var(--k, 1)); font-weight: var(--gras); line-height: 1.1; }
 :root .fin .trois tbody th { text-align: left; padding: 0 0 0 2px; letter-spacing: -.2px; }
 :root .fin .trois tbody .puce { padding-left: 4px; padding-right: 3px; }
 html:not(.texte-agrandi) .fin .trois tbody th { white-space: nowrap; }

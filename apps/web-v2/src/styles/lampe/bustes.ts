@@ -2,14 +2,14 @@
 // Four moods: none (at rest), `joue` (eyes on the cards), `content`, `aie` (upset). Frame 120 x 112; the edge of the
 // table is near y = 92. The lamp hangs over the middle of the table: who sits across is lit from the front, the
 // others from the side of the table.
-import type { Cle, Humeur } from '../contrat.ts';
+import { eventail, type Cle, type Humeur } from '../contrat.ts';
 
 const ENCRE = '#3A1F2C', PAPIER = '#FFF8EC';
 let suite = 0;
 const trait = (d: string, e = 3, c = ENCRE) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${e}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const chaise = (x: number, w: number) => `<path d="M${x} 112V70q0-20 20-20h${w - 40}q20 0 20 20v42z" fill="#6E4531"/><path d="M${x + 6} 112V72q0-15 15-15h${w - 42}q15 0 15 15v40z" fill="#5A3627"/>`;
-/** Five backs of cards held in a hand. */
-const main = (x: number, y: number, r: number, peau: string, ombre: string) => `<g transform="translate(${x} ${y}) rotate(${r})">${[-26, -13, 0, 13, 26].map((a) => `<g transform="rotate(${a} 0 16)"><rect x="-8" y="-14" width="16" height="23" rx="3" fill="${PAPIER}"/><rect x="-6" y="-12" width="12" height="19" rx="1.800" fill="#2F5566"/></g>`).join('')}
+/** Backs of cards held in a hand. */
+const main = (n: number, x: number, y: number, r: number, peau: string, ombre: string) => `<g transform="translate(${x} ${y}) rotate(${r})">${eventail(n, 13).map((a) => `<g transform="rotate(${a} 0 16)"><rect x="-8" y="-14" width="16" height="23" rx="3" fill="${PAPIER}"/><rect x="-6" y="-12" width="12" height="19" rx="1.800" fill="#2F5566"/></g>`).join('')}
 <path d="M-12 11q-1-9 7-9 3-3 7 0 9-1 10 8 0 11-12 11T-12 11z" fill="${peau}"/><path d="M-4 3q-1 5 1 8M3 3q0 4 1 7" fill="none" stroke="${ombre}" stroke-width="1.800" stroke-linecap="round"/></g>`;
 
 function virgule(h: Humeur) {
@@ -147,6 +147,6 @@ const teindre = (cle: Cle, svg: string) => {
   return peau ? svg.replaceAll(poing[3], peau[0]).replaceAll(poing[4], peau[1]) : svg;
 };
 /** The fist and its cards, apart: it only comes with the deal. */
-export const poing = (cle: Cle) => `<svg class="poing" viewBox="0 0 120 112" aria-hidden="true">${teindre(cle, main(...buste(cle).poing))}</svg>`;
+export const poing = (cle: Cle, n = 5) => `<svg class="poing" viewBox="0 0 120 112" aria-hidden="true">${teindre(cle, main(n, ...buste(cle).poing))}</svg>`;
 export const perso = (cle: Cle, humeur: Humeur) => `<svg class="buste ${humeur || 'calme'}" viewBox="0 0 120 112" aria-hidden="true"><g>${teindre(cle, buste(cle).dessin(humeur))}</g></svg>`;
 export const visages = () => `<svg class="visages" width="0" height="0" aria-hidden="true"><defs>${Object.keys(BUSTES).flatMap((p) => [p, `${p}-bis`, `${p}-ter`]).map((c) => `<g id="vis-${c}">${teindre(c, buste(c).dessin(''))}</g>`).join('')}</defs></svg>`;

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { POINTS, RANK, SUIT, parseCards, unseenCards, type Build, type Preset, type State } from '@kassino/engine';
 import { canSave, type Pace, type Settings } from '../jeu/memoire.ts';
 import { personAt, tableOf, type Players, type Table } from '../jeu/convives.ts';
-import type { Game } from '../jeu/partie.ts';
+import { cardsOnly, type Game } from '../jeu/partie.ts';
 import { personaOf } from '../jeu/personnages.ts';
 import { isWide } from '../jeu/plan.ts';
 import { factsFor } from '../jeu/regles.ts';
@@ -233,7 +233,7 @@ export function PlayerSheet({ g, seat, seats, t, low, onClose }: { g: Game; seat
       <ul className="nombres">
         {figure(pile.length, t.card.cards(pile.length), PAQUET)}
         {figure(spades, t.card.spades(spades), enseigne('♠'))}
-        {figure(points, t.card.points(points), etoiles(1, 'etoile'))}
+        {figure(points, `${t.card.points(points)}${cardsOnly(s) ? ` ${t.ofSeven}` : ''}`, etoiles(1, 'etoile'))}
       </ul>
       <p className="ligne">
         <span>{t.card.scoring}</span>
