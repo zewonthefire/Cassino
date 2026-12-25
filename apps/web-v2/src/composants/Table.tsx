@@ -5,7 +5,7 @@ import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { placeOf, type Place, type Table as Seats } from '../jeu/convives.ts';
 import type { Loss, Shown } from '../jeu/partie.ts';
 import { ajuster, forme, menue, placeDe, placesPour, type Box, type Geometrie, type Occupe, type PoseLibre } from '../jeu/plan.ts';
-import { tenir } from '../jeu/ajuster.ts';
+import { mesurer, tenir } from '../jeu/ajuster.ts';
 import type { Etat } from '../jeu/scene.ts';
 import { useStyle } from '../styles/charger.ts';
 import { CH, pointsDe, type Style } from '../styles/contrat.ts';
@@ -145,13 +145,17 @@ function Fantome({ g, card, p }: { g: Geometrie; card: number; p: { x: number; y
 /** The print of a build that was taken, where it lay. */
 function Empreinte({ g, box, words: [what, how, line], from }: { g: Geometrie; box: Box; words: [string, string, string]; from: number }) {
   const el = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  const style = useStyle();
+  const text = [what, how, line].join('|');
+  useLayoutEffect(() => mesurer(1, el.current!, function* () {
     const said = el.current!.firstElementChild as HTMLElement;
-    tenir(el.current!, g.L(14, 15, 18), g.petit, () => said.offsetWidth <= box.w - 10 && said.offsetHeight <= box.h - 6);
+    yield* tenir(el.current!, g.L(14, 15, 18), g.petit, () => said.offsetWidth <= box.w - 10 && said.offsetHeight <= box.h - 6);
+    yield;
     // A long name on a narrow place: drawn narrower, never cut.
-    const over = said.offsetWidth - (box.w - 10);
-    said.style.transform = over > 0 ? `scaleX(${1 - over / said.offsetWidth})` : '';
-  });
+    const over = 1 - (box.w - 10) / said.offsetWidth;
+    yield;
+    said.style.transform = over > 0 ? `scaleX(${1 - over})` : '';
+  }), [g, box.w, box.h, text, style]);
   return (
     <div className="empreinte perte" ref={el} style={size(box)} data-perte={from}>
       <span>

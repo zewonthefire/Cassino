@@ -41,6 +41,24 @@ function redeclarer(): void {
   if (neuves.size) document.head.append(Object.assign(document.createElement('style'), { textContent: [...neuves].join('\n') }));
 }
 
+/** The pictures written in the sheets of a look, kept so that the browser keeps them too. */
+const images = new Map<StyleNom, HTMLImageElement[]>();
+/**
+ * Each of them is opened when it is first drawn: a slow phone would stop for all of them at once, in the middle of the
+ * deal or of a change of look. They are opened before, one at a time.
+ */
+async function ouvrirImages(nom: StyleNom): Promise<void> {
+  if (images.has(nom)) return;
+  const all: HTMLImageElement[] = [];
+  images.set(nom, all);
+  const adresses = new Set<string>();
+  for (const feuille of document.styleSheets) for (const r of regles(feuille)) if (r.cssText.includes(`[data-style="${nom}"]`)) for (const [, u] of r.cssText.matchAll(/url\("(data:image\/svg[^"]*)"\)/g)) adresses.add(u.replace(/\\(.)/g, '$1'));
+  for (const src of adresses) {
+    all.push(Object.assign(new Image(), { src }));
+    await new Promise((suite) => setTimeout(suite));
+  }
+}
+
 /**
  * Puts a look on. Everything it needs is there before anything changes, so that the game never shows half dressed;
  * when something is missing, the look in use stays and the answer is false.
@@ -52,10 +70,13 @@ export async function chargerStyle(nom: StyleNom): Promise<boolean> {
     const { default: style } = await DOSSIERS[nom]();
     const polices = await Promise.allSettled(style.polices.map((p) => faces(nue(p.replace(/^.*?px /, ''))).at(-1)!.load()));
     if (polices.some((x) => x.status === 'rejected')) throw new Error(`no typeface for ${nom}`);
+    if (courant) await ouvrirImages(nom);
     if (demande !== nom) return true;
     courant = style;
     document.documentElement.dataset.style = nom;
     for (const f of abonnes) f();
+    // At the start, once the first screen is there.
+    setTimeout(() => void ouvrirImages(nom), 300);
     return true;
   } catch {
     redeclarer();

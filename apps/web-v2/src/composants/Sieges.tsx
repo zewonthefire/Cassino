@@ -3,7 +3,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { placeOf, type Guest, type Place, type Table } from '../jeu/convives.ts';
 import type { Mood } from '../jeu/personnages.ts';
-import { agrandi, tenir } from '../jeu/ajuster.ts';
+import { agrandi, mesurer, tenir } from '../jeu/ajuster.ts';
 import { besideCase, forme, type Geometrie, type PlaceTrace } from '../jeu/plan.ts';
 import { useStyle } from '../styles/charger.ts';
 import type { Camp, Cle } from '../styles/contrat.ts';
@@ -78,7 +78,7 @@ function Nom({ g, place, name, lit, on, help }: { g: Geometrie; place: Place; na
   const p = g.noms[place];
   const box = useRef<HTMLDivElement>(null);
   const right = 'droite' in p ? p.droite : null;
-  useLayoutEffect(() => {
+  useLayoutEffect(() => mesurer(1, box.current!, function* () {
     const el = box.current!;
     const wide = el.lastElementChild as HTMLElement;
     // Enlarged by the phone, a name grows upwards: never onto the case it stands over. On the left, or with three players, the scores are just above.
@@ -89,16 +89,23 @@ function Nom({ g, place, name, lit, on, help }: { g: Geometrie; place: Place; na
     el.style.top = `${y}px`;
     const room = place === 'droite' && besideCase(g, y, y + 19 * agrandi()) ? g.W - g.etuis.face.x - g.etui.w - 10 : Infinity;
     el.classList.remove('serre', 'tasse');
-    tenir(el, g.L(14, 15, 18), g.petit, () => wide.offsetWidth <= room);
-    for (const less of ['serre', 'tasse']) if (wide.offsetWidth > room) el.classList.add(less);
+    yield* tenir(el, g.L(14, 15, 18), g.petit, () => wide.offsetWidth <= room);
+    if (room < Infinity) for (const less of ['serre', 'tasse']) {
+      yield;
+      const over = wide.offsetWidth > room;
+      yield;
+      if (over) el.classList.add(less);
+    }
     if (right !== null) return;
+    yield;
     // It never leaves the screen, and stops before the word under the lamp.
     const half = wide.offsetWidth / 2 + (wide.offsetWidth > room ? 2 : 4);
     const lamp = place === 'face' && !g.grand ? el.closest('.jeu')!.querySelector<HTMLElement>('.nom-lampe') : null;
     const beside = lamp && y + wide.offsetHeight > Number(lamp.dataset.haut) && y < Number(lamp.dataset.haut) + lamp.offsetHeight;
+    yield;
     el.style.left = `${Math.max(half, Math.min((p as { x: number }).x, (beside ? Number(lamp.dataset.bord) - 2 : g.W) - half))}px`;
     // Its turn beginning or ending writes the classes again: the narrow ones are put back.
-  }, [g, place, right, name, lit, on, help, style]);
+  }), [g, place, right, name, lit, on, help, style]);
   return (
     <div data-nom={place} className={`nom${right === null ? '' : ' cale'}${on ? ' vif' : ''}`} ref={box} style={right === null ? undefined : { right: g.W - right }} aria-hidden="true">
       <span>{name}</span>
@@ -171,35 +178,43 @@ function TraceDe({ g, place, line, rank, latest, pieces, seats, seat, t }: { g: 
   const style = useStyle();
   const written = JSON.stringify(pieces);
   // Left and right, each has half of the screen: the letters shrink down to 14 px, then the line tightens, then says it in fewer letters.
-  useLayoutEffect(() => {
+  useLayoutEffect(() => mesurer(2, box.current!, function* () {
     const el = box.current!;
     const order = el.querySelector<HTMLElement>('i');
     const words = el.lastElementChild as HTMLElement;
-    // Across: between the name on the left, when it is as high, and the case.
-    const left = place === 'face' && !g.grand ? el.closest('.jeu')!.querySelector<HTMLElement>('[data-nom="gauche"]') : null;
-    const start = left && p.max && p.y + 4 < left.offsetTop + left.offsetHeight ? left.offsetLeft + left.offsetWidth / 2 + (order ? 11 : 3) : 0;
-    const room = p.large ?? (p.max && start ? p.max - start : Infinity);
-    const wide = () => {
-      words.style.paddingLeft = order ? `${order.offsetWidth - (el.classList.contains('serree') ? 5 : 3)}px` : '';
-      return el.offsetWidth + (order && p.large ? order.offsetWidth - 7 : 0);
-    };
     el.classList.remove('serree', 'courte');
     words.style.transform = '';
-    tenir(el, g.petit, g.petit, () => wide() <= room);
-    for (const less of ['serree', 'courte']) if (wide() > room) el.classList.add(less);
-    // The longest words of all are drawn a little narrower, order apart, rather than over the other side.
-    const over = Math.max(0, wide() - room);
-    const w = el.offsetWidth - over;
-    if (over) {
-      const pad = parseFloat(words.style.paddingLeft) || 0;
-      const k = 1 - over / (words.offsetWidth - pad);
-      words.style.transform = `scaleX(${k})`;
-      words.style.paddingLeft = `${pad / k}px`;
+    words.style.paddingLeft = order ? '0' : '';
+    // Across: between the name on the left, when it is as high, and the case.
+    const left = place === 'face' && !g.grand ? el.closest('.jeu')!.querySelector<HTMLElement>('[data-nom="gauche"]') : null;
+    let [room, wide, pad] = [Infinity, 0, 0];
+    // The order comes first: the words begin after it, and on the sides it stands out on the left.
+    const read = () => {
+      const start = left && p.max && p.y + 4 < left.offsetTop + left.offsetHeight ? left.offsetLeft + left.offsetWidth / 2 + (order ? 11 : 3) : 0;
+      room = p.large ?? (p.max && start ? p.max - start : Infinity);
+      pad = order ? order.offsetWidth - (el.classList.contains('serree') ? 5 : 3) : 0;
+      wide = el.offsetWidth + pad;
+      return wide + (order && p.large ? order.offsetWidth - 7 : 0) - room;
+    };
+    yield* tenir(el, g.petit, g.petit, () => read() <= 0);
+    yield;
+    let over = read();
+    for (const less of ['serree', 'courte']) if (over > 0) {
+      yield;
+      el.classList.add(less);
+      yield;
+      over = read();
     }
+    yield;
+    // The longest words of all are drawn a little narrower, order apart, rather than over the other side.
+    const w = wide - Math.max(0, over);
+    const k = over > 0 ? 1 - over / (wide - pad) : 1;
+    if (k < 1) words.style.transform = `scaleX(${k})`;
+    if (order) words.style.paddingLeft = `${pad / k}px`;
     const x = p.x ?? (p.milieu !== undefined ? Math.min(p.milieu - (w - 8) / 2, p.max! - w) : Math.max(g.L(6, 10), p.droite! - w));
     el.style.transform = forme({ x, y: p.y });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [g, place, line, rank, latest, written, t, style]);
+  }), [g, place, line, rank, latest, written, t, style]);
   return (
     <div className={`trace de-${cleDe(seats, seat)}${latest ? ' derniere' : ''}`} data-trace={place} ref={box} style={{ height: g.L(24, 26, 31) }} aria-hidden="true">
       {rank && <i>{rank.slice(0, 1)}<span className="long">{rank.slice(1)}</span></i>}

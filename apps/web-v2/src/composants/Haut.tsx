@@ -1,7 +1,7 @@
 // The top of the game: the menu, the scores, the lamp that gives the hint.
 import { useLayoutEffect, useRef } from 'react';
 import type { Table } from '../jeu/convives.ts';
-import { agrandi, tenir } from '../jeu/ajuster.ts';
+import { agrandi, mesurer, tenir } from '../jeu/ajuster.ts';
 import { besideCase, forme, type Geometrie } from '../jeu/plan.ts';
 import { useStyle } from '../styles/charger.ts';
 import type { Camp, Cle } from '../styles/contrat.ts';
@@ -63,23 +63,38 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, own, onMe
   const row = useRef<HTMLDivElement>(null);
   const at = useRef<number[]>([]);
   const label = useRef<HTMLSpanElement>(null);
+  const put = () =>
+    row.current!.querySelectorAll<HTMLElement>('.jeton').forEach((el, i) => {
+      const x = at.current[i];
+      el.style.transform = forme({ x, y: g.scores.y });
+      const gain = row.current!.querySelector<HTMLElement>(`[data-gain="${el.dataset.jeton}"]`);
+      if (gain) Object.assign(gain.style, g.scores.court ? { left: `${x + 28}px`, top: `${g.scores.y - 1}px` } : { left: `${x - 2}px`, top: `${g.scores.y + g.scores.gain}px` });
+    });
   useLayoutEffect(() => {
     const el = label.current;
     if (!el) return;
-    // Beside the case across, the word keeps to its room; enlarged by the phone, it grows upwards.
-    const y = g.indice.y + g.indice.h;
-    const room = besideCase(g, y - 10, y + 20) ? g.W - g.etuis.face.x - g.etui.w - 6 : Infinity;
-    el.classList.remove('serre');
-    tenir(el, g.petit, g.petit, () => el.offsetWidth <= room);
-    if (el.offsetWidth > room) el.classList.add('serre');
-    const x = Math.max(0, Math.min(g.indice.x + g.indice.w / 2 - el.offsetWidth / 2, g.W - el.offsetWidth - (el.offsetWidth > room ? 1 : 4)));
-    const top = y - g.L(4, 2) - 32 * (agrandi() - 1);
-    Object.assign(el.dataset, { bord: `${x}`, haut: `${top}` });
-    el.style.transform = forme({ x, y: top });
+    mesurer(0, el, function* () {
+      // Beside the case across, the word keeps to its room; enlarged by the phone, it grows upwards.
+      const y = g.indice.y + g.indice.h;
+      const room = besideCase(g, y - 10, y + 20) ? g.W - g.etuis.face.x - g.etui.w - 6 : Infinity;
+      el.classList.remove('serre');
+      yield* tenir(el, g.petit, g.petit, () => el.offsetWidth <= room);
+      yield;
+      if (el.offsetWidth > room) {
+        yield;
+        el.classList.add('serre');
+        yield;
+      }
+      const x = Math.max(0, Math.min(g.indice.x + g.indice.w / 2 - el.offsetWidth / 2, g.W - el.offsetWidth - (el.offsetWidth > room ? 1 : 4)));
+      yield;
+      const top = y - g.L(4, 2) - 32 * (agrandi() - 1);
+      Object.assign(el.dataset, { bord: `${x}`, haut: `${top}` });
+      el.style.transform = forme({ x, y: top });
+    });
   }, [g, t, help, style]);
   // A long name moves the next token away: two names never cover each other. They share a size: the one that lets the last
   // of them stop before the head across, or before the word under the lamp.
-  useLayoutEffect(() => {
+  useLayoutEffect(() => mesurer(1, row.current!, function* () {
     const all = [...row.current!.querySelectorAll<HTMLElement>('.jeton')];
     const words = all.map((el) => el.querySelector<HTMLElement>('.qui')!);
     const end = Math.min(g.scores.max, g.grand || !label.current ? g.W : Number(label.current.dataset.bord) - 2);
@@ -88,18 +103,14 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, own, onMe
       words.forEach((name, i) => (x[i] = i ? x[i - 1] + Math.max(g.scores.pas, (words[i - 1].offsetWidth + name.offsetWidth) / 2 + 3) : g.scores.x));
       return x[x.length - 1] + 24 + words[words.length - 1].offsetWidth / 2 <= end;
     };
-    tenir(row.current!, g.n === 2 ? g.L(14, 14, 18) : g.L(15, 15, 18), g.petit, spread);
+    yield* tenir(row.current!, g.n === 2 ? g.L(14, 14, 18) : g.L(15, 15, 18), g.petit, spread);
+    yield;
     spread();
-  }, [g, t, help, style, names]);
+    yield;
+    put();
+  }), [g, t, help, style, names]);
   // Points gained replace a token by a new one, that beats: same place.
-  useLayoutEffect(() => {
-    row.current!.querySelectorAll<HTMLElement>('.jeton').forEach((el, i) => {
-      const x = at.current[i];
-      el.style.transform = forme({ x, y: g.scores.y });
-      const gain = row.current!.querySelector<HTMLElement>(`[data-gain="${el.dataset.jeton}"]`);
-      if (gain) Object.assign(gain.style, g.scores.court ? { left: `${x + 28}px`, top: `${g.scores.y - 1}px` } : { left: `${x - 2}px`, top: `${g.scores.y + g.scores.gain}px` });
-    });
-  }, [g, t, help, style, names, points]);
+  useLayoutEffect(() => void (at.current.length && put()), [g, t, help, style, names, points]);
   return (
     <header>
       <button type="button" className="rond menu" style={{ transform: forme(g.menu) }} onClick={onMenu} aria-label={t.menu}>
