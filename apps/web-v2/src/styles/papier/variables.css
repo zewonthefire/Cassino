@@ -13,8 +13,8 @@
   --sur-piece: #FFF6E8; --sur-piece-doux: #EBCBD0; /* words on the house */
   --table: #97394E; --table-bas: #7E2B41; /* the sheet of the table; darker under the sentence and the hand */
   --table-tranche: #5A1D30; --table-motif: #FFFFFF; --table-lisere: #F0B7AC;
-  /* The play area: a window cut in the table. Always there, even empty */
-  --zone-clair: #7A2A42; --zone: #72253C; --zone-sombre: #641D33; /* the sheet below */
+  /* The play area: a window cut in the table, much darker than the sheet around it. Always there, even empty */
+  --zone-clair: #5A1C33; --zone: #4B152A; --zone-sombre: #3A0F20; /* the sheet below */
   --zone-bord-haut: #F8E6D0; --zone-bord-bas: #EFD5BB; --zone-bord-tranche: #A9796B; /* its cut edge: 3:1 at least on both sides */
   --zone-trait: #2A0716; /* the shadow that falls on the sheet below */
   /* The card */
@@ -34,7 +34,7 @@
   --attente: #F0B64C; --attente-clair: #FFF0C4; /* the main button while a strong level is on its way: what is left, what is there */
   /* The light on whoever plays: red, green, blue, since the round spots are drawn once, then cut sharp */
   --lumiere: 255, 246, 232; --lueur: 236, 128, 122;
-  --penombre: rgba(58, 20, 46, .46); --penombre-bord: rgba(58, 20, 46, 0);
+  --penombre: rgba(58, 20, 46, .24); --penombre-bord: rgba(58, 20, 46, 0);
   --ombre: rgba(35, 4, 22, .42);
   /* Each one's colour: the ground, then its dark edge */
   --moi: #B0D494; --moi-bord: #6B9552; --moi-fonce: #37531A;
@@ -50,14 +50,14 @@
 }
 /* The two other tables: these variables change, and the material in table.ts; places and cards stay the same. */
 [data-style='papier'][data-table='vert'], [data-style='papier'] [data-table='vert'] { /* mahogany inlay, green paper, a golden thread */
-  --piece: #14231F; --piece-haut: #27423A; --piece-milieu: #1D322C; --sur-piece-doux: #CFE0D6; --penombre: rgba(20, 38, 33, .5); --penombre-bord: rgba(20, 38, 33, 0);
-  --table: #6B3322; --table-bas: #4D2216; --table-tranche: #341509; --table-motif: #FFD3A4; --table-lisere: #EFC88A;
-  --zone-clair: #29684D; --zone: #1F5842; --zone-sombre: #184634; --zone-bord-haut: #F4DDA8; --zone-bord-bas: #E2C084; --zone-bord-tranche: #94713C; --zone-trait: #071F16;
+  --piece: #14231F; --piece-haut: #27423A; --piece-milieu: #1D322C; --sur-piece-doux: #CFE0D6; --penombre: rgba(20, 38, 33, .27); --penombre-bord: rgba(20, 38, 33, 0);
+  --table: #844631; --table-bas: #643221; --table-tranche: #421D10; --table-motif: #FFD3A4; --table-lisere: #EFC88A;
+  --zone-clair: #174534; --zone: #113829; --zone-sombre: #0B291E; --zone-bord-haut: #F4DDA8; --zone-bord-bas: #E2C084; --zone-bord-tranche: #94713C; --zone-trait: #071F16;
   --eteint: #2B1710; --eteint-texte: #F0D8C4; --points-fond: #2B2019; --etiquette: #1C2D28; --doux: #F0D8C4;
 }
 [data-style='papier'][data-table='ancienne'], [data-style='papier'] [data-table='ancienne'] { /* brown cardboard planks, stitched blue paper, a glass and an ashtray */
-  --piece: #22170F; --piece-haut: #4A3626; --piece-milieu: #36271B; --sur-piece-doux: #E8D6C2; --penombre: rgba(45, 31, 22, .5); --penombre-bord: rgba(45, 31, 22, 0);
+  --piece: #22170F; --piece-haut: #4A3626; --piece-milieu: #36271B; --sur-piece-doux: #E8D6C2; --penombre: rgba(45, 31, 22, .27); --penombre-bord: rgba(45, 31, 22, 0);
   --table: #7D5533; --table-bas: #5A3A22; --table-tranche: #352010; --table-motif: #FFDDB0; --table-lisere: #F3D5A8;
-  --zone-clair: #3D6274; --zone: #2F5061; --zone-sombre: #25414F; --zone-bord-haut: #F5E6CB; --zone-bord-bas: #E3CDA9; --zone-bord-tranche: #94795A; --zone-trait: #0C1E28;
+  --zone-clair: #234453; --zone: #1B3745; --zone-sombre: #132833; --zone-bord-haut: #F5E6CB; --zone-bord-bas: #E3CDA9; --zone-bord-tranche: #94795A; --zone-trait: #0C1E28;
   --eteint: #2E1D12; --eteint-texte: #F0DCC6; --points-fond: #33241C; --etiquette: #31231A; --doux: #F6E3CE;
 }

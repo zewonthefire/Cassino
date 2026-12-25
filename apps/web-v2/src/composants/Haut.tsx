@@ -115,7 +115,7 @@ export function Haut({ g, t, help, mine, hinted, lean, scores, points, own, onMe
           </div>
         ))}
         {points.map((x) => (
-          <span key={x.id + x.key} className={`gain${own ? '' : ' sien'}${g.scores.court ? ' court' : ''}`} data-gain={x.key} aria-hidden="true">
+          <span key={x.id + x.key} className={`gain de-${scores.find((s) => s.key === x.key)?.cle}${own ? '' : ' sien'}${g.scores.court ? ' court' : ''}`} data-gain={x.key} aria-hidden="true">
             {x.n > 0 ? '+' : '−'}
             {Math.abs(x.n)}
             {!g.scores.court && <Dessin html={etoiles(1)} />}

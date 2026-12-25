@@ -96,15 +96,7 @@
     .fermee i:nth-child(2) { right: 2.5px; top: 2.5px; }
     .fermee i:nth-child(3) { left: 2.5px; bottom: 2.5px; }
     .fermee i:nth-child(4) { right: 2.5px; bottom: 2.5px; }
-    /* A card of a build: whole, a large rank in the middle, its suit under it. When the next one covers it (three cards and more), the rank goes to the left. */
-    .petite .coin { left: 0; top: 0; justify-content: center; width: 84px; height: 112px; font-size: 62px; line-height: 50px; letter-spacing: -2px; }
-    .petite .coin b { font-size: inherit; }
-    .petite .coin .dix { margin: 0; padding-right: .1em; letter-spacing: -.12em; transform: scaleX(.92); }
-    .petite .coin .as { transform: scaleX(.92); }
-    .petite .coin svg { width: 36px; height: 36px; margin-top: 2px; }
-    .petite.couverte .coin { left: 4px; width: 38px; font-size: 46px; }
-    .petite.couverte .coin svg { width: 28px; height: 28px; }
-    .petite.couverte .coin .dix { align-self: flex-start; padding: 0; letter-spacing: -.16em; transform: scaleX(.74); transform-origin: 0 50%; }
+    /* Several builds or many cards: a packet with their number. The cards one by one: css/table.css and petites.ts. */
     .paquet { flex-direction: column; gap: 1px; border-radius: 4px; background: var(--grain), var(--papier); box-shadow: inset 0 0 0 1px var(--papier-bord), 2.5px -1px 0 #F6E6D3, 2.5px -1px 0 1px var(--papier-bord), 5px -2px 0 #F6E6D3, 5px -2px 0 1px var(--papier-bord); color: var(--encre); }
     .paquet svg { width: 14px; height: 14px; }
     .paquet b { font: 400 20px/1 var(--police-titre); letter-spacing: -.8px; padding-bottom: .06em; }
@@ -144,6 +136,7 @@
     .nom { color: var(--sur-etiquette); font-family: var(--police-titre); font-weight: 400; letter-spacing: -.4px; }
     .nom span { padding: 0 5px 1px; border-radius: 5px; background: var(--etiquette); }
     .nom .allumee { padding: 1px 7px 2px; border-radius: 6px; background: var(--papier); color: var(--encre); box-shadow: 0 0 0 2px var(--encre), 0 0 0 4px var(--action); }
+    .nom .grande-etiquette { background: var(--action); box-shadow: 0 0 0 2px var(--encre), 0 0 0 4.5px var(--papier); } /* "your turn": the one thing to do */
     /* Against the partner's case on a small phone: the narrower typeface, and less paper around it. */
     .nom.serre { font-family: var(--police); font-weight: var(--gras); letter-spacing: -.5px; }
     .nom.serre span { padding: 0 3px 1px; }
@@ -192,6 +185,8 @@
     .lampe.coupee svg { opacity: .5; }
     .nom-lampe { padding: 0 6px; border-radius: 5px; background: var(--etiquette); color: var(--sur-etiquette); font: 400 var(--petit)/1.25 var(--police-titre); }
     .nom-lampe.serre { padding: 0 2px; letter-spacing: -.3px; }
+    /* Three names beside the word under the lamp, on a phone: the narrower typeface, as for a crowded name at the table. */
+    &:not(.grand) header:has(.jeton:nth-child(3)) :is(.jeton .qui, .nom-lampe) { font-family: var(--police); font-weight: var(--gras); letter-spacing: 0; }
     .gain { padding: 0 9px 2px; border-radius: 7px; background: var(--points-fond); color: var(--points); font: 400 20px/27px var(--police-titre); box-shadow: 0 0 0 2px var(--points), var(--ombre-levee); }
     .gain svg { width: 17px; height: 17px; margin-top: 1px; }
     .fantome::before { border-radius: 10px; box-shadow: 0 0 0 3px var(--papier); }

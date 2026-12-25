@@ -10,7 +10,7 @@
   .titre-joueur small { font: var(--gras) 14.5px/18px var(--police); letter-spacing: -.3px; color: var(--encre-douce); }
   .nombres li { border-radius: 6px; background: var(--papier-creux); font: var(--gras) 16px/1 var(--police); }
   .nombres b { font: 400 20px/1 var(--police-titre); padding-bottom: 2px; }
-  .nombres .etoile { color: #8A5A12; }
+  .nombres .etoile { padding: 0; background: none; color: #8A5A12; }
   .ligne { font: var(--gras) 16px/18px var(--police); }
   .ligne small { font-size: var(--petit); line-height: 16px; color: var(--encre-douce); }
   .groupes li { border-radius: 7px; background: var(--papier-creux); }
