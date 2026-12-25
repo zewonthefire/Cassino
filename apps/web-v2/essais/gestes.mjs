@@ -37,6 +37,17 @@ async function step(name, run, options = {}) {
       await page.evaluate(() => document.fonts.ready);
     },
     mine: () => page.waitForSelector('.lampe[aria-disabled="false"]'),
+    /** Hands and cases where they will stay: nothing slid or beat for a quarter of a second. */
+    still: () =>
+      page.evaluate(async () => {
+        const places = () => [...document.querySelectorAll('[data-hand], .etui, .table [data-item]')].map((e) => Object.values(e.getBoundingClientRect().toJSON()).join()).join();
+        const end = performance.now() + 5000;
+        for (let was = places(), since = performance.now(); performance.now() < end && performance.now() - since < 250; ) {
+          await new Promise((go) => requestAnimationFrame(go));
+          const now = places();
+          if (now !== was) [was, since] = [now, performance.now()];
+        }
+      }),
     /** One move, the one the hint gives. */
     play: async () => {
       await page.waitForSelector('.voile', { state: 'detached' });
@@ -253,12 +264,12 @@ await Promise.all([
     }
     await h.mine();
     const table = () => h.page.evaluate(() => [...document.querySelectorAll('[data-hand], .table [data-item], [data-tas]')].map((e) => [e.dataset.hand ?? e.dataset.item ?? e.querySelector('.tete')?.textContent, Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().top)].join(' ')));
-    await h.page.waitForTimeout(400);
+    await h.still();
     const before = await table();
     await h.open('');
     await h.page.click('text=Reprendre');
     await h.mine();
-    await h.page.waitForTimeout(200);
+    await h.still();
     h.is(await table(), before, 'table');
   }),
   step('leaving during the computer\u2019s move: the move is already saved', async (h) => {
@@ -636,13 +647,14 @@ await Promise.all([
     const lines = () => h.page.$$eval('.trace', (x) => x.map((e) => e.innerText.replace(/\s+/g, ' ')));
     // The first of the three is written, and the hand is already where it will be at the end of the round.
     await h.page.waitForFunction(() => document.querySelectorAll('.trace').length === 1);
-    await h.page.waitForTimeout(500);
+    await h.still();
     // The hand as a whole wakes with my turn, four pixels higher: a card is measured within it.
     const places = () => h.page.$$eval('[data-hand], .table, .etui', (x) => x.map((e) => { const b = e.getBoundingClientRect(); const o = e.closest('.main') ? document.querySelector('.main > .repere').getBoundingClientRect().top : 0; return [Math.round(b.left), Math.round(b.top - o)].join(); }));
     const before = await places();
     await h.mine();
     const said = await lines();
     h.is(said.length, 3, 'a line for each of the others');
+    await h.still();
     h.is(await places(), before, 'nothing moved');
     h.is(await h.page.locator('.phrase > p').innerText(), /^À toi\. Touche une carte\./, 'the sentence says whose turn it is');
     await h.page.keyboard.press('Tab');

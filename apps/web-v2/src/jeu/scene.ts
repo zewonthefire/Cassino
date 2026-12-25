@@ -113,14 +113,14 @@ export class Stage {
     c.style.transform = pose(now);
     return { el: c, now };
   }
-  /** A card that was not in the game yet. `back`: seen from behind; `ring`: whose pile it comes from. */
+  /** A card that was not in the game yet. `back`: seen from behind, and only the back is drawn when no card is named; `ring`: whose pile it comes from. */
   card(c: string, now: Etat, o: { back?: boolean; ring?: Cle; inside?: boolean; small?: Petite | null } = {}): Copy {
     const el = document.createElement('div');
     el.className = `carte vol-copie${o.ring ? ` cerclee de-${o.ring}` : ''}${o.back ? ' a-dos' : ''}${o.small ? ` ${o.small.cl}` : ''}`;
     if (o.small) el.style.setProperty('--rang', o.small.rang);
     el.setAttribute('aria-hidden', 'true');
     const { recto, verso } = styleCourant();
-    el.innerHTML = `<span class="pose"><span class="flip">${recto(c, undefined, undefined, o.small ? 'menue' : '')}${o.back ? verso() : ''}</span></span>`;
+    el.innerHTML = `<span class="pose"><span class="flip">${c && recto(c, undefined, undefined, o.small ? 'menue' : '')}${o.back ? verso() : ''}</span></span>`;
     el.style.transform = pose(now);
     (o.inside ? this.inside : this.layer).appendChild(el);
     return { el, now };
@@ -437,7 +437,7 @@ export async function tellDeal(stage: Stage, { root, g, fists, again }: DealScen
   await stage.wait(1);
   const pack: Etat = { x: g.c - (CW * 0.69) / 2, y: (again ? g.prises.moi.y : g.zone.y + g.zone.h / 2) - (CH * 0.69) / 2, s: 0.69, r: 0 };
   const back = (at: Etat) => {
-    const c = stage.card('A♠', at, { back: true });
+    const c = stage.card('', at, { back: true });
     c.el.querySelector<HTMLElement>('.flip')!.style.transform = 'rotateY(180deg)';
     return c;
   };
@@ -459,13 +459,23 @@ export async function tellDeal(stage: Stage, { root, g, fists, again }: DealScen
   dealt.forEach(({ copy }, k) => lies(copy.el, k));
   // One other only: they get their cards one by one, like you. Several: one each time stands for all, or the deal would last.
   const [far, near] = [50, 33];
+  const each = (n: number) => (fists.length > 1 ? 1 : n);
+  // Each part in its own frame, unseen: a slow phone draws them without a stop.
+  const unseen = (c: Copy) => {
+    c.el.style.opacity = '0';
+    return c;
+  };
+  for (const { copy } of cards) unseen(copy);
+  await stage.wait(1);
+  const theirs = Array.from({ length: fists.length * ROUNDS.reduce((a, n) => a + each(n), 0) }, () => unseen(back(pack)));
+  await stage.wait(1);
   let t = 0;
   let k = 0;
   const flights: Promise<void>[] = [];
   const show = (c: Copy, at: number) => void stage.run(c.el, [{ opacity: 0 }, { opacity: 1 }], 1, 'linear', at);
   ROUNDS.forEach((n, round) => {
-    for (const { at, lean } of fists) for (let i = 0; i < (fists.length > 1 ? 1 : n); i++) {
-      const c = back(pack);
+    for (const { at, lean } of fists) for (let i = 0; i < each(n); i++) {
+      const c = theirs.pop()!;
       show(c, t);
       flights.push(stage.fly(c, { ...at, r: lean }, 215, { easing: ARRIVE, delay: t }).then(() => stage.run(c.el, [{ opacity: 1 }, { opacity: 0 }], 50, 'linear')));
       t += fists.length > 1 ? far : near;
